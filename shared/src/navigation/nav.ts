@@ -1,0 +1,103 @@
+import type { PermissionKey } from "../permissions.js";
+
+/**
+ * Navigation of the merchant dashboard (phase 12). One list, shared by web and mobile, so both show the same places in
+ * the same order. A place appears in the menu only when it is `available` (its phase is built) and the person may use it.
+ * Each later phase flips `available` on its own line and adds its screen; nothing else in the shell changes.
+ * The routes are web paths; mobile uses the same keys.
+ */
+export const NAV_KEYS = [
+  "home",
+  "conversations",
+  "orders",
+  "products",
+  "inventory",
+  "catalog",
+  "customers",
+  "payments",
+  "team",
+  "settings",
+  "privacy",
+  "account",
+] as const;
+export type NavKey = (typeof NAV_KEYS)[number];
+
+export type Platform = "web" | "mobile";
+
+export type NavGroup = "main" | "manage" | "account";
+
+export interface NavItem {
+  key: NavKey;
+  /** Translation key `nav.<key>`. */
+  labelKey: `nav.${NavKey}`;
+  /** Web path. */
+  path: string;
+  group: NavGroup;
+  /** Shop permission needed to see it. Omitted: any signed-in person. */
+  permission?: PermissionKey;
+  /** False until the phase that builds the screen. */
+  available: boolean;
+  /** Shown while the shop is still in the setup wizard (everything else is hidden then). */
+  duringSetup: boolean;
+  /** The plan phase that builds it. */
+  phase: string;
+  /** Where the screen exists. Privacy and the catalog link are web only (written exceptions, mobile gets them later). */
+  platforms: readonly Platform[];
+}
+
+export const DASHBOARD_ROOT = "/dashboard";
+
+export const NAV_ITEMS: readonly NavItem[] = [
+  { key: "home", labelKey: "nav.home", path: DASHBOARD_ROOT, group: "main", available: true, duringSetup: true, phase: "12", platforms: ["web", "mobile"] },
+  // Web only until phase 19C adds the mobile screens: then `platforms` gets "mobile" back (the nav guard test insists on the screen).
+  { key: "conversations", labelKey: "nav.conversations", path: `${DASHBOARD_ROOT}/conversations`, group: "main", permission: "conversations.read", available: true, duringSetup: false, phase: "19B", platforms: ["web"] },
+  { key: "orders", labelKey: "nav.orders", path: `${DASHBOARD_ROOT}/orders`, group: "main", permission: "orders.read", available: false, duringSetup: false, phase: "26", platforms: ["web", "mobile"] },
+  { key: "products", labelKey: "nav.products", path: `${DASHBOARD_ROOT}/products`, group: "main", permission: "catalog.read", available: true, duringSetup: false, phase: "13", platforms: ["web", "mobile"] },
+  { key: "inventory", labelKey: "nav.inventory", path: `${DASHBOARD_ROOT}/inventory`, group: "main", permission: "inventory.read", available: true, duringSetup: false, phase: "15", platforms: ["web", "mobile"] },
+  { key: "catalog", labelKey: "nav.catalog", path: `${DASHBOARD_ROOT}/catalog`, group: "main", permission: "catalog.write", available: true, duringSetup: false, phase: "16", platforms: ["web"] },
+  { key: "customers", labelKey: "nav.customers", path: `${DASHBOARD_ROOT}/customers`, group: "main", permission: "conversations.read", available: true, duringSetup: false, phase: "19B", platforms: ["web"] },
+  { key: "payments", labelKey: "nav.payments", path: `${DASHBOARD_ROOT}/payments`, group: "main", permission: "payments.read", available: false, duringSetup: false, phase: "34", platforms: ["web", "mobile"] },
+  { key: "team", labelKey: "nav.team", path: `${DASHBOARD_ROOT}/team`, group: "manage", permission: "members.manage", available: false, duringSetup: false, phase: "11A (proposed)", platforms: ["web", "mobile"] },
+  { key: "settings", labelKey: "nav.settings", path: `${DASHBOARD_ROOT}/settings`, group: "manage", permission: "settings.write", available: true, duringSetup: false, phase: "11", platforms: ["web", "mobile"] },
+  { key: "privacy", labelKey: "nav.privacy", path: `${DASHBOARD_ROOT}/privacy`, group: "manage", permission: "privacy.manage", available: true, duringSetup: false, phase: "9", platforms: ["web"] },
+  { key: "account", labelKey: "nav.account", path: `${DASHBOARD_ROOT}/account`, group: "account", available: true, duringSetup: true, phase: "5", platforms: ["web", "mobile"] },
+];
+
+export interface NavContext {
+  platform: Platform;
+  /** Permissions of the person in the active shop. Empty when there is no active shop. */
+  permissions: readonly string[];
+  /** The active shop is still in the setup wizard. */
+  settingUp: boolean;
+  /** The person belongs to at least one shop. */
+  hasShop: boolean;
+}
+
+/**
+ * What the menu shows. The menu is a convenience, never the protection: the server checks the permission on every call
+ * (docs/03 section 3), so a place missing here is not "secured" and a place shown here is not "allowed".
+ */
+export function visibleNavItems(ctx: NavContext): NavItem[] {
+  return NAV_ITEMS.filter((item) => {
+    if (!item.available || !item.platforms.includes(ctx.platform)) return false;
+    if (ctx.settingUp) return item.duringSetup;
+    if (item.permission !== undefined) return ctx.hasShop && ctx.permissions.includes(item.permission);
+    return true;
+  });
+}
+
+/** Which menu entry a web path belongs to: the longest matching path, so `/dashboard/settings/x` is settings. */
+export function activeNavKey(pathname: string): NavKey | null {
+  const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  let best: NavItem | null = null;
+  for (const item of NAV_ITEMS) {
+    const hit = clean === item.path || clean.startsWith(`${item.path}/`);
+    if (hit && (best === null || item.path.length > best.path.length)) best = item;
+  }
+  return best?.key ?? null;
+}
+
+/** The first place a person can go when the one they asked for is not for them. */
+export function homeItem(): NavItem {
+  return NAV_ITEMS[0] as NavItem;
+}

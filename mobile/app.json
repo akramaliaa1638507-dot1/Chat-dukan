@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "ChatDukan",
+    "slug": "chatdukan",
+    "version": "0.1.0",
+    "scheme": "chatdukan",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.example.chatdukan"
+    },
+    "android": {
+      "package": "com.example.chatdukan"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

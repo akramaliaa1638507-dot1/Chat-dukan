@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { TABLES } from "../../isolation/registry.js";
+import { DATA_MAP, PLANNED } from "./data-map.js";
+import { privacyHandlers } from "./index.js";
+import { MIN_RETENTION_DAYS } from "./retention.js";
+
+// The privacy side of "every new table must be classified" (brief 3.11): the isolation registry already forces every
+// table into TABLES; these checks force the same table into DATA_MAP with an answer for export, erasure and retention.
+describe("personal data map", () => {
+  it("has exactly one entry for every table of the isolation registry, and no ghost", () => {
+    expect(DATA_MAP.map((e) => e.table).sort()).toEqual(TABLES.map((t) => t.name).sort());
+  });
+
+  it("a table with personal columns is never marked not_personal", () => {
+    for (const e of DATA_MAP) {
+      if (e.personal.length > 0) expect(e.erase, e.table).not.toBe("not_personal");
+      if (e.subject === "none") expect(e.personal.filter((c) => c !== "reason"), e.table).toEqual([]);
+    }
+  });
+
+  it("every customer table is erased by a handler or kept as proof on purpose, with a note", () => {
+    for (const e of DATA_MAP.filter((x) => x.subject === "customer")) {
+      expect(["handler", "kept_as_proof"], e.table).toContain(e.erase);
+      expect(e.note.length, e.table).toBeGreaterThan(10);
+    }
+  });
+
+  it("every handler named in the map is registered, and every registered handler is named in the map", () => {
+    const named = new Set(DATA_MAP.map((e) => e.handlerId).filter((x): x is string => x !== undefined));
+    expect(privacyHandlers.list().map((h) => h.id).sort()).toEqual([...named].sort());
+    for (const e of DATA_MAP.filter((x) => x.erase === "handler")) expect(e.handlerId, e.table).toBeDefined();
+  });
+
+  it("every entry has a note and a valid retention rule", () => {
+    for (const e of DATA_MAP) {
+      expect(e.note.length, e.table).toBeGreaterThan(5);
+      if (e.retention.kind === "fixed_days") expect(e.retention.days, e.table).toBeGreaterThanOrEqual(MIN_RETENTION_DAYS);
+    }
+  });
+});
+
+describe("planned tables (customers, messages, AI memory, notes, agent runs, ...)", () => {
+  it("none of them exists yet: when one is created it must move from PLANNED to DATA_MAP", () => {
+    const real = new Set(TABLES.map((t) => t.name));
+    for (const p of PLANNED) expect(real.has(p.table), `${p.table} exists now: move it to DATA_MAP with its handler`).toBe(false);
+  });
+
+  it("every one is erased by a handler and says which phase builds it", () => {
+    for (const p of PLANNED) {
+      expect(p.erase, p.table).toBe("handler");
+      expect(p.phase.length, p.table).toBeGreaterThan(0);
+      if (p.retention.kind === "fixed_days") expect(p.retention.days, p.table).toBeGreaterThanOrEqual(MIN_RETENTION_DAYS);
+    }
+  });
+
+  it("covers what docs/05 section 19 asks of phase 9: AI memory, notes and agent runs", () => {
+    const names = PLANNED.map((p) => p.table);
+    for (const t of ["public.ai_memory_items", "public.ai_notes", "public.ai_agent_runs", "public.ai_tool_calls", "public.ai_runs", "public.orders"]) {
+      expect(names, t).toContain(t);
+    }
+  });
+
+  it("the tables of phase 19 moved from PLANNED to DATA_MAP with a handler each", () => {
+    const planned = new Set(PLANNED.map((p) => p.table));
+    for (const t of ["public.customers", "public.customer_addresses", "public.channel_identities", "public.conversations", "public.messages", "public.message_media"]) {
+      expect(planned.has(t), t).toBe(false);
+      const e = DATA_MAP.find((x) => x.table === t);
+      expect(e?.erase, t).toBe("handler");
+      expect(e?.handlerId, t).toBeDefined();
+    }
+  });
+
+  it("AI memory follows the merchant's AI memory setting", () => {
+    const m = PLANNED.find((p) => p.table === "public.ai_memory_items");
+    expect(m?.retention).toEqual({ kind: "setting", key: "ai_memory_days" });
+  });
+});

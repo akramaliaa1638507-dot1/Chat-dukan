@@ -1,0 +1,12 @@
+# docs
+
+Design documents (written in phase 1, text only, drafts until the owner approves):
+
+1. 01-database-design.md: conventions, tables, tenant keys, RLS summary, retention.
+2. 02-api-and-event-contracts.md: API rules, webhooks, adapters, outbox, idempotency, state machines, sync and billing contracts.
+3. 03-security-and-operations-plan.md: authentication, authorization, RLS strategy, secrets, privacy, observability, backup and recovery, performance, testing.
+4. 04-mvp-scope-and-implementation-plan.md: Pakistan MVP scope, acceptance criteria, sequence, risks, DDL and Express plan, readiness.
+5. 05-ai-and-autonomous-systems.md: professional AI infrastructure, Merchant AI, Company AI, scopes, isolation, tools, approvals, budgets, kill switches, self-improvement (added after phase 4B, draft).
+
+Later: runbooks (phase 56).
+- `06-final-stabilization-checklist.md`: what must be verified at the end (testing is postponed by owner decision, revision 4).

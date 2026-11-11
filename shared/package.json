@@ -1,0 +1,47 @@
+{
+  "name": "@chatdukan/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./hooks": {
+      "types": "./dist/hooks/index.d.ts",
+      "default": "./dist/hooks/index.js"
+    },
+    "./i18n": {
+      "types": "./dist/i18n/index.d.ts",
+      "default": "./dist/i18n/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "zod": "^4.0.0",
+    "i18next": "^24.2.0",
+    "react-i18next": "^15.4.0"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.60.0",
+    "react": "19.1.0"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "^5.60.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "~19.1.0",
+    "react": "19.1.0",
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.0"
+  }
+}

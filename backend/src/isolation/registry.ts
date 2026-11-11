@@ -1,0 +1,212 @@
+/**
+ * THE isolation registry (phase 8, brief 3.11: "isolation tests run in EVERY phase after they exist").
+ * Every table, route, file bucket, job type and admin surface must be classified here. The guard tests
+ * (isolation.guard.test.ts) FAIL when a migration or route file adds something that is not listed, so a
+ * later phase cannot ship a new door without saying which kind of door it is. Then the SQL suite
+ * (supabase/tests/isolation_suite.sql) and the HTTP matrix (isolation.http.test.ts) test every entry.
+ *
+ * Adding a table: add a row to TABLES here AND to the registry block of isolation_suite.sql (a test checks
+ * both lists are equal), then run the suite. Adding a route: add a row to ROUTES.
+ */
+
+export type TableKind =
+  /** Public lookup data, same for everyone. */
+  | "reference"
+  /** One row per person, keyed by user_id. */
+  | "user"
+  /** The shops table itself: visible to active members only. */
+  | "shop_root"
+  /** Roles and their permissions: system rows for everyone, custom rows for members of that shop. */
+  | "role"
+  /** Rows carry shop_id; the backend sees only the shop set in the transaction (docs/01 section 13). */
+  | "tenant"
+  /** Platform-scope data (our team, Company AI). No shop_id, no grant to app_api or app_worker. Phases 8A, 33D, 51. */
+  | "platform";
+
+export interface TableEntry {
+  name: string;
+  kind: TableKind;
+  /** True when the signed-in Supabase client role (authenticated) may SELECT through RLS. Never anon. */
+  clientRead: boolean;
+}
+
+export const TABLES: readonly TableEntry[] = [
+  { name: "public.countries", kind: "reference", clientRead: true },
+  { name: "public.currencies", kind: "reference", clientRead: true },
+  { name: "public.languages", kind: "reference", clientRead: true },
+  { name: "public.permissions", kind: "reference", clientRead: true },
+  { name: "public.profiles", kind: "user", clientRead: true },
+  { name: "public.shops", kind: "shop_root", clientRead: true },
+  { name: "public.roles", kind: "role", clientRead: true },
+  { name: "public.role_permissions", kind: "role", clientRead: true },
+  { name: "public.memberships", kind: "tenant", clientRead: true },
+  { name: "public.audit_logs", kind: "tenant", clientRead: false },
+  { name: "public.integration_accounts", kind: "tenant", clientRead: false },
+  { name: "private.integration_credentials", kind: "tenant", clientRead: false },
+  // Phase 8A. Shop rows are tenant data; platform rows (shop_id null) are invisible to the shop-scoped backend roles.
+  { name: "public.ai_agents", kind: "tenant", clientRead: false },
+  { name: "public.ai_tool_grants", kind: "tenant", clientRead: false },
+  { name: "public.ai_budgets", kind: "tenant", clientRead: false },
+  { name: "public.ai_kill_switches", kind: "tenant", clientRead: false },
+  // Phase 9: privacy framework. All shop scoped, API only.
+  { name: "public.shop_privacy_settings", kind: "tenant", clientRead: false },
+  { name: "public.consent_records", kind: "tenant", clientRead: false },
+  { name: "public.data_requests", kind: "tenant", clientRead: false },
+  // Phase 10: onboarding answers (shop scoped) and create-shop idempotency keys (per person).
+  { name: "public.shop_onboarding", kind: "tenant", clientRead: false },
+  { name: "private.request_keys", kind: "user", clientRead: false },
+  // Phase 11: shop settings and languages (shop scoped, API only).
+  { name: "public.shop_settings", kind: "tenant", clientRead: false },
+  { name: "public.shop_languages", kind: "tenant", clientRead: false },
+  // Phase 13: catalog reference data (same for everyone), the courier registry, and shop-scoped products (API only).
+  { name: "public.catalog_units", kind: "reference", clientRead: true },
+  { name: "public.catalog_categories", kind: "reference", clientRead: true },
+  { name: "public.catalog_attribute_defs", kind: "reference", clientRead: true },
+  { name: "public.couriers", kind: "reference", clientRead: true },
+  // Phase 40A: logistics foundation (provider side is reference data, the rest is shop scoped, API only).
+  { name: "public.courier_provider_settings", kind: "reference", clientRead: true },
+  { name: "public.courier_serviceability", kind: "reference", clientRead: true },
+  { name: "public.courier_rate_cards", kind: "reference", clientRead: true },
+  { name: "public.shop_courier_rates", kind: "tenant", clientRead: false },
+  { name: "public.shop_courier_settings", kind: "tenant", clientRead: false },
+  { name: "public.shop_courier_reliability", kind: "tenant", clientRead: false },
+  { name: "public.shop_delivery_policies", kind: "tenant", clientRead: false },
+  { name: "public.delivery_quotes", kind: "tenant", clientRead: false },
+  { name: "public.courier_selections", kind: "tenant", clientRead: false },
+  // Phase 14: import history and batch idempotency (shop scoped, API only).
+  { name: "public.catalog_import_batches", kind: "tenant", clientRead: false },
+  // Phase 15: stock levels, reservations and the append only movement ledger (shop scoped, API and worker only).
+  { name: "public.inventory_levels", kind: "tenant", clientRead: false },
+  { name: "public.stock_reservations", kind: "tenant", clientRead: false },
+  { name: "public.inventory_movements", kind: "tenant", clientRead: false },
+  { name: "public.customers", kind: "tenant", clientRead: false },
+  { name: "public.customer_addresses", kind: "tenant", clientRead: false },
+  { name: "public.channel_identities", kind: "tenant", clientRead: false },
+  { name: "public.conversations", kind: "tenant", clientRead: false },
+  { name: "public.message_media", kind: "tenant", clientRead: false },
+  { name: "public.messages", kind: "tenant", clientRead: false },
+  { name: "public.products", kind: "tenant", clientRead: false },
+  { name: "public.product_variants", kind: "tenant", clientRead: false },
+  // Phase 17: the webhook inbox. Rows of resolved events carry a shop; unresolved ones have none and are invisible to the backend roles.
+  { name: "private.webhook_events", kind: "tenant", clientRead: false },
+  // Phase 18: the transactional outbox. Rows carry a shop; the backend roles read only the shop of their transaction and every change goes through functions.
+  { name: "private.outbox_events", kind: "tenant", clientRead: false },
+  // Our staff. Closed to every backend role; the admin panel (phases 51, 52) gets its own role.
+  { name: "private.admin_users", kind: "platform", clientRead: false },
+];
+
+export type RouteScope =
+  /** No sign-in needed. Must return nothing that depends on a shop or a person. */
+  | "public"
+  /**
+   * No sign-in needed, and the answer IS one shop's data, chosen by a slug in the URL (never a shop id). Only for a shop that is
+   * active AND whose owner turned its public page on. Needs: a definer lookup, an allow list answer, one identical 404 for
+   * "unknown, off, suspended, malformed", and a per-IP limit. Phase 16 (public catalog link page).
+   */
+  | "public_shop"
+  /**
+   * No sign-in. A PROVIDER (WhatsApp, a payment gateway, a courier) calls it and proves itself with a signature over the RAW body
+   * (or a verification challenge on GET). The shop is never named by the URL: it is found from the provider's own account id after
+   * the signature checked out. Needs: raw body parser, constant-time signature check, replay window, durable accept before the 200,
+   * idempotency, and its own limits (never the global per-IP limit). Phase 17.
+   */
+  | "provider"
+  /** Needs a sign-in; data belongs to the caller only. */
+  | "user"
+  /** Under /v1/shops/:shopId: membership and permission checked by requireShop, then shop-scoped. */
+  | "shop";
+
+export interface RouteEntry {
+  file: string;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** The path as written in the route file, relative to its mount. */
+  path: string;
+  /** Where the router is mounted (app.ts), for the HTTP matrix. */
+  mount: string;
+  scope: RouteScope;
+  /** For scope "shop": the permission requireShop demands. */
+  permission?: string;
+}
+
+export const ROUTES: readonly RouteEntry[] = [
+  { file: "health.ts", method: "GET", path: "/health", mount: "", scope: "public" },
+  { file: "config.ts", method: "GET", path: "/countries", mount: "/v1/config", scope: "public" },
+  { file: "public-catalog.ts", method: "GET", path: "/:slug", mount: "/v1/public/catalog", scope: "public_shop" },
+  { file: "webhooks.ts", method: "POST", path: "/:provider", mount: "/webhooks", scope: "provider" },
+  { file: "webhooks.ts", method: "GET", path: "/:provider", mount: "/webhooks", scope: "provider" },
+  { file: "me.ts", method: "GET", path: "/me", mount: "/v1", scope: "user" },
+  { file: "me.ts", method: "GET", path: "/me/security", mount: "/v1", scope: "user" },
+  { file: "me.ts", method: "GET", path: "/me/shops", mount: "/v1", scope: "user" },
+  { file: "catalog.ts", method: "GET", path: "/units", mount: "/v1/catalog", scope: "user" },
+  { file: "catalog.ts", method: "GET", path: "/categories", mount: "/v1/catalog", scope: "user" },
+  { file: "catalog.ts", method: "GET", path: "/categories/:categoryKey", mount: "/v1/catalog", scope: "user" },
+  { file: "shops.ts", method: "POST", path: "/", mount: "/v1/shops", scope: "user" },
+  { file: "shops.ts", method: "GET", path: "/:shopId", mount: "/v1/shops", scope: "shop", permission: "shop.read" },
+  { file: "audit.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/audit", scope: "shop", permission: "audit.read" },
+  { file: "settings.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/settings", scope: "shop", permission: "shop.read" },
+  { file: "settings.ts", method: "PATCH", path: "/", mount: "/v1/shops/:shopId/settings", scope: "shop", permission: "settings.write" },
+  { file: "onboarding.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/onboarding", scope: "shop", permission: "settings.write" },
+  { file: "onboarding.ts", method: "PUT", path: "/steps/:step", mount: "/v1/shops/:shopId/onboarding", scope: "shop", permission: "settings.write" },
+  { file: "onboarding.ts", method: "POST", path: "/complete", mount: "/v1/shops/:shopId/onboarding", scope: "shop", permission: "settings.write" },
+  { file: "privacy.ts", method: "GET", path: "/settings", mount: "/v1/shops/:shopId/privacy", scope: "shop", permission: "privacy.manage" },
+  { file: "privacy.ts", method: "PUT", path: "/settings", mount: "/v1/shops/:shopId/privacy", scope: "shop", permission: "privacy.manage" },
+  { file: "privacy.ts", method: "GET", path: "/consents", mount: "/v1/shops/:shopId/privacy", scope: "shop", permission: "privacy.manage" },
+  { file: "privacy.ts", method: "POST", path: "/consents", mount: "/v1/shops/:shopId/privacy", scope: "shop", permission: "privacy.manage" },
+  { file: "privacy.ts", method: "GET", path: "/requests", mount: "/v1/shops/:shopId/privacy", scope: "shop", permission: "privacy.manage" },
+  { file: "privacy.ts", method: "GET", path: "/requests/:requestId", mount: "/v1/shops/:shopId/privacy", scope: "shop", permission: "privacy.manage" },
+  { file: "privacy.ts", method: "POST", path: "/export", mount: "/v1/shops/:shopId/privacy", scope: "shop", permission: "privacy.manage" },
+  { file: "privacy.ts", method: "POST", path: "/delete-customer", mount: "/v1/shops/:shopId/privacy", scope: "shop", permission: "privacy.manage" },
+  { file: "products.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/products", scope: "shop", permission: "catalog.read" },
+  { file: "products.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/products", scope: "shop", permission: "catalog.write" },
+  { file: "products.ts", method: "POST", path: "/import", mount: "/v1/shops/:shopId/products", scope: "shop", permission: "catalog.write" },
+  { file: "products.ts", method: "GET", path: "/:productId", mount: "/v1/shops/:shopId/products", scope: "shop", permission: "catalog.read" },
+  { file: "products.ts", method: "PATCH", path: "/:productId", mount: "/v1/shops/:shopId/products", scope: "shop", permission: "catalog.write" },
+  { file: "products.ts", method: "POST", path: "/:productId/variants", mount: "/v1/shops/:shopId/products", scope: "shop", permission: "catalog.write" },
+  { file: "products.ts", method: "PATCH", path: "/:productId/variants/:variantId", mount: "/v1/shops/:shopId/products", scope: "shop", permission: "catalog.write" },
+  { file: "catalog-page.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/catalog-page", scope: "shop", permission: "catalog.read" },
+  { file: "catalog-page.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/catalog-page", scope: "shop", permission: "catalog.write" },
+  { file: "inventory.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
+  { file: "inventory.ts", method: "POST", path: "/adjustments", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.adjust" },
+  { file: "inventory.ts", method: "GET", path: "/:variantId/movements", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
+  { file: "customers.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/customers", scope: "shop", permission: "conversations.read" },
+  { file: "customers.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/customers", scope: "shop", permission: "messages.send" },
+  { file: "customers.ts", method: "GET", path: "/:customerId", mount: "/v1/shops/:shopId/customers", scope: "shop", permission: "conversations.read" },
+  { file: "customers.ts", method: "PATCH", path: "/:customerId", mount: "/v1/shops/:shopId/customers", scope: "shop", permission: "messages.send" },
+  { file: "customers.ts", method: "POST", path: "/:customerId/addresses", mount: "/v1/shops/:shopId/customers", scope: "shop", permission: "messages.send" },
+  { file: "customers.ts", method: "PATCH", path: "/:customerId/addresses/:addressId", mount: "/v1/shops/:shopId/customers", scope: "shop", permission: "messages.send" },
+  { file: "customers.ts", method: "DELETE", path: "/:customerId/addresses/:addressId", mount: "/v1/shops/:shopId/customers", scope: "shop", permission: "messages.send" },
+  { file: "conversations.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
+  { file: "conversations.ts", method: "GET", path: "/:conversationId", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
+  { file: "conversations.ts", method: "GET", path: "/:conversationId/messages", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
+  { file: "conversations.ts", method: "POST", path: "/:conversationId/messages", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "messages.send" },
+  { file: "conversations.ts", method: "PATCH", path: "/:conversationId", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "messages.send" },
+  { file: "conversations.ts", method: "POST", path: "/:conversationId/read", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
+];
+
+/** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/webhooks", "/v1/catalog"];
+
+/** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
+export const STORAGE_BUCKETS: readonly string[] = [];
+
+/**
+ * Background job types = the queues of backend/src/jobs/catalog.ts (phase 18). A shop job carries `{ eventId, shopId }` only and runs through
+ * inJobTx(shopId) with the shop of the leased row; a platform job (the cron sweeps) works shop by shop through narrow functions. A test
+ * checks this list equals the catalog.
+ */
+export const JOB_TYPES: readonly string[] = [
+  "outbox.deliver",
+  "webhook.process",
+  "agent.run",
+  "maintenance.stock_expire",
+  "maintenance.stock_drift",
+  "maintenance.purge_webhook_payloads",
+  "maintenance.purge_outbox",
+  "maintenance.purge_request_keys",
+  "maintenance.rewrap_credentials",
+  "maintenance.queue_stats",
+  "maintenance.retention",
+];
+
+/** Admin surfaces (phase 51 and 52): none exist. Mounting /admin before they are registered fails the guard. */
+export const ADMIN_SURFACES: readonly string[] = [];

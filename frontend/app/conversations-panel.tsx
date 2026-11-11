@@ -1,0 +1,371 @@
+"use client";
+
+import { CONVERSATION_STATUSES, AI_MODES, conversationTitle, newIdempotencyKey, replyToRequest } from "@chatdukan/shared";
+import type { AiMode, ConversationStatus, ConversationSummary, Message, ShopMembership } from "@chatdukan/shared";
+import { useActiveShop, useConversation, useConversationMessages, useConversations, useMarkRead, useSendMessage, useUpdateConversation } from "@chatdukan/shared/hooks";
+import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
+const input = "rounded border border-slate-300 px-2 py-1";
+const button = "self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50";
+const plainButton = "self-start rounded border border-slate-300 px-3 py-1 disabled:opacity-50";
+const PAGE = 30;
+
+/**
+ * The unified inbox (phase 19B) for people with conversations.read. Replying and changing status or AI mode need messages.send;
+ * the server decides, hiding a control is a convenience. Customer text is untrusted: it is rendered as plain text only (React
+ * escapes it; there is no raw HTML anywhere in this file, a guard test checks that).
+ * A link from the customers screen arrives as #<conversation id>.
+ */
+export function ConversationsPanel() {
+  const { activeShop } = useActiveShop();
+  if (!activeShop || activeShop.status === "onboarding" || !activeShop.permissions.includes("conversations.read")) return null;
+  return <Inbox shop={activeShop} canReply={activeShop.permissions.includes("messages.send")} />;
+}
+
+function Inbox({ shop, canReply }: { shop: ShopMembership; canReply: boolean }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<ConversationStatus | "">("");
+  const [unread, setUnread] = useState(false);
+  const [unassigned, setUnassigned] = useState(false);
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+
+  // A link from the customers screen: /dashboard/conversations#<id>. Read after the first paint so server and browser agree.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) setOpenId(id);
+  }, []);
+
+  const list = useConversations(shop.id, {
+    limit: PAGE,
+    offset,
+    ...(search.trim() ? { q: search.trim() } : {}),
+    ...(status ? { status } : {}),
+    ...(unread ? { unread: true } : {}),
+    ...(unassigned ? { unassigned: true } : {}),
+  });
+
+  if (openId) {
+    return (
+      <Thread
+        shop={shop}
+        conversationId={openId}
+        canReply={canReply}
+        onBack={() => {
+          window.history.replaceState(null, "", window.location.pathname);
+          setOpenId(null);
+        }}
+      />
+    );
+  }
+
+  const filtered = search.trim() !== "" || status !== "" || unread || unassigned;
+  const reset = () => setOffset(0);
+  return (
+    <section className="mt-6 flex flex-col gap-3 text-sm">
+      <h2 className="text-lg font-semibold">{t("conversations.title")}</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            reset();
+          }}
+          placeholder={t("conversations.search")}
+          aria-label={t("conversations.search")}
+          className={`${input} min-w-0 flex-1`}
+        />
+        <select
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value as ConversationStatus | "");
+            reset();
+          }}
+          aria-label={t("conversations.status.title")}
+          className={input}
+        >
+          <option value="">{t("conversations.status.title")}</option>
+          {CONVERSATION_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(`conversations.status.${s}`)}
+            </option>
+          ))}
+        </select>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={unread} onChange={(e) => { setUnread(e.target.checked); reset(); }} />
+          {t("conversations.unreadOnly")}
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={unassigned} onChange={(e) => { setUnassigned(e.target.checked); reset(); }} />
+          {t("conversations.unassignedOnly")}
+        </label>
+      </div>
+      {list.isPending && <p>{t("conversations.loading")}</p>}
+      {list.isError && (
+        <p role="alert" className="text-red-700">
+          {errorMessage(list.error)}
+        </p>
+      )}
+      {list.data && list.data.conversations.length === 0 && <p className="text-slate-600">{t(filtered ? "conversations.emptyFiltered" : "conversations.empty")}</p>}
+      <ul className="flex flex-col divide-y divide-slate-200 rounded border border-slate-200">
+        {list.data?.conversations.map((c) => (
+          <li key={c.id}>
+            <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full flex-col gap-1 p-3 text-start">
+              <span className="flex items-center justify-between gap-3">
+                <span className={c.unread_count > 0 ? "font-semibold" : "font-medium"}>{conversationTitle(c, t("conversations.unknownCustomer"))}</span>
+                {c.unread_count > 0 && <span className="rounded-full bg-slate-900 px-2 text-xs text-white">{t("conversations.unread", { count: c.unread_count })}</span>}
+              </span>
+              <span className="truncate text-slate-600">{previewText(c, t)}</span>
+              <span className="text-xs text-slate-500">
+                {channelName(c.channel_key, t)} · {t(`conversations.status.${c.status}`)}
+                {c.last_message_at ? ` · ${new Date(c.last_message_at).toLocaleString()}` : ""}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {list.data && list.data.total > list.data.limit && (
+        <div className="flex gap-2">
+          <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className={plainButton}>
+            ‹
+          </button>
+          <button type="button" disabled={offset + PAGE >= list.data.total} onClick={() => setOffset(offset + PAGE)} className={plainButton}>
+            ›
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+type T = ReturnType<typeof useTranslation>["t"];
+
+function channelName(key: string, t: T): string {
+  const known = t(`conversations.channel.${key}`);
+  // An unknown channel key comes back as the key path itself: show the plain key then.
+  return known.startsWith("conversations.channel.") ? key : known;
+}
+
+function previewText(c: ConversationSummary, t: T): string {
+  const last = c.last_message;
+  if (!last) return t("conversations.noMessages");
+  if (last.preview) return last.preview;
+  // No text: a file. Its kind is the content type (a template or plain text without text has nothing to show).
+  return last.content_type === "template" || last.content_type === "text" ? t("conversations.noText") : t(`conversations.media.${last.content_type}`);
+}
+
+function Thread({ shop, conversationId, canReply, onBack }: { shop: ShopMembership; conversationId: string; canReply: boolean; onBack: () => void }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const conversation = useConversation(shop.id, conversationId);
+  const markRead = useMarkRead(shop.id);
+  const update = useUpdateConversation(shop.id, conversationId);
+  const unread = conversation.data?.unread_count ?? 0;
+  const markedFor = useRef<number>(-1);
+
+  // Opening a thread with new messages reads them. Once per count, so a failing request cannot loop.
+  useEffect(() => {
+    if (unread > 0 && markedFor.current !== unread) {
+      markedFor.current = unread;
+      markRead.mutate(conversationId);
+    }
+  }, [unread, conversationId, markRead]);
+
+  if (conversation.isPending) return <p className="mt-6 text-sm">{t("conversations.loading")}</p>;
+  if (conversation.isError) {
+    return (
+      <section className="mt-6 flex flex-col gap-3 text-sm">
+        <button type="button" onClick={onBack} className={plainButton}>
+          {t("conversations.back")}
+        </button>
+        <p role="alert" className="text-red-700">
+          {errorMessage(conversation.error)}
+        </p>
+      </section>
+    );
+  }
+  const c = conversation.data;
+  return (
+    <section className="mt-6 flex max-w-2xl flex-col gap-4 text-sm">
+      <button type="button" onClick={onBack} className={plainButton}>
+        {t("conversations.back")}
+      </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{conversationTitle(c, t("conversations.unknownCustomer"))}</h2>
+        <Link href={`/dashboard/customers#${c.customer_id}`} className="underline">
+          {t("conversations.viewCustomer")}
+        </Link>
+      </div>
+      <p className="text-slate-600">{channelName(c.channel_key, t)}</p>
+
+      {canReply && (
+        <div className="grid gap-3 rounded border border-slate-200 p-3 sm:grid-cols-3">
+          <label className="flex flex-col gap-1">
+            {t("conversations.status.title")}
+            <select value={c.status} onChange={(e) => update.mutate({ status: e.target.value as ConversationStatus })} disabled={update.isPending} className={input}>
+              {CONVERSATION_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`conversations.status.${s}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("conversations.aiMode.title")}
+            <select value={c.ai_mode} onChange={(e) => update.mutate({ ai_mode: e.target.value as AiMode })} disabled={update.isPending} className={input}>
+              {AI_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {t(`conversations.aiMode.${m}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex flex-col gap-1">
+            <span>{t("conversations.assign.title")}</span>
+            <span className="text-slate-600">{t(c.assigned_membership_id ? "conversations.assign.other" : "conversations.assign.unassigned")}</span>
+            {c.assigned_membership_id === null ? (
+              <button type="button" disabled={update.isPending} onClick={() => update.mutate({ assigned_membership_id: "me" })} className={plainButton}>
+                {t("conversations.assign.takeIt")}
+              </button>
+            ) : (
+              <button type="button" disabled={update.isPending} onClick={() => update.mutate({ assigned_membership_id: null })} className={plainButton}>
+                {t("conversations.assign.giveBack")}
+              </button>
+            )}
+          </div>
+          <p className="text-xs text-slate-500 sm:col-span-3">{t("conversations.aiHint")}</p>
+          {update.isError && (
+            <p role="alert" className="text-red-700 sm:col-span-3">
+              {errorMessage(update.error)}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2">
+        <MessageChunk shop={shop} conversationId={conversationId} before={undefined} />
+      </div>
+
+      {canReply && <Composer shop={shop} conversationId={conversationId} />}
+    </section>
+  );
+}
+
+/** One page of messages. Older pages are opened one at a time with a button and sit ABOVE this one. */
+function MessageChunk({ shop, conversationId, before }: { shop: ShopMembership; conversationId: string; before: string | undefined }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const [showOlder, setShowOlder] = useState(false);
+  const page = useConversationMessages(shop.id, conversationId, { limit: PAGE, ...(before ? { before } : {}) });
+
+  if (page.isPending) return <p>{t("conversations.loadingMessages")}</p>;
+  if (page.isError) {
+    return (
+      <p role="alert" className="text-red-700">
+        {errorMessage(page.error)}
+      </p>
+    );
+  }
+  const next = page.data.next_before;
+  // The server sends newest first; a thread reads oldest first.
+  const ordered = [...page.data.messages].reverse();
+  return (
+    <>
+      {next && !showOlder && (
+        <button type="button" onClick={() => setShowOlder(true)} className={plainButton}>
+          {t("conversations.olderMessages")}
+        </button>
+      )}
+      {next && showOlder && <MessageChunk shop={shop} conversationId={conversationId} before={next} />}
+      {before === undefined && ordered.length === 0 && <p className="text-slate-600">{t("conversations.noMessages")}</p>}
+      {ordered.map((m) => (
+        <Bubble key={m.id} m={m} />
+      ))}
+    </>
+  );
+}
+
+function Bubble({ m }: { m: Message }) {
+  const { t } = useTranslation();
+  const mine = m.direction === "out";
+  return (
+    <div className={`flex max-w-[85%] flex-col gap-1 rounded border p-2 ${mine ? "self-end border-slate-300 bg-slate-100" : "self-start border-slate-200"}`}>
+      <span className="text-xs text-slate-500">{t(`conversations.sender.${m.sender_type}`)}</span>
+      {m.text !== null && <span className="whitespace-pre-wrap break-words">{m.text}</span>}
+      {m.media && (
+        <span className="text-slate-700">
+          {t(`conversations.media.${m.media.kind}`)}
+          {m.media.transcript ? ` · ${t("conversations.transcript")}: ${m.media.transcript}` : ""}
+        </span>
+      )}
+      {m.text === null && !m.media && <span className="text-slate-500">{t("conversations.noText")}</span>}
+      <span className="text-xs text-slate-500">
+        {new Date(m.created_at).toLocaleString()}
+        {mine ? ` · ${t(`conversations.delivery.${m.delivery_status}`)}` : ""}
+      </span>
+      {m.throttled && <span className="text-xs text-amber-700">{t("conversations.throttled")}</span>}
+    </div>
+  );
+}
+
+function Composer({ shop, conversationId }: { shop: ShopMembership; conversationId: string }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const send = useSendMessage(shop.id, conversationId);
+  const [text, setText] = useState("");
+  // One key per press of Send: a double tap, or a retry after a lost answer, sends the SAME key and stores one message.
+  const [key, setKey] = useState<string>(() => newIdempotencyKey());
+  const [fieldError, setFieldError] = useState(false);
+  const [done, setDone] = useState<"saved" | "repeated" | null>(null);
+
+  function submit() {
+    setDone(null);
+    const r = replyToRequest(text, key);
+    if (!r.ok) {
+      setFieldError(true);
+      return;
+    }
+    setFieldError(false);
+    send.mutate(r.value, {
+      onSuccess: (res) => {
+        setDone(res.replayed ? "repeated" : "saved");
+        setText("");
+        setKey(newIdempotencyKey());
+      },
+    });
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <label className="flex flex-col gap-1">
+        {t("conversations.reply")}
+        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t("conversations.replyPlaceholder")} rows={3} maxLength={4096} aria-invalid={fieldError} className={input} />
+      </label>
+      <p className="text-xs text-slate-500">{t("conversations.queuedNote")}</p>
+      {fieldError && (
+        <p role="alert" className="text-red-700">
+          {t("errors.validation_error")}
+        </p>
+      )}
+      {send.isError && (
+        <p role="alert" className="text-red-700">
+          {errorMessage(send.error)}
+        </p>
+      )}
+      {done && <p role="status">{t(done === "saved" ? "conversations.sent" : "conversations.repeated")}</p>}
+      <button type="submit" disabled={send.isPending} className={button}>
+        {send.isPending ? t("conversations.sending") : t("conversations.send")}
+      </button>
+    </form>
+  );
+}

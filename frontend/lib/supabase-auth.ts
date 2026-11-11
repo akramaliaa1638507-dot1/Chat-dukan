@@ -1,0 +1,81 @@
+import { AuthFailure, createMfaOps, mapAuthError } from "@chatdukan/shared";
+import type { AuthAdapter, AuthUser } from "@chatdukan/shared";
+import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+
+let client: SupabaseClient | null = null;
+
+/** Created on first use in the browser, so a missing setting never breaks the build or the pages that need no sign-in. */
+function getSupabase(): SupabaseClient {
+  if (client) return client;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new AuthFailure("auth_not_configured");
+  // Session lives in browser storage (a known trade-off; see docs/02 section 20).
+  client = createClient(url, key);
+  return client;
+}
+
+function toUser(user: User | null | undefined): AuthUser | null {
+  return user ? { id: user.id, email: user.email ?? null } : null;
+}
+
+/** Connects the shared second-factor logic to the real Supabase client. Supabase does the checking. */
+const mfa = createMfaOps({
+  listFactors: () => getSupabase().auth.mfa.listFactors(),
+  getAuthenticatorAssuranceLevel: () => getSupabase().auth.mfa.getAuthenticatorAssuranceLevel(),
+  enroll: (friendlyName) => getSupabase().auth.mfa.enroll({ factorType: "totp", friendlyName }),
+  challengeAndVerify: (factorId, code) => getSupabase().auth.mfa.challengeAndVerify({ factorId, code }),
+  unenroll: (factorId) => getSupabase().auth.mfa.unenroll({ factorId }),
+});
+
+export const supabaseAuthAdapter: AuthAdapter = {
+  async getAccessToken() {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return null;
+    const { data } = await getSupabase().auth.getSession();
+    return data.session?.access_token ?? null;
+  },
+  async getUser() {
+    const { data, error } = await getSupabase().auth.getSession();
+    if (error) throw mapAuthError(error);
+    return toUser(data.session?.user);
+  },
+  onChange(callback) {
+    const { data } = getSupabase().auth.onAuthStateChange((_event, session) => {
+      callback(toUser(session?.user));
+    });
+    return () => data.subscription.unsubscribe();
+  },
+  async signInWithPassword(email, password) {
+    const { error } = await getSupabase().auth.signInWithPassword({ email, password });
+    if (error) throw mapAuthError(error);
+  },
+  async signUpWithPassword(email, password) {
+    const { data, error } = await getSupabase().auth.signUp({ email, password });
+    if (error) throw mapAuthError(error);
+    return { needsEmailConfirmation: data.session === null };
+  },
+  async signOut() {
+    const { error } = await getSupabase().auth.signOut();
+    if (error) throw mapAuthError(error);
+  },
+  async requestPasswordReset(email, redirectTo) {
+    const { error } = await getSupabase().auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) throw mapAuthError(error);
+  },
+  async updatePassword(newPassword) {
+    const { error } = await getSupabase().auth.updateUser({ password: newPassword });
+    if (error) throw mapAuthError(error);
+    // A changed password should end every other session (a stolen session must not survive the reset).
+    await getSupabase().auth.signOut({ scope: "others" });
+  },
+  async resendConfirmation(email) {
+    const { error } = await getSupabase().auth.resend({ type: "signup", email });
+    if (error) throw mapAuthError(error);
+  },
+  getMfaState: () => mfa.getMfaState(),
+  startTotpEnrollment: (friendlyName) => mfa.startTotpEnrollment(friendlyName),
+  verifyTotpEnrollment: (factorId, code) => mfa.verifyTotpEnrollment(factorId, code),
+  verifyTotpChallenge: (factorId, code) => mfa.verifyTotpChallenge(factorId, code),
+  removeFactor: (factorId) => mfa.removeFactor(factorId),
+};

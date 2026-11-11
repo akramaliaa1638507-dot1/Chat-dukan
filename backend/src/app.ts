@@ -1,0 +1,175 @@
+import cors from "cors";
+import express, { Router } from "express";
+import type { Express } from "express";
+import helmet from "helmet";
+import { createRemoteJWKSet } from "jose";
+import type { Logger } from "pino";
+import { unavailableAuditStore } from "./audit/store.js";
+import type { AuditStore } from "./audit/store.js";
+import { createJwksVerifier, rejectAllVerifier } from "./auth/token-verifier.js";
+import type { TokenVerifier } from "./auth/token-verifier.js";
+import { requireAuth } from "./auth/require-auth.js";
+import type { Config } from "./config.js";
+import { errorHandler, notFound } from "./middleware/errors.js";
+import { jsonOnly, noStore } from "./middleware/hardening.js";
+import { MemoryRateLimitStore, RateLimiter, createRateLimitHandlers } from "./ratelimit/index.js";
+import type { Policies, RateLimitStore } from "./ratelimit/index.js";
+import { requestId } from "./middleware/request-id.js";
+import { enforceSecurity, loadSecurity } from "./auth/security.js";
+import { loadProfile } from "./identity/middleware.js";
+import { unavailableStore } from "./identity/store.js";
+import type { IdentityStore } from "./identity/store.js";
+import { unavailablePrivacyService } from "./modules/privacy/service.js";
+import type { PrivacyService } from "./modules/privacy/service.js";
+import { unavailableOnboardingService } from "./modules/onboarding/service.js";
+import type { OnboardingService } from "./modules/onboarding/service.js";
+import { unavailableSettingsService } from "./modules/settings/service.js";
+import type { SettingsService } from "./modules/settings/service.js";
+import { auditRouter } from "./routes/audit.js";
+import { settingsRouter } from "./routes/settings.js";
+import { catalogRouter } from "./routes/catalog.js";
+import { productsRouter } from "./routes/products.js";
+import { inventoryRouter } from "./routes/inventory.js";
+import { unavailableInventoryService } from "./modules/inventory/service.js";
+import { customersRouter } from "./routes/customers.js";
+import { conversationsRouter } from "./routes/conversations.js";
+import { unavailableCustomersService } from "./modules/customers/service.js";
+import type { CustomersService } from "./modules/customers/service.js";
+import { unavailableConversationsService } from "./modules/conversations/service.js";
+import type { ConversationsService } from "./modules/conversations/service.js";
+import type { InventoryService } from "./modules/inventory/service.js";
+import { unavailableCatalogImportService } from "./modules/catalog/import-service.js";
+import type { CatalogImportService } from "./modules/catalog/import-service.js";
+import { unavailableCatalogRegistryService, unavailableCatalogService } from "./modules/catalog/service.js";
+import type { CatalogRegistryService, CatalogService } from "./modules/catalog/service.js";
+import { catalogPageRouter } from "./routes/catalog-page.js";
+import { publicCatalogRouter } from "./routes/public-catalog.js";
+import { webhooksRouter } from "./routes/webhooks.js";
+import { unavailableWebhookIngestService } from "./webhooks/service.js";
+import type { WebhookIngestService } from "./webhooks/service.js";
+import { unavailableCatalogPageService, unavailablePublicCatalogService } from "./modules/public-catalog/service.js";
+import type { CatalogPageService, PublicCatalogService } from "./modules/public-catalog/service.js";
+import { onboardingRouter } from "./routes/onboarding.js";
+import { privacyRouter } from "./routes/privacy.js";
+import { configRouter } from "./routes/config.js";
+import { healthRouter } from "./routes/health.js";
+import { meRouter, meShopsRouter } from "./routes/me.js";
+import { shopsRouter } from "./routes/shops.js";
+
+export interface AppDeps {
+  /** Replaceable in tests. Default: verify against the Supabase project keys. */
+  tokenVerifier?: TokenVerifier;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  identityStore?: IdentityStore;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  auditStore?: AuditStore;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  privacyService?: PrivacyService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  onboardingService?: OnboardingService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  settingsService?: SettingsService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  catalogService?: CatalogService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  catalogRegistryService?: CatalogRegistryService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  catalogImportService?: CatalogImportService;
+  inventoryService?: InventoryService;
+  customersService?: CustomersService;
+  conversationsService?: ConversationsService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  publicCatalogService?: PublicCatalogService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  catalogPageService?: CatalogPageService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  webhookIngestService?: WebhookIngestService;
+  /** Replaceable in tests. Default: counters in this process's memory (see ratelimit/store.ts). */
+  rateLimitStore?: RateLimitStore;
+  /** Tests use small limits. Default: DEFAULT_POLICIES. */
+  rateLimitPolicies?: Policies;
+}
+
+function defaultVerifier(config: Config, logger: Logger): TokenVerifier {
+  if (!config.SUPABASE_URL) {
+    logger.warn("SUPABASE_URL is not set: every sign-in token will be refused");
+    return rejectAllVerifier;
+  }
+  const base = config.SUPABASE_URL.replace(/\/+$/, "");
+  return createJwksVerifier({
+    getKey: createRemoteJWKSet(new URL(`${base}/auth/v1/.well-known/jwks.json`)),
+    issuer: `${base}/auth/v1`,
+  });
+}
+
+export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): Express {
+  const app = express();
+  app.disable("x-powered-by");
+  // Needed so req.ip is the client and not the proxy (per-IP limits). 0 means "no proxy in front".
+  if (config.TRUST_PROXY_HOPS > 0) app.set("trust proxy", config.TRUST_PROXY_HOPS);
+  app.use(requestId);
+  // This server only sends JSON, so the page-oriented parts of the policy are shut: nothing may be
+  // loaded or framed from an API answer.
+  app.use(
+    helmet({
+      contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      referrerPolicy: { policy: "no-referrer" },
+    }),
+  );
+  app.use(cors({ origin: config.WEB_ORIGIN }));
+
+  // Health checks come from the platform, often and from inside: never limited.
+  app.use(healthRouter());
+
+  const limiter = new RateLimiter(deps.rateLimitStore ?? new MemoryRateLimitStore(), {
+    onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed"),
+  });
+  const limits = createRateLimitHandlers(limiter, config.RATE_LIMIT_ENABLED, deps.rateLimitPolicies);
+  if (!config.RATE_LIMIT_ENABLED) logger.warn("RATE_LIMIT_ENABLED is false: no rate limits are applied");
+
+  // Webhooks (phase 17): raw body, their own limits, NOT the global per-IP limit (a provider sends many events from few addresses) and
+  // NOT under /v1. Mounted before every JSON parser, because the signature covers the exact bytes.
+  app.use("/webhooks", webhooksRouter(deps.webhookIngestService ?? unavailableWebhookIngestService, limits));
+
+  // Before the body is read: a flood is refused without parsing anything.
+  app.use(limits.ip);
+  app.use("/v1", noStore, jsonOnly);
+  // The product import sends up to 500 rows per call: this one route may carry a larger body. Parsed here, so the global
+  // 100 KB parser below leaves it alone. Every other route keeps the small limit.
+  app.use("/v1/shops/:shopId/products/import", express.json({ limit: "1mb" }));
+  app.use(express.json({ limit: "100kb" }));
+
+  app.use("/v1/config", configRouter(config));
+  // The public catalog page: no sign-in. Mounted BEFORE the signed-in router below, so nothing about a person is read here.
+  app.use("/v1/public/catalog", publicCatalogRouter(deps.publicCatalogService ?? unavailablePublicCatalogService, limits));
+
+  const verify = deps.tokenVerifier ?? defaultVerifier(config, logger);
+  const store = deps.identityStore ?? unavailableStore;
+  const api = Router();
+  api.use(limits.authFailures);
+  api.use(requireAuth(verify, logger));
+  api.use(loadProfile(store));
+  api.use(limits.user);
+  api.use(loadSecurity(store));
+  // These two stay open to a password-only or unconfirmed session so the app can learn what is missing.
+  api.use(meRouter(config.REQUIRE_VERIFIED_EMAIL));
+  api.use(enforceSecurity(config.REQUIRE_VERIFIED_EMAIL));
+  api.use(meShopsRouter(store));
+  // Before /shops so the longer path is matched by its own router (permission audit.read).
+  api.use("/shops/:shopId/audit", auditRouter(store, deps.auditStore ?? unavailableAuditStore, limits));
+  api.use("/catalog", catalogRouter(deps.catalogRegistryService ?? unavailableCatalogRegistryService, limits));
+  api.use("/shops/:shopId/products", productsRouter(store, deps.catalogService ?? unavailableCatalogService, deps.catalogImportService ?? unavailableCatalogImportService, limits));
+  api.use("/shops/:shopId/catalog-page", catalogPageRouter(store, deps.catalogPageService ?? unavailableCatalogPageService, limits));
+  api.use("/shops/:shopId/inventory", inventoryRouter(store, deps.inventoryService ?? unavailableInventoryService, limits));
+  api.use("/shops/:shopId/customers", customersRouter(store, deps.customersService ?? unavailableCustomersService, limits));
+  api.use("/shops/:shopId/conversations", conversationsRouter(store, deps.conversationsService ?? unavailableConversationsService, limits));
+  api.use("/shops/:shopId/settings", settingsRouter(store, deps.settingsService ?? unavailableSettingsService, limits));
+  api.use("/shops/:shopId/onboarding", onboardingRouter(store, deps.onboardingService ?? unavailableOnboardingService, limits));
+  api.use("/shops/:shopId/privacy", privacyRouter(store, deps.privacyService ?? unavailablePrivacyService, limits));
+  api.use("/shops", shopsRouter(store, config, limits));
+  app.use("/v1", api);
+
+  app.use(notFound);
+  app.use(errorHandler(logger));
+  return app;
+}
