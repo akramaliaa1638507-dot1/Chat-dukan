@@ -34,13 +34,13 @@
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.60.0",
-    "react": "19.1.0"
+    "react": "19.3.1"
   },
   "devDependencies": {
     "@tanstack/react-query": "^5.60.0",
     "@types/node": "^22.10.0",
     "@types/react": "~19.1.0",
-    "react": "19.1.0",
+    "react": "19.3.1",
     "typescript": "~5.9.2",
     "vitest": "^3.2.0"
   }
