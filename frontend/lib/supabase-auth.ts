@@ -16,6 +16,11 @@ function getSupabase(): SupabaseClient {
   return client;
 }
 
+/** The same client the sign-in uses, for the live channel (phase 20). Throws `auth_not_configured` when the settings are missing. */
+export function getSupabaseClient(): SupabaseClient {
+  return getSupabase();
+}
+
 function toUser(user: User | null | undefined): AuthUser | null {
   return user ? { id: user.id, email: user.email ?? null } : null;
 }

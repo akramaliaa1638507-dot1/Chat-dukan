@@ -12,3 +12,4 @@ export * from "./navigation/nav.js";
 export * from "./catalog/index.js";
 export * from "./inventory/form.js";
 export * from "./inbox/form.js";
+export * from "./realtime/index.js";

@@ -5,6 +5,19 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # These must move together with the Expo SDK (see mobile/package.json and the Expo SDK release notes). Update them by hand.
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@types/react"
+      - dependency-name: "@types/react-dom"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

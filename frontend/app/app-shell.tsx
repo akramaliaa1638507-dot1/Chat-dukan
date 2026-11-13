@@ -1,7 +1,7 @@
 "use client";
 
 import { DASHBOARD_ROOT, PRODUCT_NAME, activeNavKey, visibleNavItems } from "@chatdukan/shared";
-import { useActiveShop, useAuth } from "@chatdukan/shared/hooks";
+import { useActiveShop, useAuth, useInboxRealtime } from "@chatdukan/shared/hooks";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -21,6 +21,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { signOut } = useAuth();
   const { activeShop, isLoading } = useActiveShop();
   const [open, setOpen] = useState(false);
+  // Live signals for the inbox and customers (phase 20), only for a ready shop and a person who may read conversations.
+  useInboxRealtime(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read"));
   const menuButton = useRef<HTMLButtonElement>(null);
 
   const settingUp = activeShop?.status === "onboarding" && activeShop.permissions.includes("settings.write");

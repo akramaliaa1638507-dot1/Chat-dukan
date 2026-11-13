@@ -2,15 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getConversation, listConversationMessages, listConversations, markConversationRead, sendConversationMessage, updateConversation } from "../api/endpoints.js";
 import type { ListConversationsQuery, SendMessageRequest, UpdateConversationRequest } from "../schemas/conversations.js";
 import { useApiClient } from "./api-client-context.js";
+import { inboxRefreshMs } from "../realtime/live-status.js";
 import { useAuth } from "./auth-provider.js";
 
 const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "conversations"] as const;
 
-/**
- * How often an open inbox or thread asks again. There is no push channel yet, so a new customer message shows up within this
- * time. React Query pauses it while the tab or the app is in the background.
- */
-export const INBOX_REFRESH_MS = 15_000;
+/** Used by the live channel (phase 20) to ask for the conversation lists again. */
+export const conversationsRoot = root;
+
+// How often an open inbox or thread asks again: every 15 seconds, or every 60 seconds while the live channel of the shop is
+// connected (phase 20; see realtime/live-status.ts). React Query pauses it while the tab or the app is in the background.
 
 export function useConversations(shopId: string | null, query: Partial<ListConversationsQuery> = {}) {
   const client = useApiClient();
@@ -19,7 +20,7 @@ export function useConversations(shopId: string | null, query: Partial<ListConve
     queryKey: [...root(user?.id ?? null, shopId), "list", query],
     queryFn: () => listConversations(client, shopId as string, query),
     enabled: status === "signedIn" && shopId !== null,
-    refetchInterval: INBOX_REFRESH_MS,
+    refetchInterval: () => inboxRefreshMs(user?.id ?? null, shopId),
   });
 }
 
@@ -30,7 +31,7 @@ export function useConversation(shopId: string | null, conversationId: string | 
     queryKey: [...root(user?.id ?? null, shopId), "one", conversationId],
     queryFn: () => getConversation(client, shopId as string, conversationId as string),
     enabled: status === "signedIn" && shopId !== null && conversationId !== null,
-    refetchInterval: INBOX_REFRESH_MS,
+    refetchInterval: () => inboxRefreshMs(user?.id ?? null, shopId),
   });
 }
 
@@ -42,7 +43,7 @@ export function useConversationMessages(shopId: string | null, conversationId: s
     queryKey: [...root(user?.id ?? null, shopId), "messages", conversationId, query],
     queryFn: () => listConversationMessages(client, shopId as string, conversationId as string, query),
     enabled: status === "signedIn" && shopId !== null && conversationId !== null,
-    refetchInterval: query.before === undefined ? INBOX_REFRESH_MS : false,
+    refetchInterval: query.before === undefined ? () => inboxRefreshMs(user?.id ?? null, shopId) : false,
   });
 }
 

@@ -13,3 +13,5 @@ Phase 5: forgot password (the email link opens the WEB page `/auth/reset`; set `
 
 ## Phase 12: app shell
 - `src/components/mobile-shell.tsx` (header, screen, bottom bar of places from the shared navigation model). Navigation is plain state, not a router. Use `start` and `end` styles, never left and right (a test checks). Never run on a device, see `CHANGES-phase-12.md`.
+
+Tests: the phone app has no `test` script on purpose (a script that always passes hides problems). It is covered by `pnpm typecheck`, the `Mobile bundle` CI job (`expo export`), and the text guard tests in `shared` (`inbox/mobile-screens.guard.test.ts`, `rtl.guard.test.ts`, `navigation/nav.guard.test.ts`). Add jest-expo when the app has logic of its own.
