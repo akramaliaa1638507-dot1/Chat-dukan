@@ -1,9 +1,8 @@
 name: CI
+
 on:
   push:
-    branches:
-      - main
-      - next-migration
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
