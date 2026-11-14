@@ -105,6 +105,14 @@ export type RouteScope =
    */
   | "public_shop"
   /**
+   * No sign-in, a VISITOR of a merchant's website (phase 21, website chat). The shop is chosen by the slug in the URL (never a shop id) and
+   * only an active shop with its widget turned on answers; an unknown, off, suspended or malformed slug gives one identical 404. The
+   * visitor proves themselves with a signed token bound to that shop (sessions are issued by `POST /:slug/session`), and sees only their
+   * own conversation. Needs: a definer lookup, allow list answers, per-IP limits, and a per-shop cap on messages. The HTTP matrix of
+   * `public_shop` does not apply (its answers are the catalog); `routes/public-web-chat.test.ts` is the matrix of this scope.
+   */
+  | "public_chat"
+  /**
    * No sign-in. A PROVIDER (WhatsApp, a payment gateway, a courier) calls it and proves itself with a signature over the RAW body
    * (or a verification challenge on GET). The shop is never named by the URL: it is found from the provider's own account id after
    * the signature checked out. Needs: raw body parser, constant-time signature check, replay window, durable accept before the 200,
@@ -132,6 +140,10 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "health.ts", method: "GET", path: "/health", mount: "", scope: "public" },
   { file: "config.ts", method: "GET", path: "/countries", mount: "/v1/config", scope: "public" },
   { file: "public-catalog.ts", method: "GET", path: "/:slug", mount: "/v1/public/catalog", scope: "public_shop" },
+  { file: "public-web-chat.ts", method: "GET", path: "/:slug/config", mount: "/v1/public/chat", scope: "public_chat" },
+  { file: "public-web-chat.ts", method: "POST", path: "/:slug/session", mount: "/v1/public/chat", scope: "public_chat" },
+  { file: "public-web-chat.ts", method: "POST", path: "/:slug/messages", mount: "/v1/public/chat", scope: "public_chat" },
+  { file: "public-web-chat.ts", method: "GET", path: "/:slug/messages", mount: "/v1/public/chat", scope: "public_chat" },
   { file: "webhooks.ts", method: "POST", path: "/:provider", mount: "/webhooks", scope: "provider" },
   { file: "webhooks.ts", method: "GET", path: "/:provider", mount: "/webhooks", scope: "provider" },
   { file: "me.ts", method: "GET", path: "/me", mount: "/v1", scope: "user" },
@@ -165,6 +177,8 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "products.ts", method: "PATCH", path: "/:productId/variants/:variantId", mount: "/v1/shops/:shopId/products", scope: "shop", permission: "catalog.write" },
   { file: "catalog-page.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/catalog-page", scope: "shop", permission: "catalog.read" },
   { file: "catalog-page.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/catalog-page", scope: "shop", permission: "catalog.write" },
+  { file: "web-chat.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/web-chat", scope: "shop", permission: "integrations.manage" },
+  { file: "web-chat.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/web-chat", scope: "shop", permission: "integrations.manage" },
   { file: "inventory.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
   { file: "inventory.ts", method: "POST", path: "/adjustments", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.adjust" },
   { file: "inventory.ts", method: "GET", path: "/:variantId/movements", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
@@ -184,7 +198,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/webhooks", "/v1/catalog"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/webhooks", "/v1/catalog"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = [];

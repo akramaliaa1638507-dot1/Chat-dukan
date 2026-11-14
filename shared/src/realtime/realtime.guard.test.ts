@@ -10,9 +10,10 @@ const sql = read(`supabase/migrations/${migrationName}`);
 const functionsPart = sql.slice(sql.indexOf("create function"), sql.indexOf("create trigger"));
 
 describe("migration 18: the database side", () => {
-  it("exists and is the newest migration", () => {
+  it("exists and comes after the conversations migration", () => {
     const all = readdirSync(new URL("supabase/migrations/", root)).filter((f) => f.endsWith(".sql")).sort();
-    expect(all[all.length - 1]).toBe(migrationName);
+    expect(all).toContain(migrationName);
+    expect(all.indexOf(migrationName)).toBeGreaterThan(all.findIndex((f) => f.endsWith("_customers_conversations.sql")));
   });
 
   it("a signal holds exactly a kind and an id, on a private channel of the shop", () => {

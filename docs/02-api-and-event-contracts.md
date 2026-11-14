@@ -562,3 +562,20 @@ Mobile (phase 19C): `mobile/src/components/conversations-panel.tsx` and `custome
 
 No new API route. Clients (web and mobile) join the private Realtime channel `shop:<shop id>:inbox` with the signed-in person's token and receive broadcasts named `changed` with the payload `{"kind": "message" | "conversation" | "customer", "id": "<uuid>"}` (the conversation id for `message`). A signal is a hint: the client invalidates its conversation or customer queries (after 300 ms, joining signals that arrive together) and the API serves the data under its normal permission checks. A client never trusts a signal's content, treats an unreadable signal as "refresh everything", and refreshes everything again after each reconnect. While the channel is connected the slow safety poll is 60 seconds, otherwise 15 seconds. The channel is refused to anyone without `conversations.read` in that shop. Shared code: `shared/src/realtime/` and the hooks `RealtimeProvider` and `useInboxRealtime`; the Supabase connection lives only in `frontend/lib/realtime.ts` and `mobile/src/realtime.ts`.
 
+## 40. Website chat widget (phase 21)
+
+Merchant: `GET` and `PUT /v1/shops/:shopId/web-chat`, both `integrations.manage`. Body of `PUT`: `{ "enabled": boolean }` (strict, full replacement). Answer: `{ enabled, slug, can_enable }`. Turning on needs an active shop (409 `shop_not_active`). A real change writes the audit actions `web_chat.enable` and `web_chat.disable`.
+
+Public (no sign-in, mounted before the signed-in router, scope `public_chat`), under `/v1/public/chat/:slug`:
+
+| Route | Limit | What it does |
+|---|---|---|
+| `GET /config` | `publicWebChat` | `{ shop: { name, language } }` |
+| `POST /session` | `publicWebChat` | `{ token }`: a signed visitor token bound to this shop; nothing is stored |
+| `POST /messages` | `publicWebChatSend` | body `{ text (1 to 2000), client_message_id (uuid), name? (1 to 40) }` (strict); header `Authorization: Bearer <visitor token>`; answer `{ id, duplicate }` |
+| `GET /messages` | `publicWebChat` | `{ messages: [{ id, from: "visitor" or "shop", text, created_at }] }`, newest 50, oldest first, plain text only; the first read that returns a reply marks it delivered |
+
+Rules: an unknown, malformed or off slug, a suspended shop and a shop in setup are one identical 404. A missing, forged or other shop's token is 401 `invalid_session`. The body is checked before the shop is looked up. Sending is also capped per shop (`webChatShop`) and by the per customer limits of the shared inbound door (429 `rate_limited`). The visitor token is `v1.<visitor id>.<HMAC-SHA256 over shop id and visitor id>`, signed with `WEB_CHAT_TOKEN_SECRET`; a client keeps it in the chat window's own storage and sends the same `client_message_id` on a retry.
+
+Web: the merchant pastes `<script src="<web origin>/widget.js" data-shop="<slug>" defer></script>`. The script adds a button and an iframe to `<web origin>/widget/<slug>`; the chat window talks to the API itself, and the merchant's page never sees the token or the chat. Only `/widget/` may be framed (`frame-ancestors *`); every other page keeps `X-Frame-Options: DENY`.
+

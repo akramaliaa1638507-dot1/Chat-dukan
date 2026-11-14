@@ -18,6 +18,7 @@ export const LOG_REDACT_PATHS = [
   "secret",
   "SECRETS_KEYS",
   "SECRETS_ACTIVE_KEY",
+  "WEB_CHAT_TOKEN_SECRET",
   "DATABASE_URL",
   "WORKER_DATABASE_URL",
   "*.password",
@@ -31,6 +32,7 @@ export const LOG_REDACT_PATHS = [
   "*.wrappedKey",
   "*.authorization",
   "*.SECRETS_KEYS",
+  "*.WEB_CHAT_TOKEN_SECRET",
   "*.DATABASE_URL",
   "*.WORKER_DATABASE_URL",
 ];

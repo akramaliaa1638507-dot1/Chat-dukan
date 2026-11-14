@@ -15,3 +15,4 @@ export * from "./inventory.js";
 export * from "./public-catalog.js";
 export * from "./customers.js";
 export * from "./conversations.js";
+export * from "./web-chat.js";

@@ -11,6 +11,9 @@ import { createCustomersService, pgCustomersRepo } from "./modules/customers/ind
 import { createConversationsService, pgConversationsRepo } from "./modules/conversations/index.js";
 import { createWebhookIngestService, envWebhookSecrets, pgWebhookInboxRepo, webhookProviders } from "./webhooks/index.js";
 import { createCatalogPageService, createPublicCatalogService, pgCatalogPageRepo, pgPublicCatalogRepo } from "./modules/public-catalog/index.js";
+import { createPublicWebChatService, createWebChatPageService, pgWebChatRepo } from "./modules/web-chat/index.js";
+import { createInboundService } from "./modules/conversations/inbound.js";
+import { DEFAULT_POLICIES, MemoryRateLimitStore, RateLimiter } from "./ratelimit/index.js";
 import { createCatalogImportService, createCatalogRegistryService, createCatalogService, pgCatalogRegistryRepo, pgCatalogRepo, pgImportBatchRepo } from "./modules/catalog/index.js";
 import { createSettingsService, pgSettingsRepo } from "./modules/settings/index.js";
 import { keyRingFromConfig } from "./secrets/index.js";
@@ -31,13 +34,41 @@ const keyRing = keyRingFromConfig(config);
 if (keyRing) logger.info({ keys: keyRing.describe() }, "secrets key ring loaded");
 else logger.warn("SECRETS_KEYS is not set: integration secrets cannot be stored");
 
+// One counter store for the HTTP limits and for the limits the services check themselves (incoming customer messages, the per shop cap
+// of the website chat), so both count in the same place. In memory per process, like the HTTP limits until a shared store exists.
+const rateLimitStore = new MemoryRateLimitStore();
+const serviceLimiter = new RateLimiter(rateLimitStore, { onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed") });
+if (!config.WEB_CHAT_TOKEN_SECRET) logger.warn("WEB_CHAT_TOKEN_SECRET is not set: the website chat widget answers 503");
+
 const app = createApp(
   config,
   logger,
   pool
     ? (() => {
         const tx = createTxRunner(pool);
+        const inbound = createInboundService({
+          tx,
+          conversations: pgConversationsRepo,
+          customers: pgCustomersRepo,
+          limiter: serviceLimiter,
+          policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard },
+        });
         return {
+          rateLimitStore,
+          webChatPageService: createWebChatPageService({ tx, repo: pgWebChatRepo }),
+          ...(config.WEB_CHAT_TOKEN_SECRET
+            ? {
+                publicWebChatService: createPublicWebChatService({
+                  tx,
+                  repo: pgWebChatRepo,
+                  conversations: pgConversationsRepo,
+                  inbound,
+                  limiter: serviceLimiter,
+                  shopPolicy: DEFAULT_POLICIES.webChatShop,
+                  secret: config.WEB_CHAT_TOKEN_SECRET,
+                }),
+              }
+            : {}),
           identityStore: pgIdentityStore(tx),
           auditStore: pgAuditStore(tx),
           onboardingService: createOnboardingService({ tx, repo: pgOnboardingRepo, privacyRepo: pgPrivacyRepo, settingsRepo: pgSettingsRepo }),

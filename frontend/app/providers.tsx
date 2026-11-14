@@ -4,6 +4,7 @@ import { createApiClient } from "@chatdukan/shared";
 import { ActiveShopProvider, ApiClientProvider, AuthProvider, RealtimeProvider } from "@chatdukan/shared/hooks";
 import { I18nProvider } from "@chatdukan/shared/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { activeShopStorage } from "../lib/active-shop-storage";
@@ -18,6 +19,10 @@ const apiClient = createApiClient({
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
+  const pathname = usePathname();
+  // The website chat window (phase 21) runs inside a merchant's page for a visitor who has no account. It brings its own language
+  // and API client, and must not start the sign-in machinery (storage is often blocked inside a third-party frame).
+  if (pathname?.startsWith("/widget/")) return <>{children}</>;
   return (
     <QueryClientProvider client={queryClient}>
       <ApiClientProvider client={apiClient}>
