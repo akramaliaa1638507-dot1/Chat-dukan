@@ -1,0 +1,19 @@
+# Local Supabase for CI and development (`supabase start`). Written without internet: the Supabase CLI may warn about or
+# reject a key in a newer version; if `supabase start` fails in CI, the first message names the line.
+project_id = "chatdukan"
+
+[api]
+enabled = true
+port = 54321
+
+[db]
+port = 54322
+shadow_port = 54320
+# Migrations use features of PostgreSQL 15 and later (brief item 19A: `on delete set null (column)`).
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false

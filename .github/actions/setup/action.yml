@@ -1,0 +1,27 @@
+name: Setup ChatDukan
+description: Node 22, pnpm and a dependency install. Uses the lockfile (frozen) when it exists; installs without it only until the first lockfile is committed.
+
+inputs:
+  install:
+    description: Run pnpm install
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        # setup-node fails when it is asked to cache pnpm and no lockfile exists, so the cache starts with the lockfile.
+        cache: ${{ hashFiles('pnpm-lock.yaml') != '' && 'pnpm' || '' }}
+    - name: Install dependencies
+      if: inputs.install == 'true'
+      shell: bash
+      run: |
+        if [ -f pnpm-lock.yaml ]; then
+          pnpm install --frozen-lockfile
+        else
+          echo "::warning::pnpm-lock.yaml is missing: installing without it. Run the 'Lockfile' workflow and merge its pull request."
+          pnpm install --no-frozen-lockfile
+        fi

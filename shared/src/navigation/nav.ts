@@ -49,13 +49,12 @@ export const DASHBOARD_ROOT = "/dashboard";
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "home", labelKey: "nav.home", path: DASHBOARD_ROOT, group: "main", available: true, duringSetup: true, phase: "12", platforms: ["web", "mobile"] },
-  // Web only until phase 19C adds the mobile screens: then `platforms` gets "mobile" back (the nav guard test insists on the screen).
-  { key: "conversations", labelKey: "nav.conversations", path: `${DASHBOARD_ROOT}/conversations`, group: "main", permission: "conversations.read", available: true, duringSetup: false, phase: "19B", platforms: ["web"] },
+  { key: "conversations", labelKey: "nav.conversations", path: `${DASHBOARD_ROOT}/conversations`, group: "main", permission: "conversations.read", available: true, duringSetup: false, phase: "19B", platforms: ["web", "mobile"] },
   { key: "orders", labelKey: "nav.orders", path: `${DASHBOARD_ROOT}/orders`, group: "main", permission: "orders.read", available: false, duringSetup: false, phase: "26", platforms: ["web", "mobile"] },
   { key: "products", labelKey: "nav.products", path: `${DASHBOARD_ROOT}/products`, group: "main", permission: "catalog.read", available: true, duringSetup: false, phase: "13", platforms: ["web", "mobile"] },
   { key: "inventory", labelKey: "nav.inventory", path: `${DASHBOARD_ROOT}/inventory`, group: "main", permission: "inventory.read", available: true, duringSetup: false, phase: "15", platforms: ["web", "mobile"] },
   { key: "catalog", labelKey: "nav.catalog", path: `${DASHBOARD_ROOT}/catalog`, group: "main", permission: "catalog.write", available: true, duringSetup: false, phase: "16", platforms: ["web"] },
-  { key: "customers", labelKey: "nav.customers", path: `${DASHBOARD_ROOT}/customers`, group: "main", permission: "conversations.read", available: true, duringSetup: false, phase: "19B", platforms: ["web"] },
+  { key: "customers", labelKey: "nav.customers", path: `${DASHBOARD_ROOT}/customers`, group: "main", permission: "conversations.read", available: true, duringSetup: false, phase: "19B", platforms: ["web", "mobile"] },
   { key: "payments", labelKey: "nav.payments", path: `${DASHBOARD_ROOT}/payments`, group: "main", permission: "payments.read", available: false, duringSetup: false, phase: "34", platforms: ["web", "mobile"] },
   { key: "team", labelKey: "nav.team", path: `${DASHBOARD_ROOT}/team`, group: "manage", permission: "members.manage", available: false, duringSetup: false, phase: "11A (proposed)", platforms: ["web", "mobile"] },
   { key: "settings", labelKey: "nav.settings", path: `${DASHBOARD_ROOT}/settings`, group: "manage", permission: "settings.write", available: true, duringSetup: false, phase: "11", platforms: ["web", "mobile"] },

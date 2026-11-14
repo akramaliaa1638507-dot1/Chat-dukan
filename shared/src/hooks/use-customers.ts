@@ -13,6 +13,8 @@ import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
 const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "customers"] as const;
+/** Used by the live channel (phase 20) to ask for the customer lists again. */
+export const customersRoot = root;
 const inboxRoot = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "conversations"] as const;
 
 export function useCustomers(shopId: string | null, query: Partial<ListCustomersQuery> = {}) {

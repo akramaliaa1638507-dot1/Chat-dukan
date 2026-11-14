@@ -1,12 +1,13 @@
 "use client";
 
 import { createApiClient } from "@chatdukan/shared";
-import { ActiveShopProvider, ApiClientProvider, AuthProvider } from "@chatdukan/shared/hooks";
+import { ActiveShopProvider, ApiClientProvider, AuthProvider, RealtimeProvider } from "@chatdukan/shared/hooks";
 import { I18nProvider } from "@chatdukan/shared/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { activeShopStorage } from "../lib/active-shop-storage";
+import { supabaseRealtimeAdapter } from "../lib/realtime";
 import { supabaseAuthAdapter } from "../lib/supabase-auth";
 import { DocumentDirection } from "./document-direction";
 
@@ -24,7 +25,9 @@ export function Providers({ children }: { children: ReactNode }) {
           {/* The server always renders English first; the browser language is only a suggestion applied after load. */}
           <I18nProvider initialLanguage="en">
             <DocumentDirection />
-            <ActiveShopProvider storage={activeShopStorage}>{children}</ActiveShopProvider>
+            <RealtimeProvider adapter={supabaseRealtimeAdapter}>
+              <ActiveShopProvider storage={activeShopStorage}>{children}</ActiveShopProvider>
+            </RealtimeProvider>
           </I18nProvider>
         </AuthProvider>
       </ApiClientProvider>

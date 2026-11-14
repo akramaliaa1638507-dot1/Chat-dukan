@@ -10,3 +10,4 @@ Shared by backend, web and mobile (package `@chatdukan/shared`):
 - `src/config.ts`: product name (the only place it lives; `mobile/app.json` is checked against it by a test).
 
 Rules: no Node-only or browser-only code here (it must run in Node, Next.js and React Native). No UI components here (shadcn/Radix do not run on React Native). Built to `dist/` with `tsc`; other packages depend on the built output, so Turborepo builds this first.
+

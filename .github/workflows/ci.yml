@@ -2,38 +2,144 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - next-migration
   pull_request:
+  workflow_dispatch:
+
+# Least privilege: jobs only read the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run that is still going.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      # No lockfile exists yet (phase 2 was written without internet).
-      # Once pnpm-lock.yaml is committed, change this to: pnpm install --frozen-lockfile
-      - run: pnpm install --no-frozen-lockfile
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - run: pnpm lint
+
+  # Advisory: shows red when files are not formatted, but is not part of the required `ci-ok` check.
+  format:
+    name: Format (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm format:check
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - run: pnpm typecheck
-      - run: pnpm test
+
+  test:
+    name: Tests (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # shared also holds the text guard tests over the web and mobile screens, the CI files and the translations.
+        package: [shared, backend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run test --filter=@chatdukan/${{ matrix.package }}
+
+  build:
+    name: Build (backend, shared, web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - run: pnpm build
-      - name: Upload lockfile (to commit it)
-        uses: actions/upload-artifact@v7
+
+  # The phone app is bundled with Metro (no store account needed). This catches missing imports, NativeWind and Expo mistakes
+  # that the type checker cannot see.
+  mobile-bundle:
+    name: Mobile bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @chatdukan/shared build
+      - run: pnpm --filter @chatdukan/mobile exec expo export --platform android
+
+  # A real local Supabase (the migrations use the auth schema, so plain Postgres is not enough): applies every migration in
+  # order, runs all SQL checks, then the backend test that needs a database (it must not be skipped here).
+  database:
+    name: Database (Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      REQUIRE_TEST_DATABASE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: supabase/setup-cli@v1
         with:
-          name: pnpm-lock
-          path: pnpm-lock.yaml
+          version: latest
+      - name: Start local Supabase and apply all migrations
+        run: supabase start
+      - name: SQL checks
+        run: bash supabase/tests/run-all.sh "$TEST_DATABASE_URL"
+      - name: Backend tests that need the database
+        run: pnpm --filter @chatdukan/shared build && pnpm --filter @chatdukan/backend exec vitest run src/modules/inventory/stock.concurrency.test.ts
+      - name: Supabase logs (on failure)
+        if: failure()
+        run: supabase status || true
 
   secrets:
+    name: Secret scan
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Known vulnerable packages in what is shipped. Reported as a failure so it is seen, but it is not required for `ci-ok`
+  # until the first clean run shows how noisy it is (change `needs` of ci-ok then).
+  audit:
+    name: Dependency audit (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm audit --prod --audit-level=high
+
+  # The one check to require in branch protection. It is green only when every required job is green.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [lint, typecheck, test, build, mobile-bundle, database, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All required jobs passed
+        run: |
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "true" ]; then
+            echo "A required job did not pass."
+            exit 1
+          fi

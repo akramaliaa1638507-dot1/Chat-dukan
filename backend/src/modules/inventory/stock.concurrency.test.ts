@@ -8,10 +8,19 @@ import { StockShortError, createStockOps } from "./stock.js";
 /**
  * Real concurrency test (docs/01 section 27). It needs a LOCAL Supabase database with all migrations applied and runs only
  * when TEST_DATABASE_URL is set (a connection that may SET ROLE app_api and app_worker, for example the local `postgres` user).
- * Without it the whole file is skipped. Written without a database: NOT run (owner testing policy).
+ * Without it the whole file is skipped, EXCEPT in CI's database job, which sets REQUIRE_TEST_DATABASE=1: there a missing
+ * database is a failure, so this test can never be skipped silently. Written without a database: NOT run.
  */
 const url = process.env["TEST_DATABASE_URL"];
 const run = url ? describe : describe.skip;
+
+if (!url && process.env["REQUIRE_TEST_DATABASE"] === "1") {
+  describe("stock under real concurrency (database required)", () => {
+    it("TEST_DATABASE_URL is set", () => {
+      expect.fail("REQUIRE_TEST_DATABASE=1 but TEST_DATABASE_URL is not set: the database test would be skipped");
+    });
+  });
+}
 
 run("stock under real concurrency", () => {
   const pool = new pg.Pool({ connectionString: url, max: 30 });

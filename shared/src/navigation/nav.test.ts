@@ -42,8 +42,8 @@ describe("visibleNavItems", () => {
   it("a member without settings.write or privacy.manage sees neither", () => {
     expect(visibleNavItems({ permissions: staff, settingUp: false, hasShop: true, platform: "web" }).map((i) => i.key)).toEqual(["home", "account"]);
   });
-  it("mobile has no privacy, catalog link, conversations or customers screen yet (19C)", () => {
-    expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "mobile" }).map((i) => i.key)).toEqual(["home", "products", "inventory", "settings", "account"]);
+  it("mobile has the inbox and customers (19C) but no privacy or catalog link screen yet", () => {
+    expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "mobile" }).map((i) => i.key)).toEqual(["home", "conversations", "products", "inventory", "customers", "settings", "account"]);
   });
   it("without a shop only home and account are shown", () => {
     expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: false, platform: "web" }).map((i) => i.key)).toEqual(["home", "account"]);

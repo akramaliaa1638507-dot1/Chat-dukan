@@ -89,3 +89,6 @@ Not tested yet. Do it on a NEW, empty development project first, never on data y
 2. Run `migrations/20261113120000_customers_conversations.sql` after the sixteen earlier files (six tables, three triggers, one function, three foreign keys onto earlier tables). It needs no data change: no customer could exist before it.
 3. Run all SQL checks again: `supabase/tests/run-all.sh "<local connection string>"` (now includes `customers.sql`; `privacy.sql` was changed to create a real customer first).
 4. Nothing else to configure. No bucket, no provider, no key.
+
+Realtime (phase 20): before using live inbox updates on a hosted project, open Dashboard, Realtime, Settings and turn OFF "Allow public access", so channels marked private are authorized by the policy of migration 18 (`inbox_signals_receive`). Local `supabase start` and CI work with the defaults.
+

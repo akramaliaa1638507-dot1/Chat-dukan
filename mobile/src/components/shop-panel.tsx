@@ -115,7 +115,7 @@ function CreateShopForm() {
           value={name}
           onChangeText={setName}
           maxLength={80}
-
+         
           className="mt-1 rounded border border-slate-300 p-2 text-slate-900"
         />
         {fieldError === "name" && <Text className="text-sm text-red-700">{t("shops.nameRule")}</Text>}
