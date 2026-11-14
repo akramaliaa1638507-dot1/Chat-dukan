@@ -117,6 +117,9 @@ export interface RateLimitHandlers {
   catalogImport: RequestHandler;
   /** Public pages: counted per IP, no sign-in involved. */
   publicCatalog: RequestHandler;
+  /** Website chat widget (phase 21): opening and polling, and sending. Per IP, no sign-in. */
+  publicWebChat: RequestHandler;
+  publicWebChatSend: RequestHandler;
   /** Webhooks: an overload backstop per sender address, and a budget for refused requests. Neither is the global per-IP limit. */
   webhook: RequestHandler;
   webhookFailures: RequestHandler;
@@ -133,7 +136,7 @@ export function createRateLimitHandlers(
   enabled: boolean,
   policies: Policies = DEFAULT_POLICIES,
 ): RateLimitHandlers {
-  if (!enabled) return { ip: pass, authFailures: pass, user: pass, shop: pass, createShop: pass, auditRead: pass, privacy: pass, onboarding: pass, settings: pass, catalog: pass, catalogImport: pass, publicCatalog: pass, webhook: pass, webhookFailures: pass, privacyRequest: pass, conversations: pass, customers: pass };
+  if (!enabled) return { ip: pass, authFailures: pass, user: pass, shop: pass, createShop: pass, auditRead: pass, privacy: pass, onboarding: pass, settings: pass, catalog: pass, catalogImport: pass, publicCatalog: pass, publicWebChat: pass, publicWebChatSend: pass, webhook: pass, webhookFailures: pass, privacyRequest: pass, conversations: pass, customers: pass };
   return {
     ip: limitBy(limiter, policies.ip, ipKey),
     authFailures: limitAuthFailures(limiter, policies.authFailures),
@@ -147,6 +150,8 @@ export function createRateLimitHandlers(
     catalog: limitBy(limiter, policies.catalog, userKey),
     catalogImport: limitBy(limiter, policies.catalogImport, userKey),
     publicCatalog: limitBy(limiter, policies.publicCatalog, ipKey),
+    publicWebChat: limitBy(limiter, policies.publicWebChat, ipKey),
+    publicWebChatSend: limitBy(limiter, policies.publicWebChatSend, ipKey),
     webhook: limitBy(limiter, policies.webhook, ipKey),
     webhookFailures: limitRejections(limiter, policies.webhookFailures, "webhookRejected", ipKey),
     privacyRequest: limitBy(limiter, policies.privacyRequest, userKey),

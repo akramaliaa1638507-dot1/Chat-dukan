@@ -62,6 +62,11 @@ const envSchema = z
     SECRETS_KEYS: emptyToUndefined(z.string().min(1).optional()),
     SECRETS_ACTIVE_KEY: emptyToUndefined(z.string().min(1).optional()),
     /**
+     * Signs the visitor tokens of the website chat widget (phase 21). At least 32 characters, random, a secret: set it only in the
+     * deployment environment, never in git. Without it the public chat routes answer 503. Changing it signs every visitor out.
+     */
+    WEB_CHAT_TOKEN_SECRET: emptyToUndefined(z.string().min(32).optional()),
+    /**
      * How many reverse proxies sit in front of the API (Railway: usually 1, verify). Express then reads the
      * client address from X-Forwarded-For correctly. A wrong number breaks the per-IP limits: too low and
      * every client looks like the proxy, too high and a client can forge its own address.

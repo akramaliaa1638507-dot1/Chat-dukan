@@ -18,3 +18,4 @@ export * from "./use-conversations.js";
 export * from "./use-public-catalog.js";
 export * from "./realtime-context.js";
 export * from "./use-inbox-realtime.js";
+export * from "./use-web-chat.js";

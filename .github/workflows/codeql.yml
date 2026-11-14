@@ -1,13 +1,10 @@
-
 name: CodeQL
 
-# Static security analysis of TypeScript and JavaScript code.
-# Runs on main and next-migration branches.
+# Static security analysis of the TypeScript code. Free for public repositories; a private repository needs GitHub Code Security,
+# so the job is skipped there (the dependency audit and gitleaks in CI still run).
 on:
   push:
-    branches:
-      - main
-      - next-migration
+    branches: [main]
   pull_request:
   schedule:
     - cron: "17 3 * * 1"

@@ -5,7 +5,7 @@
 set -euo pipefail
 url="${1:?usage: run-all.sh <connection string of a LOCAL database>}"
 dir="$(cd "$(dirname "$0")" && pwd)"
-for f in isolation.sql account_security.sql audit_and_secrets.sql ai_governance.sql privacy.sql onboarding.sql settings.sql catalog.sql catalog_import.sql inventory.sql public_catalog.sql webhooks.sql job_queue.sql logistics.sql customers.sql realtime.sql isolation_suite.sql; do
+for f in isolation.sql account_security.sql audit_and_secrets.sql ai_governance.sql privacy.sql onboarding.sql settings.sql catalog.sql catalog_import.sql inventory.sql public_catalog.sql webhooks.sql job_queue.sql logistics.sql customers.sql realtime.sql web_chat.sql isolation_suite.sql; do
   echo "== $f"
   psql "$url" -v ON_ERROR_STOP=1 -q -f "$dir/$f"
 done

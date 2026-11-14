@@ -44,6 +44,10 @@ import { unavailableCatalogRegistryService, unavailableCatalogService } from "./
 import type { CatalogRegistryService, CatalogService } from "./modules/catalog/service.js";
 import { catalogPageRouter } from "./routes/catalog-page.js";
 import { publicCatalogRouter } from "./routes/public-catalog.js";
+import { publicWebChatRouter } from "./routes/public-web-chat.js";
+import { webChatRouter } from "./routes/web-chat.js";
+import { unavailablePublicWebChatService, unavailableWebChatPageService } from "./modules/web-chat/service.js";
+import type { PublicWebChatService, WebChatPageService } from "./modules/web-chat/service.js";
 import { webhooksRouter } from "./routes/webhooks.js";
 import { unavailableWebhookIngestService } from "./webhooks/service.js";
 import type { WebhookIngestService } from "./webhooks/service.js";
@@ -82,6 +86,9 @@ export interface AppDeps {
   publicCatalogService?: PublicCatalogService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   catalogPageService?: CatalogPageService;
+  /** Website chat (phase 21). Default: answers 503 until DATABASE_URL and WEB_CHAT_TOKEN_SECRET are set (see server.ts). */
+  publicWebChatService?: PublicWebChatService;
+  webChatPageService?: WebChatPageService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   webhookIngestService?: WebhookIngestService;
   /** Replaceable in tests. Default: counters in this process's memory (see ratelimit/store.ts). */
@@ -142,6 +149,8 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   app.use("/v1/config", configRouter(config));
   // The public catalog page: no sign-in. Mounted BEFORE the signed-in router below, so nothing about a person is read here.
   app.use("/v1/public/catalog", publicCatalogRouter(deps.publicCatalogService ?? unavailablePublicCatalogService, limits));
+  // The website chat widget (phase 21): no sign-in either. The visitor proves themselves with a signed token, never with a profile.
+  app.use("/v1/public/chat", publicWebChatRouter(deps.publicWebChatService ?? unavailablePublicWebChatService, limits));
 
   const verify = deps.tokenVerifier ?? defaultVerifier(config, logger);
   const store = deps.identityStore ?? unavailableStore;
@@ -160,6 +169,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/catalog", catalogRouter(deps.catalogRegistryService ?? unavailableCatalogRegistryService, limits));
   api.use("/shops/:shopId/products", productsRouter(store, deps.catalogService ?? unavailableCatalogService, deps.catalogImportService ?? unavailableCatalogImportService, limits));
   api.use("/shops/:shopId/catalog-page", catalogPageRouter(store, deps.catalogPageService ?? unavailableCatalogPageService, limits));
+  api.use("/shops/:shopId/web-chat", webChatRouter(store, deps.webChatPageService ?? unavailableWebChatPageService, limits));
   api.use("/shops/:shopId/inventory", inventoryRouter(store, deps.inventoryService ?? unavailableInventoryService, limits));
   api.use("/shops/:shopId/customers", customersRouter(store, deps.customersService ?? unavailableCustomersService, limits));
   api.use("/shops/:shopId/conversations", conversationsRouter(store, deps.conversationsService ?? unavailableConversationsService, limits));
