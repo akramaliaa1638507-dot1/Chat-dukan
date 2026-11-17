@@ -89,12 +89,12 @@ describe("update", () => {
     row.display_name = null;
     row.anonymized_at = "2026-11-13T10:00:00.000Z";
     expect(await code(svc.update(USER, shop, c.id, { display_name: "Back again" }))).toBe("customer_anonymized");
-    expect(await code(svc.addAddress(USER, shop, c.id, { country_code: "PK" as \"PK\", city: "Lahore", line1: "House 1" }))).toBe("customer_anonymized");
+    expect(await code(svc.addAddress(USER, shop, c.id, { country_code: ("PK") as never, city: "Lahore", line1: "House 1" }))).toBe("customer_anonymized");
   });
 });
 
 describe("addresses", () => {
-  const addr = { country_code: "PK" as \"PK\", city: "Lahore", line1: "House 1, Street 2" };
+  const addr = { country_code: ("PK") as never, city: "Lahore", line1: "House 1, Street 2" };
 
   it("the first address is the default, a later default replaces it", async () => {
     const c = await svc.create(USER, shop, { display_name: "Ayesha" });
