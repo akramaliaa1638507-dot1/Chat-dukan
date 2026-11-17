@@ -41,12 +41,7 @@ export function requestFingerprint(req: DeliveryRequest): string {
  * band (the upper limit is exclusive). The shop's own rate wins over the platform card; then the most specific band
  * (highest lower limit); then the newest.
  */
-export function selectRateCard(
-  cards: readonly RateCardRow[],
-  courierKey: string,
-  req: DeliveryRequest,
-  now: Date,
-): RateCardRow | null {
+export function selectRateCard(cards: readonly RateCardRow[], courierKey: string, req: DeliveryRequest, now: Date): RateCardRow | null {
   const t = now.getTime();
   const fits = cards.filter(
     (c) =>
@@ -73,13 +68,7 @@ export function selectRateCard(
 export function priceFromCard(card: RateCardRow, req: DeliveryRequest): PricedQuote | null {
   const extraKg = Math.max(0, Math.ceil(req.weightKg - card.weight_from_kg));
   let fee = card.base_fee_minor + extraKg * card.per_kg_fee_minor;
-  if (req.codAmountMinor > 0)
-    fee += card.cod_fee_minor + Math.round((req.codAmountMinor * card.cod_fee_bp) / 10_000);
+  if (req.codAmountMinor > 0) fee += card.cod_fee_minor + Math.round((req.codAmountMinor * card.cod_fee_bp) / 10_000);
   if (!Number.isSafeInteger(fee) || fee < 0 || fee > MAX_FEE_MINOR) return null;
-  return {
-    feeMinor: fee,
-    etaMinMinutes: card.eta_min_minutes,
-    etaMaxMinutes: card.eta_max_minutes,
-    source: card.source,
-  };
+  return { feeMinor: fee, etaMinMinutes: card.eta_min_minutes, etaMaxMinutes: card.eta_max_minutes, source: card.source };
 }

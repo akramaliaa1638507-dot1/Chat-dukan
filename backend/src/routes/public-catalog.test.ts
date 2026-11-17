@@ -39,14 +39,7 @@ function makeApp(over: { publicLimit?: number } = {}) {
   return createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: verifier,
     publicCatalogService: createPublicCatalogService({ tx: env.tx, repo: fake }),
-    ...(over.publicLimit
-      ? {
-          rateLimitPolicies: {
-            ...DEFAULT_POLICIES,
-            publicCatalog: { name: "public_catalog", limit: over.publicLimit, windowMs: 60_000 },
-          },
-        }
-      : {}),
+    ...(over.publicLimit ? { rateLimitPolicies: { ...DEFAULT_POLICIES, publicCatalog: { name: "public_catalog", limit: over.publicLimit, windowMs: 60_000 } } } : {}),
   });
 }
 
@@ -57,10 +50,7 @@ beforeEach(() => {
   fake.seedShop(SHOP_A, "alpha-shop", { name: "Alpha", enabled: true });
   fake.seedShop(SHOP_B, "bravo-shop", { name: "Bravo", enabled: true });
   fake.seedShop(SHOP_OFF, "charlie-off", { name: "Charlie", enabled: false });
-  fake.seedProduct(SHOP_A, "10000000-0000-4000-8000-000000000001", {
-    name: "Alpha shirt",
-    variants: [{ name: "M", on_hand: 4 }],
-  });
+  fake.seedProduct(SHOP_A, "10000000-0000-4000-8000-000000000001", { name: "Alpha shirt", variants: [{ name: "M", on_hand: 4 }] });
   fake.seedProduct(SHOP_B, "10000000-0000-4000-8000-000000000002", { name: "Bravo hat" });
   fake.seedProduct(SHOP_OFF, "10000000-0000-4000-8000-000000000003", { name: "Charlie secret" });
   app = makeApp();
@@ -73,12 +63,7 @@ describe("GET /v1/public/catalog/:slug", () => {
   it("answers without any sign-in, with the shop's own products, and is never cached by the API", async () => {
     const res = await get("/v1/public/catalog/alpha-shop");
     expect(res.status).toBe(200);
-    expect(res.body.shop).toEqual({
-      name: "Alpha",
-      slug: "alpha-shop",
-      currency: "PKR",
-      language: "ur",
-    });
+    expect(res.body.shop).toEqual({ name: "Alpha", slug: "alpha-shop", currency: "PKR", language: "ur" });
     expect(res.body.products.map((p: { name: string }) => p.name)).toEqual(["Alpha shirt"]);
     expect(res.body.products[0].variants[0]).toMatchObject({ name: "M", in_stock: true });
     expect(res.headers["cache-control"]).toBe("no-store");
@@ -86,17 +71,9 @@ describe("GET /v1/public/catalog/:slug", () => {
   });
 
   it("ignores a token, a wrong token and any shop id in a header, a query or a path-like value", async () => {
-    const good = await get("/v1/public/catalog/alpha-shop").set(
-      "Authorization",
-      `Bearer ${await sign("11111111-1111-4111-8111-111111111111")}`,
-    );
-    const bad = await get("/v1/public/catalog/alpha-shop").set(
-      "Authorization",
-      "Bearer not-a-token",
-    );
-    const forged = await get("/v1/public/catalog/alpha-shop")
-      .set("X-Shop-Id", SHOP_B)
-      .set("X-Tenant-Id", SHOP_B);
+    const good = await get("/v1/public/catalog/alpha-shop").set("Authorization", `Bearer ${await sign("11111111-1111-4111-8111-111111111111")}`);
+    const bad = await get("/v1/public/catalog/alpha-shop").set("Authorization", "Bearer not-a-token");
+    const forged = await get("/v1/public/catalog/alpha-shop").set("X-Shop-Id", SHOP_B).set("X-Tenant-Id", SHOP_B);
     for (const res of [good, bad, forged]) {
       expect(res.status).toBe(200);
       expect(res.body.products.map((p: { name: string }) => p.name)).toEqual(["Alpha shirt"]);
@@ -128,16 +105,7 @@ describe("GET /v1/public/catalog/:slug", () => {
   });
 
   it("refuses a bad query with 422 for every slug alike (the check does not depend on the shop existing)", async () => {
-    for (const q of [
-      "limit=0",
-      "limit=1000",
-      "limit=abc",
-      "offset=-1",
-      "offset=100000",
-      "category=A%20B",
-      "category=%27%3B--",
-      "unknown=1",
-    ]) {
+    for (const q of ["limit=0", "limit=1000", "limit=abc", "offset=-1", "offset=100000", "category=A%20B", "category=%27%3B--", "unknown=1"]) {
       const known = await get(`/v1/public/catalog/alpha-shop?${q}`);
       const unknown = await get(`/v1/public/catalog/no-such-shop?${q}`);
       expect(known.status, q).toBe(422);
@@ -147,9 +115,7 @@ describe("GET /v1/public/catalog/:slug", () => {
   });
 
   it("accepts a page size and a category", async () => {
-    expect(
-      (await get("/v1/public/catalog/alpha-shop?limit=48&offset=0&category=general")).status,
-    ).toBe(200);
+    expect((await get("/v1/public/catalog/alpha-shop?limit=48&offset=0&category=general")).status).toBe(200);
     expect((await get("/v1/public/catalog/alpha-shop?category=general")).body.total).toBe(1);
     expect((await get("/v1/public/catalog/alpha-shop?category=grocery")).body.total).toBe(0);
   });
@@ -164,8 +130,7 @@ describe("GET /v1/public/catalog/:slug", () => {
 
   it("is limited per client network, with Retry-After, and the refusal shows no shop data", async () => {
     app = makeApp({ publicLimit: 3 });
-    for (let i = 0; i < 3; i += 1)
-      expect((await get("/v1/public/catalog/alpha-shop")).status).toBe(200);
+    for (let i = 0; i < 3; i += 1) expect((await get("/v1/public/catalog/alpha-shop")).status).toBe(200);
     const res = await get("/v1/public/catalog/alpha-shop");
     expect(res.status).toBe(429);
     expect(res.body.code).toBe("rate_limited");

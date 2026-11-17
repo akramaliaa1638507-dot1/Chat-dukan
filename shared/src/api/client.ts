@@ -27,12 +27,7 @@ export interface ApiClient {
   get<S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S>>;
   /** The body is sent as JSON. The caller validates it with a Zod schema first. */
   /** `extraHeaders` is for headers such as Idempotency-Key. */
-  post<S extends z.ZodType>(
-    path: string,
-    body: unknown,
-    schema: S,
-    extraHeaders?: Record<string, string>,
-  ): Promise<z.infer<S>>;
+  post<S extends z.ZodType>(path: string, body: unknown, schema: S, extraHeaders?: Record<string, string>): Promise<z.infer<S>>;
   /** Changes part of a resource. The body is sent as JSON. */
   patch<S extends z.ZodType>(path: string, body: unknown, schema: S): Promise<z.infer<S>>;
   /** Replaces a resource (settings). The body is sent as JSON. */
@@ -79,11 +74,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     const result = schema.safeParse(responseBody);
     if (!result.success) {
-      throw new ApiError(
-        response.status,
-        "invalid_response",
-        "Server response has an unexpected shape",
-      );
+      throw new ApiError(response.status, "invalid_response", "Server response has an unexpected shape");
     }
     return result.data;
   }

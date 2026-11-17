@@ -1,12 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakePrivacyEnv } from "../test-support/fake-privacy.js";
 import { FakeWebhookInbox } from "../test-support/fake-webhooks.js";
-import {
-  WEBHOOK_LEASE_SECONDS,
-  WEBHOOK_MAX_ATTEMPTS,
-  backoffSeconds,
-  createWebhookInbox,
-} from "./inbox.js";
+import { WEBHOOK_LEASE_SECONDS, WEBHOOK_MAX_ATTEMPTS, backoffSeconds, createWebhookInbox } from "./inbox.js";
 
 const SHOP_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SHOP_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -23,18 +18,8 @@ beforeEach(() => {
   env = new FakePrivacyEnv();
   repo = new FakeWebhookInbox(env);
   inbox = createWebhookInbox({ tx: env.tx, repo, random: () => 0 });
-  repo.addAccount({
-    id: ACC_A,
-    shop_id: SHOP_A,
-    provider_key: "test_hook",
-    external_account_id: "EXT-A",
-  });
-  repo.addAccount({
-    id: ACC_B,
-    shop_id: SHOP_B,
-    provider_key: "test_hook",
-    external_account_id: "EXT-B",
-  });
+  repo.addAccount({ id: ACC_A, shop_id: SHOP_A, provider_key: "test_hook", external_account_id: "EXT-A" });
+  repo.addAccount({ id: ACC_B, shop_id: SHOP_B, provider_key: "test_hook", external_account_id: "EXT-B" });
 });
 
 const put = (key: string, o: { shop?: "A" | "B" | null } = { shop: "A" }) =>
@@ -84,12 +69,8 @@ describe("claiming", () => {
       repo.clock.now += 1000;
       await put(k);
     }
-    expect(
-      (await inbox.claim(2)).map((e) => repo.events.find((x) => x.id === e.id)?.dedupe_key),
-    ).toEqual(["e1", "e2"]);
-    expect(
-      (await inbox.claim(2)).map((e) => repo.events.find((x) => x.id === e.id)?.dedupe_key),
-    ).toEqual(["e3"]);
+    expect((await inbox.claim(2)).map((e) => repo.events.find((x) => x.id === e.id)?.dedupe_key)).toEqual(["e1", "e2"]);
+    expect((await inbox.claim(2)).map((e) => repo.events.find((x) => x.id === e.id)?.dedupe_key)).toEqual(["e3"]);
   });
 
   it("a worker that vanished: the lease runs out and the event is claimed again, counting as an attempt", async () => {
@@ -108,10 +89,7 @@ describe("claiming", () => {
       repo.clock.now += (WEBHOOK_LEASE_SECONDS + 1) * 1000;
     }
     expect(await inbox.claim(1)).toEqual([]);
-    expect(repo.eventByDedupe("a")).toMatchObject({
-      status: "dead",
-      last_error: "lease expired too many times",
-    });
+    expect(repo.eventByDedupe("a")).toMatchObject({ status: "dead", last_error: "lease expired too many times" });
   });
 
   it("refuses limits outside the allowed range", async () => {
@@ -126,11 +104,7 @@ describe("finishing", () => {
     const [e] = await inbox.claim(1);
     expect(await inbox.complete(e!.id)).toBe(true);
     expect(await inbox.complete(e!.id)).toBe(false);
-    expect(repo.eventByDedupe("a")).toMatchObject({
-      status: "processed",
-      locked_until: null,
-      last_error: null,
-    });
+    expect(repo.eventByDedupe("a")).toMatchObject({ status: "processed", locked_until: null, last_error: null });
   });
 
   it("complete or fail of an event that was never claimed changes nothing", async () => {

@@ -36,15 +36,10 @@ const quantityField = z
   .refine((n) => Math.abs(n * 10_000 - Math.round(n * 10_000)) < 1e-6, "at most 4 decimal places");
 
 const nameField = (max: number) => z.string().trim().min(1).max(max);
-const skuField = z
-  .string()
-  .regex(SKU_PATTERN, "SKU may use letters, digits, dot, underscore and hyphen (up to 64)");
+const skuField = z.string().regex(SKU_PATTERN, "SKU may use letters, digits, dot, underscore and hyphen (up to 64)");
 const priceField = z.number().int().min(1).max(PRODUCT_LIMITS.maxPriceMinor);
 /** Values of category attributes. Their meaning is checked by the service against the category definitions. */
-export const attributeValuesSchema = z.record(
-  z.string().regex(/^[a-z][a-z0-9_]{0,40}$/),
-  z.union([z.string().max(500), z.number(), z.boolean()]),
-);
+export const attributeValuesSchema = z.record(z.string().regex(/^[a-z][a-z0-9_]{0,40}$/), z.union([z.string().max(500), z.number(), z.boolean()]));
 
 export const variantInputSchema = z
   .object({
@@ -117,12 +112,7 @@ export const listProductsQuerySchema = z
     status: z.enum(PRODUCT_STATUSES).optional(),
     category_key: z.string().regex(KEY_PATTERN).optional(),
     q: z.string().trim().min(1).max(100).optional(),
-    limit: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(PRODUCT_LIMITS.maxPageSize)
-      .default(PRODUCT_LIMITS.pageSize),
+    limit: z.coerce.number().int().min(1).max(PRODUCT_LIMITS.maxPageSize).default(PRODUCT_LIMITS.pageSize),
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
   })
   .strict();
@@ -229,9 +219,7 @@ export const categoryListSchema = z.object({
 export type CategoryList = z.infer<typeof categoryListSchema>;
 
 /** One category with ALL its attribute definitions, including those inherited from parent categories. */
-export const categoryDetailSchema = categorySummarySchema.extend({
-  attributes: z.array(attributeDefSchema),
-});
+export const categoryDetailSchema = categorySummarySchema.extend({ attributes: z.array(attributeDefSchema) });
 export type CategoryDetail = z.infer<typeof categoryDetailSchema>;
 
 export const listCategoriesQuerySchema = z

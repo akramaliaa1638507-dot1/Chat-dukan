@@ -6,12 +6,7 @@ import {
   resolveAnswers,
   validateOnboardingAnswer,
 } from "@chatdukan/shared";
-import type {
-  OnboardingAnswers,
-  OnboardingContext,
-  OnboardingState,
-  OnboardingStep,
-} from "@chatdukan/shared";
+import type { OnboardingAnswers, OnboardingContext, OnboardingState, OnboardingStep } from "@chatdukan/shared";
 import { writeAudit } from "../../audit/audit-log.js";
 import type { TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
@@ -29,18 +24,12 @@ export interface OnboardingShop extends OnboardingContext {
 
 export interface OnboardingService {
   getState(userId: string, shop: OnboardingShop): Promise<OnboardingState>;
-  saveStep(
-    userId: string,
-    shop: OnboardingShop,
-    step: OnboardingStep,
-    raw: unknown,
-  ): Promise<OnboardingState>;
+  saveStep(userId: string, shop: OnboardingShop, step: OnboardingStep, raw: unknown): Promise<OnboardingState>;
   complete(userId: string, shop: OnboardingShop, requestId?: string): Promise<OnboardingState>;
 }
 
 export const unavailableOnboardingService: OnboardingService = new Proxy({} as OnboardingService, {
-  get: () => () =>
-    Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
 });
 
 export function buildState(row: OnboardingRow | null, shop: OnboardingShop): OnboardingState {
@@ -48,11 +37,7 @@ export function buildState(row: OnboardingRow | null, shop: OnboardingShop): Onb
   const done = shop.status !== "onboarding" || row?.completedAt != null;
   return {
     status: done ? "completed" : "in_progress",
-    steps: ONBOARDING_STEPS.map((key) => ({
-      key,
-      explicit: isExplicitStep(key),
-      answered: saved[key] !== undefined,
-    })),
+    steps: ONBOARDING_STEPS.map((key) => ({ key, explicit: isExplicitStep(key), answered: saved[key] !== undefined })),
     answers: saved,
     defaults: getOnboardingDefaults(shop),
     completed_at: row?.completedAt ?? null,
@@ -61,35 +46,20 @@ export function buildState(row: OnboardingRow | null, shop: OnboardingShop): Onb
 
 const completed = () => new HttpError(409, "onboarding_completed", "Setup is already finished");
 
-export function createOnboardingService(deps: {
-  tx: TxRunner;
-  repo: OnboardingRepo;
-  privacyRepo: PrivacyRepo;
-  settingsRepo: SettingsRepo;
-}): OnboardingService {
+export function createOnboardingService(deps: { tx: TxRunner; repo: OnboardingRepo; privacyRepo: PrivacyRepo; settingsRepo: SettingsRepo }): OnboardingService {
   const { tx, repo, privacyRepo, settingsRepo } = deps;
 
   return {
-    getState: (userId, shop) =>
-      tx.inShopTx(userId, shop.id, async (q) => buildState(await repo.load(q, shop.id), shop)),
+    getState: (userId, shop) => tx.inShopTx(userId, shop.id, async (q) => buildState(await repo.load(q, shop.id), shop)),
 
     async saveStep(userId, shop, step, raw) {
       if (shop.status !== "onboarding") throw completed();
       const checked = validateOnboardingAnswer(step, raw, shop);
       if (!checked.ok) {
-        throw new HttpError(
-          422,
-          "validation_error",
-          "Validation failed",
-          undefined,
-          {},
-          checked.errors,
-        );
+        throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, checked.errors);
       }
       try {
-        return await tx.inShopTx(userId, shop.id, async (q) =>
-          buildState(await repo.saveAnswer(q, shop.id, step, checked.value), shop),
-        );
+        return await tx.inShopTx(userId, shop.id, async (q) => buildState(await repo.saveAnswer(q, shop.id, step, checked.value), shop));
       } catch (err) {
         if (err instanceof OnboardingFrozenError) throw completed();
         throw err;

@@ -35,28 +35,19 @@ function code(err: unknown): string | undefined {
 
 export const pgWebChatRepo: WebChatRepo = {
   async resolveShop(q, slug) {
-    const { rows } = await q.query<WebChatShopRow>(
-      "select shop_id, name, language from private.public_web_chat_shop($1)",
-      [slug],
-    );
+    const { rows } = await q.query<WebChatShopRow>("select shop_id, name, language from private.public_web_chat_shop($1)", [slug]);
     return rows[0] ?? null;
   },
 
   async load(q, shopId) {
-    const { rows } = await q.query<{ slug: string; web_chat_enabled: boolean; status: string }>(
-      "select slug, web_chat_enabled, status from public.shops where id = $1",
-      [shopId],
-    );
+    const { rows } = await q.query<{ slug: string; web_chat_enabled: boolean; status: string }>("select slug, web_chat_enabled, status from public.shops where id = $1", [shopId]);
     const r = rows[0];
     return r ? { slug: r.slug, enabled: r.web_chat_enabled, status: r.status } : null;
   },
 
   async setEnabled(q, shopId, enabled) {
     try {
-      const { rows } = await q.query<{ previous: boolean }>(
-        "select private.set_web_chat_enabled($1, $2) as previous",
-        [shopId, enabled],
-      );
+      const { rows } = await q.query<{ previous: boolean }>("select private.set_web_chat_enabled($1, $2) as previous", [shopId, enabled]);
       return rows[0]?.previous === true;
     } catch (err) {
       if (code(err) === "CD042") throw new WebChatNotActiveError();

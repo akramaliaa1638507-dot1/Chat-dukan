@@ -1,14 +1,7 @@
 import { SHOP_SLUG_PATTERN } from "@chatdukan/shared";
 import type { Queryable } from "../db/pool.js";
 import { CatalogPageNotActiveError } from "../modules/public-catalog/repo.js";
-import type {
-  CatalogPageRepo,
-  CatalogPageRow,
-  PublicCatalogRepo,
-  PublicListFilter,
-  PublicRow,
-  PublicShopRow,
-} from "../modules/public-catalog/repo.js";
+import type { CatalogPageRepo, CatalogPageRow, PublicCatalogRepo, PublicListFilter, PublicRow, PublicShopRow } from "../modules/public-catalog/repo.js";
 import type { FakePrivacyEnv } from "./fake-privacy.js";
 
 export interface FakeShop {
@@ -71,34 +64,16 @@ export class FakeCatalogPublishing implements PublicCatalogRepo, CatalogPageRepo
   constructor(private readonly env: FakePrivacyEnv) {}
 
   get store(): Store {
-    return (this.env.state["publicCatalog"] ??= {
-      shops: [],
-      products: [],
-      labels: DEFAULT_LABELS,
-    }) as Store;
+    return (this.env.state["publicCatalog"] ??= { shops: [], products: [], labels: DEFAULT_LABELS }) as Store;
   }
 
   seedShop(id: string, slug: string, o: Partial<Omit<FakeShop, "id" | "slug">> = {}): FakeShop {
-    const shop: FakeShop = {
-      id,
-      slug,
-      name: o.name ?? slug,
-      currency: o.currency ?? "PKR",
-      language: o.language ?? "ur",
-      status: o.status ?? "active",
-      enabled: o.enabled ?? false,
-    };
+    const shop: FakeShop = { id, slug, name: o.name ?? slug, currency: o.currency ?? "PKR", language: o.language ?? "ur", status: o.status ?? "active", enabled: o.enabled ?? false };
     this.store.shops.push(shop);
     return shop;
   }
 
-  seedProduct(
-    shopId: string,
-    id: string,
-    o: Partial<Omit<FakeProduct, "shop_id" | "id" | "variants">> & {
-      variants?: Partial<FakeVariant>[];
-    } = {},
-  ): FakeProduct {
+  seedProduct(shopId: string, id: string, o: Partial<Omit<FakeProduct, "shop_id" | "id" | "variants">> & { variants?: Partial<FakeVariant>[] } = {}): FakeProduct {
     const n = this.store.products.length + 1;
     const product: FakeProduct = {
       shop_id: shopId,
@@ -140,29 +115,13 @@ export class FakeCatalogPublishing implements PublicCatalogRepo, CatalogPageRepo
   resolveShop(_q: Queryable, slug: string): Promise<PublicShopRow | null> {
     if (!SHOP_SLUG_PATTERN.test(slug)) return Promise.resolve(null);
     const s = this.store.shops.find((x) => x.slug === slug && x.enabled && x.status === "active");
-    return Promise.resolve(
-      s ? { shop_id: s.id, name: s.name, currency: s.currency, language: s.language } : null,
-    );
+    return Promise.resolve(s ? { shop_id: s.id, name: s.name, currency: s.currency, language: s.language } : null);
   }
 
   private offered(shopId: string, category: string | null): FakeProduct[] {
     return this.store.products
-      .filter(
-        (p) =>
-          p.shop_id === shopId &&
-          p.status === "active" &&
-          (category === null || p.category_key === category) &&
-          p.variants.some((v) => v.status === "active"),
-      )
-      .sort((a, b) =>
-        a.created_at === b.created_at
-          ? a.id < b.id
-            ? -1
-            : 1
-          : a.created_at < b.created_at
-            ? 1
-            : -1,
-      );
+      .filter((p) => p.shop_id === shopId && p.status === "active" && (category === null || p.category_key === category) && p.variants.some((v) => v.status === "active"))
+      .sort((a, b) => (a.created_at === b.created_at ? (a.id < b.id ? -1 : 1) : a.created_at < b.created_at ? 1 : -1));
   }
 
   private label(key: string, language: string): string {
@@ -170,17 +129,11 @@ export class FakeCatalogPublishing implements PublicCatalogRepo, CatalogPageRepo
     return l?.[language] ?? l?.["en"] ?? key;
   }
 
-  listRows(
-    _q: Queryable,
-    shopId: string,
-    f: PublicListFilter,
-  ): Promise<{ rows: PublicRow[]; total: number }> {
+  listRows(_q: Queryable, shopId: string, f: PublicListFilter): Promise<{ rows: PublicRow[]; total: number }> {
     const all = this.offered(shopId, f.category);
     const rows: PublicRow[] = [];
     for (const p of all.slice(f.offset, f.offset + f.limit)) {
-      for (const v of [...p.variants]
-        .filter((x) => x.status === "active")
-        .sort((a, b) => a.position - b.position)) {
+      for (const v of [...p.variants].filter((x) => x.status === "active").sort((a, b) => a.position - b.position)) {
         const available = v.on_hand === null ? 0 : v.on_hand - v.reserved;
         rows.push({
           product_id: p.id,
@@ -202,19 +155,9 @@ export class FakeCatalogPublishing implements PublicCatalogRepo, CatalogPageRepo
     return Promise.resolve({ rows, total: all.length });
   }
 
-  listCategories(
-    _q: Queryable,
-    shopId: string,
-    language: string,
-  ): Promise<{ key: string; label: string }[]> {
+  listCategories(_q: Queryable, shopId: string, language: string): Promise<{ key: string; label: string }[]> {
     const keys = [...new Set(this.offered(shopId, null).map((p) => p.category_key))];
-    return Promise.resolve(
-      keys
-        .map((key) => ({ key, label: this.label(key, language) }))
-        .sort((a, b) =>
-          a.label === b.label ? (a.key < b.key ? -1 : 1) : a.label < b.label ? -1 : 1,
-        ),
-    );
+    return Promise.resolve(keys.map((key) => ({ key, label: this.label(key, language) })).sort((a, b) => (a.label === b.label ? (a.key < b.key ? -1 : 1) : a.label < b.label ? -1 : 1)));
   }
 
   // ---------------------------------------------------------------- CatalogPageRepo

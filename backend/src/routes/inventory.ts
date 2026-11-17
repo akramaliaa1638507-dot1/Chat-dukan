@@ -16,26 +16,10 @@ import { HttpError } from "../problem.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function parse<T>(
-  schema: {
-    safeParse(
-      v: unknown,
-    ):
-      | { success: true; data: T }
-      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
-  },
-  value: unknown,
-): T {
+function parse<T>(schema: { safeParse(v: unknown): { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } }, value: unknown): T {
   const r = schema.safeParse(value);
   if (!r.success) {
-    throw new HttpError(
-      422,
-      "validation_error",
-      "Validation failed",
-      undefined,
-      {},
-      r.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })),
-    );
+    throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, r.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
   }
   return r.data;
 }
@@ -59,49 +43,21 @@ export function inventoryRouter(
     return id;
   };
 
-  router.get(
-    "/",
-    requireShop(identity, "inventory.read"),
-    limits.shop,
-    limits.catalog,
-    async (req, res) => {
-      const query = parse(listInventoryQuerySchema, req.query);
-      res.json(
-        inventoryPageSchema.parse(await inventory.list(getAuth(req).userId, shopOf(req), query)),
-      );
-    },
-  );
+  router.get("/", requireShop(identity, "inventory.read"), limits.shop, limits.catalog, async (req, res) => {
+    const query = parse(listInventoryQuerySchema, req.query);
+    res.json(inventoryPageSchema.parse(await inventory.list(getAuth(req).userId, shopOf(req), query)));
+  });
 
-  router.post(
-    "/adjustments",
-    requireShop(identity, "inventory.adjust"),
-    limits.shop,
-    limits.catalog,
-    async (req, res) => {
-      const body = parse(adjustStockRequestSchema, req.body);
-      res.json(
-        adjustStockResultSchema.parse(
-          await inventory.adjust(getAuth(req).userId, shopOf(req), body, req.requestId),
-        ),
-      );
-    },
-  );
+  router.post("/adjustments", requireShop(identity, "inventory.adjust"), limits.shop, limits.catalog, async (req, res) => {
+    const body = parse(adjustStockRequestSchema, req.body);
+    res.json(adjustStockResultSchema.parse(await inventory.adjust(getAuth(req).userId, shopOf(req), body, req.requestId)));
+  });
 
-  router.get(
-    "/:variantId/movements",
-    requireShop(identity, "inventory.read"),
-    limits.shop,
-    limits.catalog,
-    async (req, res) => {
-      const id = variantId(req);
-      const query = parse(listMovementsQuerySchema, req.query);
-      res.json(
-        movementPageSchema.parse(
-          await inventory.movements(getAuth(req).userId, shopOf(req), id, query),
-        ),
-      );
-    },
-  );
+  router.get("/:variantId/movements", requireShop(identity, "inventory.read"), limits.shop, limits.catalog, async (req, res) => {
+    const id = variantId(req);
+    const query = parse(listMovementsQuerySchema, req.query);
+    res.json(movementPageSchema.parse(await inventory.movements(getAuth(req).userId, shopOf(req), id, query)));
+  });
 
   return router;
 }

@@ -31,26 +31,16 @@ export interface WhatsAppExtract {
   messages: WhatsAppMessage[];
 }
 
-const EMPTY: WhatsAppExtract = {
-  phoneNumberIds: [],
-  hasMessages: false,
-  hasStatuses: false,
-  firstField: null,
-  messages: [],
-};
+const EMPTY: WhatsAppExtract = { phoneNumberIds: [], hasMessages: false, hasStatuses: false, firstField: null, messages: [] };
 
-const rec = (v: unknown): Record<string, unknown> | null =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const rec = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
 const TYPE_NAME = /^[a-z_]{1,30}$/;
 const DIGITS = /^[0-9]{5,20}$/;
 
-function mapMessage(
-  m: Record<string, unknown>,
-  names: Map<string, string>,
-): WhatsAppMessage | null {
+function mapMessage(m: Record<string, unknown>, names: Map<string, string>): WhatsAppMessage | null {
   const id = str(m["id"]);
   const from = str(m["from"]);
   const type = str(m["type"]);
@@ -64,10 +54,7 @@ function mapMessage(
       break;
     case "interactive": {
       const i = rec(m["interactive"]);
-      text =
-        str(rec(i?.["button_reply"])?.["title"]) ??
-        str(rec(i?.["list_reply"])?.["title"]) ??
-        "[interactive]";
+      text = str(rec(i?.["button_reply"])?.["title"]) ?? str(rec(i?.["list_reply"])?.["title"]) ?? "[interactive]";
       break;
     }
     case "button":

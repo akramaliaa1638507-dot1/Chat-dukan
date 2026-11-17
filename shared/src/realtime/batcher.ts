@@ -12,10 +12,7 @@ export interface SignalBatcher {
 }
 
 /** Collects the targets of the signals that arrive within `delayMs` and calls `flush` once with the union. */
-export function createSignalBatcher(
-  delayMs: number,
-  flush: (targets: ReadonlySet<SignalTarget>) => void,
-): SignalBatcher {
+export function createSignalBatcher(delayMs: number, flush: (targets: ReadonlySet<SignalTarget>) => void): SignalBatcher {
   let pending = new Set<SignalTarget>();
   let timer: ReturnType<typeof setTimeout> | null = null;
 

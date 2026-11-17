@@ -35,23 +35,8 @@ export const isExplicitStep = (s: OnboardingStep): boolean => EXPLICIT_STEPS.inc
 /** Texts the merchant accepts. The real legal texts do not exist yet (brief 3.1): these are draft version labels. */
 export const LEGAL_TEXT_VERSIONS = { terms: "terms-draft-1", privacy: "privacy-draft-1" } as const;
 
-export const CHANNEL_OPTIONS = [
-  "website_chat",
-  "whatsapp",
-  "instagram",
-  "facebook",
-  "telegram",
-  "email",
-  "sms",
-  "decide_later",
-] as const;
-export const PAYMENT_OPTIONS = [
-  "cash_on_delivery",
-  "own_gateway",
-  "mobile_wallet",
-  "bank_transfer",
-  "decide_later",
-] as const;
+export const CHANNEL_OPTIONS = ["website_chat", "whatsapp", "instagram", "facebook", "telegram", "email", "sms", "decide_later"] as const;
+export const PAYMENT_OPTIONS = ["cash_on_delivery", "own_gateway", "mobile_wallet", "bank_transfer", "decide_later"] as const;
 export const DELIVERY_OPTIONS = ["own_riders", "couriers"] as const;
 export const AI_PROVIDER_OPTIONS = ["openai", "anthropic", "google"] as const;
 export const NOTIFICATION_OPTIONS = ["web", "email", "whatsapp", "sms"] as const;
@@ -67,34 +52,19 @@ const choice = <T extends readonly [string, ...string[]]>(values: T, exclusive?:
     .min(1)
     .max(values.length)
     .refine(unique, { message: "Duplicate choice" })
-    .refine((a) => exclusive === undefined || !a.includes(exclusive as never) || a.length === 1, {
-      message: "This choice cannot be combined with others",
-    });
+    .refine((a) => exclusive === undefined || !a.includes(exclusive as never) || a.length === 1, { message: "This choice cannot be combined with others" });
 
 export const onboardingSchemas = {
   languages: z
-    .object({
-      dashboard_language: z.string().min(2).max(16),
-      customer_languages: z
-        .array(z.string().min(2).max(16))
-        .min(1)
-        .max(10)
-        .refine(unique, { message: "Duplicate language" }),
-    })
+    .object({ dashboard_language: z.string().min(2).max(16), customer_languages: z.array(z.string().min(2).max(16)).min(1).max(10).refine(unique, { message: "Duplicate language" }) })
     .strict(),
   currency: z.object({ currency: z.string().length(3) }).strict(),
   channels: z.object({ channels: choice(CHANNEL_OPTIONS, "decide_later") }).strict(),
   payments: z.object({ methods: choice(PAYMENT_OPTIONS, "decide_later") }).strict(),
   ordering: z
-    .object({
-      mode: z.enum(ORDER_MODE_OPTIONS),
-      auto_limit_minor: z.number().int().min(1).max(MAX_AUTO_LIMIT_MINOR).nullable(),
-    })
+    .object({ mode: z.enum(ORDER_MODE_OPTIONS), auto_limit_minor: z.number().int().min(1).max(MAX_AUTO_LIMIT_MINOR).nullable() })
     .strict()
-    .refine((v) => (v.mode === "automatic") === (v.auto_limit_minor !== null), {
-      message: "An automatic limit is needed for automatic orders, and only for them",
-      path: ["auto_limit_minor"],
-    }),
+    .refine((v) => (v.mode === "automatic") === (v.auto_limit_minor !== null), { message: "An automatic limit is needed for automatic orders, and only for them", path: ["auto_limit_minor"] }),
   delivery: z.object({ methods: choice(DELIVERY_OPTIONS) }).strict(),
   ai: z.object({ provider: z.enum(AI_PROVIDER_OPTIONS) }).strict(),
   notifications: z.object({ channels: choice(NOTIFICATION_OPTIONS) }).strict(),
@@ -111,41 +81,23 @@ export interface OnboardingContext {
   language: string;
 }
 
-export type ValidationResult =
-  { ok: true; value: unknown } | { ok: false; errors: { path: string; message: string }[] };
+export type ValidationResult = { ok: true; value: unknown } | { ok: false; errors: { path: string; message: string }[] };
 
 /** Shape check plus the checks that need the shop (languages of the country, known currency). */
-export function validateOnboardingAnswer(
-  step: OnboardingStep,
-  raw: unknown,
-  ctx: OnboardingContext,
-): ValidationResult {
+export function validateOnboardingAnswer(step: OnboardingStep, raw: unknown, ctx: OnboardingContext): ValidationResult {
   const parsed = onboardingSchemas[step].safeParse(raw);
   if (!parsed.success) {
-    return {
-      ok: false,
-      errors: parsed.error.issues.map((i) => ({
-        path: i.path.map(String).join("."),
-        message: i.message,
-      })),
-    };
+    return { ok: false, errors: parsed.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })) };
   }
   const value = parsed.data as Record<string, unknown>;
   const errors: { path: string; message: string }[] = [];
   if (step === "languages") {
     const v = parsed.data as OnboardingAnswers["languages"];
-    if (!UI_LANGUAGES.some((l) => l.code === v.dashboard_language))
-      errors.push({ path: "dashboard_language", message: "Not available in the app yet" });
+    if (!UI_LANGUAGES.some((l) => l.code === v.dashboard_language)) errors.push({ path: "dashboard_language", message: "Not available in the app yet" });
     const allowed = getCountry(ctx.country)?.languages ?? [];
-    for (const code of v.customer_languages)
-      if (!allowed.includes(code))
-        errors.push({
-          path: "customer_languages",
-          message: `${code} is not offered for this country`,
-        });
+    for (const code of v.customer_languages) if (!allowed.includes(code)) errors.push({ path: "customer_languages", message: `${code} is not offered for this country` });
   }
-  if (step === "currency" && !isCurrencyCode(String(value["currency"])))
-    errors.push({ path: "currency", message: "Unknown currency" });
+  if (step === "currency" && !isCurrencyCode(String(value["currency"]))) errors.push({ path: "currency", message: "Unknown currency" });
   return errors.length > 0 ? { ok: false, errors } : { ok: true, value: parsed.data };
 }
 
@@ -153,9 +105,7 @@ export function validateOnboardingAnswer(
  * The answer each step starts with, or null when there is nothing safe to pre-select (explicit steps with nothing to
  * choose for the merchant, or a country pack without a default). Computed from the country pack (brief 3.8).
  */
-export function getOnboardingDefaults(ctx: OnboardingContext): {
-  [K in OnboardingStep]: OnboardingAnswers[K] | null;
-} {
+export function getOnboardingDefaults(ctx: OnboardingContext): { [K in OnboardingStep]: OnboardingAnswers[K] | null } {
   const pack = getMerchantDefaults(ctx.country);
   const customerLanguage = pack?.language ?? ctx.language;
   const dashboard = UI_LANGUAGES.some((l) => l.code === ctx.language) ? ctx.language : "en";
@@ -185,10 +135,7 @@ export interface ResolvedAnswers {
  * Used when the wizard is finished: every saved answer is checked again; a step that was never answered takes its default,
  * unless it is an explicit step (never chosen for the merchant) or has no default.
  */
-export function resolveAnswers(
-  saved: Partial<Record<string, unknown>>,
-  ctx: OnboardingContext,
-): ResolvedAnswers {
+export function resolveAnswers(saved: Partial<Record<string, unknown>>, ctx: OnboardingContext): ResolvedAnswers {
   const defaults = getOnboardingDefaults(ctx);
   const answers: Record<string, unknown> = {};
   const missing: OnboardingStep[] = [];

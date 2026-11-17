@@ -23,9 +23,7 @@ describe("mapAuthError", () => {
   it("keeps an existing AuthFailure and never keeps server text", () => {
     const f = new AuthFailure("weak_password");
     expect(mapAuthError(f)).toBe(f);
-    expect(mapAuthError({ code: "invalid_credentials", message: "secret detail" }).message).toBe(
-      "invalid_credentials",
-    );
+    expect(mapAuthError({ code: "invalid_credentials", message: "secret detail" }).message).toBe("invalid_credentials");
   });
 });
 

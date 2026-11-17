@@ -8,14 +8,7 @@ import { HttpError } from "../problem.js";
  */
 export const jsonOnly: RequestHandler = (req, _res, next) => {
   if (req.is("application/json") === false) {
-    next(
-      new HttpError(
-        415,
-        "unsupported_media_type",
-        "Unsupported media type",
-        "Send application/json",
-      ),
-    );
+    next(new HttpError(415, "unsupported_media_type", "Unsupported media type", "Send application/json"));
     return;
   }
   next();

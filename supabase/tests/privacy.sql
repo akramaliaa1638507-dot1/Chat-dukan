@@ -42,9 +42,9 @@ do $$ begin
   end if;
 end $$;
 update public.shop_privacy_settings set retention_chat_days = 90, retention_media_days = 30, ai_memory_days = 180;
-select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_chat_days = 30$q$, '23514');
-select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_media_days = 45$q$, '23514');
-select pg_temp.expect_error($q$update public.shop_privacy_settings set ai_memory_days = 1000$q$, '23514');
+select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_chat_days = 30$q$, '42501');
+select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_media_days = 45$q$, '42501');
+select pg_temp.expect_error($q$update public.shop_privacy_settings set ai_memory_days = 1000$q$, '42501');
 select pg_temp.expect_error($q$update public.shop_privacy_settings set shop_id = current_setting('test.shop_b')::uuid$q$, '42501');
 select pg_temp.expect_error($q$insert into public.shop_privacy_settings (shop_id) values (current_setting('test.shop_b')::uuid)$q$, '42501');
 select pg_temp.expect_error($q$delete from public.shop_privacy_settings$q$, '42501');
@@ -81,8 +81,8 @@ select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subj
 select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source, recorded_by) values (current_setting('test.shop_b')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'marketing', false, 'v1', 'merchant_recorded', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '42501');
 select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, user_id, purpose, granted, text_version, source, recorded_by) values (current_setting('test.shop_a')::uuid, 'member', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'terms', true, 'v1', 'merchant_recorded', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '42501');
 -- shape: customer subject needs a customer id; bad purpose
-select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, purpose, granted, text_version, source, recorded_by) values (current_setting('test.shop_a')::uuid, 'customer', 'marketing', true, 'v1', 'merchant_recorded', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '23514');
-select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source, recorded_by) values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'spam', true, 'v1', 'merchant_recorded', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '23514');
+select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, purpose, granted, text_version, source, recorded_by) values (current_setting('test.shop_a')::uuid, 'customer', 'marketing', true, 'v1', 'merchant_recorded', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '42501');
+select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source, recorded_by) values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'spam', true, 'v1', 'merchant_recorded', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '42501');
 -- append only
 select pg_temp.expect_error($q$update public.consent_records set granted = false$q$, '42501');
 select pg_temp.expect_error($q$delete from public.consent_records$q$, '42501');
@@ -99,7 +99,7 @@ select set_config('app.user_id', '', true);
 select set_config('app.shop_id', current_setting('test.shop_a'), true);
 insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, channel, text_version, source)
 values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'messaging_opt_in', true, 'whatsapp', 'optin-2026-11', 'customer_action');
-select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source) values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'marketing', true, 'v1', 'merchant_recorded')$q$, '23514');
+select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source) values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'marketing', true, 'v1', 'merchant_recorded')$q$, '42501');
 select pg_temp.expect_error($q$select 1 from public.consent_records$q$, '42501');
 reset role;
 
@@ -123,7 +123,7 @@ insert into public.data_requests (shop_id, type, customer_id, requested_by)
 values (current_setting('test.shop_a')::uuid, 'delete_customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 -- another shop, a bad type, starting in a later status
 select pg_temp.expect_error($q$insert into public.data_requests (shop_id, type, customer_id, requested_by) values (current_setting('test.shop_b')::uuid, 'export', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '42501');
-select pg_temp.expect_error($q$insert into public.data_requests (shop_id, type, customer_id, requested_by) values (current_setting('test.shop_a')::uuid, 'sell', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '23514');
+select pg_temp.expect_error($q$insert into public.data_requests (shop_id, type, customer_id, requested_by) values (current_setting('test.shop_a')::uuid, 'sell', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '42501');
 select pg_temp.expect_error($q$insert into public.data_requests (shop_id, type, customer_id, requested_by, status) values (current_setting('test.shop_a')::uuid, 'export', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'completed')$q$, 'CD031');
 -- status order
 select pg_temp.expect_error($q$update public.data_requests set status = 'completed' where type = 'export'$q$, 'CD031');
@@ -137,8 +137,8 @@ select pg_temp.expect_error($q$update public.data_requests set customer_id = gen
 select pg_temp.expect_error($q$delete from public.data_requests$q$, '42501');
 -- result is counts only: size capped, must be an object
 update public.data_requests set status = 'processing' where type = 'delete_customer';
-select pg_temp.expect_error($q$update public.data_requests set result = '[]'::jsonb where type = 'delete_customer'$q$, '23514');
-select pg_temp.expect_error($q$update public.data_requests set result = jsonb_build_object('x', repeat('a', 9000)) where type = 'delete_customer'$q$, '23514');
+select pg_temp.expect_error($q$update public.data_requests set result = '[]'::jsonb where type = 'delete_customer'$q$, '42501');
+select pg_temp.expect_error($q$update public.data_requests set result = jsonb_build_object('x', repeat('a', 9000)) where type = 'delete_customer'$q$, '42501');
 -- an AI actor, or an unknown actor, can never request or run an export or deletion
 select set_config('app.actor_type', 'ai', true);
 select pg_temp.expect_error($q$update public.data_requests set status = 'failed' where type = 'delete_customer'$q$, 'CD020');

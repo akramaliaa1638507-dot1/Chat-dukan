@@ -1,12 +1,6 @@
 import { formatMoney } from "../registry/money.js";
 import { majorTextToMinor, minorToMajorText } from "../onboarding/amount.js";
-import type {
-  CreateProductRequest,
-  ProductSummary,
-  UpdateVariantRequest,
-  Variant,
-  VariantInput,
-} from "../schemas/catalog.js";
+import type { CreateProductRequest, ProductSummary, UpdateVariantRequest, Variant, VariantInput } from "../schemas/catalog.js";
 import type { AttributeDef, AttributeValue, AttributeValues } from "./attributes.js";
 
 /**
@@ -26,15 +20,7 @@ export interface VariantDraft {
   attributes: Record<string, string>;
 }
 
-export const emptyVariantDraft = (unitCode = "piece"): VariantDraft => ({
-  name: "",
-  sku: "",
-  priceText: "",
-  unitCode,
-  stepText: "1",
-  minText: "1",
-  attributes: {},
-});
+export const emptyVariantDraft = (unitCode = "piece"): VariantDraft => ({ name: "", sku: "", priceText: "", unitCode, stepText: "1", minText: "1", attributes: {} });
 
 export type FormResult<T> = { ok: true; value: T } | { ok: false; field: string };
 
@@ -46,10 +32,7 @@ export function parseQuantityText(text: string): number | null {
   return n > 0 ? n : null;
 }
 
-export function parseAttributeText(
-  def: AttributeDef,
-  text: string,
-): { ok: true; value: AttributeValue | undefined } | { ok: false } {
+export function parseAttributeText(def: AttributeDef, text: string): { ok: true; value: AttributeValue | undefined } | { ok: false } {
   const v = text.trim();
   if (v === "") return { ok: true, value: undefined };
   switch (def.value_type) {
@@ -65,11 +48,7 @@ export function parseAttributeText(
 }
 
 /** Typed attribute texts of one level to values. Empty boxes are left out. The first unreadable box names the field. */
-export function attributesFromTexts(
-  defs: readonly AttributeDef[],
-  level: "product" | "variant",
-  texts: Record<string, string>,
-): FormResult<AttributeValues> {
+export function attributesFromTexts(defs: readonly AttributeDef[], level: "product" | "variant", texts: Record<string, string>): FormResult<AttributeValues> {
   const out: AttributeValues = {};
   for (const def of defs.filter((d) => d.level === level)) {
     const r = parseAttributeText(def, texts[def.key] ?? "");
@@ -79,11 +58,7 @@ export function attributesFromTexts(
   return { ok: true, value: out };
 }
 
-export function variantDraftToInput(
-  d: VariantDraft,
-  defs: readonly AttributeDef[],
-  currency: string,
-): FormResult<VariantInput> {
+export function variantDraftToInput(d: VariantDraft, defs: readonly AttributeDef[], currency: string): FormResult<VariantInput> {
   if (d.name.trim() === "") return { ok: false, field: "name" };
   const price = majorTextToMinor(d.priceText, currency);
   if (price === null) return { ok: false, field: "price" };
@@ -116,11 +91,7 @@ export interface ProductDraft {
   variants: VariantDraft[];
 }
 
-export function productDraftToRequest(
-  d: ProductDraft,
-  defs: readonly AttributeDef[],
-  currency: string,
-): FormResult<CreateProductRequest> {
+export function productDraftToRequest(d: ProductDraft, defs: readonly AttributeDef[], currency: string): FormResult<CreateProductRequest> {
   if (d.name.trim() === "") return { ok: false, field: "name" };
   const attrs = attributesFromTexts(defs, "product", d.attributes);
   if (!attrs.ok) return attrs;
@@ -151,19 +122,12 @@ export function variantToDraft(v: Variant): VariantDraft {
     unitCode: v.unit_code,
     stepText: String(v.quantity_step),
     minText: String(v.min_quantity),
-    attributes: Object.fromEntries(
-      Object.entries(v.attributes).map(([k, val]) => [k, String(val)]),
-    ),
+    attributes: Object.fromEntries(Object.entries(v.attributes).map(([k, val]) => [k, String(val)])),
   };
 }
 
 /** Only what changed, as a PATCH body. Null when nothing changed. */
-export function variantDraftToPatch(
-  d: VariantDraft,
-  v: Variant,
-  defs: readonly AttributeDef[],
-  currency: string,
-): FormResult<UpdateVariantRequest | null> {
+export function variantDraftToPatch(d: VariantDraft, v: Variant, defs: readonly AttributeDef[], currency: string): FormResult<UpdateVariantRequest | null> {
   const r = variantDraftToInput(d, defs, currency);
   if (!r.ok) return r;
   const x = r.value;
@@ -174,8 +138,7 @@ export function variantDraftToPatch(
   if (x.unit_code !== v.unit_code) patch.unit_code = x.unit_code as string;
   if (x.quantity_step !== v.quantity_step) patch.quantity_step = x.quantity_step as number;
   if (x.min_quantity !== v.min_quantity) patch.min_quantity = x.min_quantity as number;
-  if (JSON.stringify(sortKeys(x.attributes ?? {})) !== JSON.stringify(sortKeys(v.attributes)))
-    patch.attributes = x.attributes ?? {};
+  if (JSON.stringify(sortKeys(x.attributes ?? {})) !== JSON.stringify(sortKeys(v.attributes))) patch.attributes = x.attributes ?? {};
   return { ok: true, value: Object.keys(patch).length > 0 ? patch : null };
 }
 
@@ -184,10 +147,7 @@ function sortKeys(o: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** "Rs 250.00" or "Rs 250.00 - Rs 400.00"; empty when the product has no active variant. Display only. */
-export function priceRangeText(
-  p: Pick<ProductSummary, "price_min_minor" | "price_max_minor" | "currency">,
-  locale: string,
-): string {
+export function priceRangeText(p: Pick<ProductSummary, "price_min_minor" | "price_max_minor" | "currency">, locale: string): string {
   if (p.price_min_minor === null || p.price_max_minor === null) return "";
   const lo = formatMoney({ amount_minor: p.price_min_minor, currency: p.currency }, locale);
   if (p.price_min_minor === p.price_max_minor) return lo;

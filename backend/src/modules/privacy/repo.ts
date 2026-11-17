@@ -21,25 +21,10 @@ export interface PrivacyRepo {
   upsertSettings(q: Queryable, shopId: string, userId: string, s: RetentionSettings): Promise<void>;
   insertConsent(
     q: Queryable,
-    e: {
-      shopId: string;
-      customerId: string;
-      purpose: string;
-      granted: boolean;
-      channel: string | null;
-      textVersion: string;
-      recordedBy: string;
-    },
+    e: { shopId: string; customerId: string; purpose: string; granted: boolean; channel: string | null; textVersion: string; recordedBy: string },
   ): Promise<ConsentEntry>;
-  listConsents(
-    q: Queryable,
-    shopId: string,
-    o: { customerId: string | null; limit: number; before: string | null },
-  ): Promise<ConsentEntry[]>;
-  insertRequest(
-    q: Queryable,
-    r: { shopId: string; type: DataRequest["type"]; customerId: string; requestedBy: string },
-  ): Promise<DataRequest>;
+  listConsents(q: Queryable, shopId: string, o: { customerId: string | null; limit: number; before: string | null }): Promise<ConsentEntry[]>;
+  insertRequest(q: Queryable, r: { shopId: string; type: DataRequest["type"]; customerId: string; requestedBy: string }): Promise<DataRequest>;
   setRequestStatus(
     q: Queryable,
     shopId: string,
@@ -48,11 +33,7 @@ export interface PrivacyRepo {
     extra?: { failureCode?: string; result?: Record<string, unknown> },
   ): Promise<DataRequest>;
   getRequest(q: Queryable, shopId: string, id: string): Promise<DataRequest | null>;
-  listRequests(
-    q: Queryable,
-    shopId: string,
-    o: { limit: number; before: string | null },
-  ): Promise<DataRequest[]>;
+  listRequests(q: Queryable, shopId: string, o: { limit: number; before: string | null }): Promise<DataRequest[]>;
 }
 
 const iso = (v: unknown): unknown => (v instanceof Date ? v.toISOString() : v);
@@ -66,8 +47,7 @@ function toRequest(row: Record<string, unknown>): DataRequest {
   });
 }
 
-const REQUEST_COLUMNS =
-  "id, type, customer_id, status, requested_by, requested_at, started_at, completed_at, failure_code, result";
+const REQUEST_COLUMNS = "id, type, customer_id, status, requested_by, requested_at, started_at, completed_at, failure_code, result";
 
 export const pgPrivacyRepo: PrivacyRepo = {
   async getSettings(q, shopId) {
@@ -121,8 +101,7 @@ export const pgPrivacyRepo: PrivacyRepo = {
       );
       return toRequest(rows[0] as Record<string, unknown>);
     } catch (err) {
-      if (typeof err === "object" && err !== null && (err as { code?: string }).code === "23505")
-        throw new RequestInProgressError();
+      if (typeof err === "object" && err !== null && (err as { code?: string }).code === "23505") throw new RequestInProgressError();
       throw err;
     }
   },
@@ -133,23 +112,14 @@ export const pgPrivacyRepo: PrivacyRepo = {
          set status = $3, failure_code = coalesce($4, failure_code), result = coalesce($5::jsonb, result)
        where id = $1 and shop_id = $2
        returning ${REQUEST_COLUMNS}`,
-      [
-        id,
-        shopId,
-        status,
-        extra?.failureCode ?? null,
-        extra?.result ? JSON.stringify(extra.result) : null,
-      ],
+      [id, shopId, status, extra?.failureCode ?? null, extra?.result ? JSON.stringify(extra.result) : null],
     );
     if (!rows[0]) throw new Error("data request not found");
     return toRequest(rows[0]);
   },
 
   async getRequest(q, shopId, id) {
-    const { rows } = await q.query(
-      `select ${REQUEST_COLUMNS} from public.data_requests where id = $1 and shop_id = $2`,
-      [id, shopId],
-    );
+    const { rows } = await q.query(`select ${REQUEST_COLUMNS} from public.data_requests where id = $1 and shop_id = $2`, [id, shopId]);
     return rows[0] ? toRequest(rows[0]) : null;
   },
 

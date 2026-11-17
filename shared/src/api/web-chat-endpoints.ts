@@ -1,19 +1,5 @@
-import {
-  publicChatConfigSchema,
-  publicChatMessagesSchema,
-  publicChatSentSchema,
-  publicChatSessionSchema,
-  webChatStateSchema,
-} from "../schemas/web-chat.js";
-import type {
-  PublicChatConfig,
-  PublicChatMessages,
-  PublicChatSendRequest,
-  PublicChatSent,
-  PublicChatSession,
-  SetWebChatRequest,
-  WebChatState,
-} from "../schemas/web-chat.js";
+import { publicChatConfigSchema, publicChatMessagesSchema, publicChatSentSchema, publicChatSessionSchema, webChatStateSchema } from "../schemas/web-chat.js";
+import type { PublicChatConfig, PublicChatMessages, PublicChatSendRequest, PublicChatSent, PublicChatSession, SetWebChatRequest, WebChatState } from "../schemas/web-chat.js";
 import type { ApiClient } from "./client.js";
 
 const webChatBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/web-chat`;
@@ -24,11 +10,7 @@ export function getWebChat(client: ApiClient, shopId: string): Promise<WebChatSt
 }
 
 /** Merchant: turn the website chat on or off. Needs integrations.manage. */
-export function setWebChat(
-  client: ApiClient,
-  shopId: string,
-  body: SetWebChatRequest,
-): Promise<WebChatState> {
+export function setWebChat(client: ApiClient, shopId: string, body: SetWebChatRequest): Promise<WebChatState> {
   return client.put(webChatBase(shopId), body, webChatStateSchema);
 }
 
@@ -41,24 +23,14 @@ export function getPublicChatConfig(client: ApiClient, slug: string): Promise<Pu
   return client.get(`${chatBase(slug)}/config`, publicChatConfigSchema);
 }
 
-export function startPublicChatSession(
-  client: ApiClient,
-  slug: string,
-): Promise<PublicChatSession> {
+export function startPublicChatSession(client: ApiClient, slug: string): Promise<PublicChatSession> {
   return client.post(`${chatBase(slug)}/session`, {}, publicChatSessionSchema);
 }
 
-export function sendPublicChatMessage(
-  client: ApiClient,
-  slug: string,
-  body: PublicChatSendRequest,
-): Promise<PublicChatSent> {
+export function sendPublicChatMessage(client: ApiClient, slug: string, body: PublicChatSendRequest): Promise<PublicChatSent> {
   return client.post(`${chatBase(slug)}/messages`, body, publicChatSentSchema);
 }
 
-export function getPublicChatMessages(
-  client: ApiClient,
-  slug: string,
-): Promise<PublicChatMessages> {
+export function getPublicChatMessages(client: ApiClient, slug: string): Promise<PublicChatMessages> {
   return client.get(`${chatBase(slug)}/messages`, publicChatMessagesSchema);
 }

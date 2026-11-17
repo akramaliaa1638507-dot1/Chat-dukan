@@ -18,25 +18,14 @@ export interface OnboardingRepo {
   /** Adds or replaces the answer of one step. Throws OnboardingFrozenError after completion. */
   saveAnswer(q: Queryable, shopId: string, step: string, value: unknown): Promise<OnboardingRow>;
   /** Stores the final answers and the person who finished. Throws OnboardingFrozenError when already completed. */
-  markComplete(
-    q: Queryable,
-    shopId: string,
-    userId: string,
-    answers: Record<string, unknown>,
-  ): Promise<void>;
+  markComplete(q: Queryable, shopId: string, userId: string, answers: Record<string, unknown>): Promise<void>;
   /** The member accepts the terms and the privacy notice (never ticked for them): two consent rows. */
-  recordTermsAcceptance(
-    q: Queryable,
-    shopId: string,
-    userId: string,
-    versions: { terms: string; privacy: string },
-  ): Promise<void>;
+  recordTermsAcceptance(q: Queryable, shopId: string, userId: string, versions: { terms: string; privacy: string }): Promise<void>;
   /** Moves the shop out of onboarding and sets its language and currency (private.complete_onboarding). */
   finishShop(q: Queryable, shopId: string, language: string, currency: string): Promise<void>;
 }
 
-const iso = (v: unknown): string | null =>
-  v instanceof Date ? v.toISOString() : typeof v === "string" ? v : null;
+const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : typeof v === "string" ? v : null);
 
 function frozen(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: string }).code === "CD040";

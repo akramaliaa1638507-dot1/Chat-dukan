@@ -17,14 +17,11 @@ export function useMfaState() {
  * because the session token changes when a code is verified (docs/02 section 23).
  */
 export function useMfaActions() {
-  const { startTotpEnrollment, verifyTotpEnrollment, verifyTotpChallenge, removeFactor } =
-    useAuth();
+  const { startTotpEnrollment, verifyTotpEnrollment, verifyTotpChallenge, removeFactor } = useAuth();
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries();
 
-  const start = useMutation({
-    mutationFn: (friendlyName: string) => startTotpEnrollment(friendlyName),
-  });
+  const start = useMutation({ mutationFn: (friendlyName: string) => startTotpEnrollment(friendlyName) });
   const verifyEnrollment = useMutation({
     mutationFn: (v: { factorId: string; code: string }) => verifyTotpEnrollment(v.factorId, v.code),
     onSuccess: refresh,
@@ -33,9 +30,6 @@ export function useMfaActions() {
     mutationFn: (v: { factorId: string; code: string }) => verifyTotpChallenge(v.factorId, v.code),
     onSuccess: refresh,
   });
-  const remove = useMutation({
-    mutationFn: (factorId: string) => removeFactor(factorId),
-    onSuccess: refresh,
-  });
+  const remove = useMutation({ mutationFn: (factorId: string) => removeFactor(factorId), onSuccess: refresh });
   return { start, verifyEnrollment, challenge, remove };
 }

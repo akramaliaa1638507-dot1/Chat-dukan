@@ -14,10 +14,7 @@ const GENERIC_COD_DEFAULT: Record<string, boolean> = { IN: true, SA: true, AE: t
 function genericPack(country: CountryDef): CountryPack {
   return {
     country,
-    defaults: {
-      codDefault: GENERIC_COD_DEFAULT[country.code] ?? false,
-      autoOrderValueLimitMinor: null,
-    },
+    defaults: { codDefault: GENERIC_COD_DEFAULT[country.code] ?? false, autoOrderValueLimitMinor: null },
     normalizePhone: normalizeE164,
   };
 }

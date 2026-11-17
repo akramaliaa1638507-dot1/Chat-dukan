@@ -22,21 +22,12 @@ const CHALLENGE = /^[A-Za-z0-9_-]{1,200}$/;
  * One POST can hold several messages. The inbox event is one POST: its dedupe key is the hash of the body (a resend is identical).
  * A body that names more than one number is stored unresolved (never guessed): brief item 204.
  */
-export function createWhatsAppProvider(opts: {
-  verifyToken?: string | undefined;
-}): WebhookProvider {
+export function createWhatsAppProvider(opts: { verifyToken?: string | undefined }): WebhookProvider {
   const token = opts.verifyToken && opts.verifyToken.length >= 16 ? opts.verifyToken : null;
   return {
     key: WHATSAPP_PROVIDER_KEY,
     secretScope: "app",
-    scheme: {
-      kind: "hmac",
-      algorithm: "sha256",
-      signatureHeader: "x-hub-signature-256",
-      encoding: "hex",
-      prefix: "sha256=",
-      signed: "body",
-    },
+    scheme: { kind: "hmac", algorithm: "sha256", signatureHeader: "x-hub-signature-256", encoding: "hex", prefix: "sha256=", signed: "body" },
 
     parse(raw): ParsedWebhook {
       let payload: unknown;
@@ -46,19 +37,10 @@ export function createWhatsAppProvider(opts: {
         throw new WebhookParseError("body is not JSON");
       }
       const x = extractWhatsApp(payload);
-      if (
-        x.phoneNumberIds.length === 0 &&
-        !x.hasMessages &&
-        !x.hasStatuses &&
-        x.firstField === null
-      ) {
+      if (x.phoneNumberIds.length === 0 && !x.hasMessages && !x.hasStatuses && x.firstField === null) {
         throw new WebhookParseError("body is not a WhatsApp event");
       }
-      const eventType = x.hasMessages
-        ? "messages"
-        : x.hasStatuses
-          ? "statuses"
-          : (x.firstField ?? "unknown").slice(0, 100);
+      const eventType = x.hasMessages ? "messages" : x.hasStatuses ? "statuses" : (x.firstField ?? "unknown").slice(0, 100);
       const first = x.messages.find((m) => m.sentAt !== null)?.sentAt ?? null;
       return {
         eventType,
@@ -73,10 +55,8 @@ export function createWhatsAppProvider(opts: {
       if (!token) return Promise.resolve(null);
       const given = query["hub.verify_token"];
       const challenge = query["hub.challenge"];
-      if (query["hub.mode"] !== "subscribe" || given === undefined || challenge === undefined)
-        return Promise.resolve(null);
-      if (!timingSafeEqual(sha(given), sha(token)) || !CHALLENGE.test(challenge))
-        return Promise.resolve(null);
+      if (query["hub.mode"] !== "subscribe" || given === undefined || challenge === undefined) return Promise.resolve(null);
+      if (!timingSafeEqual(sha(given), sha(token)) || !CHALLENGE.test(challenge)) return Promise.resolve(null);
       return Promise.resolve({ status: 200, body: challenge });
     },
   };

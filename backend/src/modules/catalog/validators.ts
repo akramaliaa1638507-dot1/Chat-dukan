@@ -15,29 +15,15 @@ export function fail(errors: AttributeError[]): never {
 }
 
 /** Unit, step and minimum of one variant, checked together. Returns the errors (empty when fine). */
-export function checkQuantityRules(
-  unit: UnitRow | null,
-  step: number,
-  min: number,
-  prefix = "",
-): AttributeError[] {
+export function checkQuantityRules(unit: UnitRow | null, step: number, min: number, prefix = ""): AttributeError[] {
   const p = prefix ? `${prefix}.` : "";
   if (!unit) return [{ path: `${p}unit_code`, message: "Unknown unit" }];
   const errors: AttributeError[] = [];
   if (!unit.allows_fraction) {
-    if (!Number.isInteger(step))
-      errors.push({
-        path: `${p}quantity_step`,
-        message: `${unit.name} is sold in whole numbers only`,
-      });
-    if (!Number.isInteger(min))
-      errors.push({
-        path: `${p}min_quantity`,
-        message: `${unit.name} is sold in whole numbers only`,
-      });
+    if (!Number.isInteger(step)) errors.push({ path: `${p}quantity_step`, message: `${unit.name} is sold in whole numbers only` });
+    if (!Number.isInteger(min)) errors.push({ path: `${p}min_quantity`, message: `${unit.name} is sold in whole numbers only` });
   }
-  if (scaled(min) % scaled(step) !== 0)
-    errors.push({ path: `${p}min_quantity`, message: "Minimum must be a multiple of the step" });
+  if (scaled(min) % scaled(step) !== 0) errors.push({ path: `${p}min_quantity`, message: "Minimum must be a multiple of the step" });
   return errors;
 }
 
@@ -58,11 +44,7 @@ export interface VariantInputLike {
 }
 
 export function createCatalogValidators(registry: CatalogRegistryRepo) {
-  async function resolveCategory(
-    q: Queryable,
-    key: string,
-    path = "category_key",
-  ): Promise<Resolved> {
+  async function resolveCategory(q: Queryable, key: string, path = "category_key"): Promise<Resolved> {
     const category = await registry.getCategory(q, key);
     if (!category || category.status !== "active") fail([{ path, message: "Unknown category" }]);
     return { category, defs: await registry.attributeDefs(q, key) };
@@ -81,10 +63,7 @@ export function createCatalogValidators(registry: CatalogRegistryRepo) {
     const min = input.min_quantity ?? step;
     const errors = [
       ...checkQuantityRules(await registry.getUnit(q, unitCode), step, min, prefix),
-      ...validateAttributes(r.defs, "variant", input.attributes ?? {}, {
-        strict,
-        pathPrefix: prefix ? `${prefix}.attributes` : "attributes",
-      }),
+      ...validateAttributes(r.defs, "variant", input.attributes ?? {}, { strict, pathPrefix: prefix ? `${prefix}.attributes` : "attributes" }),
     ];
     if (errors.length > 0) fail(errors);
     return {

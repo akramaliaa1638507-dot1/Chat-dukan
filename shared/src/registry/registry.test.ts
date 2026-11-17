@@ -1,21 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  COUNTRIES,
-  CURRENCIES,
-  LANGUAGES,
-  UI_LANGUAGES,
-  detectUiLanguage,
-  formatMoney,
-  getCurrency,
-  getLanguage,
-  getMerchantDefaults,
-  getCountryPack,
-  languageDirection,
-  merchantDefaultsSchema,
-  moneySchema,
-  normalizeE164,
-  normalizePkMobile,
-  resolveUiLanguage,
+  COUNTRIES, CURRENCIES, LANGUAGES, UI_LANGUAGES,
+  detectUiLanguage, formatMoney, getCurrency, getLanguage, getMerchantDefaults,
+  getCountryPack, languageDirection, merchantDefaultsSchema, moneySchema,
+  normalizeE164, normalizePkMobile, resolveUiLanguage,
 } from "../index.js";
 
 describe("registry consistency (contract for every country pack)", () => {
@@ -33,40 +21,23 @@ describe("registry consistency (contract for every country pack)", () => {
     expect(c.callingCode).toMatch(/^\d{1,3}$/);
     expect(c.code).toMatch(/^[A-Z]{2}$/);
     if (c.defaultTimezone !== null) expect(c.timezones).toContain(c.defaultTimezone);
-    for (const tz of c.timezones)
-      expect(() => new Intl.DateTimeFormat("en", { timeZone: tz })).not.toThrow();
+    for (const tz of c.timezones) expect(() => new Intl.DateTimeFormat("en", { timeZone: tz })).not.toThrow();
     expect(c.status).toBe("design_only");
     expect(getCountryPack(c.code)).toBeDefined();
   });
 
   it("has exactly the ten countries from the brief", () => {
-    expect(COUNTRIES.map((c) => c.code).sort()).toEqual([
-      "AE",
-      "AF",
-      "CN",
-      "FR",
-      "GB",
-      "IN",
-      "PK",
-      "RU",
-      "SA",
-      "US",
-    ]);
+    expect(COUNTRIES.map((c) => c.code).sort()).toEqual(["AE", "AF", "CN", "FR", "GB", "IN", "PK", "RU", "SA", "US"]);
   });
 
   it("marks only Pakistan as launch and China, Russia, Afghanistan as needing approval", () => {
     expect(COUNTRIES.filter((c) => c.rollout === "launch").map((c) => c.code)).toEqual(["PK"]);
-    expect(
-      COUNTRIES.filter((c) => c.rollout === "needs_approval")
-        .map((c) => c.code)
-        .sort(),
-    ).toEqual(["AF", "CN", "RU"]);
+    expect(COUNTRIES.filter((c) => c.rollout === "needs_approval").map((c) => c.code).sort()).toEqual(["AF", "CN", "RU"]);
   });
 
   it("has correct directions", () => {
     for (const code of ["ur", "ar", "ps", "prs"]) expect(languageDirection(code)).toBe("rtl");
-    for (const code of ["en", "ur-Latn", "hi", "fr", "ru", "zh-Hans"])
-      expect(languageDirection(code)).toBe("ltr");
+    for (const code of ["en", "ur-Latn", "hi", "fr", "ru", "zh-Hans"]) expect(languageDirection(code)).toBe("ltr");
   });
 });
 
@@ -106,12 +77,9 @@ describe("phone normalization", () => {
     expect(normalizePkMobile(input)).toBe(expected);
   });
 
-  it.each(["", "0421234567", "+971501234567", "0300123456", "abc", "030012345678"])(
-    "PK rejects %s",
-    (input) => {
-      expect(normalizePkMobile(input)).toBeNull();
-    },
-  );
+  it.each(["", "0421234567", "+971501234567", "0300123456", "abc", "030012345678"])("PK rejects %s", (input) => {
+    expect(normalizePkMobile(input)).toBeNull();
+  });
 
   it("generic E.164", () => {
     expect(normalizeE164("+44 7700 900123")).toBe("+447700900123");

@@ -12,51 +12,21 @@ import { HttpError } from "../problem.js";
  * from the verified membership; a shop id in the body is refused by the strict schema. The database function behind the switch checks
  * the member, the permission, the human actor and the shop status again (migration 19).
  */
-export function webChatRouter(
-  identity: IdentityStore,
-  pages: WebChatPageService,
-  limits: { shop: RequestHandler; settings: RequestHandler },
-): Router {
+export function webChatRouter(identity: IdentityStore, pages: WebChatPageService, limits: { shop: RequestHandler; settings: RequestHandler }): Router {
   const router = Router({ mergeParams: true });
   const shopOf = (req: Request): { id: string } => ({ id: getShop(req).id });
 
-  router.get(
-    "/",
-    requireShop(identity, "integrations.manage"),
-    limits.shop,
-    limits.settings,
-    async (req, res) => {
-      res.json(webChatStateSchema.parse(await pages.get(getAuth(req).userId, shopOf(req))));
-    },
-  );
+  router.get("/", requireShop(identity, "integrations.manage"), limits.shop, limits.settings, async (req, res) => {
+    res.json(webChatStateSchema.parse(await pages.get(getAuth(req).userId, shopOf(req))));
+  });
 
-  router.put(
-    "/",
-    requireShop(identity, "integrations.manage"),
-    limits.shop,
-    limits.settings,
-    async (req, res) => {
-      const parsed = setWebChatRequestSchema.safeParse(req.body);
-      if (!parsed.success) {
-        throw new HttpError(
-          422,
-          "validation_error",
-          "Validation failed",
-          undefined,
-          {},
-          parsed.error.issues.map((i) => ({
-            path: i.path.map(String).join("."),
-            message: i.message,
-          })),
-        );
-      }
-      res.json(
-        webChatStateSchema.parse(
-          await pages.set(getAuth(req).userId, shopOf(req), parsed.data, req.requestId),
-        ),
-      );
-    },
-  );
+  router.put("/", requireShop(identity, "integrations.manage"), limits.shop, limits.settings, async (req, res) => {
+    const parsed = setWebChatRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, parsed.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
+    }
+    res.json(webChatStateSchema.parse(await pages.set(getAuth(req).userId, shopOf(req), parsed.data, req.requestId)));
+  });
 
   return router;
 }

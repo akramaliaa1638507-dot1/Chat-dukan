@@ -22,8 +22,7 @@ export function createWhatsAppHandler(deps: { inbound: InboundService }): Webhoo
     const x = extractWhatsApp(ctx.payload);
     if (x.messages.length === 0) return;
     const phoneNumberId = x.phoneNumberIds.length === 1 ? x.phoneNumberIds[0] : undefined;
-    if (!phoneNumberId)
-      throw new PermanentJobError("whatsapp event does not name exactly one phone number");
+    if (!phoneNumberId) throw new PermanentJobError("whatsapp event does not name exactly one phone number");
 
     const accountId = await ctx.inTx(async (q) => {
       const { rows } = await q.query<{ id: string }>(
@@ -61,10 +60,6 @@ export function createWhatsAppHandler(deps: { inbound: InboundService }): Webhoo
         ctx.logger.warn({ code: err.code }, "whatsapp message skipped");
       }
     }
-    if (skipped > 0 || dropped > 0)
-      ctx.logger.warn(
-        { skipped, dropped, total: x.messages.length },
-        "some whatsapp messages were not stored",
-      );
+    if (skipped > 0 || dropped > 0) ctx.logger.warn({ skipped, dropped, total: x.messages.length }, "some whatsapp messages were not stored");
   };
 }

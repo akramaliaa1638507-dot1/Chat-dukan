@@ -21,10 +21,7 @@ let svc: ReturnType<typeof createInboundService>;
 const limiter = {
   check: (policy: Policy) => {
     calls.push(policy.name);
-    return Promise.resolve({
-      allowed:
-        policy.name === DEFAULT_POLICIES.customerInboundHard.name ? hardAllowed : softAllowed,
-    });
+    return Promise.resolve({ allowed: policy.name === DEFAULT_POLICIES.customerInboundHard.name ? hardAllowed : softAllowed });
   },
 };
 
@@ -50,10 +47,7 @@ beforeEach(() => {
     conversations: chat.conversationsRepo,
     customers: chat.customersRepo,
     limiter,
-    policies: {
-      soft: DEFAULT_POLICIES.customerInbound,
-      hard: DEFAULT_POLICIES.customerInboundHard,
-    },
+    policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard },
   });
 });
 
@@ -65,32 +59,16 @@ describe("a new person writes", () => {
     expect(r.newConversation).toBe(true);
     expect(r.aiAllowed).toBe(true);
     expect(chat.store.customers).toHaveLength(1);
-    expect(chat.store.customers[0]).toMatchObject({
-      display_name: "Ayesha",
-      phone_e164: "+923001234567",
-      source: "channel",
-    });
+    expect(chat.store.customers[0]).toMatchObject({ display_name: "Ayesha", phone_e164: "+923001234567", source: "channel" });
     expect(chat.store.identities).toHaveLength(1);
-    expect(chat.store.conversations[0]).toMatchObject({
-      unread_count: 1,
-      status: "open",
-      ai_mode: "on",
-    });
-    expect(chat.store.messages[0]).toMatchObject({
-      direction: "in",
-      sender_type: "customer",
-      delivery_status: "received",
-      throttled: false,
-    });
+    expect(chat.store.conversations[0]).toMatchObject({ unread_count: 1, status: "open", ai_mode: "on" });
+    expect(chat.store.messages[0]).toMatchObject({ direction: "in", sender_type: "customer", delivery_status: "received", throttled: false });
     expect(env.contexts.at(-1)).toEqual({ kind: "job", userId: null, shopId: SHOP });
   });
 
   it("a second message goes to the SAME conversation", async () => {
     await svc.recordInbound(SHOP, msg());
-    const r = await svc.recordInbound(
-      SHOP,
-      msg({ externalMessageId: "wamid.2", text: "and the red one?" }),
-    );
+    const r = await svc.recordInbound(SHOP, msg({ externalMessageId: "wamid.2", text: "and the red one?" }));
     if (r.status !== "stored") throw new Error("expected stored");
     expect(r.newCustomer).toBe(false);
     expect(r.newConversation).toBe(false);
@@ -99,10 +77,7 @@ describe("a new person writes", () => {
   });
 
   it("a number the merchant already typed in joins that customer instead of creating a second one", async () => {
-    chat.seedCustomer(SHOP, "00000000-0000-4000-8000-0000000000c1", {
-      display_name: "Ayesha (typed in)",
-      phone_e164: "+923001234567",
-    });
+    chat.seedCustomer(SHOP, "00000000-0000-4000-8000-0000000000c1", { display_name: "Ayesha (typed in)", phone_e164: "+923001234567" });
     const r = await svc.recordInbound(SHOP, msg());
     if (r.status !== "stored") throw new Error("expected stored");
     expect(r.customerId).toBe("00000000-0000-4000-8000-0000000000c1");
@@ -117,11 +92,7 @@ describe("a new person writes", () => {
   });
 
   it("a channel without a proven phone number creates a customer from the handle alone", async () => {
-    const { phone: _phone, ...noPhone } = msg({
-      channelKey: "web_chat",
-      externalId: "visitor-77",
-      handle: undefined,
-    });
+    const { phone: _phone, ...noPhone } = msg({ channelKey: "web_chat", externalId: "visitor-77", handle: undefined });
     const r = await svc.recordInbound(SHOP, noPhone);
     expect(r.status).toBe("stored");
     expect(chat.store.customers[0]).toMatchObject({ display_name: null, phone_e164: null });
@@ -197,20 +168,11 @@ describe("media", () => {
       externalId: "923001234567",
       externalMessageId: "wamid.v1",
       contentType: "audio",
-      media: {
-        kind: "audio",
-        mime: "audio/ogg",
-        sizeBytes: 20_000,
-        storagePath: `${SHOP}/voice/1.ogg`,
-        transcript: "do kilo chawal",
-      },
+      media: { kind: "audio", mime: "audio/ogg", sizeBytes: 20_000, storagePath: `${SHOP}/voice/1.ogg`, transcript: "do kilo chawal" },
     });
     expect(r.status).toBe("stored");
     expect(chat.store.media).toHaveLength(1);
-    expect(chat.store.media[0]).toMatchObject({
-      file_state: "stored",
-      transcript: "do kilo chawal",
-    });
+    expect(chat.store.media[0]).toMatchObject({ file_state: "stored", transcript: "do kilo chawal" });
     expect(chat.store.messages[0]).toMatchObject({ text: null, content_type: "audio" });
     expect(chat.store.messages[0]?.media?.kind).toBe("audio");
   });
@@ -226,9 +188,7 @@ describe("the provider event", () => {
 
   it("an event of another shop cannot be linked: the whole message is rolled back", async () => {
     chat.seedWebhookEvent(OTHER, EVENT);
-    await expect(svc.recordInbound(SHOP, msg({ webhookEventId: EVENT }))).rejects.toMatchObject({
-      code: "webhook_event_not_linkable",
-    });
+    await expect(svc.recordInbound(SHOP, msg({ webhookEventId: EVENT }))).rejects.toMatchObject({ code: "webhook_event_not_linkable" });
     expect(chat.store.messages).toHaveLength(0);
     expect(chat.store.customers).toHaveLength(0);
     expect(chat.store.webhookEvents[0]?.customer_id).toBeNull();
@@ -251,16 +211,7 @@ describe("two requests for the same new person", () => {
         return repo.insertIdentity(...a);
       },
     };
-    const s = createInboundService({
-      tx: env.tx,
-      conversations: racing,
-      customers: chat.customersRepo,
-      limiter,
-      policies: {
-        soft: DEFAULT_POLICIES.customerInbound,
-        hard: DEFAULT_POLICIES.customerInboundHard,
-      },
-    });
+    const s = createInboundService({ tx: env.tx, conversations: racing, customers: chat.customersRepo, limiter, policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard } });
     const r = await s.recordInbound(SHOP, msg());
     expect(r.status).toBe("stored");
     expect(refused).toBe(1);
@@ -272,44 +223,17 @@ describe("two requests for the same new person", () => {
   it("gives up after three attempts instead of looping forever", async () => {
     const repo = chat.conversationsRepo;
     const racing = { ...repo, insertIdentity: () => Promise.reject(new DuplicateIdentityError()) };
-    const s = createInboundService({
-      tx: env.tx,
-      conversations: racing,
-      customers: chat.customersRepo,
-      limiter,
-      policies: {
-        soft: DEFAULT_POLICIES.customerInbound,
-        hard: DEFAULT_POLICIES.customerInboundHard,
-      },
-    });
+    const s = createInboundService({ tx: env.tx, conversations: racing, customers: chat.customersRepo, limiter, policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard } });
     await expect(s.recordInbound(SHOP, msg())).rejects.toBeInstanceOf(DuplicateIdentityError);
   });
 });
 
 describe("what an adapter may hand over", () => {
   it("refuses a bad channel key, an empty message, a bad phone and an oversized file", async () => {
-    await expect(svc.recordInbound(SHOP, msg({ channelKey: "WhatsApp!" }))).rejects.toBeInstanceOf(
-      InboundError,
-    );
-    await expect(svc.recordInbound(SHOP, msg({ text: "   \u0000 " }))).rejects.toBeInstanceOf(
-      InboundError,
-    );
-    await expect(svc.recordInbound(SHOP, msg({ phone: "0300" }))).rejects.toBeInstanceOf(
-      InboundError,
-    );
-    await expect(
-      svc.recordInbound(
-        SHOP,
-        msg({
-          media: {
-            kind: "image",
-            mime: "image/jpeg",
-            sizeBytes: 500_000_000,
-            storagePath: `${SHOP}/x.jpg`,
-          },
-        }),
-      ),
-    ).rejects.toBeInstanceOf(InboundError);
+    await expect(svc.recordInbound(SHOP, msg({ channelKey: "WhatsApp!" }))).rejects.toBeInstanceOf(InboundError);
+    await expect(svc.recordInbound(SHOP, msg({ text: "   \u0000 " }))).rejects.toBeInstanceOf(InboundError);
+    await expect(svc.recordInbound(SHOP, msg({ phone: "0300" }))).rejects.toBeInstanceOf(InboundError);
+    await expect(svc.recordInbound(SHOP, msg({ media: { kind: "image", mime: "image/jpeg", sizeBytes: 500_000_000, storagePath: `${SHOP}/x.jpg` } }))).rejects.toBeInstanceOf(InboundError);
     expect(chat.store.messages).toHaveLength(0);
   });
 

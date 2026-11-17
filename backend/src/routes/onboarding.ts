@@ -20,56 +20,22 @@ export function onboardingRouter(
 
   const shopOf = (req: Parameters<typeof getShop>[0]): OnboardingShop => {
     const s = getShop(req);
-    return {
-      id: s.id,
-      status: s.status,
-      country: s.business_country,
-      language: s.default_language,
-      currency: s.default_currency,
-    };
+    return { id: s.id, status: s.status, country: s.business_country, language: s.default_language, currency: s.default_currency };
   };
 
-  router.get(
-    "/",
-    requireShop(identity, "settings.write"),
-    limits.shop,
-    limits.onboarding,
-    async (req, res) => {
-      res.json(
-        onboardingStateSchema.parse(await onboarding.getState(getAuth(req).userId, shopOf(req))),
-      );
-    },
-  );
+  router.get("/", requireShop(identity, "settings.write"), limits.shop, limits.onboarding, async (req, res) => {
+    res.json(onboardingStateSchema.parse(await onboarding.getState(getAuth(req).userId, shopOf(req))));
+  });
 
-  router.put(
-    "/steps/:step",
-    requireShop(identity, "settings.write"),
-    limits.shop,
-    limits.onboarding,
-    async (req, res) => {
-      const step = onboardingStepSchema.safeParse(req.params["step"]);
-      if (!step.success) throw new HttpError(404, "not_found", "Not found");
-      res.json(
-        onboardingStateSchema.parse(
-          await onboarding.saveStep(getAuth(req).userId, shopOf(req), step.data, req.body),
-        ),
-      );
-    },
-  );
+  router.put("/steps/:step", requireShop(identity, "settings.write"), limits.shop, limits.onboarding, async (req, res) => {
+    const step = onboardingStepSchema.safeParse(req.params["step"]);
+    if (!step.success) throw new HttpError(404, "not_found", "Not found");
+    res.json(onboardingStateSchema.parse(await onboarding.saveStep(getAuth(req).userId, shopOf(req), step.data, req.body)));
+  });
 
-  router.post(
-    "/complete",
-    requireShop(identity, "settings.write"),
-    limits.shop,
-    limits.onboarding,
-    async (req, res) => {
-      res.json(
-        onboardingStateSchema.parse(
-          await onboarding.complete(getAuth(req).userId, shopOf(req), req.requestId),
-        ),
-      );
-    },
-  );
+  router.post("/complete", requireShop(identity, "settings.write"), limits.shop, limits.onboarding, async (req, res) => {
+    res.json(onboardingStateSchema.parse(await onboarding.complete(getAuth(req).userId, shopOf(req), req.requestId)));
+  });
 
   return router;
 }

@@ -20,16 +20,7 @@ function setup(opts: { accounts?: { id: string }[]; fail?: (i: InboundInput) => 
       const err = opts.fail?.(input);
       if (err) return Promise.reject(err);
       calls.push(input);
-      return Promise.resolve({
-        status: "stored",
-        customerId: "c",
-        conversationId: "v",
-        messageId: "m",
-        newCustomer: true,
-        newConversation: true,
-        throttled: false,
-        aiAllowed: false,
-      });
+      return Promise.resolve({ status: "stored", customerId: "c", conversationId: "v", messageId: "m", newCustomer: true, newConversation: true, throttled: false, aiAllowed: false });
     }),
   };
   const run = (payload: unknown) => {
@@ -103,21 +94,12 @@ describe("whatsapp handler", () => {
 
   it("a body with messages but not exactly one number is a permanent failure", async () => {
     const t = setup();
-    const two = {
-      object: "whatsapp_business_account",
-      entry: [
-        waBody([textMsg("a", "x")], { phoneId: "111" })["entry"],
-        waBody([textMsg("b", "x")], { phoneId: "222" })["entry"],
-      ].flat(),
-    };
+    const two = { object: "whatsapp_business_account", entry: [waBody([textMsg("a", "x")], { phoneId: "111" })["entry"], waBody([textMsg("b", "x")], { phoneId: "222" })["entry"]].flat() };
     await expect(t.run(two)).rejects.toBeInstanceOf(PermanentJobError);
   });
 
   it("a message the door refuses is skipped and the others are still stored", async () => {
-    const t = setup({
-      fail: (i) =>
-        i.externalMessageId === "wamid.1" ? new InboundError("invalid_inbound", "text") : null,
-    });
+    const t = setup({ fail: (i) => (i.externalMessageId === "wamid.1" ? new InboundError("invalid_inbound", "text") : null) });
     await t.run(waBody([textMsg("wamid.1", "bad"), textMsg("wamid.2", "good")]));
     expect(t.calls.map((c) => c.externalMessageId)).toEqual(["wamid.2"]);
   });

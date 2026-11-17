@@ -1,11 +1,5 @@
 import { majorTextToMinor, minorToMajorText } from "./amount.js";
-import {
-  AI_PROVIDER_OPTIONS,
-  CHANNEL_OPTIONS,
-  DELIVERY_OPTIONS,
-  NOTIFICATION_OPTIONS,
-  PAYMENT_OPTIONS,
-} from "./spec.js";
+import { AI_PROVIDER_OPTIONS, CHANNEL_OPTIONS, DELIVERY_OPTIONS, NOTIFICATION_OPTIONS, PAYMENT_OPTIONS } from "./spec.js";
 import type { OnboardingStep } from "./spec.js";
 
 /**
@@ -23,25 +17,13 @@ export const STEP_OPTIONS = {
 } as const;
 
 /** Which field of a multi-choice answer holds the list. */
-export const CHOICE_FIELD = {
-  channels: "channels",
-  payments: "methods",
-  delivery: "methods",
-  notifications: "channels",
-} as const;
+export const CHOICE_FIELD = { channels: "channels", payments: "methods", delivery: "methods", notifications: "channels" } as const;
 
 /** "Decide later" cannot be combined with real choices. */
-export const EXCLUSIVE_OPTION: Partial<Record<OnboardingStep, string>> = {
-  channels: "decide_later",
-  payments: "decide_later",
-};
+export const EXCLUSIVE_OPTION: Partial<Record<OnboardingStep, string>> = { channels: "decide_later", payments: "decide_later" };
 
 /** Ticks or unticks one option. Choosing the exclusive option clears the others; choosing another clears the exclusive one. */
-export function toggleChoice(
-  current: readonly string[],
-  value: string,
-  exclusive?: string,
-): string[] {
+export function toggleChoice(current: readonly string[], value: string, exclusive?: string): string[] {
   if (current.includes(value)) return current.filter((v) => v !== value);
   if (exclusive !== undefined && value === exclusive) return [value];
   return [...current.filter((v) => v !== exclusive), value];
@@ -80,8 +62,7 @@ export function emptyAnswer(step: OnboardingStep): Record<string, unknown> {
  * random UUID shape is enough and works on every device (older phones have no crypto.randomUUID).
  */
 export function newIdempotencyKey(random: () => number = Math.random): string {
-  const hex = (n: number) =>
-    Array.from({ length: n }, () => Math.floor(random() * 16).toString(16)).join("");
+  const hex = (n: number) => Array.from({ length: n }, () => Math.floor(random() * 16).toString(16)).join("");
   const variant = (8 + Math.floor(random() * 4)).toString(16);
   return `${hex(8)}-${hex(4)}-4${hex(3)}-${variant}${hex(3)}-${hex(12)}`;
 }
@@ -94,19 +75,10 @@ export function orderingFromDraft(
   draft: { mode?: unknown; auto_limit_minor?: unknown },
   amountText: string | null,
   currency: string,
-):
-  | { ok: true; value: { mode: "automatic" | "approval"; auto_limit_minor: number | null } }
-  | { ok: false } {
-  if (draft.mode === "approval")
-    return { ok: true, value: { mode: "approval", auto_limit_minor: null } };
+): { ok: true; value: { mode: "automatic" | "approval"; auto_limit_minor: number | null } } | { ok: false } {
+  if (draft.mode === "approval") return { ok: true, value: { mode: "approval", auto_limit_minor: null } };
   if (draft.mode !== "automatic") return { ok: false };
-  const text =
-    amountText ??
-    (typeof draft.auto_limit_minor === "number"
-      ? minorToMajorText(draft.auto_limit_minor, currency)
-      : "");
+  const text = amountText ?? (typeof draft.auto_limit_minor === "number" ? minorToMajorText(draft.auto_limit_minor, currency) : "");
   const minor = majorTextToMinor(text, currency);
-  return minor === null
-    ? { ok: false }
-    : { ok: true, value: { mode: "automatic", auto_limit_minor: minor } };
+  return minor === null ? { ok: false } : { ok: true, value: { mode: "automatic", auto_limit_minor: minor } };
 }

@@ -40,8 +40,7 @@ export function requireAuth(verify: TokenVerifier, logger: Logger): RequestHandl
       req.auth = { userId: verified.userId, email: verified.email, aal: verified.aal };
       next();
     } catch (err) {
-      const code =
-        typeof err === "object" && err !== null && "code" in err ? String(err.code) : "invalid";
+      const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "invalid";
       logger.debug({ reason: code, request_id: req.requestId }, "token rejected");
       res.locals["authFailed"] = true;
       next(unauthorized());

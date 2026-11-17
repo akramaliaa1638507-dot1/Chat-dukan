@@ -5,15 +5,11 @@ import { describe, expect, it } from "vitest";
 // pick a shop, skips the shared inbound door, leaks an internal id, or mounts the public routes behind (or without) the right limits.
 const here = new URL("./", import.meta.url);
 const src = (name: string) => readFileSync(new URL(name, here), "utf8");
-const route = (name: string) =>
-  readFileSync(new URL(`../../routes/${name}`, import.meta.url), "utf8");
+const route = (name: string) => readFileSync(new URL(`../../routes/${name}`, import.meta.url), "utf8");
 const app = readFileSync(new URL("../../app.ts", import.meta.url), "utf8");
 const config = readFileSync(new URL("../../config.ts", import.meta.url), "utf8");
 const migrations = new URL("../../../../supabase/migrations/", import.meta.url);
-const sql = readFileSync(
-  new URL(readdirSync(migrations).find((f) => f.endsWith("_web_chat.sql")) as string, migrations),
-  "utf8",
-);
+const sql = readFileSync(new URL(readdirSync(migrations).find((f) => f.endsWith("_web_chat.sql")) as string, migrations), "utf8");
 
 describe("migration 19", () => {
   it("adds one column and two functions, no table", () => {
@@ -43,10 +39,7 @@ describe("migration 19", () => {
   });
 
   it("the switch checks context, human actor, integrations.manage and the active status for turning on", () => {
-    const sw = sql.slice(
-      sql.indexOf("create function private.set_web_chat_enabled"),
-      sql.indexOf("create function private.public_web_chat_shop"),
-    );
+    const sw = sql.slice(sql.indexOf("create function private.set_web_chat_enabled"), sql.indexOf("create function private.public_web_chat_shop"));
     expect(sw).toContain("private.current_shop_id()");
     expect(sw).toContain("private.current_actor_type() <> 'user'");
     expect(sw).toContain("rp.permission_key = 'integrations.manage'");
@@ -68,9 +61,7 @@ describe("service", () => {
   const s = src("service.ts");
   it("finds the shop from the slug with a lookup that has no shop and no person, before anything else", () => {
     expect(s).toContain("tx.inJobTx(null, (q) => repo.resolveShop(q, slug))");
-    expect(s.indexOf("await resolve(slug)")).toBeLessThan(
-      s.indexOf("visitorOf(shop.shop_id, token)"),
-    );
+    expect(s.indexOf("await resolve(slug)")).toBeLessThan(s.indexOf("visitorOf(shop.shop_id, token)"));
   });
 
   it("a message goes through the shared inbound door and nothing writes messages or customers directly", () => {
@@ -100,9 +91,7 @@ describe("service", () => {
 describe("routes and wiring", () => {
   const pub = route("public-web-chat.ts");
   it("the public router never looks at a profile, a membership or a shop id", () => {
-    expect(pub).not.toMatch(
-      /requireShop|requireAuth|getAuth|getShop|identity|req\.params\["shopId"\]|X-Shop-Id/i,
-    );
+    expect(pub).not.toMatch(/requireShop|requireAuth|getAuth|getShop|identity|req\.params\["shopId"\]|X-Shop-Id/i);
   });
 
   it("every public route is limited, and the body is checked before the service is called", () => {
@@ -110,9 +99,7 @@ describe("routes and wiring", () => {
     expect(routes).toHaveLength(4);
     for (const r of routes) expect(r[3]).toMatch(/^limits\.publicWebChat(Send)?$/);
     expect(pub).toMatch(/router\.post\("\/:slug\/messages", limits\.publicWebChatSend/);
-    expect(pub.indexOf("publicChatSendRequestSchema.safeParse")).toBeLessThan(
-      pub.indexOf("chat.send("),
-    );
+    expect(pub.indexOf("publicChatSendRequestSchema.safeParse")).toBeLessThan(pub.indexOf("chat.send("));
   });
 
   it("every answer goes through an allow list schema", () => {
@@ -121,9 +108,7 @@ describe("routes and wiring", () => {
 
   it("the merchant router needs integrations.manage on both routes, before the shop limit", () => {
     const m = route("web-chat.ts");
-    expect(
-      (m.match(/requireShop\(identity, "integrations\.manage"\), limits\.shop/g) ?? []).length,
-    ).toBe(2);
+    expect((m.match(/requireShop\(identity, "integrations\.manage"\), limits\.shop/g) ?? []).length).toBe(2);
   });
 
   it("app.ts mounts the public chat before the signed-in router", () => {
@@ -133,8 +118,6 @@ describe("routes and wiring", () => {
   });
 
   it("the token secret is at least 32 characters and is never defaulted", () => {
-    expect(config).toMatch(
-      /WEB_CHAT_TOKEN_SECRET: emptyToUndefined\(z\.string\(\)\.min\(32\)\.optional\(\)\)/,
-    );
+    expect(config).toMatch(/WEB_CHAT_TOKEN_SECRET: emptyToUndefined\(z\.string\(\)\.min\(32\)\.optional\(\)\)/);
   });
 });
