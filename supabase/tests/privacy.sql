@@ -42,7 +42,7 @@ do $$ begin
   end if;
 end $$;
 update public.shop_privacy_settings set retention_chat_days = 90, retention_media_days = 30, ai_memory_days = 180;
-select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_chat_days = 30$q$, '42501');
+select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_chat_days = 30$q$, '23514');
 select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_media_days = 45$q$, '42501');
 select pg_temp.expect_error($q$update public.shop_privacy_settings set ai_memory_days = 1000$q$, '42501');
 select pg_temp.expect_error($q$update public.shop_privacy_settings set shop_id = current_setting('test.shop_b')::uuid$q$, '42501');
