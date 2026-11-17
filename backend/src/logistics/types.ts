@@ -1,6 +1,13 @@
 /** Shared types of the logistics rules (phase 40A). Money is integer minor units, time is ISO text or Date as noted. */
 
-export type SelectionReason = "best_score" | "preferred_courier" | "only_option" | "alternative_after_failure" | "policy_blocked" | "none_serviceable" | "manual";
+export type SelectionReason =
+  | "best_score"
+  | "preferred_courier"
+  | "only_option"
+  | "alternative_after_failure"
+  | "policy_blocked"
+  | "none_serviceable"
+  | "manual";
 
 export type RejectReason =
   | "not_serviceable"

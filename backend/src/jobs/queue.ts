@@ -27,7 +27,11 @@ export interface JobQueue {
   /** Returns the job id, or null when the singleton key matched a job that already exists. */
   send(queue: string, data: JobData, opts?: SendOptions): Promise<string | null>;
   /** Starts `concurrency` workers that run the handler one job at a time each. A handler that throws fails the job. */
-  work(queue: string, opts: { concurrency: number }, handler: (job: QueuedJob) => Promise<void>): Promise<void>;
+  work(
+    queue: string,
+    opts: { concurrency: number },
+    handler: (job: QueuedJob) => Promise<void>,
+  ): Promise<void>;
   /** Runs `queue` on a cron schedule (UTC). The schedule is stored once; several workers do not multiply it. */
   schedule(queue: string, cron: string): Promise<void>;
   /** Jobs waiting in the queue (not yet running). Used for backpressure. */

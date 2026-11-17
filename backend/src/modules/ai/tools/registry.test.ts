@@ -1,17 +1,54 @@
 import { FORBIDDEN_TOOL_KEYS, PERMISSIONS, PLATFORM_PERMISSIONS } from "@chatdukan/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { ToolRegistry, ToolRegistryError, toolRegistry, validateToolDefinition } from "./registry.js";
+import {
+  ToolRegistry,
+  ToolRegistryError,
+  toolRegistry,
+  validateToolDefinition,
+} from "./registry.js";
 import { fakeTool } from "./test-tool.js";
-
 
 describe("validateToolDefinition", () => {
   it("accepts a good tool of every class", () => {
     expect(() => validateToolDefinition(fakeTool())).not.toThrow();
-    expect(() => validateToolDefinition(fakeTool({ key: "shop.draft_reply", riskClass: "draft", idempotency: "run_and_call_index" }))).not.toThrow();
-    expect(() => validateToolDefinition(fakeTool({ key: "shop.add_note", riskClass: "bounded_write", limits: ["max_notes_per_day"], idempotency: "run_and_call_index" }))).not.toThrow();
-    expect(() => validateToolDefinition(fakeTool({ key: "shop.apply_discount", riskClass: "sensitive", idempotency: "run_and_call_index" }))).not.toThrow();
-    expect(() => validateToolDefinition(fakeTool({ key: "platform.ai_cost_report", scope: "platform", requiredPermission: "platform_ai.use" }))).not.toThrow();
+    expect(() =>
+      validateToolDefinition(
+        fakeTool({
+          key: "shop.draft_reply",
+          riskClass: "draft",
+          idempotency: "run_and_call_index",
+        }),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      validateToolDefinition(
+        fakeTool({
+          key: "shop.add_note",
+          riskClass: "bounded_write",
+          limits: ["max_notes_per_day"],
+          idempotency: "run_and_call_index",
+        }),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      validateToolDefinition(
+        fakeTool({
+          key: "shop.apply_discount",
+          riskClass: "sensitive",
+          idempotency: "run_and_call_index",
+        }),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      validateToolDefinition(
+        fakeTool({
+          key: "platform.ai_cost_report",
+          scope: "platform",
+          requiredPermission: "platform_ai.use",
+        }),
+      ),
+    ).not.toThrow();
   });
 
   const bad: [string, Partial<ToolDefinition>][] = [
@@ -21,15 +58,27 @@ describe("validateToolDefinition", () => {
     ["risk class forbidden", { riskClass: "forbidden" }],
     ["an unknown risk class", { riskClass: "wild" as never }],
     ["a scope that is neither", { scope: "tenant" as never }],
-    ["an input schema that accepts unknown fields", { inputSchema: z.object({ days: z.number().optional() }) }],
+    [
+      "an input schema that accepts unknown fields",
+      { inputSchema: z.object({ days: z.number().optional() }) },
+    ],
     ["an input schema that is not an object", { inputSchema: z.string() }],
     ["a missing output schema", { outputSchema: undefined as never }],
     ["a platform permission on a shop tool", { requiredPermission: "platform_ai.use" }],
-    ["a shop permission on a platform tool", { scope: "platform", requiredPermission: "orders.read" }],
+    [
+      "a shop permission on a platform tool",
+      { scope: "platform", requiredPermission: "orders.read" },
+    ],
     ["an invented permission", { requiredPermission: "orders.destroy" }],
-    ["bounded_write without limits", { riskClass: "bounded_write", idempotency: "run_and_call_index" }],
+    [
+      "bounded_write without limits",
+      { riskClass: "bounded_write", idempotency: "run_and_call_index" },
+    ],
     ["limits on a read tool", { limits: ["x"] }],
-    ["a write tool without an idempotency rule", { riskClass: "draft", idempotency: "none_read_only" }],
+    [
+      "a write tool without an idempotency rule",
+      { riskClass: "draft", idempotency: "none_read_only" },
+    ],
     ["a read tool with an idempotency key", { idempotency: "run_and_call_index" }],
   ];
   for (const [name, over] of bad) {

@@ -1,7 +1,12 @@
 import type { Queryable } from "../db/pool.js";
 import type { GraphClient, GraphPhone } from "../modules/whatsapp-connection/graph.js";
 import { NumberTakenError } from "../modules/whatsapp-connection/repo.js";
-import type { ConnectionRepo, WhatsAppAccountRow, WhatsAppAccountStatus, WhatsAppCapabilities } from "../modules/whatsapp-connection/repo.js";
+import type {
+  ConnectionRepo,
+  WhatsAppAccountRow,
+  WhatsAppAccountStatus,
+  WhatsAppCapabilities,
+} from "../modules/whatsapp-connection/repo.js";
 import type { CredentialActor, CredentialStore } from "../secrets/credentials.js";
 import type { FakePrivacyEnv } from "./fake-privacy.js";
 
@@ -24,17 +29,40 @@ export class FakeWhatsAppAccounts implements ConnectionRepo {
 
   seed(shopId: string, phoneNumberId: string, status: WhatsAppAccountStatus = "connected"): void {
     this.n += 1;
-    this.rows.push({ id: `a0000000-0000-4000-8000-${String(this.n).padStart(12, "0")}`, shop_id: shopId, status, external_account_id: phoneNumberId, capabilities: {}, last_error: null });
+    this.rows.push({
+      id: `a0000000-0000-4000-8000-${String(this.n).padStart(12, "0")}`,
+      shop_id: shopId,
+      status,
+      external_account_id: phoneNumberId,
+      capabilities: {},
+      last_error: null,
+    });
   }
 
   list(_q: Queryable, shopId: string): Promise<WhatsAppAccountRow[]> {
-    return Promise.resolve(this.rows.filter((r) => r.shop_id === shopId).map(({ shop_id: _s, ...rest }) => ({ ...rest })));
+    return Promise.resolve(
+      this.rows
+        .filter((r) => r.shop_id === shopId)
+        .map(({ shop_id: _s, ...rest }) => ({ ...rest })),
+    );
   }
 
-  upsertPending(_q: Queryable, shopId: string, phoneNumberId: string, caps: WhatsAppCapabilities): Promise<string> {
-    const taken = this.rows.some((r) => r.shop_id !== shopId && r.external_account_id === phoneNumberId && ["pending", "connected", "error"].includes(r.status));
+  upsertPending(
+    _q: Queryable,
+    shopId: string,
+    phoneNumberId: string,
+    caps: WhatsAppCapabilities,
+  ): Promise<string> {
+    const taken = this.rows.some(
+      (r) =>
+        r.shop_id !== shopId &&
+        r.external_account_id === phoneNumberId &&
+        ["pending", "connected", "error"].includes(r.status),
+    );
     if (taken) return Promise.reject(new NumberTakenError());
-    const same = this.rows.find((r) => r.shop_id === shopId && r.external_account_id === phoneNumberId);
+    const same = this.rows.find(
+      (r) => r.shop_id === shopId && r.external_account_id === phoneNumberId,
+    );
     if (same) {
       same.status = "pending";
       same.capabilities = { ...caps };
@@ -47,7 +75,13 @@ export class FakeWhatsAppAccounts implements ConnectionRepo {
     return Promise.resolve(row.id);
   }
 
-  setStatus(_q: Queryable, shopId: string, accountId: string, status: "connected" | "error", lastError: string | null): Promise<void> {
+  setStatus(
+    _q: Queryable,
+    shopId: string,
+    accountId: string,
+    status: "connected" | "error",
+    lastError: string | null,
+  ): Promise<void> {
     const row = this.rows.find((r) => r.shop_id === shopId && r.id === accountId);
     if (row) {
       row.status = status;
@@ -60,7 +94,9 @@ export class FakeWhatsAppAccounts implements ConnectionRepo {
 export class FakeGraph implements GraphClient {
   readonly calls: string[] = [];
   token = "tok-SECRET-business-token";
-  phones: GraphPhone[] = [{ id: "5550001", display_phone_number: "+92 300 1234567", verified_name: "Alpha Store" }];
+  phones: GraphPhone[] = [
+    { id: "5550001", display_phone_number: "+92 300 1234567", verified_name: "Alpha Store" },
+  ];
   failExchange: Error | null = null;
   failPhones: Error | null = null;
   failSubscribe: Error | null = null;
@@ -80,7 +116,8 @@ export class FakeGraph implements GraphClient {
 }
 
 export class FakeCredentials implements CredentialStore {
-  readonly puts: { shopId: string; accountId: string; secret: string; actor: CredentialActor }[] = [];
+  readonly puts: { shopId: string; accountId: string; secret: string; actor: CredentialActor }[] =
+    [];
   put(shopId: string, accountId: string, secret: string, actor: CredentialActor): Promise<boolean> {
     this.puts.push({ shopId, accountId, secret, actor });
     return Promise.resolve(true);

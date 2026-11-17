@@ -5,14 +5,29 @@ import type { PolicyRow } from "../logistics/types.js";
 
 /** An empty shop context (no courier switched on). Tests fill it in. */
 export function emptyContext(): LogisticsContext {
-  return { policy: { ...DEFAULT_POLICY }, couriers: [], serviceability: [], cards: [], reliability: [], spentTodayMinor: 0 };
+  return {
+    policy: { ...DEFAULT_POLICY },
+    couriers: [],
+    serviceability: [],
+    cards: [],
+    reliability: [],
+    spentTodayMinor: 0,
+  };
 }
 
 /** In-memory logistics storage for tests. The context a test sets is returned as is; stored rows are kept per instance. */
 export class FakeLogisticsRepo implements LogisticsRepo {
   context: LogisticsContext = emptyContext();
   quotes: (QuoteRow & { shopId: string })[] = [];
-  selections: { id: string; shopId: string; chosenCourierKey: string | null; reason: string; previousSelectionId: string | null; createdByType: string; candidates: unknown[] }[] = [];
+  selections: {
+    id: string;
+    shopId: string;
+    chosenCourierKey: string | null;
+    reason: string;
+    previousSelectionId: string | null;
+    createdByType: string;
+    candidates: unknown[];
+  }[] = [];
   policy: PolicyRow | null = null;
   private counter = 0;
 
@@ -25,20 +40,48 @@ export class FakeLogisticsRepo implements LogisticsRepo {
     return Promise.resolve({ ...this.context, policy: this.policy ?? this.context.policy });
   }
 
-  persist(_q: Queryable, shopId: string, input: PersistInput): Promise<{ quoteIds: Record<string, string>; selectionId: string }> {
+  persist(
+    _q: Queryable,
+    shopId: string,
+    input: PersistInput,
+  ): Promise<{ quoteIds: Record<string, string>; selectionId: string }> {
     const quoteIds: Record<string, string> = {};
     for (const nq of input.quotes) {
-      for (const old of this.quotes) if (old.shopId === shopId && old.courier_key === nq.courierKey && old.fingerprint === input.fingerprint && old.status === "valid") old.status = "superseded";
+      for (const old of this.quotes)
+        if (
+          old.shopId === shopId &&
+          old.courier_key === nq.courierKey &&
+          old.fingerprint === input.fingerprint &&
+          old.status === "valid"
+        )
+          old.status = "superseded";
       const id = this.id();
       quoteIds[nq.courierKey] = id;
       this.quotes.push({
-        id, shopId, courier_key: nq.courierKey, fingerprint: input.fingerprint, fee_minor: nq.quote.feeMinor, currency: nq.currency,
-        eta_min_minutes: nq.quote.etaMinMinutes, eta_max_minutes: nq.quote.etaMaxMinutes, source: nq.quote.source, expires_at: nq.expiresAt.toISOString(), status: "valid",
+        id,
+        shopId,
+        courier_key: nq.courierKey,
+        fingerprint: input.fingerprint,
+        fee_minor: nq.quote.feeMinor,
+        currency: nq.currency,
+        eta_min_minutes: nq.quote.etaMinMinutes,
+        eta_max_minutes: nq.quote.etaMaxMinutes,
+        source: nq.quote.source,
+        expires_at: nq.expiresAt.toISOString(),
+        status: "valid",
       });
     }
     const s = input.selection;
     const selectionId = this.id();
-    this.selections.push({ id: selectionId, shopId, chosenCourierKey: s.chosenCourierKey, reason: s.reason, previousSelectionId: s.previousSelectionId, createdByType: s.createdByType, candidates: s.candidates });
+    this.selections.push({
+      id: selectionId,
+      shopId,
+      chosenCourierKey: s.chosenCourierKey,
+      reason: s.reason,
+      previousSelectionId: s.previousSelectionId,
+      createdByType: s.createdByType,
+      candidates: s.candidates,
+    });
     return Promise.resolve({ quoteIds, selectionId });
   }
 
@@ -59,7 +102,12 @@ export class FakeLogisticsRepo implements LogisticsRepo {
     return Promise.resolve(this.policy ? { ...this.policy } : null);
   }
 
-  upsertPolicy(_q: Queryable, _shopId: string, _userId: string, policy: PolicyRow): Promise<PolicyRow> {
+  upsertPolicy(
+    _q: Queryable,
+    _shopId: string,
+    _userId: string,
+    policy: PolicyRow,
+  ): Promise<PolicyRow> {
     this.policy = { ...policy };
     return Promise.resolve({ ...policy });
   }

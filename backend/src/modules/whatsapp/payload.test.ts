@@ -7,7 +7,14 @@ describe("extractWhatsApp", () => {
     const x = extractWhatsApp(waBody([textMsg("wamid.1", "salam")]));
     expect(x.phoneNumberIds).toEqual(["106540352242922"]);
     expect(x.messages).toEqual([
-      { externalMessageId: "wamid.1", from: SENDER, contentType: "text", text: "salam", name: "Ayesha", sentAt: new Date(1768472100 * 1000) },
+      {
+        externalMessageId: "wamid.1",
+        from: SENDER,
+        contentType: "text",
+        text: "salam",
+        name: "Ayesha",
+        sentAt: new Date(1768472100 * 1000),
+      },
     ]);
   });
 
@@ -29,8 +36,18 @@ describe("extractWhatsApp", () => {
   it("reads a button or list choice as its title", () => {
     const x = extractWhatsApp(
       waBody([
-        { from: SENDER, id: "wamid.5", type: "interactive", interactive: { type: "button_reply", button_reply: { id: "yes", title: "Yes" } } },
-        { from: SENDER, id: "wamid.6", type: "interactive", interactive: { type: "list_reply", list_reply: { id: "l1", title: "Blue" } } },
+        {
+          from: SENDER,
+          id: "wamid.5",
+          type: "interactive",
+          interactive: { type: "button_reply", button_reply: { id: "yes", title: "Yes" } },
+        },
+        {
+          from: SENDER,
+          id: "wamid.6",
+          type: "interactive",
+          interactive: { type: "list_reply", list_reply: { id: "l1", title: "Blue" } },
+        },
         { from: SENDER, id: "wamid.7", type: "button", button: { text: "Confirm", payload: "x" } },
       ]),
     );
@@ -63,14 +80,32 @@ describe("extractWhatsApp", () => {
   });
 
   it("sees a status-only event and collects every distinct number", () => {
-    const only = extractWhatsApp(waBody([], { statuses: [{ id: "wamid.1", status: "delivered" }] }));
+    const only = extractWhatsApp(
+      waBody([], { statuses: [{ id: "wamid.1", status: "delivered" }] }),
+    );
     expect(only).toMatchObject({ hasMessages: false, hasStatuses: true, messages: [] });
-    const two = { object: "whatsapp_business_account", entry: [waBody([textMsg("wamid.a", "a")], { phoneId: "111" })["entry"], waBody([textMsg("wamid.b", "b")], { phoneId: "222" })["entry"]].flat() };
+    const two = {
+      object: "whatsapp_business_account",
+      entry: [
+        waBody([textMsg("wamid.a", "a")], { phoneId: "111" })["entry"],
+        waBody([textMsg("wamid.b", "b")], { phoneId: "222" })["entry"],
+      ].flat(),
+    };
     expect(extractWhatsApp(two).phoneNumberIds.sort()).toEqual(["111", "222"]);
   });
 
   it("never throws on anything else", () => {
-    for (const v of [null, undefined, 5, "x", [], {}, { object: "page" }, { object: "whatsapp_business_account", entry: "x" }, { object: "whatsapp_business_account", entry: [null, 1, { changes: [null, { value: 3 }] }] }]) {
+    for (const v of [
+      null,
+      undefined,
+      5,
+      "x",
+      [],
+      {},
+      { object: "page" },
+      { object: "whatsapp_business_account", entry: "x" },
+      { object: "whatsapp_business_account", entry: [null, 1, { changes: [null, { value: 3 }] }] },
+    ]) {
       expect(extractWhatsApp(v).messages).toEqual([]);
     }
   });

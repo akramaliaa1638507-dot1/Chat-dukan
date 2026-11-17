@@ -64,22 +64,51 @@ export interface OutboxHandlerRegistry {
 const EVENT_TYPE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$/;
 
 /** Checks every entry when the worker starts, so a wrong registration fails at startup and not at the first event. */
-export function createOutboxHandlerRegistry(entries: readonly OutboxHandlerEntry[]): OutboxHandlerRegistry {
+export function createOutboxHandlerRegistry(
+  entries: readonly OutboxHandlerEntry[],
+): OutboxHandlerRegistry {
   const byType = new Map<string, ResolvedOutboxHandler>();
   for (const e of entries) {
-    if (!EVENT_TYPE.test(e.eventType) || e.eventType.length > 64) throw new Error(`outbox handler "${e.eventType}": the event type must be dotted lower case words`);
-    if (byType.has(e.eventType)) throw new Error(`outbox handler "${e.eventType}" is registered twice`);
+    if (!EVENT_TYPE.test(e.eventType) || e.eventType.length > 64)
+      throw new Error(
+        `outbox handler "${e.eventType}": the event type must be dotted lower case words`,
+      );
+    if (byType.has(e.eventType))
+      throw new Error(`outbox handler "${e.eventType}" is registered twice`);
     const queue = e.queue ?? QUEUE.outboxDeliver;
     const def = queueDef(queue);
-    if (!def || def.source !== "outbox") throw new Error(`outbox handler "${e.eventType}": queue "${queue}" is not an outbox queue of the catalog`);
-    if (e.eventType === AGENT_RUN_EVENT_TYPE && (queue !== QUEUE.agentRun || e.ai !== true)) throw new Error(`outbox handler "${e.eventType}" must use queue ${QUEUE.agentRun} and be marked ai`);
-    if (queue === QUEUE.agentRun && e.ai !== true) throw new Error(`outbox handler "${e.eventType}": the agent queue is for AI work and must be marked ai`);
+    if (!def || def.source !== "outbox")
+      throw new Error(
+        `outbox handler "${e.eventType}": queue "${queue}" is not an outbox queue of the catalog`,
+      );
+    if (e.eventType === AGENT_RUN_EVENT_TYPE && (queue !== QUEUE.agentRun || e.ai !== true))
+      throw new Error(
+        `outbox handler "${e.eventType}" must use queue ${QUEUE.agentRun} and be marked ai`,
+      );
+    if (queue === QUEUE.agentRun && e.ai !== true)
+      throw new Error(
+        `outbox handler "${e.eventType}": the agent queue is for AI work and must be marked ai`,
+      );
     const retry = e.retry ?? DEFAULT_RETRY;
     assertRetryPolicy(retry, `outbox handler "${e.eventType}"`);
-    if (retry.maxAttempts > CLAIM_MAX_ATTEMPTS) throw new Error(`outbox handler "${e.eventType}": maxAttempts above ${CLAIM_MAX_ATTEMPTS} would never be reached`);
-    byType.set(e.eventType, { eventType: e.eventType, queue, retry, ai: e.ai === true, handler: e.handler });
+    if (retry.maxAttempts > CLAIM_MAX_ATTEMPTS)
+      throw new Error(
+        `outbox handler "${e.eventType}": maxAttempts above ${CLAIM_MAX_ATTEMPTS} would never be reached`,
+      );
+    byType.set(e.eventType, {
+      eventType: e.eventType,
+      queue,
+      retry,
+      ai: e.ai === true,
+      handler: e.handler,
+    });
   }
-  const aiTypes = [...new Set([AGENT_RUN_EVENT_TYPE, ...[...byType.values()].filter((h) => h.ai).map((h) => h.eventType)])];
+  const aiTypes = [
+    ...new Set([
+      AGENT_RUN_EVENT_TYPE,
+      ...[...byType.values()].filter((h) => h.ai).map((h) => h.eventType),
+    ]),
+  ];
   return {
     get: (t) => byType.get(t),
     list: () => [...byType.values()],
@@ -115,11 +144,17 @@ export interface WebhookHandlerRegistry {
   keys(): readonly string[];
 }
 
-export function createWebhookHandlerRegistry(entries: readonly WebhookHandlerEntry[]): WebhookHandlerRegistry {
+export function createWebhookHandlerRegistry(
+  entries: readonly WebhookHandlerEntry[],
+): WebhookHandlerRegistry {
   const byKey = new Map<string, WebhookEventHandler>();
   for (const e of entries) {
-    if (!/^[a-z][a-z0-9_]{1,31}$/.test(e.providerKey)) throw new Error(`webhook handler "${e.providerKey}": the provider key must be lower case letters, digits and underscores`);
-    if (byKey.has(e.providerKey)) throw new Error(`webhook handler "${e.providerKey}" is registered twice`);
+    if (!/^[a-z][a-z0-9_]{1,31}$/.test(e.providerKey))
+      throw new Error(
+        `webhook handler "${e.providerKey}": the provider key must be lower case letters, digits and underscores`,
+      );
+    if (byKey.has(e.providerKey))
+      throw new Error(`webhook handler "${e.providerKey}" is registered twice`);
     byKey.set(e.providerKey, e.handler);
   }
   return { get: (k) => byKey.get(k), keys: () => [...byKey.keys()] };

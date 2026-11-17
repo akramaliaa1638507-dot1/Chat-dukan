@@ -26,19 +26,38 @@ export interface WebhookInbox {
   read(shopId: string, id: string): Promise<WebhookEventRow | null>;
   complete(id: string): Promise<boolean>;
   /** `permanent` is for an event that can never succeed (it goes straight to dead). A transient failure retries with backoff until the attempts run out. */
-  fail(event: Pick<ClaimedEvent, "id" | "attempts">, error: string, opts?: { permanent?: boolean }): Promise<FailOutcome>;
+  fail(
+    event: Pick<ClaimedEvent, "id" | "attempts">,
+    error: string,
+    opts?: { permanent?: boolean },
+  ): Promise<FailOutcome>;
   /** Blanks raw payloads of finished events older than the retention period. */
   purgePayloads(days?: number): Promise<number>;
 }
 
-export function createWebhookInbox(deps: { tx: TxRunner; repo: WebhookInboxRepo; random?: () => number }): WebhookInbox {
+export function createWebhookInbox(deps: {
+  tx: TxRunner;
+  repo: WebhookInboxRepo;
+  random?: () => number;
+}): WebhookInbox {
   const { tx, repo } = deps;
   return {
-    claim: (limit = 20) => tx.inJobTx(null, (q) => repo.claim(q, limit, WEBHOOK_LEASE_SECONDS, WEBHOOK_MAX_ATTEMPTS)),
+    claim: (limit = 20) =>
+      tx.inJobTx(null, (q) => repo.claim(q, limit, WEBHOOK_LEASE_SECONDS, WEBHOOK_MAX_ATTEMPTS)),
     read: (shopId, id) => tx.inJobTx(shopId, (q) => repo.get(q, id)),
     complete: (id) => tx.inJobTx(null, (q) => repo.complete(q, id)),
     fail: (event, error, opts = {}) =>
-      tx.inJobTx(null, (q) => repo.fail(q, event.id, error.slice(0, 500), backoffSeconds(event.attempts, deps.random), opts.permanent === true, WEBHOOK_MAX_ATTEMPTS)),
-    purgePayloads: (days = WEBHOOK_PAYLOAD_DAYS) => tx.inJobTx(null, (q) => repo.purgePayloads(q, days)),
+      tx.inJobTx(null, (q) =>
+        repo.fail(
+          q,
+          event.id,
+          error.slice(0, 500),
+          backoffSeconds(event.attempts, deps.random),
+          opts.permanent === true,
+          WEBHOOK_MAX_ATTEMPTS,
+        ),
+      ),
+    purgePayloads: (days = WEBHOOK_PAYLOAD_DAYS) =>
+      tx.inJobTx(null, (q) => repo.purgePayloads(q, days)),
   };
 }

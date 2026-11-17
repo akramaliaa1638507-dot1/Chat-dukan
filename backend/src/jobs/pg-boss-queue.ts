@@ -16,7 +16,11 @@ export const PGBOSS_SCHEMA = "pgboss";
  *  - `max: 4` connections: pg-boss only polls and updates job rows, the handlers use the application pool;
  *  - maintenance (`supervise`) and cron (`schedule`) stay on: expiry of hung jobs and the schedules need them.
  */
-export function createPgBossQueue(opts: { connectionString: string; logger: Logger; applicationName?: string }): JobQueue {
+export function createPgBossQueue(opts: {
+  connectionString: string;
+  logger: Logger;
+  applicationName?: string;
+}): JobQueue {
   const boss = new PgBoss({
     connectionString: opts.connectionString,
     schema: PGBOSS_SCHEMA,
@@ -25,7 +29,12 @@ export function createPgBossQueue(opts: { connectionString: string; logger: Logg
     supervise: true,
     schedule: true,
   });
-  boss.on("error", (err: unknown) => opts.logger.error({ err: err instanceof Error ? { name: err.name, message: err.message } : String(err) }, "pg-boss error"));
+  boss.on("error", (err: unknown) =>
+    opts.logger.error(
+      { err: err instanceof Error ? { name: err.name, message: err.message } : String(err) },
+      "pg-boss error",
+    ),
+  );
 
   return {
     async start() {
@@ -54,13 +63,17 @@ export function createPgBossQueue(opts: { connectionString: string; logger: Logg
       // One worker handles one job at a time; `concurrency` workers on the same queue run side by side. This does not depend on a
       // concurrency option that differs between pg-boss versions.
       for (let i = 0; i < o.concurrency; i += 1) {
-        await boss.work(queue, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs: unknown) => {
-          const list = (Array.isArray(jobs) ? jobs : [jobs]) as { id: string; data: unknown }[];
-          for (const job of list) {
-            const queued: QueuedJob = { id: job.id, data: job.data };
-            await handler(queued);
-          }
-        });
+        await boss.work(
+          queue,
+          { batchSize: 1, pollingIntervalSeconds: 1 },
+          async (jobs: unknown) => {
+            const list = (Array.isArray(jobs) ? jobs : [jobs]) as { id: string; data: unknown }[];
+            for (const job of list) {
+              const queued: QueuedJob = { id: job.id, data: job.data };
+              await handler(queued);
+            }
+          },
+        );
       }
     },
 

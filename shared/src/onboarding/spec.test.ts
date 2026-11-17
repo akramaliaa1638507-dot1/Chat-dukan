@@ -59,7 +59,11 @@ describe("defaults (brief 3.8)", () => {
   });
   it("every default (that exists) passes its own schema and its own context checks, for every country", () => {
     for (const c of COUNTRIES) {
-      const ctx: OnboardingContext = { country: c.code, currency: c.currency, language: c.defaultLanguage };
+      const ctx: OnboardingContext = {
+        country: c.code,
+        currency: c.currency,
+        language: c.defaultLanguage,
+      };
       const defaults = getOnboardingDefaults(ctx);
       for (const step of ONBOARDING_STEPS) {
         const a = defaults[step];
@@ -77,13 +81,21 @@ describe("defaults (brief 3.8)", () => {
 
 describe("validateOnboardingAnswer", () => {
   it("accepts good answers", () => {
-    expect(validateOnboardingAnswer("channels", { channels: ["website_chat", "whatsapp"] }, PK).ok).toBe(true);
-    expect(validateOnboardingAnswer("ordering", { mode: "approval", auto_limit_minor: null }, PK).ok).toBe(true);
+    expect(
+      validateOnboardingAnswer("channels", { channels: ["website_chat", "whatsapp"] }, PK).ok,
+    ).toBe(true);
+    expect(
+      validateOnboardingAnswer("ordering", { mode: "approval", auto_limit_minor: null }, PK).ok,
+    ).toBe(true);
     expect(validateOnboardingAnswer("terms", { terms: true, privacy: true }, PK).ok).toBe(true);
   });
   const bad: [string, Parameters<typeof validateOnboardingAnswer>[0], unknown][] = [
     ["an empty channel list", "channels", { channels: [] }],
-    ["decide later together with another channel", "channels", { channels: ["decide_later", "whatsapp"] }],
+    [
+      "decide later together with another channel",
+      "channels",
+      { channels: ["decide_later", "whatsapp"] },
+    ],
     ["a duplicate", "delivery", { methods: ["own_riders", "own_riders"] }],
     ["an unknown option", "ai", { provider: "skynet" }],
     ["unknown fields", "ai", { provider: "openai", shop_id: "x" }],
@@ -95,8 +107,16 @@ describe("validateOnboardingAnswer", () => {
     ["terms as text", "terms", { terms: "yes", privacy: true }],
     ["retention outside the lists", "retention", { ...DEFAULT_RETENTION, retention_chat_days: 30 }],
     ["an unknown currency", "currency", { currency: "XXX" }],
-    ["a customer language the country does not offer", "languages", { dashboard_language: "en", customer_languages: ["fr"] }],
-    ["a dashboard language without translations", "languages", { dashboard_language: "fr", customer_languages: ["ur"] }],
+    [
+      "a customer language the country does not offer",
+      "languages",
+      { dashboard_language: "en", customer_languages: ["fr"] },
+    ],
+    [
+      "a dashboard language without translations",
+      "languages",
+      { dashboard_language: "fr", customer_languages: ["ur"] },
+    ],
   ];
   for (const [name, step, answer] of bad) {
     it(`refuses ${name}`, () => {
@@ -104,14 +124,22 @@ describe("validateOnboardingAnswer", () => {
     });
   }
   it("reports the field in the path", () => {
-    const r = validateOnboardingAnswer("languages", { dashboard_language: "en", customer_languages: ["fr"] }, PK);
+    const r = validateOnboardingAnswer(
+      "languages",
+      { dashboard_language: "en", customer_languages: ["fr"] },
+      PK,
+    );
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors[0]?.path).toBe("customer_languages");
   });
 });
 
 describe("resolveAnswers", () => {
-  const explicit = { channels: { channels: ["website_chat"] }, payments: { methods: ["cash_on_delivery"] }, terms: { terms: true, privacy: true } };
+  const explicit = {
+    channels: { channels: ["website_chat"] },
+    payments: { methods: ["cash_on_delivery"] },
+    terms: { terms: true, privacy: true },
+  };
   it("fills defaults for default-able steps and reports unanswered explicit steps", () => {
     const r = resolveAnswers({}, PK);
     expect(r.missing).toEqual(["channels", "payments", "terms"]);
@@ -123,7 +151,10 @@ describe("resolveAnswers", () => {
     expect(Object.keys(r.answers).sort()).toEqual([...ONBOARDING_STEPS].sort());
   });
   it("keeps the merchant's answer over the default, and flags a saved answer that is no longer valid", () => {
-    const r = resolveAnswers({ ...explicit, ai: { provider: "google" }, delivery: { methods: [] } }, PK);
+    const r = resolveAnswers(
+      { ...explicit, ai: { provider: "google" }, delivery: { methods: [] } },
+      PK,
+    );
     expect(r.answers.ai).toEqual({ provider: "google" });
     expect(r.missing).toEqual(["delivery"]);
   });

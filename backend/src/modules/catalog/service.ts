@@ -32,10 +32,34 @@ export interface CatalogShop {
 export interface CatalogService {
   list(userId: string, shop: CatalogShop, query: ListProductsQuery): Promise<ProductPage>;
   get(userId: string, shop: CatalogShop, productId: string): Promise<Product>;
-  create(userId: string, shop: CatalogShop, body: CreateProductRequest, requestId?: string): Promise<Product>;
-  update(userId: string, shop: CatalogShop, productId: string, body: UpdateProductRequest, requestId?: string): Promise<Product>;
-  addVariant(userId: string, shop: CatalogShop, productId: string, body: CreateVariantRequest, requestId?: string): Promise<Product>;
-  updateVariant(userId: string, shop: CatalogShop, productId: string, variantId: string, body: UpdateVariantRequest, requestId?: string): Promise<Product>;
+  create(
+    userId: string,
+    shop: CatalogShop,
+    body: CreateProductRequest,
+    requestId?: string,
+  ): Promise<Product>;
+  update(
+    userId: string,
+    shop: CatalogShop,
+    productId: string,
+    body: UpdateProductRequest,
+    requestId?: string,
+  ): Promise<Product>;
+  addVariant(
+    userId: string,
+    shop: CatalogShop,
+    productId: string,
+    body: CreateVariantRequest,
+    requestId?: string,
+  ): Promise<Product>;
+  updateVariant(
+    userId: string,
+    shop: CatalogShop,
+    productId: string,
+    variantId: string,
+    body: UpdateVariantRequest,
+    requestId?: string,
+  ): Promise<Product>;
 }
 
 /** Reference data for screens: units, categories and the attribute definitions of a category. Same for every shop. */
@@ -46,9 +70,13 @@ export interface CatalogRegistryService {
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+  new Proxy({} as T, {
+    get: () => () =>
+      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  });
 export const unavailableCatalogService: CatalogService = unavailable<CatalogService>();
-export const unavailableCatalogRegistryService: CatalogRegistryService = unavailable<CatalogRegistryService>();
+export const unavailableCatalogRegistryService: CatalogRegistryService =
+  unavailable<CatalogRegistryService>();
 
 export function toVariant(v: VariantRow, currency: string): Variant {
   return { ...v, currency };
@@ -58,7 +86,11 @@ export function toProduct(p: ProductRow, variants: VariantRow[], currency: strin
   return { ...p, variants: variants.map((v) => toVariant(v, currency)) };
 }
 
-export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; registry: CatalogRegistryRepo }): CatalogService {
+export function createCatalogService(deps: {
+  tx: TxRunner;
+  repo: CatalogRepo;
+  registry: CatalogRegistryRepo;
+}): CatalogService {
   const { tx, repo, registry } = deps;
 
   const { resolveCategory, prepareVariant } = createCatalogValidators(registry);
@@ -82,13 +114,20 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
           limit: query.limit,
           offset: query.offset,
         });
-        return { products: rows.map((r) => ({ ...r, currency: shop.currency })), total, limit: query.limit, offset: query.offset };
+        return {
+          products: rows.map((r) => ({ ...r, currency: shop.currency })),
+          total,
+          limit: query.limit,
+          offset: query.offset,
+        };
       }),
 
     get: (userId, shop, productId) => tx.inShopTx(userId, shop.id, (q) => full(q, shop, productId)),
 
     async create(userId, shop, body, requestId) {
-      const skus = body.variants.map((v) => v.sku?.toLowerCase()).filter((s): s is string => s !== undefined);
+      const skus = body.variants
+        .map((v) => v.sku?.toLowerCase())
+        .filter((s): s is string => s !== undefined);
       if (new Set(skus).size !== skus.length) {
         fail([{ path: "variants", message: "The same SKU is used twice in this request" }]);
       }
@@ -97,10 +136,13 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
           const status = body.status ?? "active";
           const strict = status === "active";
           const r = await resolveCategory(q, body.category_key ?? "general");
-          const productErrors = validateAttributes(r.defs, "product", body.attributes ?? {}, { strict });
+          const productErrors = validateAttributes(r.defs, "product", body.attributes ?? {}, {
+            strict,
+          });
           if (productErrors.length > 0) fail(productErrors);
           const variants = [];
-          for (const [i, v] of body.variants.entries()) variants.push(await prepareVariant(q, r, v, strict, `variants.${i}`));
+          for (const [i, v] of body.variants.entries())
+            variants.push(await prepareVariant(q, r, v, strict, `variants.${i}`));
 
           if ((await repo.countOpenProducts(q, shop.id)) >= PRODUCT_LIMITS.maxProducts) {
             throw new HttpError(409, "product_limit", "This shop reached its product limit");
@@ -113,7 +155,10 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
             status,
           });
           const rows: VariantRow[] = [];
-          for (const [i, v] of variants.entries()) rows.push(await repo.insertVariant(q, shop.id, userId, product.id, { ...v, position: i }));
+          for (const [i, v] of variants.entries())
+            rows.push(
+              await repo.insertVariant(q, shop.id, userId, product.id, { ...v, position: i }),
+            );
 
           await writeAudit(q, {
             shopId: shop.id,
@@ -121,7 +166,12 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
             action: "product.create",
             entityType: "product",
             entityId: product.id,
-            after: { name: product.name, category_key: product.category_key, status: product.status, variants: rows.length },
+            after: {
+              name: product.name,
+              category_key: product.category_key,
+              status: product.status,
+              variants: rows.length,
+            },
             ...(requestId ? { requestId } : {}),
           });
           return toProduct(product, rows, shop.currency);
@@ -139,35 +189,58 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
         const variants = await repo.listVariants(q, shop.id, productId);
 
         const nextStatus = body.status ?? current.status;
-        const categoryChanges = body.category_key !== undefined && body.category_key !== current.category_key;
+        const categoryChanges =
+          body.category_key !== undefined && body.category_key !== current.category_key;
         if (categoryChanges && current.status !== "draft") {
-          throw new HttpError(409, "category_locked", "The category can only be changed while the product is a draft");
+          throw new HttpError(
+            409,
+            "category_locked",
+            "The category can only be changed while the product is a draft",
+          );
         }
-        const r = await resolveCategory(q, categoryChanges ? (body.category_key as string) : current.category_key);
+        const r = await resolveCategory(
+          q,
+          categoryChanges ? (body.category_key as string) : current.category_key,
+        );
         const attrs: AttributeValues = body.attributes ?? current.attributes;
         const strict = nextStatus === "active";
 
         // Becoming active (or staying active with new attributes) needs complete attributes and a variant to sell.
         const errors: AttributeError[] = [];
-        if (body.attributes !== undefined || categoryChanges || (strict && current.status !== "active")) {
+        if (
+          body.attributes !== undefined ||
+          categoryChanges ||
+          (strict && current.status !== "active")
+        ) {
           errors.push(...validateAttributes(r.defs, "product", attrs, { strict }));
         }
         if (categoryChanges || (strict && current.status !== "active")) {
           for (const [i, v] of variants.entries()) {
             if (v.status === "archived" && !categoryChanges) continue;
-            errors.push(...validateAttributes(r.defs, "variant", v.attributes, { strict: strict && v.status === "active", pathPrefix: `variants.${i}.attributes` }));
+            errors.push(
+              ...validateAttributes(r.defs, "variant", v.attributes, {
+                strict: strict && v.status === "active",
+                pathPrefix: `variants.${i}.attributes`,
+              }),
+            );
           }
         }
         if (errors.length > 0) fail(errors);
         if (nextStatus === "active" && !variants.some((v) => v.status === "active")) {
-          throw new HttpError(409, "no_active_variant", "Add an active variant before offering this product");
+          throw new HttpError(
+            409,
+            "no_active_variant",
+            "Add an active variant before offering this product",
+          );
         }
 
         const patch = {
           ...(body.name !== undefined ? { name: body.name } : {}),
           ...(body.description !== undefined ? { description: body.description } : {}),
           ...(categoryChanges ? { category_key: body.category_key as string } : {}),
-          ...(body.attributes !== undefined ? { attributes: normalizeAttributes(body.attributes) } : {}),
+          ...(body.attributes !== undefined
+            ? { attributes: normalizeAttributes(body.attributes) }
+            : {}),
           ...(body.status !== undefined ? { status: body.status } : {}),
         };
         const updated = await repo.updateProduct(q, shop.id, userId, productId, patch);
@@ -191,21 +264,36 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
         return await tx.inShopTx(userId, shop.id, async (q) => {
           const product = await repo.lockProduct(q, shop.id, productId);
           if (!product) throw notFound();
-          if (product.status === "archived") throw new HttpError(409, "product_archived", "Archived products cannot get new variants");
+          if (product.status === "archived")
+            throw new HttpError(
+              409,
+              "product_archived",
+              "Archived products cannot get new variants",
+            );
           const existing = await repo.listVariants(q, shop.id, productId);
-          if (existing.length >= PRODUCT_LIMITS.maxVariantsPerProduct) throw new HttpError(409, "variant_limit", "This product reached its variant limit");
+          if (existing.length >= PRODUCT_LIMITS.maxVariantsPerProduct)
+            throw new HttpError(409, "variant_limit", "This product reached its variant limit");
 
           const r = await resolveCategory(q, product.category_key);
           const v = await prepareVariant(q, r, body, product.status === "active", "");
           const position = existing.reduce((m, x) => Math.max(m, x.position), -1) + 1;
-          const row = await repo.insertVariant(q, shop.id, userId, productId, { ...v, position: Math.min(position, 1000) });
+          const row = await repo.insertVariant(q, shop.id, userId, productId, {
+            ...v,
+            position: Math.min(position, 1000),
+          });
           await writeAudit(q, {
             shopId: shop.id,
             actor: { type: "user", id: userId },
             action: "product.variant.add",
             entityType: "product",
             entityId: productId,
-            after: { variant_id: row.id, name: row.name, sku: row.sku, price_minor: row.price_minor, unit_code: row.unit_code },
+            after: {
+              variant_id: row.id,
+              name: row.name,
+              sku: row.sku,
+              price_minor: row.price_minor,
+              unit_code: row.unit_code,
+            },
             ...(requestId ? { requestId } : {}),
           });
           return toProduct(product, [...existing, row], shop.currency);
@@ -221,14 +309,24 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
         return await tx.inShopTx(userId, shop.id, async (q) => {
           const product = await repo.lockProduct(q, shop.id, productId);
           if (!product) throw notFound();
-          if (product.status === "archived") throw new HttpError(409, "product_archived", "Archived products cannot be changed");
+          if (product.status === "archived")
+            throw new HttpError(409, "product_archived", "Archived products cannot be changed");
           const variants = await repo.listVariants(q, shop.id, productId);
           const current = variants.find((v) => v.id === variantId);
           if (!current) throw new HttpError(404, "variant_not_found", "Variant not found");
 
           const nextStatus = body.status ?? current.status;
-          if (current.status === "active" && nextStatus === "archived" && product.status === "active" && variants.filter((v) => v.status === "active").length === 1) {
-            throw new HttpError(409, "last_variant", "An offered product needs at least one active variant");
+          if (
+            current.status === "active" &&
+            nextStatus === "archived" &&
+            product.status === "active" &&
+            variants.filter((v) => v.status === "active").length === 1
+          ) {
+            throw new HttpError(
+              409,
+              "last_variant",
+              "An offered product needs at least one active variant",
+            );
           }
 
           const merged = {
@@ -242,11 +340,20 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
             attributes: body.attributes ?? current.attributes,
           };
           const r = await resolveCategory(q, product.category_key);
-          const touched = body.unit_code !== undefined || body.quantity_step !== undefined || body.min_quantity !== undefined || body.attributes !== undefined || (body.status === "active" && current.status !== "active");
+          const touched =
+            body.unit_code !== undefined ||
+            body.quantity_step !== undefined ||
+            body.min_quantity !== undefined ||
+            body.attributes !== undefined ||
+            (body.status === "active" && current.status !== "active");
           if (touched) {
             const strict = product.status === "active" && nextStatus === "active";
             const errors = [
-              ...checkQuantityRules(await registry.getUnit(q, merged.unit_code), merged.quantity_step, merged.min_quantity),
+              ...checkQuantityRules(
+                await registry.getUnit(q, merged.unit_code),
+                merged.quantity_step,
+                merged.min_quantity,
+              ),
               ...validateAttributes(r.defs, "variant", merged.attributes, { strict }),
             ];
             if (errors.length > 0) fail(errors);
@@ -260,7 +367,9 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
             ...(body.quantity_step !== undefined ? { quantity_step: body.quantity_step } : {}),
             ...(body.min_quantity !== undefined ? { min_quantity: body.min_quantity } : {}),
             ...(body.tracking !== undefined ? { tracking: body.tracking } : {}),
-            ...(body.attributes !== undefined ? { attributes: normalizeAttributes(body.attributes) } : {}),
+            ...(body.attributes !== undefined
+              ? { attributes: normalizeAttributes(body.attributes) }
+              : {}),
             ...(body.status !== undefined ? { status: body.status } : {}),
           };
           const updated = await repo.updateVariant(q, shop.id, userId, productId, variantId, patch);
@@ -272,11 +381,21 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
             action: "product.variant.update",
             entityType: "product",
             entityId: productId,
-            before: { variant_id: variantId, ...Object.fromEntries(changed.map((k) => [k, current[k]])) },
-            after: { variant_id: variantId, ...Object.fromEntries(changed.map((k) => [k, updated[k]])) },
+            before: {
+              variant_id: variantId,
+              ...Object.fromEntries(changed.map((k) => [k, current[k]])),
+            },
+            after: {
+              variant_id: variantId,
+              ...Object.fromEntries(changed.map((k) => [k, updated[k]])),
+            },
             ...(requestId ? { requestId } : {}),
           });
-          return toProduct(product, variants.map((v) => (v.id === variantId ? updated : v)), shop.currency);
+          return toProduct(
+            product,
+            variants.map((v) => (v.id === variantId ? updated : v)),
+            shop.currency,
+          );
         });
       } catch (err) {
         if (err instanceof SkuTakenError) throw skuTaken();
@@ -286,7 +405,10 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
   };
 }
 
-export function createCatalogRegistryService(deps: { tx: TxRunner; registry: CatalogRegistryRepo }): CatalogRegistryService {
+export function createCatalogRegistryService(deps: {
+  tx: TxRunner;
+  registry: CatalogRegistryRepo;
+}): CatalogRegistryService {
   const { tx, registry } = deps;
   return {
     units: (userId) => tx.inUserTx(userId, (q) => registry.listUnits(q)),
@@ -298,12 +420,18 @@ export function createCatalogRegistryService(deps: { tx: TxRunner; registry: Cat
           limit: query.limit,
           offset: query.offset,
         });
-        return { categories: rows.map(({ status: _s, ...c }) => c), total, limit: query.limit, offset: query.offset };
+        return {
+          categories: rows.map(({ status: _s, ...c }) => c),
+          total,
+          limit: query.limit,
+          offset: query.offset,
+        };
       }),
     category: (userId, key) =>
       tx.inUserTx(userId, async (q) => {
         const c = await registry.getCategory(q, key);
-        if (!c || c.status !== "active") throw new HttpError(404, "category_not_found", "Category not found");
+        if (!c || c.status !== "active")
+          throw new HttpError(404, "category_not_found", "Category not found");
         const { status: _s, ...rest } = c;
         return { ...rest, attributes: await registry.attributeDefs(q, key) };
       }),

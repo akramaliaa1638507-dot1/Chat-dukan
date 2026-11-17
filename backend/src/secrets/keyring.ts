@@ -47,15 +47,28 @@ export function parseKeyRing(keysText: string, activeText: string): KeyRing {
 
   entries.forEach((entry, i) => {
     const parts = entry.split(":");
-    if (parts.length !== 3) throw new SecretsError("bad_key_ring", `SECRETS_KEYS entry ${i + 1} must be id:version:base64`);
+    if (parts.length !== 3)
+      throw new SecretsError(
+        "bad_key_ring",
+        `SECRETS_KEYS entry ${i + 1} must be id:version:base64`,
+      );
     const [id, versionText, b64] = parts as [string, string, string];
-    if (!KEY_ID.test(id)) throw new SecretsError("bad_key_ring", `SECRETS_KEYS entry ${i + 1}: bad key id`);
+    if (!KEY_ID.test(id))
+      throw new SecretsError("bad_key_ring", `SECRETS_KEYS entry ${i + 1}: bad key id`);
     if (!/^[1-9][0-9]{0,8}$/.test(versionText)) {
-      throw new SecretsError("bad_key_ring", `SECRETS_KEYS entry ${i + 1}: version must be a positive whole number`);
+      throw new SecretsError(
+        "bad_key_ring",
+        `SECRETS_KEYS entry ${i + 1}: version must be a positive whole number`,
+      );
     }
-    if (!BASE64.test(b64)) throw new SecretsError("bad_key_ring", `SECRETS_KEYS entry ${i + 1}: key is not base64`);
+    if (!BASE64.test(b64))
+      throw new SecretsError("bad_key_ring", `SECRETS_KEYS entry ${i + 1}: key is not base64`);
     const key = Buffer.from(b64, "base64");
-    if (key.length !== 32) throw new SecretsError("bad_key_ring", `SECRETS_KEYS entry ${i + 1}: key must be exactly 32 bytes`);
+    if (key.length !== 32)
+      throw new SecretsError(
+        "bad_key_ring",
+        `SECRETS_KEYS entry ${i + 1}: key must be exactly 32 bytes`,
+      );
     const version = Number(versionText);
     const name = `${id}:${version}`;
     if (keys.has(name)) throw new SecretsError("bad_key_ring", `SECRETS_KEYS has ${name} twice`);
@@ -63,11 +76,16 @@ export function parseKeyRing(keysText: string, activeText: string): KeyRing {
   });
 
   const active = keys.get(activeText.trim());
-  if (!active) throw new SecretsError("bad_key_ring", "SECRETS_ACTIVE_KEY is not in SECRETS_KEYS (format id:version)");
+  if (!active)
+    throw new SecretsError(
+      "bad_key_ring",
+      "SECRETS_ACTIVE_KEY is not in SECRETS_KEYS (format id:version)",
+    );
 
   return {
     active,
     find: (id, version) => keys.get(`${id}:${version}`),
-    describe: () => [...keys.values()].map((k) => ({ id: k.id, version: k.version, active: k === active })),
+    describe: () =>
+      [...keys.values()].map((k) => ({ id: k.id, version: k.version, active: k === active })),
   };
 }

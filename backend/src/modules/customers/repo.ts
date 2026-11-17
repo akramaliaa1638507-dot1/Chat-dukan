@@ -90,22 +90,47 @@ export interface AddressPatch {
  * level security on; the shop id is still a parameter and part of every WHERE (defence in depth, docs/01 section 13).
  */
 export interface CustomersRepo {
-  list(q: Queryable, shopId: string, f: { search?: string; limit: number; offset: number }): Promise<{ rows: CustomerRow[]; total: number }>;
+  list(
+    q: Queryable,
+    shopId: string,
+    f: { search?: string; limit: number; offset: number },
+  ): Promise<{ rows: CustomerRow[]; total: number }>;
   get(q: Queryable, shopId: string, id: string): Promise<CustomerRow | null>;
   findByPhone(q: Queryable, shopId: string, phone: string): Promise<CustomerRow | null>;
   /** Throws DuplicatePhoneError. */
   insert(q: Queryable, shopId: string, c: NewCustomer): Promise<CustomerRow>;
   /** Throws DuplicatePhoneError. Returns null when the customer does not exist in this shop. */
-  update(q: Queryable, shopId: string, id: string, patch: CustomerPatch): Promise<CustomerRow | null>;
+  update(
+    q: Queryable,
+    shopId: string,
+    id: string,
+    patch: CustomerPatch,
+  ): Promise<CustomerRow | null>;
 
   addresses(q: Queryable, shopId: string, customerId: string): Promise<AddressRow[]>;
   countAddresses(q: Queryable, shopId: string, customerId: string): Promise<number>;
   /** Throws AddressLimitError. */
-  insertAddress(q: Queryable, shopId: string, customerId: string, a: NewAddress): Promise<AddressRow>;
-  updateAddress(q: Queryable, shopId: string, customerId: string, id: string, patch: AddressPatch): Promise<AddressRow | null>;
+  insertAddress(
+    q: Queryable,
+    shopId: string,
+    customerId: string,
+    a: NewAddress,
+  ): Promise<AddressRow>;
+  updateAddress(
+    q: Queryable,
+    shopId: string,
+    customerId: string,
+    id: string,
+    patch: AddressPatch,
+  ): Promise<AddressRow | null>;
   deleteAddress(q: Queryable, shopId: string, customerId: string, id: string): Promise<boolean>;
   /** Turns the default flag off on every address of the customer except `exceptId`. */
-  clearDefault(q: Queryable, shopId: string, customerId: string, exceptId: string | null): Promise<void>;
+  clearDefault(
+    q: Queryable,
+    shopId: string,
+    customerId: string,
+    exceptId: string | null,
+  ): Promise<void>;
 
   identities(q: Queryable, shopId: string, customerId: string): Promise<IdentityRow[]>;
   conversationIds(q: Queryable, shopId: string, customerId: string): Promise<string[]>;
@@ -117,14 +142,24 @@ const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : Strin
 const isoOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : iso(v));
 
 function pgCode(err: unknown): { code?: string; constraint?: string; message?: string } {
-  return typeof err === "object" && err !== null ? (err as { code?: string; constraint?: string; message?: string }) : {};
+  return typeof err === "object" && err !== null
+    ? (err as { code?: string; constraint?: string; message?: string })
+    : {};
 }
 
 interface CustomerDb {
-  id: string; display_name: string | null; phone_e164: string | null; email: string | null; language_code: string | null;
-  source: "channel" | "merchant"; anonymized_at: Date | string | null; created_at: Date | string; updated_at: Date | string;
+  id: string;
+  display_name: string | null;
+  phone_e164: string | null;
+  email: string | null;
+  language_code: string | null;
+  source: "channel" | "merchant";
+  anonymized_at: Date | string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
 }
-const CUSTOMER_COLS = "id, display_name, phone_e164, email, language_code, source, anonymized_at, created_at, updated_at";
+const CUSTOMER_COLS =
+  "id, display_name, phone_e164, email, language_code, source, anonymized_at, created_at, updated_at";
 export const toCustomer = (r: CustomerDb): CustomerRow => ({
   id: r.id,
   display_name: r.display_name,
@@ -138,10 +173,19 @@ export const toCustomer = (r: CustomerDb): CustomerRow => ({
 });
 
 interface AddressDb {
-  id: string; label: string | null; country_code: string; city: string; line1: string; line2: string | null; postal_code: string | null;
-  is_default: boolean; validated_at: Date | string | null; created_at: Date | string;
+  id: string;
+  label: string | null;
+  country_code: string;
+  city: string;
+  line1: string;
+  line2: string | null;
+  postal_code: string | null;
+  is_default: boolean;
+  validated_at: Date | string | null;
+  created_at: Date | string;
 }
-const ADDRESS_COLS = "id, label, country_code, city, line1, line2, postal_code, is_default, validated_at, created_at";
+const ADDRESS_COLS =
+  "id, label, country_code, city, line1, line2, postal_code, is_default, validated_at, created_at";
 const toAddress = (r: AddressDb): AddressRow => ({
   id: r.id,
   label: r.label,
@@ -158,7 +202,10 @@ const toAddress = (r: AddressDb): AddressRow => ({
 /** Builds `col = $n, ...` for the keys present in a patch. */
 function setClause(cols: [string, unknown][], startAt: number): { sql: string; values: unknown[] } {
   const present = cols.filter(([, v]) => v !== undefined);
-  return { sql: present.map(([c], i) => `${c} = $${startAt + i}`).join(", "), values: present.map(([, v]) => v) };
+  return {
+    sql: present.map(([c], i) => `${c} = $${startAt + i}`).join(", "),
+    values: present.map(([, v]) => v),
+  };
 }
 
 export const pgCustomersRepo: CustomersRepo = {
@@ -170,7 +217,10 @@ export const pgCustomersRepo: CustomersRepo = {
       const n = values.length;
       where += ` and (display_name ilike $${n} escape '\\' or email ilike $${n} escape '\\' or phone_e164 ilike $${n} escape '\\')`;
     }
-    const total = await q.query<{ n: string }>(`select count(*) as n from public.customers where ${where}`, values);
+    const total = await q.query<{ n: string }>(
+      `select count(*) as n from public.customers where ${where}`,
+      values,
+    );
     values.push(f.limit, f.offset);
     const { rows } = await q.query<CustomerDb>(
       `select ${CUSTOMER_COLS} from public.customers where ${where} order by created_at desc, id limit $${values.length - 1} offset $${values.length}`,
@@ -180,12 +230,18 @@ export const pgCustomersRepo: CustomersRepo = {
   },
 
   async get(q, shopId, id) {
-    const { rows } = await q.query<CustomerDb>(`select ${CUSTOMER_COLS} from public.customers where shop_id = $1 and id = $2`, [shopId, id]);
+    const { rows } = await q.query<CustomerDb>(
+      `select ${CUSTOMER_COLS} from public.customers where shop_id = $1 and id = $2`,
+      [shopId, id],
+    );
     return rows[0] ? toCustomer(rows[0]) : null;
   },
 
   async findByPhone(q, shopId, phone) {
-    const { rows } = await q.query<CustomerDb>(`select ${CUSTOMER_COLS} from public.customers where shop_id = $1 and phone_e164 = $2`, [shopId, phone]);
+    const { rows } = await q.query<CustomerDb>(
+      `select ${CUSTOMER_COLS} from public.customers where shop_id = $1 and phone_e164 = $2`,
+      [shopId, phone],
+    );
     return rows[0] ? toCustomer(rows[0]) : null;
   },
 
@@ -198,7 +254,8 @@ export const pgCustomersRepo: CustomersRepo = {
       );
       return toCustomer(rows[0] as CustomerDb);
     } catch (err) {
-      if (pgCode(err).code === "23505" && pgCode(err).constraint === "customers_phone_key") throw new DuplicatePhoneError();
+      if (pgCode(err).code === "23505" && pgCode(err).constraint === "customers_phone_key")
+        throw new DuplicatePhoneError();
       throw err;
     }
   },
@@ -221,7 +278,8 @@ export const pgCustomersRepo: CustomersRepo = {
       );
       return rows[0] ? toCustomer(rows[0]) : null;
     } catch (err) {
-      if (pgCode(err).code === "23505" && pgCode(err).constraint === "customers_phone_key") throw new DuplicatePhoneError();
+      if (pgCode(err).code === "23505" && pgCode(err).constraint === "customers_phone_key")
+        throw new DuplicatePhoneError();
       throw err;
     }
   },
@@ -235,7 +293,10 @@ export const pgCustomersRepo: CustomersRepo = {
   },
 
   async countAddresses(q, shopId, customerId) {
-    const { rows } = await q.query<{ n: string }>("select count(*) as n from public.customer_addresses where shop_id = $1 and customer_id = $2", [shopId, customerId]);
+    const { rows } = await q.query<{ n: string }>(
+      "select count(*) as n from public.customer_addresses where shop_id = $1 and customer_id = $2",
+      [shopId, customerId],
+    );
     return Number(rows[0]?.n ?? 0);
   },
 
@@ -244,11 +305,25 @@ export const pgCustomersRepo: CustomersRepo = {
       const { rows } = await q.query<AddressDb>(
         `insert into public.customer_addresses (shop_id, customer_id, label, country_code, city, line1, line2, postal_code, is_default)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${ADDRESS_COLS}`,
-        [shopId, customerId, a.label, a.countryCode, a.city, a.line1, a.line2, a.postalCode, a.isDefault],
+        [
+          shopId,
+          customerId,
+          a.label,
+          a.countryCode,
+          a.city,
+          a.line1,
+          a.line2,
+          a.postalCode,
+          a.isDefault,
+        ],
       );
       return toAddress(rows[0] as AddressDb);
     } catch (err) {
-      if (pgCode(err).code === "23514" && (pgCode(err).message ?? "").includes("at most 10 addresses")) throw new AddressLimitError();
+      if (
+        pgCode(err).code === "23514" &&
+        (pgCode(err).message ?? "").includes("at most 10 addresses")
+      )
+        throw new AddressLimitError();
       throw err;
     }
   },
@@ -267,7 +342,10 @@ export const pgCustomersRepo: CustomersRepo = {
       4,
     );
     if (set.sql === "") {
-      const { rows } = await q.query<AddressDb>(`select ${ADDRESS_COLS} from public.customer_addresses where shop_id = $1 and customer_id = $2 and id = $3`, [shopId, customerId, id]);
+      const { rows } = await q.query<AddressDb>(
+        `select ${ADDRESS_COLS} from public.customer_addresses where shop_id = $1 and customer_id = $2 and id = $3`,
+        [shopId, customerId, id],
+      );
       return rows[0] ? toAddress(rows[0]) : null;
     }
     const { rows } = await q.query<AddressDb>(
@@ -278,7 +356,10 @@ export const pgCustomersRepo: CustomersRepo = {
   },
 
   async deleteAddress(q, shopId, customerId, id) {
-    const res = await q.query("delete from public.customer_addresses where shop_id = $1 and customer_id = $2 and id = $3", [shopId, customerId, id]);
+    const res = await q.query(
+      "delete from public.customer_addresses where shop_id = $1 and customer_id = $2 and id = $3",
+      [shopId, customerId, id],
+    );
     return (res.rowCount ?? 0) > 0;
   },
 

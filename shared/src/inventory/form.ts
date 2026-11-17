@@ -14,7 +14,12 @@ export interface StockDraft {
   note: string;
 }
 
-export const emptyStockDraft = (): StockDraft => ({ mode: "add", quantityText: "", reason: "restock", note: "" });
+export const emptyStockDraft = (): StockDraft => ({
+  mode: "add",
+  quantityText: "",
+  reason: "restock",
+  note: "",
+});
 
 /** A change of mode may need another reason: a restock only adds, a count or removal is an adjustment. */
 export function reasonForMode(mode: StockMode): AdjustmentReason {
@@ -28,17 +33,31 @@ export function parseStockText(text: string): number | null {
   return Number(`${m[1]}${m[2] ? `.${m[2]}` : ""}`);
 }
 
-export type StockFormResult = { ok: true; value: AdjustStockRequest } | { ok: false; field: "quantity" };
+export type StockFormResult =
+  { ok: true; value: AdjustStockRequest } | { ok: false; field: "quantity" };
 
-export function stockDraftToRequest(item: Pick<InventoryItem, "variant_id">, d: StockDraft, idempotencyKey: string): StockFormResult {
+export function stockDraftToRequest(
+  item: Pick<InventoryItem, "variant_id">,
+  d: StockDraft,
+  idempotencyKey: string,
+): StockFormResult {
   const n = parseStockText(d.quantityText);
   if (n === null) return { ok: false, field: "quantity" };
   const reason = reasonForMode(d.mode);
   const note = d.note.trim();
-  const base = { variant_id: item.variant_id, idempotency_key: idempotencyKey, reason, ...(note ? { note } : {}) };
-  if (d.mode === "set") return { ok: true, value: { ...base, change: { mode: "set", quantity: n } } };
+  const base = {
+    variant_id: item.variant_id,
+    idempotency_key: idempotencyKey,
+    reason,
+    ...(note ? { note } : {}),
+  };
+  if (d.mode === "set")
+    return { ok: true, value: { ...base, change: { mode: "set", quantity: n } } };
   if (n === 0) return { ok: false, field: "quantity" };
-  return { ok: true, value: { ...base, change: { mode: "change", delta: d.mode === "add" ? n : -n } } };
+  return {
+    ok: true,
+    value: { ...base, change: { mode: "change", delta: d.mode === "add" ? n : -n } },
+  };
 }
 
 /** "12", "2.25": no trailing zeros, no exponent, the unit code after it. Locale digits are left to the screen's number formatter. */

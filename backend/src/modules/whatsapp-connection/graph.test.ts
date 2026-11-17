@@ -10,9 +10,18 @@ function client(respond: (c: Call) => Response | Promise<Response>) {
     calls.push(c);
     return Promise.resolve(respond(c));
   }) as typeof fetch;
-  return { calls, graph: createGraphClient({ appId: "12345678", appSecret: "app-secret-VALUE", version: "v99.0", fetchImpl }) };
+  return {
+    calls,
+    graph: createGraphClient({
+      appId: "12345678",
+      appSecret: "app-secret-VALUE",
+      version: "v99.0",
+      fetchImpl,
+    }),
+  };
 }
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const failure = async (p: Promise<unknown>): Promise<GraphError> => {
   try {
     await p;
@@ -54,7 +63,15 @@ describe("exchangeCode", () => {
 
 describe("phoneNumbers", () => {
   it("lists the numbers, skips entries without an id, and sends the token as a bearer header", async () => {
-    const { graph, calls } = client(() => json({ data: [{ id: "111", display_phone_number: "+92 300", verified_name: "Alpha" }, { display_phone_number: "no id" }, { id: "222" }] }));
+    const { graph, calls } = client(() =>
+      json({
+        data: [
+          { id: "111", display_phone_number: "+92 300", verified_name: "Alpha" },
+          { display_phone_number: "no id" },
+          { id: "222" },
+        ],
+      }),
+    );
     expect(await graph.phoneNumbers("tok", "9876")).toEqual([
       { id: "111", display_phone_number: "+92 300", verified_name: "Alpha" },
       { id: "222", display_phone_number: null, verified_name: null },

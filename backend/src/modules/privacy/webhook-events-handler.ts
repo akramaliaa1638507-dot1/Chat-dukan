@@ -14,7 +14,14 @@ export const webhookEventsHandler: PrivacyHandler = {
   tables: ["private.webhook_events"],
 
   async export(q: Queryable, ctx: PrivacyContext) {
-    const { rows } = await q.query<{ provider_key: string; event_type: string; received_at: Date | string; status: string; payload: unknown; payload_purged_at: Date | string | null }>(
+    const { rows } = await q.query<{
+      provider_key: string;
+      event_type: string;
+      received_at: Date | string;
+      status: string;
+      payload: unknown;
+      payload_purged_at: Date | string | null;
+    }>(
       `select provider_key, event_type, received_at, status, payload, payload_purged_at
        from private.webhook_events
        where shop_id = $1 and customer_id = $2
@@ -23,7 +30,11 @@ export const webhookEventsHandler: PrivacyHandler = {
       [ctx.shopId, ctx.customerId],
     );
     const iso = (v: Date | string | null) => (v instanceof Date ? v.toISOString() : v);
-    return rows.map((r) => ({ ...r, received_at: iso(r.received_at), payload_purged_at: iso(r.payload_purged_at) }));
+    return rows.map((r) => ({
+      ...r,
+      received_at: iso(r.received_at),
+      payload_purged_at: iso(r.payload_purged_at),
+    }));
   },
 
   async erase(q: Queryable, ctx: PrivacyContext) {

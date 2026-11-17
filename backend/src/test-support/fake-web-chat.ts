@@ -30,8 +30,19 @@ export class FakeWebChat implements WebChatRepo {
     return (this.env.state["webChatShops"] ??= []) as FakeChatShop[];
   }
 
-  seedShop(id: string, slug: string, o: Partial<Omit<FakeChatShop, "id" | "slug">> = {}): FakeChatShop {
-    const shop: FakeChatShop = { id, slug, name: o.name ?? slug, language: o.language ?? "ur", status: o.status ?? "active", enabled: o.enabled ?? false };
+  seedShop(
+    id: string,
+    slug: string,
+    o: Partial<Omit<FakeChatShop, "id" | "slug">> = {},
+  ): FakeChatShop {
+    const shop: FakeChatShop = {
+      id,
+      slug,
+      name: o.name ?? slug,
+      language: o.language ?? "ur",
+      status: o.status ?? "active",
+      enabled: o.enabled ?? false,
+    };
     this.shops.push(shop);
     return shop;
   }

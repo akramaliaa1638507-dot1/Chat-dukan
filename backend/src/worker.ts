@@ -50,13 +50,19 @@ const inbound = createInboundService({
   tx,
   conversations: pgConversationsRepo,
   customers: pgCustomersRepo,
-  limiter: new RateLimiter(new MemoryRateLimitStore(), { onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed") }),
+  limiter: new RateLimiter(new MemoryRateLimitStore(), {
+    onStoreError: (err, policy) =>
+      logger.warn({ err, policy: policy.name }, "rate limit store failed"),
+  }),
   policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard },
 });
 // Same keys as the provider registry of the API (modules/whatsapp, brief item 201 and following): a provider and its handler come together.
-const webhookHandlers = createWebhookHandlerRegistry([{ providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound }) }]);
+const webhookHandlers = createWebhookHandlerRegistry([
+  { providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound }) },
+]);
 
-const aiBlocked = (): boolean => config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("shops");
+const aiBlocked = (): boolean =>
+  config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("shops");
 
 const runtime = createJobRuntime({
   tx,
@@ -65,7 +71,16 @@ const runtime = createJobRuntime({
   inbox,
   outboxHandlers,
   webhookHandlers,
-  maintenance: createMaintenance({ tx, repo: pgMaintenanceRepo, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets } }),
+  maintenance: createMaintenance({
+    tx,
+    repo: pgMaintenanceRepo,
+    stock: createStockOps(pgInventoryRepo),
+    inbox,
+    outbox,
+    deadLetters,
+    keyRing,
+    retention: { repo: pgPrivacyRepo, targets: retentionTargets },
+  }),
   logger,
   aiBlocked,
   dispatcher: { idleMs: config.WORKER_DISPATCH_INTERVAL_MS },
@@ -81,7 +96,12 @@ function shutdown(signal: string): void {
   // Railway sends SIGTERM and waits a short time: give running jobs 25 seconds, then leave. Rows that did not finish keep their lease and run again.
   void runtime
     .stop({ timeoutMs: 25_000 })
-    .catch((err: unknown) => logger.error({ err: err instanceof Error ? err.message : String(err) }, "error while stopping"))
+    .catch((err: unknown) =>
+      logger.error(
+        { err: err instanceof Error ? err.message : String(err) },
+        "error while stopping",
+      ),
+    )
     .finally(() => void pool.end().finally(() => process.exit(0)));
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));

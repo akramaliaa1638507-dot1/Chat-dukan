@@ -61,7 +61,9 @@ beforeEach(() => {
 
 const base = (shop = SHOP) => `/v1/shops/${shop}/catalog-page`;
 const as = async (user: string, method: "get" | "put", path: string, body?: unknown) => {
-  const r = request(app)[method](path).set("Authorization", `Bearer ${await sign(user)}`);
+  const r = request(app)
+    [method](path)
+    .set("Authorization", `Bearer ${await sign(user)}`);
   return body === undefined ? r : r.send(body as object);
 };
 
@@ -82,7 +84,10 @@ describe("access", () => {
 describe("the switch", () => {
   it("starts off, turns on, turns off, is audited, and is never cached", async () => {
     const first = await as(OWNER, "get", base());
-    expect(catalogPageStateSchema.parse(first.body)).toMatchObject({ enabled: false, can_enable: true });
+    expect(catalogPageStateSchema.parse(first.body)).toMatchObject({
+      enabled: false,
+      can_enable: true,
+    });
     const on = await as(OWNER, "put", base(), { enabled: true });
     expect(on.status).toBe(200);
     expect(catalogPageStateSchema.parse(on.body).enabled).toBe(true);
@@ -90,7 +95,10 @@ describe("the switch", () => {
     expect(fake.shop(SHOP).enabled).toBe(true);
     await as(OWNER, "put", base(), { enabled: false });
     expect(fake.shop(SHOP).enabled).toBe(false);
-    expect(env.audits.map((a) => a.action)).toEqual(["catalog_page.enable", "catalog_page.disable"]);
+    expect(env.audits.map((a) => a.action)).toEqual([
+      "catalog_page.enable",
+      "catalog_page.disable",
+    ]);
   });
 
   it("the same body twice writes one audit entry", async () => {
@@ -103,12 +111,20 @@ describe("the switch", () => {
     const res = await as(OWNER, "put", base(SETUP_SHOP), { enabled: true });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("shop_not_active");
-    expect(catalogPageStateSchema.parse((await as(OWNER, "get", base(SETUP_SHOP))).body).can_enable).toBe(false);
+    expect(
+      catalogPageStateSchema.parse((await as(OWNER, "get", base(SETUP_SHOP))).body).can_enable,
+    ).toBe(false);
     expect(fake.shop(SETUP_SHOP).enabled).toBe(false);
   });
 
   it("refuses a body with a shop id, extra fields, or a value that is not a boolean (422)", async () => {
-    for (const body of [{ enabled: true, shop_id: SETUP_SHOP }, { enabled: "yes" }, { enabled: 1 }, {}, { published: true }]) {
+    for (const body of [
+      { enabled: true, shop_id: SETUP_SHOP },
+      { enabled: "yes" },
+      { enabled: 1 },
+      {},
+      { published: true },
+    ]) {
       const res = await as(OWNER, "put", base(), body);
       expect(res.status, JSON.stringify(body)).toBe(422);
     }

@@ -31,17 +31,43 @@ export function settingsRouter(
     };
   };
 
-  router.get("/", requireShop(identity, "shop.read"), limits.shop, limits.settings, async (req, res) => {
-    res.json(settingsResponseSchema.parse(await settings.get(getAuth(req).userId, shopOf(req))));
-  });
+  router.get(
+    "/",
+    requireShop(identity, "shop.read"),
+    limits.shop,
+    limits.settings,
+    async (req, res) => {
+      res.json(settingsResponseSchema.parse(await settings.get(getAuth(req).userId, shopOf(req))));
+    },
+  );
 
-  router.patch("/", requireShop(identity, "settings.write"), limits.shop, limits.settings, async (req, res) => {
-    const parsed = updateSettingsRequestSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, parsed.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
-    }
-    res.json(settingsResponseSchema.parse(await settings.update(getAuth(req).userId, shopOf(req), parsed.data, req.requestId)));
-  });
+  router.patch(
+    "/",
+    requireShop(identity, "settings.write"),
+    limits.shop,
+    limits.settings,
+    async (req, res) => {
+      const parsed = updateSettingsRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new HttpError(
+          422,
+          "validation_error",
+          "Validation failed",
+          undefined,
+          {},
+          parsed.error.issues.map((i) => ({
+            path: i.path.map(String).join("."),
+            message: i.message,
+          })),
+        );
+      }
+      res.json(
+        settingsResponseSchema.parse(
+          await settings.update(getAuth(req).userId, shopOf(req), parsed.data, req.requestId),
+        ),
+      );
+    },
+  );
 
   return router;
 }

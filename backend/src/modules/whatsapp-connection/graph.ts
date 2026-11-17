@@ -40,7 +40,8 @@ export interface GraphOptions {
   timeoutMs?: number;
 }
 
-const rec = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const rec = (v: unknown): Record<string, unknown> | null =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
 export function createGraphClient(opts: GraphOptions): GraphClient {
@@ -51,11 +52,19 @@ export function createGraphClient(opts: GraphOptions): GraphClient {
   async function call(url: string, init: RequestInit): Promise<Record<string, unknown>> {
     let res: Response;
     try {
-      res = await doFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
+      res = await doFetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "error",
+      });
     } catch {
       throw new GraphError("unavailable", null);
     }
-    if (!res.ok) throw new GraphError(res.status >= 400 && res.status < 500 ? "rejected" : "unavailable", res.status);
+    if (!res.ok)
+      throw new GraphError(
+        res.status >= 400 && res.status < 500 ? "rejected" : "unavailable",
+        res.status,
+      );
     let body: unknown;
     try {
       body = await res.json();
@@ -87,13 +96,21 @@ export function createGraphClient(opts: GraphOptions): GraphClient {
       for (const item of Array.isArray(data) ? data : []) {
         const r = rec(item);
         const id = str(r?.["id"]);
-        if (id) out.push({ id, display_phone_number: str(r?.["display_phone_number"]), verified_name: str(r?.["verified_name"]) });
+        if (id)
+          out.push({
+            id,
+            display_phone_number: str(r?.["display_phone_number"]),
+            verified_name: str(r?.["verified_name"]),
+          });
       }
       return out;
     },
 
     async subscribeApp(token, wabaId) {
-      const body = await call(`${base}/${encodeURIComponent(wabaId)}/subscribed_apps`, { method: "POST", headers: bearer(token) });
+      const body = await call(`${base}/${encodeURIComponent(wabaId)}/subscribed_apps`, {
+        method: "POST",
+        headers: bearer(token),
+      });
       if (body["success"] !== true) throw new GraphError("rejected", null);
     },
   };

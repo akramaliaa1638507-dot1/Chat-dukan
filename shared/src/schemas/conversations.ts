@@ -20,8 +20,22 @@ export type AiMode = (typeof AI_MODES)[number];
 
 export const MESSAGE_DIRECTIONS = ["in", "out"] as const;
 export const MESSAGE_SENDERS = ["customer", "ai", "merchant", "system"] as const;
-export const MESSAGE_CONTENT_TYPES = ["text", "audio", "image", "video", "document", "template"] as const;
-export const DELIVERY_STATUSES = ["received", "queued", "sent", "delivered", "read", "failed"] as const;
+export const MESSAGE_CONTENT_TYPES = [
+  "text",
+  "audio",
+  "image",
+  "video",
+  "document",
+  "template",
+] as const;
+export const DELIVERY_STATUSES = [
+  "received",
+  "queued",
+  "sent",
+  "delivered",
+  "read",
+  "failed",
+] as const;
 export type MessageDirection = (typeof MESSAGE_DIRECTIONS)[number];
 export type MessageSender = (typeof MESSAGE_SENDERS)[number];
 export type MessageContentType = (typeof MESSAGE_CONTENT_TYPES)[number];
@@ -70,11 +84,22 @@ export const listConversationsQuerySchema = z
     status: z.enum(CONVERSATION_STATUSES).optional(),
     /** Only conversations a member handles. */
     assigned_membership_id: z.string().uuid().optional(),
-    unassigned: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
-    unread: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
+    unassigned: z
+      .enum(["true", "false"])
+      .transform((v) => v === "true")
+      .optional(),
+    unread: z
+      .enum(["true", "false"])
+      .transform((v) => v === "true")
+      .optional(),
     /** Part of the customer's name or phone number. */
     q: z.string().trim().min(1).max(100).optional(),
-    limit: z.coerce.number().int().min(1).max(CONVERSATION_LIMITS.maxPageSize).default(CONVERSATION_LIMITS.pageSize),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(CONVERSATION_LIMITS.maxPageSize)
+      .default(CONVERSATION_LIMITS.pageSize),
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
   })
   .strict();
@@ -87,7 +112,15 @@ export const messageSchema = z.object({
   sender_type: z.enum(MESSAGE_SENDERS),
   content_type: z.enum(MESSAGE_CONTENT_TYPES),
   text: z.string().nullable(),
-  media: z.object({ id: z.string().uuid(), kind: z.string(), mime: z.string(), size_bytes: z.number().int(), transcript: z.string().nullable() }).nullable(),
+  media: z
+    .object({
+      id: z.string().uuid(),
+      kind: z.string(),
+      mime: z.string(),
+      size_bytes: z.number().int(),
+      transcript: z.string().nullable(),
+    })
+    .nullable(),
   delivery_status: z.enum(DELIVERY_STATUSES),
   failed_reason: z.string().nullable(),
   throttled: z.boolean(),
@@ -99,7 +132,12 @@ export type Message = z.infer<typeof messageSchema>;
 export const listMessagesQuerySchema = z
   .object({
     before: z.string().uuid().optional(),
-    limit: z.coerce.number().int().min(1).max(CONVERSATION_LIMITS.maxPageSize).default(CONVERSATION_LIMITS.pageSize),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(CONVERSATION_LIMITS.maxPageSize)
+      .default(CONVERSATION_LIMITS.pageSize),
   })
   .strict();
 export type ListMessagesQuery = z.infer<typeof listMessagesQuerySchema>;

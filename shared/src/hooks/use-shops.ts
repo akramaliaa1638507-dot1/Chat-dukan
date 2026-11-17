@@ -23,7 +23,9 @@ export function useCreateShop() {
   return useMutation({
     // One key per submit attempt of a form instance: a double tap or a retry returns the same shop (brief item 23).
     mutationFn: (input: CreateShopRequest | { body: CreateShopRequest; idempotencyKey: string }) =>
-      "body" in input ? createShop(client, input.body, input.idempotencyKey) : createShop(client, input),
+      "body" in input
+        ? createShop(client, input.body, input.idempotencyKey)
+        : createShop(client, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["me", user?.id ?? null, "shops"] }),
   });
 }

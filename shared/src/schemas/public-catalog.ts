@@ -24,7 +24,12 @@ export const publicCatalogQuerySchema = z
   .object({
     /** Only products of this category (a key from the shop's own category list in the answer). */
     category: z.string().regex(CATEGORY_KEY_PATTERN).optional(),
-    limit: z.coerce.number().int().min(1).max(PUBLIC_CATALOG_LIMITS.maxPageSize).default(PUBLIC_CATALOG_LIMITS.pageSize),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(PUBLIC_CATALOG_LIMITS.maxPageSize)
+      .default(PUBLIC_CATALOG_LIMITS.pageSize),
     offset: z.coerce.number().int().min(0).max(PUBLIC_CATALOG_LIMITS.maxOffset).default(0),
   })
   .strict();

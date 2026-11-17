@@ -5,7 +5,10 @@ import { DASHBOARD_ROOT, NAV_ITEMS } from "./nav.js";
 // The menu must never point at a screen that does not exist. A phase that flips `available` to true must also add the
 // web page and the mobile case, and this test fails until it does.
 const appDir = new URL("../../../frontend/app/", import.meta.url);
-const mobileShell = readFileSync(new URL("../../../mobile/src/components/mobile-shell.tsx", import.meta.url), "utf8");
+const mobileShell = readFileSync(
+  new URL("../../../mobile/src/components/mobile-shell.tsx", import.meta.url),
+  "utf8",
+);
 
 describe("every available menu entry has its screen", () => {
   for (const item of NAV_ITEMS.filter((i) => i.available)) {

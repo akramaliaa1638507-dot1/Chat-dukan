@@ -6,17 +6,24 @@ import { healthResponseSchema } from "../schemas/health.js";
 import type { HealthResponse } from "../schemas/health.js";
 import { myShopsResponseSchema, shopMembershipSchema } from "../schemas/shop.js";
 import type { CreateShopRequest, MyShopsResponse, ShopMembership } from "../schemas/shop.js";
-import {
-  dataRequestPageSchema,
-  privacySettingsResponseSchema,
+import { dataRequestPageSchema, privacySettingsResponseSchema } from "../schemas/privacy.js";
+import type {
+  DataRequestPage,
+  PrivacySettingsResponse,
+  UpdatePrivacySettingsRequest,
 } from "../schemas/privacy.js";
-import type { DataRequestPage, PrivacySettingsResponse, UpdatePrivacySettingsRequest } from "../schemas/privacy.js";
 import { onboardingStateSchema } from "../schemas/onboarding.js";
 import type { OnboardingState } from "../schemas/onboarding.js";
 import type { OnboardingStep } from "../onboarding/spec.js";
 import { importResultSchema } from "../schemas/catalog-import.js";
 import type { ImportProductsRequest, ImportResult } from "../schemas/catalog-import.js";
-import { categoryDetailSchema, categoryListSchema, productPageSchema, productSchema, unitListSchema } from "../schemas/catalog.js";
+import {
+  categoryDetailSchema,
+  categoryListSchema,
+  productPageSchema,
+  productSchema,
+  unitListSchema,
+} from "../schemas/catalog.js";
 import type {
   CategoryDetail,
   CategoryList,
@@ -30,10 +37,26 @@ import type {
   UpdateProductRequest,
   UpdateVariantRequest,
 } from "../schemas/catalog.js";
-import { adjustStockResultSchema, inventoryPageSchema, movementPageSchema } from "../schemas/inventory.js";
-import type { AdjustStockRequest, AdjustStockResult, InventoryPage, ListInventoryQuery, ListMovementsQuery, MovementPage } from "../schemas/inventory.js";
+import {
+  adjustStockResultSchema,
+  inventoryPageSchema,
+  movementPageSchema,
+} from "../schemas/inventory.js";
+import type {
+  AdjustStockRequest,
+  AdjustStockResult,
+  InventoryPage,
+  ListInventoryQuery,
+  ListMovementsQuery,
+  MovementPage,
+} from "../schemas/inventory.js";
 import { catalogPageStateSchema, publicCatalogPageSchema } from "../schemas/public-catalog.js";
-import type { CatalogPageState, PublicCatalogPage, PublicCatalogQuery, SetCatalogPageRequest } from "../schemas/public-catalog.js";
+import type {
+  CatalogPageState,
+  PublicCatalogPage,
+  PublicCatalogQuery,
+  SetCatalogPageRequest,
+} from "../schemas/public-catalog.js";
 import { settingsResponseSchema } from "../schemas/settings.js";
 import type { SettingsResponse, UpdateSettingsRequest } from "../schemas/settings.js";
 import { z } from "zod";
@@ -52,7 +75,12 @@ import type {
   UpdateAddressRequest,
   UpdateCustomerRequest,
 } from "../schemas/customers.js";
-import { conversationPageSchema, conversationSummarySchema, messagePageSchema, sendMessageResultSchema } from "../schemas/conversations.js";
+import {
+  conversationPageSchema,
+  conversationSummarySchema,
+  messagePageSchema,
+  sendMessageResultSchema,
+} from "../schemas/conversations.js";
 import type {
   ConversationPage,
   ConversationSummary,
@@ -90,13 +118,28 @@ export function getMyShops(client: ApiClient): Promise<MyShopsResponse> {
 }
 
 /** Creates a shop. The caller becomes its owner. Country defaults come from the server. */
-export function createShop(client: ApiClient, body: CreateShopRequest, idempotencyKey?: string): Promise<ShopMembership> {
-  return client.post("/v1/shops", body, shopMembershipSchema, idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined);
+export function createShop(
+  client: ApiClient,
+  body: CreateShopRequest,
+  idempotencyKey?: string,
+): Promise<ShopMembership> {
+  return client.post(
+    "/v1/shops",
+    body,
+    shopMembershipSchema,
+    idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+  );
 }
 
 /** Retention settings of one shop (needs privacy.manage). `customized` is false while the defaults apply. */
-export function getPrivacySettings(client: ApiClient, shopId: string): Promise<PrivacySettingsResponse> {
-  return client.get(`/v1/shops/${encodeURIComponent(shopId)}/privacy/settings`, privacySettingsResponseSchema);
+export function getPrivacySettings(
+  client: ApiClient,
+  shopId: string,
+): Promise<PrivacySettingsResponse> {
+  return client.get(
+    `/v1/shops/${encodeURIComponent(shopId)}/privacy/settings`,
+    privacySettingsResponseSchema,
+  );
 }
 
 export function updatePrivacySettings(
@@ -104,12 +147,19 @@ export function updatePrivacySettings(
   shopId: string,
   body: UpdatePrivacySettingsRequest,
 ): Promise<PrivacySettingsResponse> {
-  return client.put(`/v1/shops/${encodeURIComponent(shopId)}/privacy/settings`, body, privacySettingsResponseSchema);
+  return client.put(
+    `/v1/shops/${encodeURIComponent(shopId)}/privacy/settings`,
+    body,
+    privacySettingsResponseSchema,
+  );
 }
 
 /** Newest export and deletion requests of one shop (needs privacy.manage). */
 export function listDataRequests(client: ApiClient, shopId: string): Promise<DataRequestPage> {
-  return client.get(`/v1/shops/${encodeURIComponent(shopId)}/privacy/requests?limit=10`, dataRequestPageSchema);
+  return client.get(
+    `/v1/shops/${encodeURIComponent(shopId)}/privacy/requests?limit=10`,
+    dataRequestPageSchema,
+  );
 }
 
 /** The wizard of one shop: saved answers, per-step defaults, and which steps are done (needs settings.write). */
@@ -118,13 +168,26 @@ export function getOnboarding(client: ApiClient, shopId: string): Promise<Onboar
 }
 
 /** Saves the answer of ONE step. The server validates it against the shop's country. */
-export function saveOnboardingStep(client: ApiClient, shopId: string, step: OnboardingStep, answer: unknown): Promise<OnboardingState> {
-  return client.put(`/v1/shops/${encodeURIComponent(shopId)}/onboarding/steps/${step}`, answer, onboardingStateSchema);
+export function saveOnboardingStep(
+  client: ApiClient,
+  shopId: string,
+  step: OnboardingStep,
+  answer: unknown,
+): Promise<OnboardingState> {
+  return client.put(
+    `/v1/shops/${encodeURIComponent(shopId)}/onboarding/steps/${step}`,
+    answer,
+    onboardingStateSchema,
+  );
 }
 
 /** Finishes the wizard: defaults fill the steps that have one, the shop becomes active. */
 export function completeOnboarding(client: ApiClient, shopId: string): Promise<OnboardingState> {
-  return client.post(`/v1/shops/${encodeURIComponent(shopId)}/onboarding/complete`, {}, onboardingStateSchema);
+  return client.post(
+    `/v1/shops/${encodeURIComponent(shopId)}/onboarding/complete`,
+    {},
+    onboardingStateSchema,
+  );
 }
 
 /** Settings of one shop (any member). `customized` is false while defaults are shown. */
@@ -133,14 +196,26 @@ export function getSettings(client: ApiClient, shopId: string): Promise<Settings
 }
 
 /** Changes one or more sections (needs settings.write). Answers with the whole new settings. */
-export function updateSettings(client: ApiClient, shopId: string, body: UpdateSettingsRequest): Promise<SettingsResponse> {
-  return client.patch(`/v1/shops/${encodeURIComponent(shopId)}/settings`, body, settingsResponseSchema);
+export function updateSettings(
+  client: ApiClient,
+  shopId: string,
+  body: UpdateSettingsRequest,
+): Promise<SettingsResponse> {
+  return client.patch(
+    `/v1/shops/${encodeURIComponent(shopId)}/settings`,
+    body,
+    settingsResponseSchema,
+  );
 }
 
 const productsBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/products`;
 
 /** One page of products (needs catalog.read). Only the fields that are set go into the query string. */
-export function listProducts(client: ApiClient, shopId: string, query: Partial<ListProductsQuery> = {}): Promise<ProductPage> {
+export function listProducts(
+  client: ApiClient,
+  shopId: string,
+  query: Partial<ListProductsQuery> = {},
+): Promise<ProductPage> {
   const params = new URLSearchParams();
   if (query.status !== undefined) params.set("status", query.status);
   if (query.category_key !== undefined) params.set("category_key", query.category_key);
@@ -156,22 +231,54 @@ export function getProduct(client: ApiClient, shopId: string, productId: string)
 }
 
 /** Creates a product with its first variants (needs catalog.write). */
-export function createProduct(client: ApiClient, shopId: string, body: CreateProductRequest): Promise<Product> {
+export function createProduct(
+  client: ApiClient,
+  shopId: string,
+  body: CreateProductRequest,
+): Promise<Product> {
   return client.post(productsBase(shopId), body, productSchema);
 }
 
-export function updateProduct(client: ApiClient, shopId: string, productId: string, body: UpdateProductRequest): Promise<Product> {
-  return client.patch(`${productsBase(shopId)}/${encodeURIComponent(productId)}`, body, productSchema);
+export function updateProduct(
+  client: ApiClient,
+  shopId: string,
+  productId: string,
+  body: UpdateProductRequest,
+): Promise<Product> {
+  return client.patch(
+    `${productsBase(shopId)}/${encodeURIComponent(productId)}`,
+    body,
+    productSchema,
+  );
 }
 
 /** Adds a variant. Answers with the whole product. */
-export function addVariant(client: ApiClient, shopId: string, productId: string, body: CreateVariantRequest): Promise<Product> {
-  return client.post(`${productsBase(shopId)}/${encodeURIComponent(productId)}/variants`, body, productSchema);
+export function addVariant(
+  client: ApiClient,
+  shopId: string,
+  productId: string,
+  body: CreateVariantRequest,
+): Promise<Product> {
+  return client.post(
+    `${productsBase(shopId)}/${encodeURIComponent(productId)}/variants`,
+    body,
+    productSchema,
+  );
 }
 
 /** Changes a variant (name, SKU, price, archive). Answers with the whole product. */
-export function updateVariant(client: ApiClient, shopId: string, productId: string, variantId: string, body: UpdateVariantRequest): Promise<Product> {
-  return client.patch(`${productsBase(shopId)}/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`, body, productSchema);
+export function updateVariant(
+  client: ApiClient,
+  shopId: string,
+  productId: string,
+  variantId: string,
+  body: UpdateVariantRequest,
+): Promise<Product> {
+  return client.patch(
+    `${productsBase(shopId)}/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`,
+    body,
+    productSchema,
+  );
 }
 
 // ---------------------------------------------------------------- catalog registry (same for every shop, needs a sign-in)
@@ -180,7 +287,10 @@ export async function listCatalogUnits(client: ApiClient): Promise<CatalogUnit[]
   return (await client.get("/v1/catalog/units", unitListSchema)).units;
 }
 
-export function listCategories(client: ApiClient, query: Partial<ListCategoriesQuery> = {}): Promise<CategoryList> {
+export function listCategories(
+  client: ApiClient,
+  query: Partial<ListCategoriesQuery> = {},
+): Promise<CategoryList> {
   const params = new URLSearchParams();
   if (query.q !== undefined) params.set("q", query.q);
   if (query.parent_key !== undefined) params.set("parent_key", query.parent_key);
@@ -192,14 +302,21 @@ export function listCategories(client: ApiClient, query: Partial<ListCategoriesQ
 
 /** One category with every attribute definition that applies to it (own and inherited). */
 export function getCategory(client: ApiClient, categoryKey: string): Promise<CategoryDetail> {
-  return client.get(`/v1/catalog/categories/${encodeURIComponent(categoryKey)}`, categoryDetailSchema);
+  return client.get(
+    `/v1/catalog/categories/${encodeURIComponent(categoryKey)}`,
+    categoryDetailSchema,
+  );
 }
 
 /**
  * Checks (dry_run true) or imports ONE batch of rows read from a CSV or Excel file (needs catalog.write). The same
  * import_id and batch_no sent again returns the stored answer and creates nothing, so a retry is always safe.
  */
-export function importProducts(client: ApiClient, shopId: string, body: ImportProductsRequest): Promise<ImportResult> {
+export function importProducts(
+  client: ApiClient,
+  shopId: string,
+  body: ImportProductsRequest,
+): Promise<ImportResult> {
   return client.post(`${productsBase(shopId)}/import`, body, importResultSchema);
 }
 
@@ -208,7 +325,11 @@ export function importProducts(client: ApiClient, shopId: string, body: ImportPr
 const inventoryBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/inventory`;
 
 /** One page of variants with their stock (needs inventory.read). Only the fields that are set go into the query string. */
-export function listInventory(client: ApiClient, shopId: string, query: Partial<ListInventoryQuery> = {}): Promise<InventoryPage> {
+export function listInventory(
+  client: ApiClient,
+  shopId: string,
+  query: Partial<ListInventoryQuery> = {},
+): Promise<InventoryPage> {
   const params = new URLSearchParams();
   if (query.q !== undefined) params.set("q", query.q);
   if (query.out_of_stock !== undefined) params.set("out_of_stock", String(query.out_of_stock));
@@ -219,19 +340,31 @@ export function listInventory(client: ApiClient, shopId: string, query: Partial<
 }
 
 /** The ledger of one variant, newest first (needs inventory.read). */
-export function listMovements(client: ApiClient, shopId: string, variantId: string, query: Partial<ListMovementsQuery> = {}): Promise<MovementPage> {
+export function listMovements(
+  client: ApiClient,
+  shopId: string,
+  variantId: string,
+  query: Partial<ListMovementsQuery> = {},
+): Promise<MovementPage> {
   const params = new URLSearchParams();
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   if (query.offset !== undefined) params.set("offset", String(query.offset));
   const text = params.toString();
-  return client.get(`${inventoryBase(shopId)}/${encodeURIComponent(variantId)}/movements${text ? `?${text}` : ""}`, movementPageSchema);
+  return client.get(
+    `${inventoryBase(shopId)}/${encodeURIComponent(variantId)}/movements${text ? `?${text}` : ""}`,
+    movementPageSchema,
+  );
 }
 
 /**
  * Sets or changes the stock of one variant (needs inventory.adjust). The same idempotency_key sent again answers
  * `replayed: true` and changes nothing, so a retry is always safe.
  */
-export function adjustStock(client: ApiClient, shopId: string, body: AdjustStockRequest): Promise<AdjustStockResult> {
+export function adjustStock(
+  client: ApiClient,
+  shopId: string,
+  body: AdjustStockRequest,
+): Promise<AdjustStockResult> {
   return client.post(`${inventoryBase(shopId)}/adjustments`, body, adjustStockResultSchema);
 }
 
@@ -245,7 +378,11 @@ export function getCatalogPage(client: ApiClient, shopId: string): Promise<Catal
 }
 
 /** Turns the public page on or off (needs catalog.write). The same body sent again changes nothing. */
-export function setCatalogPage(client: ApiClient, shopId: string, body: SetCatalogPageRequest): Promise<CatalogPageState> {
+export function setCatalogPage(
+  client: ApiClient,
+  shopId: string,
+  body: SetCatalogPageRequest,
+): Promise<CatalogPageState> {
   return client.put(catalogPageBase(shopId), body, catalogPageStateSchema);
 }
 
@@ -253,13 +390,20 @@ export function setCatalogPage(client: ApiClient, shopId: string, body: SetCatal
  * The public page of a shop, for a visitor with no account. Uses the slug from the link, never a shop id. An unknown slug, a shop
  * with the page off and a suspended shop all answer the same 404, so the screen shows one "not available" text.
  */
-export function getPublicCatalog(client: ApiClient, slug: string, query: Partial<PublicCatalogQuery> = {}): Promise<PublicCatalogPage> {
+export function getPublicCatalog(
+  client: ApiClient,
+  slug: string,
+  query: Partial<PublicCatalogQuery> = {},
+): Promise<PublicCatalogPage> {
   const params = new URLSearchParams();
   if (query.category !== undefined) params.set("category", query.category);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   if (query.offset !== undefined) params.set("offset", String(query.offset));
   const text = params.toString();
-  return client.get(`/v1/public/catalog/${encodeURIComponent(slug)}${text ? `?${text}` : ""}`, publicCatalogPageSchema);
+  return client.get(
+    `/v1/public/catalog/${encodeURIComponent(slug)}${text ? `?${text}` : ""}`,
+    publicCatalogPageSchema,
+  );
 }
 
 // ---------------------------------------------------------------- customers (phase 19)
@@ -275,41 +419,104 @@ function queryText(entries: [string, string | number | boolean | undefined][]): 
 }
 
 /** One page of customers (needs conversations.read). */
-export function listCustomers(client: ApiClient, shopId: string, query: Partial<ListCustomersQuery> = {}): Promise<CustomerPage> {
-  return client.get(`${customersBase(shopId)}${queryText([["q", query.q], ["limit", query.limit], ["offset", query.offset]])}`, customerPageSchema);
+export function listCustomers(
+  client: ApiClient,
+  shopId: string,
+  query: Partial<ListCustomersQuery> = {},
+): Promise<CustomerPage> {
+  return client.get(
+    `${customersBase(shopId)}${queryText([
+      ["q", query.q],
+      ["limit", query.limit],
+      ["offset", query.offset],
+    ])}`,
+    customerPageSchema,
+  );
 }
 
-export function getCustomer(client: ApiClient, shopId: string, customerId: string): Promise<CustomerDetail> {
-  return client.get(`${customersBase(shopId)}/${encodeURIComponent(customerId)}`, customerDetailSchema);
+export function getCustomer(
+  client: ApiClient,
+  shopId: string,
+  customerId: string,
+): Promise<CustomerDetail> {
+  return client.get(
+    `${customersBase(shopId)}/${encodeURIComponent(customerId)}`,
+    customerDetailSchema,
+  );
 }
 
 /** A customer typed in by a member (needs messages.send). */
-export function createCustomer(client: ApiClient, shopId: string, body: CreateCustomerRequest): Promise<CustomerDetail> {
+export function createCustomer(
+  client: ApiClient,
+  shopId: string,
+  body: CreateCustomerRequest,
+): Promise<CustomerDetail> {
   return client.post(customersBase(shopId), body, customerDetailSchema);
 }
 
-export function updateCustomer(client: ApiClient, shopId: string, customerId: string, body: UpdateCustomerRequest): Promise<CustomerDetail> {
-  return client.patch(`${customersBase(shopId)}/${encodeURIComponent(customerId)}`, body, customerDetailSchema);
+export function updateCustomer(
+  client: ApiClient,
+  shopId: string,
+  customerId: string,
+  body: UpdateCustomerRequest,
+): Promise<CustomerDetail> {
+  return client.patch(
+    `${customersBase(shopId)}/${encodeURIComponent(customerId)}`,
+    body,
+    customerDetailSchema,
+  );
 }
 
-export function addCustomerAddress(client: ApiClient, shopId: string, customerId: string, body: CreateAddressRequest): Promise<CustomerAddress> {
-  return client.post(`${customersBase(shopId)}/${encodeURIComponent(customerId)}/addresses`, body, customerAddressSchema);
+export function addCustomerAddress(
+  client: ApiClient,
+  shopId: string,
+  customerId: string,
+  body: CreateAddressRequest,
+): Promise<CustomerAddress> {
+  return client.post(
+    `${customersBase(shopId)}/${encodeURIComponent(customerId)}/addresses`,
+    body,
+    customerAddressSchema,
+  );
 }
 
-export function updateCustomerAddress(client: ApiClient, shopId: string, customerId: string, addressId: string, body: UpdateAddressRequest): Promise<CustomerAddress> {
-  return client.patch(`${customersBase(shopId)}/${encodeURIComponent(customerId)}/addresses/${encodeURIComponent(addressId)}`, body, customerAddressSchema);
+export function updateCustomerAddress(
+  client: ApiClient,
+  shopId: string,
+  customerId: string,
+  addressId: string,
+  body: UpdateAddressRequest,
+): Promise<CustomerAddress> {
+  return client.patch(
+    `${customersBase(shopId)}/${encodeURIComponent(customerId)}/addresses/${encodeURIComponent(addressId)}`,
+    body,
+    customerAddressSchema,
+  );
 }
 
-export function deleteCustomerAddress(client: ApiClient, shopId: string, customerId: string, addressId: string): Promise<null> {
-  return client.delete(`${customersBase(shopId)}/${encodeURIComponent(customerId)}/addresses/${encodeURIComponent(addressId)}`, z.null());
+export function deleteCustomerAddress(
+  client: ApiClient,
+  shopId: string,
+  customerId: string,
+  addressId: string,
+): Promise<null> {
+  return client.delete(
+    `${customersBase(shopId)}/${encodeURIComponent(customerId)}/addresses/${encodeURIComponent(addressId)}`,
+    z.null(),
+  );
 }
 
 // ---------------------------------------------------------------- conversations (phase 19)
 
-const conversationsBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/conversations`;
+const conversationsBase = (shopId: string) =>
+  `/v1/shops/${encodeURIComponent(shopId)}/conversations`;
 
 /** The inbox: one page of conversations, newest message first (needs conversations.read). */
-export function listConversations(client: ApiClient, shopId: string, query: Partial<ListConversationsQuery> = {}): Promise<ConversationPage> {
+export function listConversations(
+  client: ApiClient,
+  shopId: string,
+  query: Partial<ListConversationsQuery> = {},
+): Promise<ConversationPage> {
   const text = queryText([
     ["status", query.status],
     ["assigned_membership_id", query.assigned_membership_id],
@@ -322,24 +529,68 @@ export function listConversations(client: ApiClient, shopId: string, query: Part
   return client.get(`${conversationsBase(shopId)}${text}`, conversationPageSchema);
 }
 
-export function getConversation(client: ApiClient, shopId: string, conversationId: string): Promise<ConversationSummary> {
-  return client.get(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}`, conversationSummarySchema);
+export function getConversation(
+  client: ApiClient,
+  shopId: string,
+  conversationId: string,
+): Promise<ConversationSummary> {
+  return client.get(
+    `${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}`,
+    conversationSummarySchema,
+  );
 }
 
 /** Messages of one conversation, newest first. `before` is the id the previous page ended with. */
-export function listConversationMessages(client: ApiClient, shopId: string, conversationId: string, query: Partial<ListMessagesQuery> = {}): Promise<MessagePage> {
-  return client.get(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages${queryText([["before", query.before], ["limit", query.limit]])}`, messagePageSchema);
+export function listConversationMessages(
+  client: ApiClient,
+  shopId: string,
+  conversationId: string,
+  query: Partial<ListMessagesQuery> = {},
+): Promise<MessagePage> {
+  return client.get(
+    `${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages${queryText([
+      ["before", query.before],
+      ["limit", query.limit],
+    ])}`,
+    messagePageSchema,
+  );
 }
 
 /** A member's reply (needs messages.send). The same idempotency_key sent again answers `replayed: true` and stores nothing twice. */
-export function sendConversationMessage(client: ApiClient, shopId: string, conversationId: string, body: SendMessageRequest): Promise<SendMessageResult> {
-  return client.post(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages`, body, sendMessageResultSchema);
+export function sendConversationMessage(
+  client: ApiClient,
+  shopId: string,
+  conversationId: string,
+  body: SendMessageRequest,
+): Promise<SendMessageResult> {
+  return client.post(
+    `${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages`,
+    body,
+    sendMessageResultSchema,
+  );
 }
 
-export function updateConversation(client: ApiClient, shopId: string, conversationId: string, body: UpdateConversationRequest): Promise<ConversationSummary> {
-  return client.patch(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}`, body, conversationSummarySchema);
+export function updateConversation(
+  client: ApiClient,
+  shopId: string,
+  conversationId: string,
+  body: UpdateConversationRequest,
+): Promise<ConversationSummary> {
+  return client.patch(
+    `${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}`,
+    body,
+    conversationSummarySchema,
+  );
 }
 
-export function markConversationRead(client: ApiClient, shopId: string, conversationId: string): Promise<ConversationSummary> {
-  return client.post(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/read`, {}, conversationSummarySchema);
+export function markConversationRead(
+  client: ApiClient,
+  shopId: string,
+  conversationId: string,
+): Promise<ConversationSummary> {
+  return client.post(
+    `${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/read`,
+    {},
+    conversationSummarySchema,
+  );
 }

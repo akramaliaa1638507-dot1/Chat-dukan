@@ -58,7 +58,9 @@ export class RateLimiter {
     const now = this.now();
     try {
       const r = await this.store.peek(`${policy.name}:${key}`, now);
-      return r ? decide(policy, r.count, r.resetAt, now) : decide(policy, 0, now + policy.windowMs, now);
+      return r
+        ? decide(policy, r.count, r.resetAt, now)
+        : decide(policy, 0, now + policy.windowMs, now);
     } catch (err) {
       return this.failure(policy, err, now);
     }

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { decideAccess } from "./security.js";
 
-const base = { aal: "aal1" as const, mfaEnrolled: false, emailVerified: true, requireVerifiedEmail: true };
+const base = {
+  aal: "aal1" as const,
+  mfaEnrolled: false,
+  emailVerified: true,
+  requireVerifiedEmail: true,
+};
 
 describe("decideAccess (pure rule)", () => {
   it("opens for a normal user without a second factor", () => {
@@ -21,11 +26,20 @@ describe("decideAccess (pure rule)", () => {
   });
 
   it("checks the email first, then the second factor", () => {
-    expect(decideAccess({ ...base, emailVerified: false, mfaEnrolled: true })).toBe("email_not_verified");
+    expect(decideAccess({ ...base, emailVerified: false, mfaEnrolled: true })).toBe(
+      "email_not_verified",
+    );
   });
 
   it("ignores the email when the setting is off, but never the second factor", () => {
     expect(decideAccess({ ...base, emailVerified: false, requireVerifiedEmail: false })).toBe("ok");
-    expect(decideAccess({ ...base, emailVerified: false, requireVerifiedEmail: false, mfaEnrolled: true })).toBe("mfa_required");
+    expect(
+      decideAccess({
+        ...base,
+        emailVerified: false,
+        requireVerifiedEmail: false,
+        mfaEnrolled: true,
+      }),
+    ).toBe("mfa_required");
   });
 });

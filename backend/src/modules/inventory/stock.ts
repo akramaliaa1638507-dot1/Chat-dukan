@@ -80,11 +80,23 @@ export interface StockOps {
   /** Holds stock for an order. The same call repeated for the same order returns the same reservations and changes nothing. */
   reserve(q: Queryable, shopId: string, input: ReserveInput): Promise<ReservationRow[]>;
   /** Gives back every live hold of an order (cancel). Holds that are no longer live are left alone. */
-  release(q: Queryable, shopId: string, input: { orderId: string; reason: string; actor: StockActor }): Promise<ReservationRow[]>;
+  release(
+    q: Queryable,
+    shopId: string,
+    input: { orderId: string; reason: string; actor: StockActor },
+  ): Promise<ReservationRow[]>;
   /** Turns every live hold of an order into a sale: on_hand goes down, once (dispatch or delivery). */
-  commit(q: Queryable, shopId: string, input: { orderId: string; actor: StockActor }): Promise<ReservationRow[]>;
+  commit(
+    q: Queryable,
+    shopId: string,
+    input: { orderId: string; actor: StockActor },
+  ): Promise<ReservationRow[]>;
   /** Gives back holds whose timer ran out. Safe to run from several workers at once. Returns what it expired. */
-  expireDue(q: Queryable, shopId: string, input: { now: Date; limit: number }): Promise<ReservationRow[]>;
+  expireDue(
+    q: Queryable,
+    shopId: string,
+    input: { now: Date; limit: number },
+  ): Promise<ReservationRow[]>;
   /** Levels that disagree with the ledger or the live holds (nightly check, phase 18). */
   findDrift(q: Queryable, shopId: string, limit?: number): Promise<DriftRow[]>;
 }
@@ -93,7 +105,14 @@ const round4 = (n: number): number => Math.round(n * 10_000) / 10_000;
 
 export function createStockOps(repo: InventoryRepo): StockOps {
   /** Gives one live hold back (released or expired). Returns the row only when THIS call ended the hold. */
-  async function giveBack(q: Queryable, shopId: string, r: ReservationRow, to: "released" | "expired", reason: string, actor: StockActor): Promise<ReservationRow | null> {
+  async function giveBack(
+    q: Queryable,
+    shopId: string,
+    r: ReservationRow,
+    to: "released" | "expired",
+    reason: string,
+    actor: StockActor,
+  ): Promise<ReservationRow | null> {
     const text = reason.slice(0, 100); // the database column is 100 characters
     const done = await repo.finishReservation(q, shopId, r.id, to, text);
     if (!done) return null; // somebody else ended it first: the level was already moved by them
@@ -119,7 +138,8 @@ export function createStockOps(repo: InventoryRepo): StockOps {
 
   return {
     async reserve(q, shopId, input) {
-      if (input.lines.length === 0) throw new StockInvariantError("a reservation needs at least one line");
+      if (input.lines.length === 0)
+        throw new StockInvariantError("a reservation needs at least one line");
       // One line per variant, in a fixed order (see the note at the top).
       const merged = new Map<string, number>();
       for (const l of input.lines) {
@@ -138,15 +158,25 @@ export function createStockOps(repo: InventoryRepo): StockOps {
           continue;
         }
         const info = await repo.variantInfo(q, shopId, variantId);
-        if (!info || info.variant_status !== "active" || info.product_status !== "active") throw new NotSellableError(variantId);
+        if (!info || info.variant_status !== "active" || info.product_status !== "active")
+          throw new NotSellableError(variantId);
 
         const level = await repo.reserveLevel(q, shopId, variantId, quantity);
         if (!level) {
           const now = await repo.getLevel(q, shopId, variantId);
-          shortages.push({ variant_id: variantId, requested: quantity, available: now ? Math.max(0, now.available) : 0 });
+          shortages.push({
+            variant_id: variantId,
+            requested: quantity,
+            available: now ? Math.max(0, now.available) : 0,
+          });
           continue;
         }
-        const reservation = await repo.insertReservation(q, shopId, { variantId, orderId: input.orderId, quantity, expiresAt: input.expiresAt });
+        const reservation = await repo.insertReservation(q, shopId, {
+          variantId,
+          orderId: input.orderId,
+          quantity,
+          expiresAt: input.expiresAt,
+        });
         await repo.insertMovement(q, shopId, {
           variantId,
           reason: "reserve",
@@ -206,7 +236,9 @@ export function createStockOps(repo: InventoryRepo): StockOps {
       const due = await repo.lockDueReservations(q, shopId, input.now, input.limit);
       const done: ReservationRow[] = [];
       for (const r of due) {
-        const row = await giveBack(q, shopId, r, "expired", "hold time ended", { source: "system" });
+        const row = await giveBack(q, shopId, r, "expired", "hold time ended", {
+          source: "system",
+        });
         if (row) done.push(row);
       }
       return done;

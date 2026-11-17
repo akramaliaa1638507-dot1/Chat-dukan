@@ -20,7 +20,9 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
     /** Browser origin allowed by CORS. Mobile does not use cookies or CORS. */
     WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
     /** Supabase project URL, used to find the public keys that verify sign-in tokens. */
@@ -77,9 +79,24 @@ const envSchema = z
      * WEBHOOK_SECRET_WHATSAPP and the secrets keys; without any of them the connect screen says "not set up". The App ID and the
      * configuration ID are public (they are in the page); the Graph version is written out on purpose (for example v23.0), never guessed.
      */
-    META_APP_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
-    META_EMBEDDED_SIGNUP_CONFIG_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
-    META_GRAPH_VERSION: emptyToUndefined(z.string().regex(/^v[0-9]{1,2}\.[0-9]$/).optional()),
+    META_APP_ID: emptyToUndefined(
+      z
+        .string()
+        .regex(/^[0-9]{5,30}$/)
+        .optional(),
+    ),
+    META_EMBEDDED_SIGNUP_CONFIG_ID: emptyToUndefined(
+      z
+        .string()
+        .regex(/^[0-9]{5,30}$/)
+        .optional(),
+    ),
+    META_GRAPH_VERSION: emptyToUndefined(
+      z
+        .string()
+        .regex(/^v[0-9]{1,2}\.[0-9]$/)
+        .optional(),
+    ),
     /**
      * How many reverse proxies sit in front of the API (Railway: usually 1, verify). Express then reads the
      * client address from X-Forwarded-For correctly. A wrong number breaks the per-IP limits: too low and
@@ -99,7 +116,12 @@ const envSchema = z
     AI_DISABLED_SCOPES: z
       .string()
       .default("")
-      .transform((v) => v.split(",").map((x) => x.trim().toLowerCase()).filter((x) => x.length > 0)),
+      .transform((v) =>
+        v
+          .split(",")
+          .map((x) => x.trim().toLowerCase())
+          .filter((x) => x.length > 0),
+      ),
     ENABLED_COUNTRIES: z
       .string()
       .default("PK")
@@ -117,10 +139,17 @@ const envSchema = z
     message: "SECRETS_KEYS and SECRETS_ACTIVE_KEY must be set together",
     path: ["SECRETS_KEYS"],
   })
-  .refine((c) => c.SECRETS_KEYS === undefined || c.SECRETS_ACTIVE_KEY === undefined || keyRingIsValid(c.SECRETS_KEYS, c.SECRETS_ACTIVE_KEY), {
-    message: "SECRETS_KEYS or SECRETS_ACTIVE_KEY is not valid (format: id:version:base64 of 32 bytes; active: id:version)",
-    path: ["SECRETS_KEYS"],
-  })
+  .refine(
+    (c) =>
+      c.SECRETS_KEYS === undefined ||
+      c.SECRETS_ACTIVE_KEY === undefined ||
+      keyRingIsValid(c.SECRETS_KEYS, c.SECRETS_ACTIVE_KEY),
+    {
+      message:
+        "SECRETS_KEYS or SECRETS_ACTIVE_KEY is not valid (format: id:version:base64 of 32 bytes; active: id:version)",
+      path: ["SECRETS_KEYS"],
+    },
+  )
   .refine((c) => c.AI_DISABLED_SCOPES.every((x) => ["all", "shops", "platform"].includes(x)), {
     message: "AI_DISABLED_SCOPES may only contain: all, shops, platform",
     path: ["AI_DISABLED_SCOPES"],

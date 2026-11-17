@@ -54,18 +54,34 @@ describe("inbox", () => {
 
   it("filters by status, unread and unassigned, and never shows another shop's conversation", async () => {
     chat.seedCustomer(OTHER, "00000000-0000-4000-8000-0000000000c9", { display_name: "Elsewhere" });
-    chat.seedConversation(OTHER, "00000000-0000-4000-8000-0000000000d9", "00000000-0000-4000-8000-0000000000c9");
+    chat.seedConversation(
+      OTHER,
+      "00000000-0000-4000-8000-0000000000d9",
+      "00000000-0000-4000-8000-0000000000c9",
+    );
     chat.seedMessage(SHOP, CONV);
     expect((await svc.list(USER, manager, { unread: true, limit: 30, offset: 0 })).total).toBe(1);
-    expect((await svc.list(USER, manager, { status: "closed", limit: 30, offset: 0 })).total).toBe(0);
-    expect((await svc.list(USER, manager, { unassigned: true, limit: 30, offset: 0 })).total).toBe(1);
-    expect(JSON.stringify(await svc.list(USER, manager, { limit: 30, offset: 0 }))).not.toContain("Elsewhere");
+    expect((await svc.list(USER, manager, { status: "closed", limit: 30, offset: 0 })).total).toBe(
+      0,
+    );
+    expect((await svc.list(USER, manager, { unassigned: true, limit: 30, offset: 0 })).total).toBe(
+      1,
+    );
+    expect(JSON.stringify(await svc.list(USER, manager, { limit: 30, offset: 0 }))).not.toContain(
+      "Elsewhere",
+    );
   });
 
   it("a conversation of another shop is a 404", async () => {
     chat.seedCustomer(OTHER, "00000000-0000-4000-8000-0000000000c9");
-    chat.seedConversation(OTHER, "00000000-0000-4000-8000-0000000000d9", "00000000-0000-4000-8000-0000000000c9");
-    expect(await code(svc.get(USER, manager, "00000000-0000-4000-8000-0000000000d9"))).toBe("conversation_not_found");
+    chat.seedConversation(
+      OTHER,
+      "00000000-0000-4000-8000-0000000000d9",
+      "00000000-0000-4000-8000-0000000000c9",
+    );
+    expect(await code(svc.get(USER, manager, "00000000-0000-4000-8000-0000000000d9"))).toBe(
+      "conversation_not_found",
+    );
   });
 
   it("marking read zeroes the unread count", async () => {
@@ -82,15 +98,28 @@ describe("messages", () => {
     const first = await svc.messages(USER, manager, CONV, { limit: 2 });
     expect(first.messages.map((m) => m.text)).toEqual(["m5", "m4"]);
     expect(first.next_before).not.toBeNull();
-    const second = await svc.messages(USER, manager, CONV, { limit: 2, before: first.next_before as string });
+    const second = await svc.messages(USER, manager, CONV, {
+      limit: 2,
+      before: first.next_before as string,
+    });
     expect(second.messages.map((m) => m.text)).toEqual(["m3", "m2"]);
-    const third = await svc.messages(USER, manager, CONV, { limit: 2, before: second.next_before as string });
+    const third = await svc.messages(USER, manager, CONV, {
+      limit: 2,
+      before: second.next_before as string,
+    });
     expect(third.messages.map((m) => m.text)).toEqual(["m1"]);
     expect(third.next_before).toBeNull();
   });
 
   it("an unknown cursor is a validation error", async () => {
-    expect(await code(svc.messages(USER, manager, CONV, { limit: 2, before: "00000000-0000-4000-8000-0000000000ee" }))).toBe("validation_error");
+    expect(
+      await code(
+        svc.messages(USER, manager, CONV, {
+          limit: 2,
+          before: "00000000-0000-4000-8000-0000000000ee",
+        }),
+      ),
+    ).toBe("validation_error");
   });
 });
 
@@ -98,7 +127,10 @@ describe("a member's reply", () => {
   it("is stored queued, records the member, steps the AI back, marks the thread read and re-opens it", async () => {
     chat.seedMessage(SHOP, CONV);
     await svc.update(USER, manager, CONV, { status: "pending_merchant" });
-    const r = await svc.send(USER, manager, CONV, { text: "Salam, it is ready", idempotency_key: KEY(1) });
+    const r = await svc.send(USER, manager, CONV, {
+      text: "Salam, it is ready",
+      idempotency_key: KEY(1),
+    });
     expect(r.replayed).toBe(false);
     expect(r.message.delivery_status).toBe("queued");
     expect(r.message.direction).toBe("out");
@@ -120,8 +152,19 @@ describe("a member's reply", () => {
 
   it("a conversation of another shop cannot be answered", async () => {
     chat.seedCustomer(OTHER, "00000000-0000-4000-8000-0000000000c9");
-    chat.seedConversation(OTHER, "00000000-0000-4000-8000-0000000000d9", "00000000-0000-4000-8000-0000000000c9");
-    expect(await code(svc.send(USER, manager, "00000000-0000-4000-8000-0000000000d9", { text: "hi", idempotency_key: KEY(2) }))).toBe("conversation_not_found");
+    chat.seedConversation(
+      OTHER,
+      "00000000-0000-4000-8000-0000000000d9",
+      "00000000-0000-4000-8000-0000000000c9",
+    );
+    expect(
+      await code(
+        svc.send(USER, manager, "00000000-0000-4000-8000-0000000000d9", {
+          text: "hi",
+          idempotency_key: KEY(2),
+        }),
+      ),
+    ).toBe("conversation_not_found");
     expect(chat.store.messages.length).toBe(0);
   });
 });
@@ -142,20 +185,43 @@ describe("changing a conversation", () => {
   });
 
   it("staff may take a conversation for themselves and hand back their own, but not give it to a colleague", async () => {
-    expect((await svc.update(USER, staff, CONV, { assigned_membership_id: "me" })).assigned_membership_id).toBe(myMembership);
-    expect(await code(svc.update(USER, staff, CONV, { assigned_membership_id: colleagueMembership }))).toBe("forbidden");
-    expect((await svc.update(USER, staff, CONV, { assigned_membership_id: null })).assigned_membership_id).toBeNull();
+    expect(
+      (await svc.update(USER, staff, CONV, { assigned_membership_id: "me" }))
+        .assigned_membership_id,
+    ).toBe(myMembership);
+    expect(
+      await code(svc.update(USER, staff, CONV, { assigned_membership_id: colleagueMembership })),
+    ).toBe("forbidden");
+    expect(
+      (await svc.update(USER, staff, CONV, { assigned_membership_id: null }))
+        .assigned_membership_id,
+    ).toBeNull();
   });
 
   it("a manager may assign to a colleague, but only to an active member who may read conversations", async () => {
-    expect((await svc.update(USER, manager, CONV, { assigned_membership_id: colleagueMembership })).assigned_membership_id).toBe(colleagueMembership);
-    const nobody = chat.seedMembership(SHOP, "33333333-3333-4333-8333-333333333333", { can_read: false });
-    expect(await code(svc.update(USER, manager, CONV, { assigned_membership_id: nobody }))).toBe("assignee_not_allowed");
-    expect(await code(svc.update(USER, manager, CONV, { assigned_membership_id: "99999999-9999-4999-8999-999999999999" }))).toBe("assignee_not_allowed");
+    expect(
+      (await svc.update(USER, manager, CONV, { assigned_membership_id: colleagueMembership }))
+        .assigned_membership_id,
+    ).toBe(colleagueMembership);
+    const nobody = chat.seedMembership(SHOP, "33333333-3333-4333-8333-333333333333", {
+      can_read: false,
+    });
+    expect(await code(svc.update(USER, manager, CONV, { assigned_membership_id: nobody }))).toBe(
+      "assignee_not_allowed",
+    );
+    expect(
+      await code(
+        svc.update(USER, manager, CONV, {
+          assigned_membership_id: "99999999-9999-4999-8999-999999999999",
+        }),
+      ),
+    ).toBe("assignee_not_allowed");
   });
 
   it("staff cannot take a conversation away from a colleague", async () => {
     await svc.update(USER, manager, CONV, { assigned_membership_id: colleagueMembership });
-    expect(await code(svc.update(USER, staff, CONV, { assigned_membership_id: null }))).toBe("forbidden");
+    expect(await code(svc.update(USER, staff, CONV, { assigned_membership_id: null }))).toBe(
+      "forbidden",
+    );
   });
 });

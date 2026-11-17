@@ -1,4 +1,9 @@
-import { DEFAULT_RETENTION, LEGAL_TEXT_VERSIONS, ONBOARDING_STEPS, getOnboardingDefaults } from "@chatdukan/shared";
+import {
+  DEFAULT_RETENTION,
+  LEGAL_TEXT_VERSIONS,
+  ONBOARDING_STEPS,
+  getOnboardingDefaults,
+} from "@chatdukan/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { HttpError } from "../../problem.js";
 import { FakeOnboardingRepo } from "../../test-support/fake-onboarding.js";
@@ -9,7 +14,13 @@ import type { OnboardingShop } from "./service.js";
 
 const SHOP_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const USER = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const shop: OnboardingShop = { id: SHOP_ID, status: "onboarding", country: "PK", language: "ur", currency: "PKR" };
+const shop: OnboardingShop = {
+  id: SHOP_ID,
+  status: "onboarding",
+  country: "PK",
+  language: "ur",
+  currency: "PKR",
+};
 
 let env: FakePrivacyEnv;
 let repo: FakeOnboardingRepo;
@@ -19,14 +30,19 @@ beforeEach(() => {
   repo = new FakeOnboardingRepo(env);
   settingsRepo = new FakeSettingsRepo(env);
 });
-const svc = () => createOnboardingService({ tx: env.tx, repo, privacyRepo: env.repo, settingsRepo });
+const svc = () =>
+  createOnboardingService({ tx: env.tx, repo, privacyRepo: env.repo, settingsRepo });
 
-async function code(p: Promise<unknown>): Promise<{ code: string; errors?: { path: string }[] | undefined }> {
+async function code(
+  p: Promise<unknown>,
+): Promise<{ code: string; errors?: { path: string }[] | undefined }> {
   try {
     await p;
     return { code: "no error" };
   } catch (err) {
-    return err instanceof HttpError ? { code: err.code, errors: (err as unknown as { errors?: { path: string }[] }).errors } : { code: String(err) };
+    return err instanceof HttpError
+      ? { code: err.code, errors: (err as unknown as { errors?: { path: string }[] }).errors }
+      : { code: String(err) };
   }
 }
 
@@ -42,7 +58,11 @@ describe("getState", () => {
     expect(s.status).toBe("in_progress");
     expect(s.steps.map((x) => x.key)).toEqual([...ONBOARDING_STEPS]);
     expect(s.steps.every((x) => !x.answered)).toBe(true);
-    expect(s.steps.filter((x) => x.explicit).map((x) => x.key)).toEqual(["channels", "payments", "terms"]);
+    expect(s.steps.filter((x) => x.explicit).map((x) => x.key)).toEqual([
+      "channels",
+      "payments",
+      "terms",
+    ]);
     expect(s.defaults["currency"]).toEqual({ currency: "PKR" });
     expect(s.defaults["terms"]).toBeNull();
     expect(env.contexts).toEqual([{ kind: "shop", userId: USER, shopId: SHOP_ID }]);
@@ -61,29 +81,63 @@ describe("saveStep", () => {
   });
 
   it("refuses a wrong answer with 422 and the field paths, and saves nothing", async () => {
-    const r = await code(svc().saveStep(USER, shop, "languages", { dashboard_language: "ur", customer_languages: ["fr"] }));
+    const r = await code(
+      svc().saveStep(USER, shop, "languages", {
+        dashboard_language: "ur",
+        customer_languages: ["fr"],
+      }),
+    );
     expect(r.code).toBe("validation_error");
     expect((await svc().getState(USER, shop)).answers).toEqual({});
   });
 
   it("checks against the shop's own country, not the client", async () => {
-    expect((await code(svc().saveStep(USER, shop, "languages", { dashboard_language: "en", customer_languages: ["ur", "en"] }))).code).toBe("no error");
-    expect((await code(svc().saveStep(USER, { ...shop, country: "FR" }, "languages", { dashboard_language: "en", customer_languages: ["ur"] }))).code).toBe("validation_error");
-    expect((await code(svc().saveStep(USER, shop, "currency", { currency: "XXX" }))).code).toBe("validation_error");
+    expect(
+      (
+        await code(
+          svc().saveStep(USER, shop, "languages", {
+            dashboard_language: "en",
+            customer_languages: ["ur", "en"],
+          }),
+        )
+      ).code,
+    ).toBe("no error");
+    expect(
+      (
+        await code(
+          svc().saveStep(USER, { ...shop, country: "FR" }, "languages", {
+            dashboard_language: "en",
+            customer_languages: ["ur"],
+          }),
+        )
+      ).code,
+    ).toBe("validation_error");
+    expect((await code(svc().saveStep(USER, shop, "currency", { currency: "XXX" }))).code).toBe(
+      "validation_error",
+    );
   });
 
   it("refuses unknown fields (no shop id or status from the client)", async () => {
-    expect((await code(svc().saveStep(USER, shop, "ai", { provider: "openai", shop_id: SHOP_ID }))).code).toBe("validation_error");
+    expect(
+      (await code(svc().saveStep(USER, shop, "ai", { provider: "openai", shop_id: SHOP_ID }))).code,
+    ).toBe("validation_error");
   });
 
   it("refuses a step on a shop that is not in onboarding", async () => {
-    expect((await code(svc().saveStep(USER, { ...shop, status: "active" }, "ai", { provider: "google" }))).code).toBe("onboarding_completed");
+    expect(
+      (
+        await code(
+          svc().saveStep(USER, { ...shop, status: "active" }, "ai", { provider: "google" }),
+        )
+      ).code,
+    ).toBe("onboarding_completed");
   });
 });
 
 describe("complete", () => {
   async function answerExplicit(): Promise<void> {
-    for (const k of ["channels", "payments", "terms"] as const) await svc().saveStep(USER, shop, k, GOOD[k]);
+    for (const k of ["channels", "payments", "terms"] as const)
+      await svc().saveStep(USER, shop, k, GOOD[k]);
   }
 
   it("refuses while explicit steps are unanswered, naming them, and changes nothing", async () => {
@@ -97,7 +151,9 @@ describe("complete", () => {
 
   it("never fills an explicit step with a default, even when a default exists", async () => {
     expect(getOnboardingDefaults(shop).channels).not.toBeNull();
-    expect((await code(svc().complete(USER, shop))).errors?.map((e) => e.path)).toContain("channels");
+    expect((await code(svc().complete(USER, shop))).errors?.map((e) => e.path)).toContain(
+      "channels",
+    );
   });
 
   it("with the explicit steps answered, finishes with defaults for the rest", async () => {
@@ -108,11 +164,16 @@ describe("complete", () => {
     expect(repo.shops[SHOP_ID]).toEqual({ status: "active", language: "ur", currency: "PKR" });
     expect(env.settings.get(SHOP_ID)).toEqual(DEFAULT_RETENTION);
     // the answers that have a real home now are stored there (phase 11)
-    const stored = await settingsRepo.load({ query: () => Promise.reject(new Error("unused")) }, SHOP_ID);
+    const stored = await settingsRepo.load(
+      { query: () => Promise.reject(new Error("unused")) },
+      SHOP_ID,
+    );
     expect(stored.settings?.ordering).toEqual({ mode: "automatic", auto_limit_minor: 500000 });
     expect(stored.settings?.ai).toEqual({ provider: "openai" });
     expect(stored.languages).toEqual({ dashboard: "ur", customer: ["ur"] });
-    expect(env.consents.map((c) => `${c.subject_type}:${c.user_id}:${c.purpose}:${c.text_version}`)).toEqual([
+    expect(
+      env.consents.map((c) => `${c.subject_type}:${c.user_id}:${c.purpose}:${c.text_version}`),
+    ).toEqual([
       `member:${USER}:terms:${LEGAL_TEXT_VERSIONS.terms}`,
       `member:${USER}:privacy_notice:${LEGAL_TEXT_VERSIONS.privacy}`,
     ]);
@@ -124,12 +185,23 @@ describe("complete", () => {
 
   it("uses the merchant's own choices (retention, language, currency, order limit)", async () => {
     await answerExplicit();
-    await svc().saveStep(USER, shop, "retention", { retention_chat_days: 90, retention_media_days: 30, ai_memory_days: 180 });
-    await svc().saveStep(USER, shop, "languages", { dashboard_language: "en", customer_languages: ["en"] });
+    await svc().saveStep(USER, shop, "retention", {
+      retention_chat_days: 90,
+      retention_media_days: 30,
+      ai_memory_days: 180,
+    });
+    await svc().saveStep(USER, shop, "languages", {
+      dashboard_language: "en",
+      customer_languages: ["en"],
+    });
     await svc().saveStep(USER, shop, "currency", { currency: "USD" });
     await svc().saveStep(USER, shop, "ordering", { mode: "approval", auto_limit_minor: null });
     const s = await svc().complete(USER, shop);
-    expect(env.settings.get(SHOP_ID)).toEqual({ retention_chat_days: 90, retention_media_days: 30, ai_memory_days: 180 });
+    expect(env.settings.get(SHOP_ID)).toEqual({
+      retention_chat_days: 90,
+      retention_media_days: 30,
+      ai_memory_days: 180,
+    });
     expect(repo.shops[SHOP_ID]).toEqual({ status: "active", language: "en", currency: "USD" });
     expect((s.answers["ordering"] as { mode: string }).mode).toBe("approval");
   });
@@ -141,7 +213,10 @@ describe("complete", () => {
     expect(env.settings.size).toBe(0);
     expect(env.consents).toHaveLength(0);
     expect(repo.shops[SHOP_ID]).toBeUndefined();
-    expect((await settingsRepo.load({ query: () => Promise.reject(new Error("unused")) }, SHOP_ID)).settings).toBeNull();
+    expect(
+      (await settingsRepo.load({ query: () => Promise.reject(new Error("unused")) }, SHOP_ID))
+        .settings,
+    ).toBeNull();
     expect((await svc().getState(USER, shop)).status).toBe("in_progress");
   });
 
@@ -156,9 +231,13 @@ describe("complete", () => {
   it("cannot be done twice, and a finished wizard cannot be edited", async () => {
     await answerExplicit();
     await svc().complete(USER, shop);
-    expect((await code(svc().complete(USER, { ...shop, status: "active" }))).code).toBe("onboarding_completed");
+    expect((await code(svc().complete(USER, { ...shop, status: "active" }))).code).toBe(
+      "onboarding_completed",
+    );
     expect((await code(svc().complete(USER, shop))).code).toBe("onboarding_completed");
-    expect((await code(svc().saveStep(USER, shop, "ai", { provider: "google" }))).code).toBe("onboarding_completed");
+    expect((await code(svc().saveStep(USER, shop, "ai", { provider: "google" }))).code).toBe(
+      "onboarding_completed",
+    );
     expect(env.consents).toHaveLength(2);
   });
 });

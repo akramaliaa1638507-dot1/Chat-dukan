@@ -36,14 +36,26 @@ export class PrivacyHandlerRegistry {
   private readonly handlers = new Map<string, PrivacyHandler>();
 
   register(handler: PrivacyHandler): void {
-    if (!HANDLER_ID.test(handler.id)) throw new PrivacyHandlerError(`handler id ${handler.id}: use lowercase letters, digits and _`);
-    if (this.handlers.has(handler.id)) throw new PrivacyHandlerError(`handler ${handler.id} is registered twice`);
-    if (handler.tables.length === 0) throw new PrivacyHandlerError(`handler ${handler.id} covers no table`);
+    if (!HANDLER_ID.test(handler.id))
+      throw new PrivacyHandlerError(
+        `handler id ${handler.id}: use lowercase letters, digits and _`,
+      );
+    if (this.handlers.has(handler.id))
+      throw new PrivacyHandlerError(`handler ${handler.id} is registered twice`);
+    if (handler.tables.length === 0)
+      throw new PrivacyHandlerError(`handler ${handler.id} covers no table`);
     for (const t of handler.tables) {
       const entry = DATA_MAP.find((e) => e.table === t);
-      if (!entry) throw new PrivacyHandlerError(`handler ${handler.id} names ${t}, which is not in the data map`);
-      if (entry.handlerId !== handler.id) throw new PrivacyHandlerError(`data map says ${t} is covered by ${entry.handlerId ?? "no handler"}, not ${handler.id}`);
-      if (entry.erase === "handler" && !handler.erase) throw new PrivacyHandlerError(`handler ${handler.id} must erase ${t}`);
+      if (!entry)
+        throw new PrivacyHandlerError(
+          `handler ${handler.id} names ${t}, which is not in the data map`,
+        );
+      if (entry.handlerId !== handler.id)
+        throw new PrivacyHandlerError(
+          `data map says ${t} is covered by ${entry.handlerId ?? "no handler"}, not ${handler.id}`,
+        );
+      if (entry.erase === "handler" && !handler.erase)
+        throw new PrivacyHandlerError(`handler ${handler.id} must erase ${t}`);
     }
     this.handlers.set(handler.id, handler);
   }

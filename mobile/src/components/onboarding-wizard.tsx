@@ -22,7 +22,12 @@ import {
   validateOnboardingAnswer,
 } from "@chatdukan/shared";
 import type { OnboardingStep, ShopMembership } from "@chatdukan/shared";
-import { useActiveShop, useCompleteOnboarding, useOnboarding, useSaveOnboardingStep } from "@chatdukan/shared/hooks";
+import {
+  useActiveShop,
+  useCompleteOnboarding,
+  useOnboarding,
+  useSaveOnboardingStep,
+} from "@chatdukan/shared/hooks";
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
@@ -30,7 +35,12 @@ import { Pressable, Text, TextInput, View } from "react-native";
 /** Shown instead of the normal screens while the active shop is still being set up and the person may change settings. */
 export function OnboardingGate() {
   const { activeShop } = useActiveShop();
-  if (!activeShop || activeShop.status !== "onboarding" || !activeShop.permissions.includes("settings.write")) return null;
+  if (
+    !activeShop ||
+    activeShop.status !== "onboarding" ||
+    !activeShop.permissions.includes("settings.write")
+  )
+    return null;
   return <OnboardingWizard shop={activeShop} />;
 }
 
@@ -47,15 +57,28 @@ function OnboardingWizard({ shop }: { shop: ShopMembership }) {
   const [amountText, setAmountText] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (state.isPending) return <Text className="mt-6 text-sm text-slate-700">{t("shops.loading")}</Text>;
-  if (state.isError) return <Text className="mt-6 text-sm text-red-700">{errorMessage(state.error)}</Text>;
+  if (state.isPending)
+    return <Text className="mt-6 text-sm text-slate-700">{t("shops.loading")}</Text>;
+  if (state.isError)
+    return <Text className="mt-6 text-sm text-red-700">{errorMessage(state.error)}</Text>;
 
   const data = state.data;
   const last = ONBOARDING_STEPS[ONBOARDING_STEPS.length - 1] as OnboardingStep;
   const step: OnboardingStep = chosen ?? firstOpenStep(data.answers) ?? last;
-  const ctx = { country: shop.business_country, currency: shop.default_currency, language: shop.default_language };
-  const value = (drafts[step] ?? (data.answers[step] as Draft | undefined) ?? (data.defaults[step] as Draft | null | undefined) ?? emptyAnswer(step)) as Draft;
-  const answeredCurrency = ((drafts["currency"] ?? data.answers["currency"] ?? data.defaults["currency"]) as { currency?: string } | undefined)?.currency ?? shop.default_currency;
+  const ctx = {
+    country: shop.business_country,
+    currency: shop.default_currency,
+    language: shop.default_language,
+  };
+  const value = (drafts[step] ??
+    (data.answers[step] as Draft | undefined) ??
+    (data.defaults[step] as Draft | null | undefined) ??
+    emptyAnswer(step)) as Draft;
+  const answeredCurrency =
+    (
+      (drafts["currency"] ?? data.answers["currency"] ?? data.defaults["currency"]) as
+        { currency?: string } | undefined
+    )?.currency ?? shop.default_currency;
   const busy = save.isPending || complete.isPending;
 
   function setValue(next: Draft) {
@@ -73,7 +96,10 @@ function OnboardingWizard({ shop }: { shop: ShopMembership }) {
   function next() {
     let answer: Draft = value;
     if (step === "ordering" && value["mode"] === "automatic") {
-      const minor = majorTextToMinor(amountText ?? minorToMajorText(Number(value["auto_limit_minor"] ?? 0), answeredCurrency), answeredCurrency);
+      const minor = majorTextToMinor(
+        amountText ?? minorToMajorText(Number(value["auto_limit_minor"] ?? 0), answeredCurrency),
+        answeredCurrency,
+      );
       if (minor === null) {
         setProblem(t("onboarding.amountInvalid"));
         return;
@@ -102,9 +128,15 @@ function OnboardingWizard({ shop }: { shop: ShopMembership }) {
   return (
     <View className="mt-6 rounded border border-slate-200 p-4">
       <Text className="text-lg font-semibold text-slate-900">{t("onboarding.title")}</Text>
-      <Text className="mt-1 text-sm text-slate-600">{t("onboarding.progress", { current: stepNumber(step), total: ONBOARDING_STEPS.length })}</Text>
-      <Text className="mt-4 text-sm font-medium text-slate-900">{t(`onboarding.steps.${step}.question`)}</Text>
-      {isExplicitStep(step) && <Text className="mt-1 text-sm text-slate-600">{t("onboarding.explicitNote")}</Text>}
+      <Text className="mt-1 text-sm text-slate-600">
+        {t("onboarding.progress", { current: stepNumber(step), total: ONBOARDING_STEPS.length })}
+      </Text>
+      <Text className="mt-4 text-sm font-medium text-slate-900">
+        {t(`onboarding.steps.${step}.question`)}
+      </Text>
+      {isExplicitStep(step) && (
+        <Text className="mt-1 text-sm text-slate-600">{t("onboarding.explicitNote")}</Text>
+      )}
 
       <View className="mt-3 gap-2">
         <StepFields
@@ -122,7 +154,11 @@ function OnboardingWizard({ shop }: { shop: ShopMembership }) {
       </View>
 
       {problem && <Text className="mt-3 text-sm text-red-700">{problem}</Text>}
-      {(save.isError || complete.isError) && <Text className="mt-3 text-sm text-red-700">{errorMessage(save.error ?? complete.error)}</Text>}
+      {(save.isError || complete.isError) && (
+        <Text className="mt-3 text-sm text-red-700">
+          {errorMessage(save.error ?? complete.error)}
+        </Text>
+      )}
 
       <View className="mt-4 flex-row gap-2">
         <Pressable
@@ -134,9 +170,21 @@ function OnboardingWizard({ shop }: { shop: ShopMembership }) {
         >
           <Text className="text-sm text-slate-900">{t("onboarding.back")}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={next} className="rounded bg-slate-900 px-3 py-2" style={{ opacity: busy ? 0.5 : 1 }}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={next}
+          className="rounded bg-slate-900 px-3 py-2"
+          style={{ opacity: busy ? 0.5 : 1 }}
+        >
           <Text className="text-sm text-white">
-            {complete.isPending ? t("onboarding.finishing") : save.isPending ? t("onboarding.saving") : isLast ? t("onboarding.finish") : t("onboarding.next")}
+            {complete.isPending
+              ? t("onboarding.finishing")
+              : save.isPending
+                ? t("onboarding.saving")
+                : isLast
+                  ? t("onboarding.finish")
+                  : t("onboarding.next")}
           </Text>
         </Pressable>
       </View>
@@ -164,15 +212,27 @@ export function StepFields(props: {
       <>
         <Text className="text-sm text-slate-600">{t("onboarding.fields.dashboardLanguage")}</Text>
         {UI_LANGUAGES.map((l) => (
-          <Option key={l.code} kind="radio" selected={value["dashboard_language"] === l.code} label={l.nameNative} onPress={() => setValue({ ...value, dashboard_language: l.code })} />
+          <Option
+            key={l.code}
+            kind="radio"
+            selected={value["dashboard_language"] === l.code}
+            label={l.nameNative}
+            onPress={() => setValue({ ...value, dashboard_language: l.code })}
+          />
         ))}
-        <Text className="mt-2 text-sm text-slate-600">{t("onboarding.fields.customerLanguages")}</Text>
+        <Text className="mt-2 text-sm text-slate-600">
+          {t("onboarding.fields.customerLanguages")}
+        </Text>
         {allowed.map((code) => (
           <Option
             key={code}
             kind="check"
             selected={customer.includes(code)}
-            label={language === "ur" ? (getLanguage(code)?.nameNative ?? code) : (getLanguage(code)?.nameEn ?? code)}
+            label={
+              language === "ur"
+                ? (getLanguage(code)?.nameNative ?? code)
+                : (getLanguage(code)?.nameEn ?? code)
+            }
             onPress={() => setValue({ ...value, customer_languages: toggleChoice(customer, code) })}
           />
         ))}
@@ -184,22 +244,43 @@ export function StepFields(props: {
     return (
       <>
         {CURRENCIES.map((c) => (
-          <Option key={c.code} kind="radio" selected={value["currency"] === c.code} label={`${c.code} ${c.nameEn}`} onPress={() => setValue({ currency: c.code })} />
+          <Option
+            key={c.code}
+            kind="radio"
+            selected={value["currency"] === c.code}
+            label={`${c.code} ${c.nameEn}`}
+            onPress={() => setValue({ currency: c.code })}
+          />
         ))}
       </>
     );
   }
 
-  if (step === "channels" || step === "payments" || step === "delivery" || step === "notifications") {
+  if (
+    step === "channels" ||
+    step === "payments" ||
+    step === "delivery" ||
+    step === "notifications"
+  ) {
     const field = CHOICE_FIELD[step];
     const list = (value[field] as string[]) ?? [];
     return (
       <>
         {STEP_OPTIONS[step].map((o) => (
-          <Option key={o} kind="check" selected={list.includes(o)} label={t(`onboarding.options.${o}`)} onPress={() => setValue({ [field]: toggleChoice(list, o, EXCLUSIVE_OPTION[step]) })} />
+          <Option
+            key={o}
+            kind="check"
+            selected={list.includes(o)}
+            label={t(`onboarding.options.${o}`)}
+            onPress={() => setValue({ [field]: toggleChoice(list, o, EXCLUSIVE_OPTION[step]) })}
+          />
         ))}
-        {step === "channels" && <Text className="text-sm text-slate-600">{t("onboarding.fields.connectNote")}</Text>}
-        {step === "payments" && <Text className="text-sm text-slate-600">{t("onboarding.fields.paymentNote")}</Text>}
+        {step === "channels" && (
+          <Text className="text-sm text-slate-600">{t("onboarding.fields.connectNote")}</Text>
+        )}
+        {step === "payments" && (
+          <Text className="text-sm text-slate-600">{t("onboarding.fields.paymentNote")}</Text>
+        )}
       </>
     );
   }
@@ -208,14 +289,24 @@ export function StepFields(props: {
     return (
       <>
         {STEP_OPTIONS.ai.map((o) => (
-          <Option key={o} kind="radio" selected={value["provider"] === o} label={t(`onboarding.options.${o}`)} onPress={() => setValue({ provider: o })} />
+          <Option
+            key={o}
+            kind="radio"
+            selected={value["provider"] === o}
+            label={t(`onboarding.options.${o}`)}
+            onPress={() => setValue({ provider: o })}
+          />
         ))}
       </>
     );
   }
 
   if (step === "ordering") {
-    const text = props.amountText ?? (value["auto_limit_minor"] ? minorToMajorText(Number(value["auto_limit_minor"]), currency) : "");
+    const text =
+      props.amountText ??
+      (value["auto_limit_minor"]
+        ? minorToMajorText(Number(value["auto_limit_minor"]), currency)
+        : "");
     return (
       <>
         {(["automatic", "approval"] as const).map((m) => (
@@ -224,13 +315,25 @@ export function StepFields(props: {
             kind="radio"
             selected={value["mode"] === m}
             label={t(`onboarding.options.${m}`)}
-            onPress={() => setValue({ mode: m, auto_limit_minor: m === "approval" ? null : (value["auto_limit_minor"] ?? null) })}
+            onPress={() =>
+              setValue({
+                mode: m,
+                auto_limit_minor: m === "approval" ? null : (value["auto_limit_minor"] ?? null),
+              })
+            }
           />
         ))}
         {value["mode"] === "automatic" && (
           <View>
-            <Text className="text-sm text-slate-600">{t("onboarding.fields.autoLimit", { currency })}</Text>
-            <TextInput value={text} onChangeText={props.setAmountText} keyboardType="decimal-pad" className="mt-1 rounded border border-slate-300 p-2 text-slate-900" />
+            <Text className="text-sm text-slate-600">
+              {t("onboarding.fields.autoLimit", { currency })}
+            </Text>
+            <TextInput
+              value={text}
+              onChangeText={props.setAmountText}
+              keyboardType="decimal-pad"
+              className="mt-1 rounded border border-slate-300 p-2 text-slate-900"
+            />
           </View>
         )}
       </>
@@ -240,7 +343,11 @@ export function StepFields(props: {
   if (step === "retention") {
     const rows: { field: string; label: string; options: readonly number[] }[] = [
       { field: "retention_chat_days", label: t("privacy.chatDays"), options: RETENTION_CHAT_DAYS },
-      { field: "retention_media_days", label: t("privacy.mediaDays"), options: RETENTION_MEDIA_DAYS },
+      {
+        field: "retention_media_days",
+        label: t("privacy.mediaDays"),
+        options: RETENTION_MEDIA_DAYS,
+      },
       { field: "ai_memory_days", label: t("privacy.aiMemoryDays"), options: AI_MEMORY_DAYS },
     ];
     return (
@@ -250,7 +357,13 @@ export function StepFields(props: {
             <Text className="text-sm text-slate-600">{label}</Text>
             <View className="flex-row flex-wrap gap-2">
               {options.map((d) => (
-                <Option key={d} kind="radio" selected={value[field] === d} label={t("privacy.days", { count: d })} onPress={() => setValue({ ...value, [field]: d })} />
+                <Option
+                  key={d}
+                  kind="radio"
+                  selected={value[field] === d}
+                  label={t("privacy.days", { count: d })}
+                  onPress={() => setValue({ ...value, [field]: d })}
+                />
               ))}
             </View>
           </View>
@@ -263,14 +376,34 @@ export function StepFields(props: {
   // terms: both boxes start unticked and are never ticked for the merchant
   return (
     <>
-      <Option kind="check" selected={value["terms"] === true} label={t("onboarding.fields.terms")} onPress={() => setValue({ ...value, terms: value["terms"] !== true })} />
-      <Option kind="check" selected={value["privacy"] === true} label={t("onboarding.fields.privacy")} onPress={() => setValue({ ...value, privacy: value["privacy"] !== true })} />
+      <Option
+        kind="check"
+        selected={value["terms"] === true}
+        label={t("onboarding.fields.terms")}
+        onPress={() => setValue({ ...value, terms: value["terms"] !== true })}
+      />
+      <Option
+        kind="check"
+        selected={value["privacy"] === true}
+        label={t("onboarding.fields.privacy")}
+        onPress={() => setValue({ ...value, privacy: value["privacy"] !== true })}
+      />
       <Text className="text-sm text-slate-600">{t("onboarding.fields.draftNote")}</Text>
     </>
   );
 }
 
-function Option({ kind, selected, label, onPress }: { kind: "radio" | "check"; selected: boolean; label: string; onPress: () => void }) {
+function Option({
+  kind,
+  selected,
+  label,
+  onPress,
+}: {
+  kind: "radio" | "check";
+  selected: boolean;
+  label: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole={kind === "radio" ? "radio" : "checkbox"}
@@ -278,7 +411,9 @@ function Option({ kind, selected, label, onPress }: { kind: "radio" | "check"; s
       onPress={onPress}
       className={`flex-row items-center gap-2 rounded border px-3 py-2 ${selected ? "border-slate-900 bg-slate-100" : "border-slate-300"}`}
     >
-      <Text className="text-sm text-slate-900">{selected ? (kind === "radio" ? "◉" : "☑") : kind === "radio" ? "○" : "☐"}</Text>
+      <Text className="text-sm text-slate-900">
+        {selected ? (kind === "radio" ? "◉" : "☑") : kind === "radio" ? "○" : "☐"}
+      </Text>
       <Text className="flex-1 text-sm text-slate-900">{label}</Text>
     </Pressable>
   );

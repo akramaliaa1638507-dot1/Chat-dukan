@@ -4,7 +4,8 @@ import type { ConnectWhatsAppRequest } from "../schemas/whatsapp.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
-const stateKey = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "whatsapp"] as const;
+const stateKey = (userId: string | null, shopId: string | null) =>
+  ["me", userId, "shops", shopId, "whatsapp"] as const;
 
 export function useWhatsAppConnection(shopId: string | null) {
   const client = useApiClient();

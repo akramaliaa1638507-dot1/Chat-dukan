@@ -1,6 +1,19 @@
 import type { Queryable } from "../db/pool.js";
-import type { ClaimOptions, ClaimedOutboxEvent, FailOutcome, OutboxEventInput, OutboxRepo, OutboxRow, OutboxWriteResult } from "../jobs/outbox.js";
-import type { DeadLetter, DeadLetterRepo, DeadLetterSource, QueueStat } from "../jobs/dead-letters.js";
+import type {
+  ClaimOptions,
+  ClaimedOutboxEvent,
+  FailOutcome,
+  OutboxEventInput,
+  OutboxRepo,
+  OutboxRow,
+  OutboxWriteResult,
+} from "../jobs/outbox.js";
+import type {
+  DeadLetter,
+  DeadLetterRepo,
+  DeadLetterSource,
+  QueueStat,
+} from "../jobs/dead-letters.js";
 import type { FakeClock, FakeWebhookInbox } from "./fake-webhooks.js";
 import type { FakePrivacyEnv } from "./fake-privacy.js";
 
@@ -54,10 +67,14 @@ export class FakeOutbox implements OutboxRepo {
 
   enqueue(_q: Queryable, i: OutboxEventInput): Promise<OutboxWriteResult> {
     const shop = this.shop();
-    if (shop === null || i.shopId !== shop) return Promise.reject(sqlError("42501", "an outbox event is written for the shop of the transaction only"));
+    if (shop === null || i.shopId !== shop)
+      return Promise.reject(
+        sqlError("42501", "an outbox event is written for the shop of the transaction only"),
+      );
     const existing = this.byKey(i.shopId, i.idempotencyKey);
     if (existing) return Promise.resolve({ id: existing.id, inserted: false });
-    if (JSON.stringify(i.payload ?? {}).length > 4096) return Promise.reject(sqlError("23514", "payload too large"));
+    if (JSON.stringify(i.payload ?? {}).length > 4096)
+      return Promise.reject(sqlError("23514", "payload too large"));
     this.store.seq += 1;
     const id = `00000000-0000-4000-a000-${String(this.store.seq).padStart(12, "0")}`;
     this.events.push({
@@ -81,12 +98,26 @@ export class FakeOutbox implements OutboxRepo {
   }
 
   claim(_q: Queryable, o: ClaimOptions): Promise<ClaimedOutboxEvent[]> {
-    if (o.limit < 1 || o.limit > 200 || o.perShop < 1 || o.perShop > 50 || o.leaseSeconds < 5 || o.leaseSeconds > 3600 || o.maxAttempts < 1 || o.maxAttempts > 50) {
+    if (
+      o.limit < 1 ||
+      o.limit > 200 ||
+      o.perShop < 1 ||
+      o.perShop > 50 ||
+      o.leaseSeconds < 5 ||
+      o.leaseSeconds > 3600 ||
+      o.maxAttempts < 1 ||
+      o.maxAttempts > 50
+    ) {
       return Promise.reject(sqlError("22023", "claim limits out of range"));
     }
     const now = this.clock.now;
     for (const e of this.events) {
-      if (e.status === "processing" && e.locked_until !== null && e.locked_until < now && e.attempts >= o.maxAttempts) {
+      if (
+        e.status === "processing" &&
+        e.locked_until !== null &&
+        e.locked_until < now &&
+        e.attempts >= o.maxAttempts
+      ) {
         e.status = "dead";
         e.locked_until = null;
         e.last_error = "lease expired too many times";
@@ -95,15 +126,21 @@ export class FakeOutbox implements OutboxRepo {
     const due = (e: FakeOutboxEvent) =>
       e.attempts < o.maxAttempts &&
       !o.excludeTypes.includes(e.event_type) &&
-      (((e.status === "pending" || e.status === "failed") && e.available_at <= now) || (e.status === "processing" && e.locked_until !== null && e.locked_until < now));
-    const running = this.events.filter((e) => e.status === "processing" && e.locked_until !== null && e.locked_until >= now);
-    const order = (a: FakeOutboxEvent, b: FakeOutboxEvent) => a.available_at - b.available_at || a.id.localeCompare(b.id);
+      (((e.status === "pending" || e.status === "failed") && e.available_at <= now) ||
+        (e.status === "processing" && e.locked_until !== null && e.locked_until < now));
+    const running = this.events.filter(
+      (e) => e.status === "processing" && e.locked_until !== null && e.locked_until >= now,
+    );
+    const order = (a: FakeOutboxEvent, b: FakeOutboxEvent) =>
+      a.available_at - b.available_at || a.id.localeCompare(b.id);
 
     const shops = [...new Set(this.events.filter(due).map((e) => e.shop_id))];
     const picked: { e: FakeOutboxEvent; rank: number }[] = [];
     for (const shop of shops) {
       const busy = running.filter((e) => e.shop_id === shop);
-      const busyThreads = new Set(busy.map((e) => e.thread_key).filter((t): t is string => t !== null));
+      const busyThreads = new Set(
+        busy.map((e) => e.thread_key).filter((t): t is string => t !== null),
+      );
       const seenThreads = new Set<string>();
       const free = this.events
         .filter((e) => e.shop_id === shop && due(e))
@@ -115,7 +152,9 @@ export class FakeOutbox implements OutboxRepo {
           seenThreads.add(e.thread_key);
           return true;
         });
-      free.slice(0, Math.max(o.perShop - busy.length, 0)).forEach((e, i) => picked.push({ e, rank: i + 1 }));
+      free
+        .slice(0, Math.max(o.perShop - busy.length, 0))
+        .forEach((e, i) => picked.push({ e, rank: i + 1 }));
     }
     const chosen = picked.sort((a, b) => a.rank - b.rank || order(a.e, b.e)).slice(0, o.limit);
     return Promise.resolve(
@@ -123,7 +162,13 @@ export class FakeOutbox implements OutboxRepo {
         e.status = "processing";
         e.locked_until = now + o.leaseSeconds * 1000;
         e.attempts += 1;
-        return { id: e.id, shopId: e.shop_id, eventType: e.event_type, threadKey: e.thread_key, attempts: e.attempts };
+        return {
+          id: e.id,
+          shopId: e.shop_id,
+          eventType: e.event_type,
+          threadKey: e.thread_key,
+          attempts: e.attempts,
+        };
       }),
     );
   }
@@ -147,7 +192,9 @@ export class FakeOutbox implements OutboxRepo {
 
   complete(_q: Queryable, id: string): Promise<boolean> {
     const shop = this.shop();
-    const e = this.events.find((x) => x.id === id && x.shop_id === shop && x.status === "processing");
+    const e = this.events.find(
+      (x) => x.id === id && x.shop_id === shop && x.status === "processing",
+    );
     if (!e) return Promise.resolve(false);
     e.status = "processed";
     e.processed_at = this.clock.now;
@@ -156,10 +203,20 @@ export class FakeOutbox implements OutboxRepo {
     return Promise.resolve(true);
   }
 
-  fail(_q: Queryable, id: string, error: string, retryAfterSeconds: number, permanent: boolean, maxAttempts: number): Promise<FailOutcome> {
-    if (retryAfterSeconds < 0 || retryAfterSeconds > 86_400 || maxAttempts < 1) return Promise.reject(sqlError("22023", "fail limits out of range"));
+  fail(
+    _q: Queryable,
+    id: string,
+    error: string,
+    retryAfterSeconds: number,
+    permanent: boolean,
+    maxAttempts: number,
+  ): Promise<FailOutcome> {
+    if (retryAfterSeconds < 0 || retryAfterSeconds > 86_400 || maxAttempts < 1)
+      return Promise.reject(sqlError("22023", "fail limits out of range"));
     const shop = this.shop();
-    const e = this.events.find((x) => x.id === id && x.shop_id === shop && x.status === "processing");
+    const e = this.events.find(
+      (x) => x.id === id && x.shop_id === shop && x.status === "processing",
+    );
     if (!e) return Promise.resolve("ignored");
     e.status = permanent || e.attempts >= maxAttempts ? "dead" : "failed";
     e.locked_until = null;
@@ -169,10 +226,13 @@ export class FakeOutbox implements OutboxRepo {
   }
 
   purge(_q: Queryable, olderThanDays: number): Promise<number> {
-    if (olderThanDays < 7) return Promise.reject(sqlError("22023", "retention below 7 days is refused"));
+    if (olderThanDays < 7)
+      return Promise.reject(sqlError("22023", "retention below 7 days is refused"));
     const cutoff = this.clock.now - olderThanDays * 86_400_000;
     const before = this.events.length;
-    this.store.events = this.events.filter((e) => !(e.status === "processed" && (e.processed_at ?? 0) < cutoff));
+    this.store.events = this.events.filter(
+      (e) => !(e.status === "processed" && (e.processed_at ?? 0) < cutoff),
+    );
     return Promise.resolve(before - this.store.events.length);
   }
 }
@@ -186,24 +246,61 @@ export class FakeDeadLetters implements DeadLetterRepo {
 
   list(_q: Queryable, limit: number, before: Date | null): Promise<DeadLetter[]> {
     const all: DeadLetter[] = [
-      ...this.outbox.events.filter((e) => e.status === "dead").map((e) => ({ source: "outbox" as const, id: e.id, shopId: e.shop_id, kind: e.event_type, attempts: e.attempts, lastError: e.last_error, createdAt: new Date(e.created_at) })),
+      ...this.outbox.events
+        .filter((e) => e.status === "dead")
+        .map((e) => ({
+          source: "outbox" as const,
+          id: e.id,
+          shopId: e.shop_id,
+          kind: e.event_type,
+          attempts: e.attempts,
+          lastError: e.last_error,
+          createdAt: new Date(e.created_at),
+        })),
       ...this.inbox.events
         .filter((e) => e.status === "dead" && e.shop_id !== null)
-        .map((e) => ({ source: "webhook" as const, id: e.id, shopId: e.shop_id as string, kind: `${e.provider_key}:${e.event_type}`, attempts: e.attempts, lastError: e.last_error, createdAt: new Date(e.received_at) })),
+        .map((e) => ({
+          source: "webhook" as const,
+          id: e.id,
+          shopId: e.shop_id as string,
+          kind: `${e.provider_key}:${e.event_type}`,
+          attempts: e.attempts,
+          lastError: e.last_error,
+          createdAt: new Date(e.received_at),
+        })),
     ];
-    return Promise.resolve(all.filter((d) => before === null || d.createdAt < before).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit));
+    return Promise.resolve(
+      all
+        .filter((d) => before === null || d.createdAt < before)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit),
+    );
   }
 
   replay(_q: Queryable, source: DeadLetterSource, id: string): Promise<boolean> {
     if (source === "outbox") {
       const e = this.outbox.events.find((x) => x.id === id && x.status === "dead");
       if (!e) return Promise.resolve(false);
-      Object.assign(e, { status: "pending", attempts: 0, available_at: this.outbox.clock.now, locked_until: null, last_error: null });
+      Object.assign(e, {
+        status: "pending",
+        attempts: 0,
+        available_at: this.outbox.clock.now,
+        locked_until: null,
+        last_error: null,
+      });
       return Promise.resolve(true);
     }
-    const w = this.inbox.events.find((x) => x.id === id && x.status === "dead" && x.payload_purged_at === null);
+    const w = this.inbox.events.find(
+      (x) => x.id === id && x.status === "dead" && x.payload_purged_at === null,
+    );
     if (!w) return Promise.resolve(false);
-    Object.assign(w, { status: "accepted", attempts: 0, next_attempt_at: this.inbox.clock.now, locked_until: null, last_error: null });
+    Object.assign(w, {
+      status: "accepted",
+      attempts: 0,
+      next_attempt_at: this.inbox.clock.now,
+      locked_until: null,
+      last_error: null,
+    });
     return Promise.resolve(true);
   }
 
@@ -212,7 +309,24 @@ export class FakeDeadLetters implements DeadLetterRepo {
     const now = this.outbox.clock.now;
     for (const status of ["pending", "processing", "failed", "dead"] as const) {
       const rows = this.outbox.events.filter((e) => e.status === status);
-      if (rows.length > 0) out.push({ source: "outbox", status, count: rows.length, oldestAgeSeconds: Math.max(0, Math.round((now - Math.min(...rows.map((e) => (status === "pending" || status === "failed" ? e.available_at : e.created_at)))) / 1000)) });
+      if (rows.length > 0)
+        out.push({
+          source: "outbox",
+          status,
+          count: rows.length,
+          oldestAgeSeconds: Math.max(
+            0,
+            Math.round(
+              (now -
+                Math.min(
+                  ...rows.map((e) =>
+                    status === "pending" || status === "failed" ? e.available_at : e.created_at,
+                  ),
+                )) /
+                1000,
+            ),
+          ),
+        });
     }
     return Promise.resolve(out);
   }

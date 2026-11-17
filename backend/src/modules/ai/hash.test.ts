@@ -3,7 +3,9 @@ import { hashToolInput } from "./hash.js";
 
 describe("hashToolInput", () => {
   it("is the same for the same data whatever the key order", () => {
-    expect(hashToolInput({ a: 1, b: { c: [1, 2], d: "x" } })).toBe(hashToolInput({ b: { d: "x", c: [1, 2] }, a: 1 }));
+    expect(hashToolInput({ a: 1, b: { c: [1, 2], d: "x" } })).toBe(
+      hashToolInput({ b: { d: "x", c: [1, 2] }, a: 1 }),
+    );
   });
   it("changes when the data changes", () => {
     expect(hashToolInput({ a: 1 })).not.toBe(hashToolInput({ a: 2 }));

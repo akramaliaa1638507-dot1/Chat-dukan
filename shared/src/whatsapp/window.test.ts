@@ -18,7 +18,10 @@ describe("whatsAppWindow", () => {
   });
 
   it("accepts an ISO string", () => {
-    expect(whatsAppWindow("2026-11-17T08:00:00.000Z", T)).toEqual({ open: true, closesAt: "2026-11-18T08:00:00.000Z" });
+    expect(whatsAppWindow("2026-11-17T08:00:00.000Z", T)).toEqual({
+      open: true,
+      closesAt: "2026-11-18T08:00:00.000Z",
+    });
   });
 
   it("an unreadable time is closed", () => {

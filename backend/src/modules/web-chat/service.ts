@@ -1,5 +1,13 @@
 import { SHOP_SLUG_PATTERN, WEB_CHAT_LIMITS } from "@chatdukan/shared";
-import type { PublicChatConfig, PublicChatMessages, PublicChatSendRequest, PublicChatSent, PublicChatSession, SetWebChatRequest, WebChatState } from "@chatdukan/shared";
+import type {
+  PublicChatConfig,
+  PublicChatMessages,
+  PublicChatSendRequest,
+  PublicChatSent,
+  PublicChatSession,
+  SetWebChatRequest,
+  WebChatState,
+} from "@chatdukan/shared";
 import { writeAudit } from "../../audit/audit-log.js";
 import type { TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
@@ -12,7 +20,10 @@ import { WebChatNotActiveError } from "./repo.js";
 import type { WebChatRepo } from "./repo.js";
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+  new Proxy({} as T, {
+    get: () => () =>
+      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  });
 
 export const CHANNEL_KEY = "web_chat";
 
@@ -22,10 +33,15 @@ export interface PublicWebChatService {
   /** `slug` and `token` come from the visitor and are untrusted. */
   config(slug: string): Promise<PublicChatConfig>;
   session(slug: string): Promise<PublicChatSession>;
-  send(slug: string, token: string | undefined, body: PublicChatSendRequest): Promise<PublicChatSent>;
+  send(
+    slug: string,
+    token: string | undefined,
+    body: PublicChatSendRequest,
+  ): Promise<PublicChatSent>;
   messages(slug: string, token: string | undefined): Promise<PublicChatMessages>;
 }
-export const unavailablePublicWebChatService: PublicWebChatService = unavailable<PublicWebChatService>();
+export const unavailablePublicWebChatService: PublicWebChatService =
+  unavailable<PublicWebChatService>();
 
 /** One answer for "no such chat": a malformed slug, an unknown slug, a widget that is off and a shop that is not active look the same. */
 const notFound = () => new HttpError(404, "not_found", "Not found");
@@ -82,7 +98,8 @@ export function createPublicWebChatService(deps: {
     async send(slug, token, body) {
       const shop = await resolve(slug);
       const visitorId = visitorOf(shop.shop_id, token);
-      if (!(await limiter.check(shopPolicy, shop.shop_id)).allowed) throw new HttpError(429, "rate_limited", "Too many messages, try again in a moment");
+      if (!(await limiter.check(shopPolicy, shop.shop_id)).allowed)
+        throw new HttpError(429, "rate_limited", "Too many messages, try again in a moment");
       let result: Awaited<ReturnType<InboundService["recordInbound"]>>;
       try {
         result = await inbound.recordInbound(shop.shop_id, {
@@ -94,10 +111,12 @@ export function createPublicWebChatService(deps: {
           ...(body.name ? { handle: body.name } : {}),
         });
       } catch (err) {
-        if (err instanceof InboundError) throw new HttpError(422, "validation_error", "Validation failed");
+        if (err instanceof InboundError)
+          throw new HttpError(422, "validation_error", "Validation failed");
         throw err;
       }
-      if (result.status === "dropped") throw new HttpError(429, "rate_limited", "Too many messages, try again in a moment");
+      if (result.status === "dropped")
+        throw new HttpError(429, "rate_limited", "Too many messages, try again in a moment");
       return { id: result.messageId, duplicate: result.status === "duplicate" };
     },
 
@@ -106,17 +125,30 @@ export function createPublicWebChatService(deps: {
       const visitorId = visitorOf(shop.shop_id, token);
       return tx.inJobTx(shop.shop_id, async (q) => {
         const identity = await conversations.findIdentity(q, shop.shop_id, CHANNEL_KEY, visitorId);
-        const conversationId = identity ? await conversations.findConversationIdByIdentity(q, shop.shop_id, identity.id) : null;
+        const conversationId = identity
+          ? await conversations.findConversationIdByIdentity(q, shop.shop_id, identity.id)
+          : null;
         // A visitor who has not written yet has no conversation: an empty answer, not an error.
         if (!conversationId) return { messages: [] };
-        const rows = await conversations.listMessages(q, shop.shop_id, conversationId, null, WEB_CHAT_LIMITS.historyLength);
+        const rows = await conversations.listMessages(
+          q,
+          shop.shop_id,
+          conversationId,
+          null,
+          WEB_CHAT_LIMITS.historyLength,
+        );
         if (rows === "bad_cursor") return { messages: [] };
         await repo.markDelivered(q, shop.shop_id, conversationId);
         // Newest first from the repo; a chat reads oldest first. Only plain text is shown to the visitor.
         const messages = rows
           .slice(0, WEB_CHAT_LIMITS.historyLength)
           .filter((m) => m.text !== null && m.text !== "")
-          .map((m) => ({ id: m.id, from: m.direction === "in" ? ("visitor" as const) : ("shop" as const), text: m.text as string, created_at: m.created_at }))
+          .map((m) => ({
+            id: m.id,
+            from: m.direction === "in" ? ("visitor" as const) : ("shop" as const),
+            text: m.text as string,
+            created_at: m.created_at,
+          }))
           .reverse();
         return { messages };
       });
@@ -128,7 +160,12 @@ export function createPublicWebChatService(deps: {
 
 export interface WebChatPageService {
   get(userId: string, shop: { id: string }): Promise<WebChatState>;
-  set(userId: string, shop: { id: string }, body: SetWebChatRequest, requestId?: string): Promise<WebChatState>;
+  set(
+    userId: string,
+    shop: { id: string },
+    body: SetWebChatRequest,
+    requestId?: string,
+  ): Promise<WebChatState>;
 }
 export const unavailableWebChatPageService: WebChatPageService = unavailable<WebChatPageService>();
 
@@ -137,9 +174,16 @@ export const unavailableWebChatPageService: WebChatPageService = unavailable<Web
  * database function re-checks the member, the permission, the human actor and the shop status, and an audit entry is written in the
  * same transaction, only when the value really changed.
  */
-export function createWebChatPageService(deps: { tx: TxRunner; repo: WebChatRepo }): WebChatPageService {
+export function createWebChatPageService(deps: {
+  tx: TxRunner;
+  repo: WebChatRepo;
+}): WebChatPageService {
   const { tx, repo } = deps;
-  const stateOf = (row: { slug: string; enabled: boolean; status: string }): WebChatState => ({ enabled: row.enabled, slug: row.slug, can_enable: row.status === "active" });
+  const stateOf = (row: { slug: string; enabled: boolean; status: string }): WebChatState => ({
+    enabled: row.enabled,
+    slug: row.slug,
+    can_enable: row.status === "active",
+  });
   return {
     get: (userId, shop) =>
       tx.inShopTx(userId, shop.id, async (q) => {
@@ -169,7 +213,8 @@ export function createWebChatPageService(deps: { tx: TxRunner; repo: WebChatRepo
           return stateOf(row);
         });
       } catch (err) {
-        if (err instanceof WebChatNotActiveError) throw new HttpError(409, "shop_not_active", "This shop cannot be changed right now");
+        if (err instanceof WebChatNotActiveError)
+          throw new HttpError(409, "shop_not_active", "This shop cannot be changed right now");
         throw err;
       }
     },

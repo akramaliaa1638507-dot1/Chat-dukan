@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 /** Plain text checks over the files of phase 22A (receive side). They fail when somebody weakens the rules without saying so. */
 const src = new URL("../../", import.meta.url);
 const read = (rel: string) => readFileSync(new URL(rel, src), "utf8");
-const own = readdirSync(new URL("modules/whatsapp/", src)).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "fixtures.ts");
+const own = readdirSync(new URL("modules/whatsapp/", src)).filter(
+  (f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "fixtures.ts",
+);
 
 describe("whatsapp receive side (phase 22A)", () => {
   it("the API registers the provider and the worker registers the handler under the same key", () => {
@@ -20,7 +22,9 @@ describe("whatsapp receive side (phase 22A)", () => {
   it("nothing is sent and no outside call is made in this phase", () => {
     for (const f of own) {
       const text = read(`modules/whatsapp/${f}`);
-      expect(text, f).not.toMatch(/\bfetch\(|graph\.facebook|axios|https?\.request|access_token|accessToken/i);
+      expect(text, f).not.toMatch(
+        /\bfetch\(|graph\.facebook|axios|https?\.request|access_token|accessToken/i,
+      );
     }
   });
 
