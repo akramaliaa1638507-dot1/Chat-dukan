@@ -123,7 +123,7 @@ insert into public.data_requests (shop_id, type, customer_id, requested_by)
 values (current_setting('test.shop_a')::uuid, 'delete_customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 -- another shop, a bad type, starting in a later status
 select pg_temp.expect_error($q$insert into public.data_requests (shop_id, type, customer_id, requested_by) values (current_setting('test.shop_b')::uuid, 'export', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '42501');
-select pg_temp.expect_error($q$insert into public.data_requests (shop_id, type, customer_id, requested_by) values (current_setting('test.shop_a')::uuid, 'sell', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '42501');
+select pg_temp.expect_error($q$insert into public.data_requests (shop_id, type, customer_id, requested_by) values (current_setting('test.shop_a')::uuid, 'sell', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, '23514');
 select pg_temp.expect_error($q$insert into public.data_requests (shop_id, type, customer_id, requested_by, status) values (current_setting('test.shop_a')::uuid, 'export', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'completed')$q$, 'CD031');
 -- status order
 select pg_temp.expect_error($q$update public.data_requests set status = 'completed' where type = 'export'$q$, 'CD031');
