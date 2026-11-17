@@ -61,7 +61,7 @@ select set_config('app.user_id', '', true);
 select set_config('app.shop_id', current_setting('test.shop_a'), true);
 select set_config('app.actor_type', 'system', true);
 do $$ begin if (select count(*) from public.shop_privacy_settings) <> 1 then raise exception 'worker should read the settings of its shop'; end if; end $$;
-select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_chat_days = 730$q$, '23514');
+select pg_temp.expect_error($q$update public.shop_privacy_settings set retention_chat_days = 730$q$, '42501');
 select set_config('app.shop_id', current_setting('test.shop_b'), true);
 do $$ begin if (select count(*) from public.shop_privacy_settings) <> 0 then raise exception 'worker sees settings of another shop'; end if; end $$;
 reset role;
