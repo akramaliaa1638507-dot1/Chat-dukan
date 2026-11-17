@@ -579,3 +579,18 @@ Rules: an unknown, malformed or off slug, a suspended shop and a shop in setup a
 
 Web: the merchant pastes `<script src="<web origin>/widget.js" data-shop="<slug>" defer></script>`. The script adds a button and an iframe to `<web origin>/widget/<slug>`; the chat window talks to the API itself, and the merchant's page never sees the token or the chat. Only `/widget/` may be framed (`frame-ancestors *`); every other page keeps `X-Frame-Options: DENY`.
 
+## 41. WhatsApp, receive side (phase 22A, written, not run)
+1. Address: `GET` and `POST /webhooks/whatsapp` (the framework of section 35). One Meta app for every shop, so ONE app secret: `WEBHOOK_SECRET_WHATSAPP` (secretScope `app`). The GET handshake uses `WHATSAPP_VERIFY_TOKEN`.
+2. Signature: header `x-hub-signature-256`, `sha256=` plus HMAC-SHA256 hex of the raw body. No signed timestamp: a replay is harmless because an identical body is a duplicate in the inbox and a message id is stored once.
+3. The shop comes from `metadata.phone_number_id` = `integration_accounts.external_account_id` of a `whatsapp` account. A body with more than one number is stored unresolved. A shop connects its number in phase 22B; until then events are stored unresolved and no message appears.
+4. Processing (worker, provider handler `whatsapp`): each message goes through `recordInbound` with channel `whatsapp`, the sender's id (digits) as external id, the profile name as handle, `+<digits>` as the proven phone. Text, a button or list choice (its title), a caption, or a marker (`[image]`, `[audio]`, `[location]` ...) is stored. The file itself is NOT downloaded yet (needs the access token, phase 22B). Reactions and system notices are skipped. Status events are ignored (nothing is sent yet).
+5. The 24 hour window: `whatsAppWindow(last_inbound_at)` in `shared/src/whatsapp/window.ts` (free-form replies allowed for 24 hours after the customer's last message, then templates only). Used by the send side in 22B.
+
+## 42. WhatsApp, connecting a number (phase 22B, written, not run)
+1. `GET /v1/shops/:shopId/whatsapp` (permission integrations.manage): `{ configured, signup: { app_id, config_id, graph_version } | null, accounts: [{ id, status, phone, name, last_error }] }`. `configured` is true only when `META_APP_ID`, `META_EMBEDDED_SIGNUP_CONFIG_ID`, `META_GRAPH_VERSION`, the app secret `WEBHOOK_SECRET_WHATSAPP` and the secrets keys are all set.
+2. `POST /v1/shops/:shopId/whatsapp/connect` (integrations.manage), strict body `{ code, waba_id, phone_number_id }`: the browser's Embedded Signup result. Order on the server: exchange the code for a token (outside call), ask Meta which numbers the token reaches and require the sent number among them, one short transaction for the account row (pending) and an audit row, store the token encrypted (credential store, audited), subscribe the app to the account (outside call), one short transaction to set connected and audit. A failure after the account exists leaves it in `error` with the code `subscribe_failed`; pressing connect again repairs the same row.
+3. Errors: 503 `whatsapp_not_configured`, 422 `whatsapp_rejected` (Meta said no), 422 `whatsapp_number_not_found`, 502 `whatsapp_unavailable`, 409 `whatsapp_number_taken` (another shop has the number; migration 20).
+4. The token is never returned, logged or audited. Audit actions: `whatsapp.connect_started`, `whatsapp.connect`; the credential store writes `integration.credential.set`.
+5. Migration 20: a partial unique index, one live WhatsApp number per shop at a time (states pending, connected, error). A disabled or revoked account frees the number.
+6. Disconnect, a second number's choice and phone registration (the `register` call) are NOT built (brief item 210).
+

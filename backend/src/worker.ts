@@ -10,10 +10,15 @@ import {
   pgDeadLetterRepo,
   pgMaintenanceRepo,
   pgOutboxRepo,
-  webhookHandlers,
+  createWebhookHandlerRegistry,
 } from "./jobs/index.js";
 import { createPgBossQueue } from "./jobs/pg-boss-queue.js";
 import { createStockOps, pgInventoryRepo } from "./modules/inventory/index.js";
+import { pgConversationsRepo } from "./modules/conversations/index.js";
+import { createInboundService } from "./modules/conversations/inbound.js";
+import { pgCustomersRepo } from "./modules/customers/index.js";
+import { WHATSAPP_PROVIDER_KEY, createWhatsAppHandler } from "./modules/whatsapp/index.js";
+import { DEFAULT_POLICIES, MemoryRateLimitStore, RateLimiter } from "./ratelimit/index.js";
 import { pgPrivacyRepo, retentionTargets } from "./modules/privacy/index.js";
 import { keyRingFromConfig } from "./secrets/index.js";
 import { createWebhookInbox, pgWebhookInboxRepo } from "./webhooks/index.js";
@@ -39,6 +44,17 @@ const tx = createTxRunner(pool);
 const outbox = createOutbox({ tx, repo: pgOutboxRepo });
 const inbox = createWebhookInbox({ tx, repo: pgWebhookInboxRepo });
 const deadLetters = createDeadLetterService({ tx, repo: pgDeadLetterRepo });
+
+// The one door for incoming customer messages (phase 19A), with the worker's own counters (in memory, per process, like the API's).
+const inbound = createInboundService({
+  tx,
+  conversations: pgConversationsRepo,
+  customers: pgCustomersRepo,
+  limiter: new RateLimiter(new MemoryRateLimitStore(), { onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed") }),
+  policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard },
+});
+// Same keys as the provider registry of the API (modules/whatsapp, brief item 201 and following): a provider and its handler come together.
+const webhookHandlers = createWebhookHandlerRegistry([{ providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound }) }]);
 
 const aiBlocked = (): boolean => config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("shops");
 

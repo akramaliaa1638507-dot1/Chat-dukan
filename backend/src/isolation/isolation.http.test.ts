@@ -23,6 +23,8 @@ import { createCustomersService } from "../modules/customers/index.js";
 import { createConversationsService } from "../modules/conversations/index.js";
 import { FakeCatalogPublishing } from "../test-support/fake-public-catalog.js";
 import { FakeWebChat } from "../test-support/fake-web-chat.js";
+import { FakeWhatsAppAccounts } from "../test-support/fake-whatsapp-connection.js";
+import { createWhatsAppConnectionService } from "../modules/whatsapp-connection/service.js";
 import { createWebChatPageService } from "../modules/web-chat/service.js";
 import { createCatalogPageService, createPublicCatalogService } from "../modules/public-catalog/service.js";
 import { ROUTES } from "./registry.js";
@@ -112,6 +114,7 @@ beforeAll(async () => {
     publicCatalogService: createPublicCatalogService({ tx: privacyEnv.tx, repo: publishing }),
     catalogPageService: createCatalogPageService({ tx: privacyEnv.tx, repo: publishing }),
     webChatPageService: createWebChatPageService({ tx: privacyEnv.tx, repo: webChat }),
+    whatsappConnectionService: createWhatsAppConnectionService({ tx: privacyEnv.tx, repo: new FakeWhatsAppAccounts(privacyEnv), graph: null, credentials: null, signup: null }),
     settingsService: createSettingsService({ tx: privacyEnv.tx, repo: new FakeSettingsRepo(privacyEnv) }),
     privacyService: createPrivacyService({ tx: privacyEnv.tx, repo: privacyEnv.repo, handlers: privacyHandlers, customers: privacyEnv.directory }),
   });

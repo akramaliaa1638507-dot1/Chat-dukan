@@ -15,3 +15,7 @@ coverage/
 # Supabase CLI local state
 supabase/.temp/
 supabase/.branches/
+
+# Playwright
+playwright-report/
+test-results/

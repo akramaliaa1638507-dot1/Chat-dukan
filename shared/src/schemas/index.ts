@@ -16,3 +16,4 @@ export * from "./public-catalog.js";
 export * from "./customers.js";
 export * from "./conversations.js";
 export * from "./web-chat.js";
+export * from "./whatsapp.js";

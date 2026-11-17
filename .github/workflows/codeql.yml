@@ -4,7 +4,7 @@ name: CodeQL
 # so the job is skipped there (the dependency audit and gitleaks in CI still run).
 on:
   push:
-    branches: [main]
+    branches: [main, next-migration]
   pull_request:
   schedule:
     - cron: "17 3 * * 1"

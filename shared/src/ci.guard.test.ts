@@ -65,6 +65,28 @@ describe("CI workflow", () => {
   });
 });
 
+describe("CI branches and extra checks", () => {
+  const codeql = read(".github/workflows/codeql.yml");
+
+  it("CI and CodeQL run on main and on next-migration", () => {
+    expect(ci).toMatch(/push:\s*\n\s*branches: \[main, next-migration\]/);
+    expect(codeql).toMatch(/push:\s*\n\s*branches: \[main, next-migration\]/);
+  });
+
+  it("the browser test job and the unused code job exist and have their files", () => {
+    const jobs = jobsOf(ci);
+    expect(Object.keys(jobs)).toContain("e2e");
+    expect(Object.keys(jobs)).toContain("unused");
+    expect(jobs["e2e"]).toContain("playwright install");
+    expect(jobs["unused"]).toContain("pnpm knip");
+    expect(existsSync(new URL("knip.json", root))).toBe(true);
+    expect(existsSync(new URL("frontend/playwright.config.ts", root))).toBe(true);
+    const specs = readdirSync(new URL("frontend/e2e/", root)).filter((f) => f.endsWith(".spec.ts"));
+    expect(specs.length).toBeGreaterThan(0);
+    for (const f of specs) expect(read(`frontend/e2e/${f}`), f).not.toMatch(/\b(?:test|describe)\.(?:skip|only|fixme)\b/);
+  });
+});
+
 describe("test scripts cannot pass by doing nothing", () => {
   const packages = ["shared", "backend", "frontend", "mobile"];
   // Only the source folders are scanned (node_modules and build output can be huge).

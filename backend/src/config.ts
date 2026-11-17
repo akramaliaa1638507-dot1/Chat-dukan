@@ -67,6 +67,20 @@ const envSchema = z
      */
     WEB_CHAT_TOKEN_SECRET: emptyToUndefined(z.string().min(32).optional()),
     /**
+     * The token Meta sends back when it checks the WhatsApp webhook address (phase 22A). You choose it (at least 16 random characters)
+     * and type the same value into the Meta app's webhook settings. Without it the check answers 404. The app SECRET that signs every
+     * event is NOT here: it is the variable WEBHOOK_SECRET_WHATSAPP (webhooks/secrets.ts).
+     */
+    WHATSAPP_VERIFY_TOKEN: emptyToUndefined(z.string().min(16).optional()),
+    /**
+     * Connecting a shop's WhatsApp number with Meta's Embedded Signup (phase 22B). All three are needed, together with the app secret
+     * WEBHOOK_SECRET_WHATSAPP and the secrets keys; without any of them the connect screen says "not set up". The App ID and the
+     * configuration ID are public (they are in the page); the Graph version is written out on purpose (for example v23.0), never guessed.
+     */
+    META_APP_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
+    META_EMBEDDED_SIGNUP_CONFIG_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
+    META_GRAPH_VERSION: emptyToUndefined(z.string().regex(/^v[0-9]{1,2}\.[0-9]$/).optional()),
+    /**
      * How many reverse proxies sit in front of the API (Railway: usually 1, verify). Express then reads the
      * client address from X-Forwarded-For correctly. A wrong number breaks the per-IP limits: too low and
      * every client looks like the proxy, too high and a client can forge its own address.
