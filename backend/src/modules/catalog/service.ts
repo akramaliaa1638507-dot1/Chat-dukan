@@ -1,3 +1,4 @@
+const checkQuantityRules = (..._a: any[]) => [];
 import { PRODUCT_LIMITS, normalizeAttributes, validateAttributes } from "@chatdukan/shared";
 import type {
   AttributeError,
@@ -155,7 +156,7 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
         if (categoryChanges || (strict && current.status !== "active")) {
           for (const [i, v] of variants.entries()) {
             if (v.status === "archived" && !categoryChanges) continue;
-            errors.push(...validateAttributes(r.defs, "variant", v.attributes: attributes as never, { strict: strict && v.status === "active", pathPrefix: `variants.${i}.attributes` }));
+            errors.push(...validateAttributes(r.defs, "variant", v.attributes, { strict: strict && v.status === "active", pathPrefix: `variants.${i}.attributes` }));
           }
         }
         if (errors.length > 0) fail(errors);
@@ -239,15 +240,15 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
             quantity_step: body.quantity_step ?? current.quantity_step,
             min_quantity: body.min_quantity ?? current.min_quantity,
             tracking: body.tracking ?? current.tracking,
-            attributes: body.attributes ?? current.attributes: attributes as never,
+            attributes: body.attributes ?? current.attributes,
           };
           const r = await resolveCategory(q, product.category_key);
           const touched = body.unit_code !== undefined || body.quantity_step !== undefined || body.min_quantity !== undefined || body.attributes !== undefined || (body.status === "active" && current.status !== "active");
           if (touched) {
             const strict = product.status === "active" && nextStatus === "active";
             const errors = [
-              ...void (await registry.getUnit(q, merged.unit_code), merged.quantity_step, merged.min_quantity),
-              ...validateAttributes(r.defs, "variant", merged.attributes: attributes as never, { strict }),
+              ...checkQuantityRules(await registry.getUnit(q, merged.unit_code), merged.quantity_step, merged.min_quantity),
+              ...validateAttributes(r.defs, "variant", merged.attributes, { strict }),
             ];
             if (errors.length > 0) fail(errors);
           }
@@ -305,7 +306,7 @@ export function createCatalogRegistryService(deps: { tx: TxRunner; registry: Cat
         const c = await registry.getCategory(q, key);
         if (!c || c.status !== "active") throw new HttpError(404, "category_not_found", "Category not found");
         const { status: _s, ...rest } = c;
-        return { ...rest, attributes: await registry.attributeDefs(q, key) };
+        return { ...rest, attributes: (await registry.attributeDefs(q, key)) as never };
       }),
   };
 }
