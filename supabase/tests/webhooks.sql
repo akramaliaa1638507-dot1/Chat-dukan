@@ -190,10 +190,10 @@ do $$
 declare s text;
 begin
   if (select count(*) from private.claim_webhook_events(10, 60, 3)) <> 1 then raise exception 'the due retry must be claimed'; end if;
-  s := private.fail_webhook_event(current_setting('test.evt_b')::uuid, 'again', 0);
+  s := private.fail_webhook_event(current_setting('test.evt_b')::uuid, 'again', 0, false, 3);
   if s <> 'failed' then raise exception 'second failure still retries, got %', s; end if;
   if (select count(*) from private.claim_webhook_events(10, 60, 3)) <> 1 then raise exception 'zero delay: claimable at once'; end if;
-  s := private.fail_webhook_event(current_setting('test.evt_b')::uuid, 'again', 0);
+  s := private.fail_webhook_event(current_setting('test.evt_b')::uuid, 'again', 0, false, 3);
   if s <> 'dead' then raise exception 'the third failure with a maximum of 3 attempts must be dead, got %', s; end if;
   if (select count(*) from private.claim_webhook_events(10, 60, 3)) <> 0 then raise exception 'a dead event is never claimed'; end if;
 end $$;
