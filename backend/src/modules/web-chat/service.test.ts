@@ -24,7 +24,7 @@ let shopAllowed: boolean;
 let hardAllowed: boolean;
 
 const limiter = {
-  check: (policy: Policy) => Promise.resolve({ allowed: policy.name === DEFAULT_POLICIES.webChatShop.name ? shopAllowed : policy.name === DEFAULT_POLICIES.customerInboundHard.name ? hardAllowed : true }),
+  check: (policy: Policy) => Promise.resolve({ allowed: policy.name === DEFAULT_POLICIES.web_chatShop.name ? shopAllowed : policy.name === DEFAULT_POLICIES.customerInboundHard.name ? hardAllowed : true }),
 };
 
 async function rejection(p: Promise<unknown>): Promise<HttpError> {
@@ -53,7 +53,7 @@ beforeEach(() => {
     limiter,
     policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard },
   });
-  svc = createPublicWebChatService({ tx: env.tx, repo: web, conversations: chat.conversationsRepo, inbound, limiter, shopPolicy: DEFAULT_POLICIES.webChatShop, secret: SECRET });
+  svc = createPublicWebChatService({ tx: env.tx, repo: web, conversations: chat.conversationsRepo, inbound, limiter, shopPolicy: DEFAULT_POLICIES.web_chatShop, secret: SECRET });
 });
 
 describe("opening the widget", () => {

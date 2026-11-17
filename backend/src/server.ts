@@ -70,7 +70,7 @@ const app = createApp(
         });
         return {
           rateLimitStore,
-          webChatPageService: createWebChatPageService({ tx, repo: pgWebChatRepo }),
+          web_chatPageService: createWebChatPageService({ tx, repo: pgWebChatRepo }),
           ...(config.WEB_CHAT_TOKEN_SECRET
             ? {
                 publicWebChatService: createPublicWebChatService({
@@ -79,7 +79,7 @@ const app = createApp(
                   conversations: pgConversationsRepo,
                   inbound,
                   limiter: serviceLimiter,
-                  shopPolicy: DEFAULT_POLICIES.webChatShop,
+                  shopPolicy: DEFAULT_POLICIES.web_chatShop,
                   secret: config.WEB_CHAT_TOKEN_SECRET,
                 }),
               }

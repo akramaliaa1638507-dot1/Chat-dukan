@@ -406,7 +406,7 @@ export const ur: Translations = {
       invalid: { city: "شہر لکھیں۔", line1: "پتہ لکھیں۔", country_code: "ملک چنیں۔", label: "نام بہت لمبا ہے۔", line2: "تفصیل بہت لمبی ہے۔", postal_code: "پوسٹل کوڈ بہت لمبا ہے۔" },
     },
   },
-  webChat: {
+  web_chat: {
     title: "ویب سائٹ چیٹ",
     intro: "اپنی ویب سائٹ پر چیٹ کا بٹن لگائیں۔ آنے والے بغیر اکاؤنٹ کے آپ کو لکھ سکتے ہیں، اور ان کے پیغام آپ کے ان باکس میں آتے ہیں۔",
     loading: "لوڈ ہو رہا ہے...",
@@ -467,7 +467,7 @@ export const ur: Translations = {
     products: "مصنوعات",
     inventory: "اسٹاک",
     catalog: "کیٹلاگ لنک",
-    webChat: "ویب سائٹ چیٹ",
+    web_chat: "ویب سائٹ چیٹ",
     whatsapp: "واٹس ایپ",
     customers: "گاہک",
     payments: "ادائیگیاں",
