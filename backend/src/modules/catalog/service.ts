@@ -19,11 +19,10 @@ import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
 import { SkuTakenError } from "./repo.js";
-import { createCatalogValidators, fail } from "./validators.js";
+import { checkQuantityRules, createCatalogValidators, fail } from "./validators.js";
 export { checkQuantityRules } from "./validators.js";
 import type { CatalogRegistryRepo, CatalogRepo, ProductRow, VariantRow } from "./repo.js";
 
-/** Facts about the shop, from the verified membership (never from the client). */
 export interface CatalogShop {
   id: string;
   currency: string;
@@ -38,7 +37,6 @@ export interface CatalogService {
   updateVariant(userId: string, shop: CatalogShop, productId: string, variantId: string, body: UpdateVariantRequest, requestId?: string): Promise<Product>;
 }
 
-/** Reference data for screens: units, categories and the attribute definitions of a category. Same for every shop. */
 export interface CatalogRegistryService {
   units(userId: string): Promise<CatalogUnit[]>;
   categories(userId: string, query: ListCategoriesQuery): Promise<CategoryList>;
@@ -147,7 +145,6 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
         const attrs: AttributeValues = body.attributes ?? current.attributes;
         const strict = nextStatus === "active";
 
-        // Becoming active (or staying active with new attributes) needs complete attributes and a variant to sell.
         const errors: AttributeError[] = [];
         if (body.attributes !== undefined || categoryChanges || (strict && current.status !== "active")) {
           errors.push(...validateAttributes(r.defs, "product", attrs, { strict }));
@@ -198,114 +195,3 @@ export function createCatalogService(deps: { tx: TxRunner; repo: CatalogRepo; re
           const r = await resolveCategory(q, product.category_key);
           const v = await prepareVariant(q, r, body, product.status === "active", "");
           const position = existing.reduce((m, x) => Math.max(m, x.position), -1) + 1;
-          const row = await repo.insertVariant(q, shop.id, userId, productId, { ...v, position: Math.min(position, 1000) });
-          await writeAudit(q, {
-            shopId: shop.id,
-            actor: { type: "user", id: userId },
-            action: "product.variant.add",
-            entityType: "product",
-            entityId: productId,
-            after: { variant_id: row.id, name: row.name, sku: row.sku, price_minor: row.price_minor, unit_code: row.unit_code },
-            ...(requestId ? { requestId } : {}),
-          });
-          return toProduct(product, [...existing, row], shop.currency);
-        });
-      } catch (err) {
-        if (err instanceof SkuTakenError) throw skuTaken();
-        throw err;
-      }
-    },
-
-    async updateVariant(userId, shop, productId, variantId, body, requestId) {
-      try {
-        return await tx.inShopTx(userId, shop.id, async (q) => {
-          const product = await repo.lockProduct(q, shop.id, productId);
-          if (!product) throw notFound();
-          if (product.status === "archived") throw new HttpError(409, "product_archived", "Archived products cannot be changed");
-          const variants = await repo.listVariants(q, shop.id, productId);
-          const current = variants.find((v) => v.id === variantId);
-          if (!current) throw new HttpError(404, "variant_not_found", "Variant not found");
-
-          const nextStatus = body.status ?? current.status;
-          if (current.status === "active" && nextStatus === "archived" && product.status === "active" && variants.filter((v) => v.status === "active").length === 1) {
-            throw new HttpError(409, "last_variant", "An offered product needs at least one active variant");
-          }
-
-          const merged = {
-            name: body.name ?? current.name,
-            sku: body.sku === undefined ? current.sku : body.sku,
-            price_minor: body.price_minor ?? current.price_minor,
-            unit_code: body.unit_code ?? current.unit_code,
-            quantity_step: body.quantity_step ?? current.quantity_step,
-            min_quantity: body.min_quantity ?? current.min_quantity,
-            tracking: body.tracking ?? current.tracking,
-            attributes: body.attributes ?? current.attributes,
-          };
-          const r = await resolveCategory(q, product.category_key);
-          const touched = body.unit_code !== undefined || body.quantity_step !== undefined || body.min_quantity !== undefined || body.attributes !== undefined || (body.status === "active" && current.status !== "active");
-          if (touched) {
-            const strict = product.status === "active" && nextStatus === "active";
-            const errors = [
-              ...checkQuantityRules(await registry.getUnit(q, merged.unit_code), merged.quantity_step, merged.min_quantity),
-              ...validateAttributes(r.defs, "variant", merged.attributes, { strict }),
-            ];
-            if (errors.length > 0) fail(errors);
-          }
-
-          const patch = {
-            ...(body.name !== undefined ? { name: body.name } : {}),
-            ...(body.sku !== undefined ? { sku: body.sku } : {}),
-            ...(body.price_minor !== undefined ? { price_minor: body.price_minor } : {}),
-            ...(body.unit_code !== undefined ? { unit_code: body.unit_code } : {}),
-            ...(body.quantity_step !== undefined ? { quantity_step: body.quantity_step } : {}),
-            ...(body.min_quantity !== undefined ? { min_quantity: body.min_quantity } : {}),
-            ...(body.tracking !== undefined ? { tracking: body.tracking } : {}),
-            ...(body.attributes !== undefined ? { attributes: normalizeAttributes(body.attributes) } : {}),
-            ...(body.status !== undefined ? { status: body.status } : {}),
-          };
-          const updated = await repo.updateVariant(q, shop.id, userId, productId, variantId, patch);
-          if (!updated) throw new HttpError(404, "variant_not_found", "Variant not found");
-          const changed = Object.keys(patch) as (keyof typeof patch)[];
-          await writeAudit(q, {
-            shopId: shop.id,
-            actor: { type: "user", id: userId },
-            action: "product.variant.update",
-            entityType: "product",
-            entityId: productId,
-            before: { variant_id: variantId, ...Object.fromEntries(changed.map((k) => [k, current[k]])) },
-            after: { variant_id: variantId, ...Object.fromEntries(changed.map((k) => [k, updated[k]])) },
-            ...(requestId ? { requestId } : {}),
-          });
-          return toProduct(product, variants.map((v) => (v.id === variantId ? updated : v)), shop.currency);
-        });
-      } catch (err) {
-        if (err instanceof SkuTakenError) throw skuTaken();
-        throw err;
-      }
-    },
-  };
-}
-
-export function createCatalogRegistryService(deps: { tx: TxRunner; registry: CatalogRegistryRepo }): CatalogRegistryService {
-  const { tx, registry } = deps;
-  return {
-    units: (userId) => tx.inUserTx(userId, (q) => registry.listUnits(q)),
-    categories: (userId, query) =>
-      tx.inUserTx(userId, async (q) => {
-        const { rows, total } = await registry.listCategories(q, {
-          ...(query.q ? { search: query.q } : {}),
-          ...(query.parent_key ? { parentKey: query.parent_key } : {}),
-          limit: query.limit,
-          offset: query.offset,
-        });
-        return { categories: rows.map(({ status: _s, ...c }) => c), total, limit: query.limit, offset: query.offset };
-      }),
-    category: (userId, key) =>
-      tx.inUserTx(userId, async (q) => {
-        const c = await registry.getCategory(q, key);
-        if (!c || c.status !== "active") throw new HttpError(404, "category_not_found", "Category not found");
-        const { status: _s, ...rest } = c;
-        return { ...rest, attributes: await registry.attributeDefs(q, key) };
-      }),
-  };
-}
