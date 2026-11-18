@@ -95,7 +95,10 @@ insert into public.conversations (id, shop_id, customer_id, channel_identity_id,
 values ('a0000000-0000-4000-8000-0000000000d1', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-0000000000c1', 'a0000000-0000-4000-8000-0000000000f1', 'whatsapp');
 select pg_temp.expect_error($q$insert into public.conversations (shop_id, customer_id, channel_identity_id, channel_key) values (current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-0000000000c1', 'a0000000-0000-4000-8000-0000000000f1', 'whatsapp')$q$, '23505');
 -- a conversation cannot point at a customer or an identity of another shop
-select pg_temp.expect_error($q$insert into public.conversations (shop_id, customer_id, channel_identity_id, channel_key) values (current_setting('test.shop_a')::uuid, 'b0000000-0000-4000-8000-0000000000c1', 'a0000000-0000-4000-8000-0000000000f1', 'whatsapp')$q$, '23503');
+insert into public.channel_identities (id, shop_id, customer_id, channel_key, external_id)
+values ('a0000000-0000-4000-8000-0000000000f2', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-0000000000c2', 'whatsapp', '923002222222');
+select pg_temp.expect_error($q$insert into public.conversations (shop_id, customer_id, channel_identity_id, channel_key) values (current_setting('test.shop_a')::uuid, 'b0000000-0000-4000-8000-0000000000c1', 'a0000000-0000-4000-8000-0000000000f2', 'whatsapp')$q$, '23503');
+delete from public.channel_identities where id = 'a0000000-0000-4000-8000-0000000000f2';
 select pg_temp.expect_error($q$insert into public.conversations (shop_id, customer_id, channel_identity_id, channel_key) values (current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-0000000000c2', 'b0000000-0000-4000-8000-0000000000f1', 'whatsapp')$q$, '23503');
 -- closed_at must match the status
 select pg_temp.expect_error($q$update public.conversations set status = 'closed' where id = 'a0000000-0000-4000-8000-0000000000d1'$q$, '23514');
