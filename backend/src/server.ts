@@ -16,7 +16,9 @@ import { createInboundService } from "./modules/conversations/inbound.js";
 import { DEFAULT_POLICIES, MemoryRateLimitStore, RateLimiter } from "./ratelimit/index.js";
 import { createCatalogImportService, createCatalogRegistryService, createCatalogService, pgCatalogRegistryRepo, pgCatalogRepo, pgImportBatchRepo } from "./modules/catalog/index.js";
 import { createSettingsService, pgSettingsRepo } from "./modules/settings/index.js";
-import { keyRingFromConfig } from "./secrets/index.js";
+import { keyRingFromConfig, pgCredentialStore } from "./secrets/index.js";
+import { createWhatsAppProvider } from "./modules/whatsapp/index.js";
+import { createGraphClient, createWhatsAppConnectionService, pgConnectionRepo } from "./modules/whatsapp-connection/index.js";
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
@@ -38,7 +40,20 @@ else logger.warn("SECRETS_KEYS is not set: integration secrets cannot be stored"
 // of the website chat), so both count in the same place. In memory per process, like the HTTP limits until a shared store exists.
 const rateLimitStore = new MemoryRateLimitStore();
 const serviceLimiter = new RateLimiter(rateLimitStore, { onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed") });
+// WhatsApp (phase 22A): the provider joins the webhook registry here, with the verify token of this deployment.
+webhookProviders.register(createWhatsAppProvider({ verifyToken: config.WHATSAPP_VERIFY_TOKEN }));
+if (!process.env["WEBHOOK_SECRET_WHATSAPP"]) logger.warn("WEBHOOK_SECRET_WHATSAPP is not set: every WhatsApp event is refused");
+if (!config.WHATSAPP_VERIFY_TOKEN) logger.warn("WHATSAPP_VERIFY_TOKEN is not set: Meta cannot verify the WhatsApp webhook address");
 if (!config.WEB_CHAT_TOKEN_SECRET) logger.warn("WEB_CHAT_TOKEN_SECRET is not set: the website chat widget answers 503");
+
+// WhatsApp connection (phase 22B): on only when the Meta app settings, the app secret and the secrets keys are all there.
+const metaAppSecret = (process.env["WEBHOOK_SECRET_WHATSAPP"] ?? "").split(",")[0]?.trim() ?? "";
+const whatsappSignup =
+  config.META_APP_ID && config.META_EMBEDDED_SIGNUP_CONFIG_ID && config.META_GRAPH_VERSION && metaAppSecret
+    ? { appId: config.META_APP_ID, configId: config.META_EMBEDDED_SIGNUP_CONFIG_ID, graphVersion: config.META_GRAPH_VERSION }
+    : null;
+const whatsappGraph = whatsappSignup ? createGraphClient({ appId: whatsappSignup.appId, appSecret: metaAppSecret, version: whatsappSignup.graphVersion }) : null;
+if (!whatsappSignup) logger.warn("Meta app settings are incomplete: connecting a WhatsApp number is off");
 
 const app = createApp(
   config,
@@ -55,7 +70,7 @@ const app = createApp(
         });
         return {
           rateLimitStore,
-          webChatPageService: createWebChatPageService({ tx, repo: pgWebChatRepo }),
+          web_chatPageService: createWebChatPageService({ tx, repo: pgWebChatRepo }),
           ...(config.WEB_CHAT_TOKEN_SECRET
             ? {
                 publicWebChatService: createPublicWebChatService({
@@ -64,7 +79,7 @@ const app = createApp(
                   conversations: pgConversationsRepo,
                   inbound,
                   limiter: serviceLimiter,
-                  shopPolicy: DEFAULT_POLICIES.webChatShop,
+                  shopPolicy: DEFAULT_POLICIES.web_chatShop,
                   secret: config.WEB_CHAT_TOKEN_SECRET,
                 }),
               }
@@ -81,6 +96,13 @@ const app = createApp(
           conversationsService: createConversationsService({ tx, repo: pgConversationsRepo }),
           publicCatalogService: createPublicCatalogService({ tx, repo: pgPublicCatalogRepo }),
           catalogPageService: createCatalogPageService({ tx, repo: pgCatalogPageRepo }),
+          whatsappConnectionService: createWhatsAppConnectionService({
+            tx,
+            repo: pgConnectionRepo,
+            graph: whatsappGraph,
+            credentials: keyRing ? pgCredentialStore(tx, keyRing) : null,
+            signup: whatsappSignup,
+          }),
           webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: envWebhookSecrets(process.env), logger }),
           privacyService: createPrivacyService({ tx, repo: pgPrivacyRepo, handlers: privacyHandlers, customers: pgCustomerDirectory }),
         };

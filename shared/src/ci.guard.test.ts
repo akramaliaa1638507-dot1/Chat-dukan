@@ -13,7 +13,7 @@ const ci = read(".github/workflows/ci.yml");
 /** Job name -> its text, for the jobs of a workflow file. */
 function jobsOf(workflow: string): Record<string, string> {
   const body = workflow.slice(workflow.indexOf("\njobs:\n") + 6);
-  const parts = body.split(/^  ([a-z][a-z0-9-]*):\s*$/m);
+  const parts = body.split(/^ {2}([a-z][a-z0-9-]*):\s*$/m);
   const out: Record<string, string> = {};
   for (let i = 1; i < parts.length; i += 2) out[parts[i] as string] = parts[i + 1] ?? "";
   return out;
@@ -62,6 +62,28 @@ describe("CI workflow", () => {
     const text = read(".github/workflows/lockfile.yml");
     expect(text).toContain("workflow_dispatch");
     expect(text).toContain("--lockfile-only");
+  });
+});
+
+describe("CI branches and extra checks", () => {
+  const codeql = read(".github/workflows/codeql.yml");
+
+  it("CI and CodeQL run on main and on next-migration", () => {
+    expect(ci).toMatch(/push:\s*\n\s*branches: \[main, next-migration\]/);
+    expect(codeql).toMatch(/push:\s*\n\s*branches: \[main, next-migration\]/);
+  });
+
+  it("the browser test job and the unused code job exist and have their files", () => {
+    const jobs = jobsOf(ci);
+    expect(Object.keys(jobs)).toContain("e2e");
+    expect(Object.keys(jobs)).toContain("unused");
+    expect(jobs["e2e"]).toContain("playwright install");
+    expect(jobs["unused"]).toContain("pnpm knip");
+    expect(existsSync(new URL("knip.json", root))).toBe(true);
+    expect(existsSync(new URL("frontend/playwright.config.ts", root))).toBe(true);
+    const specs = readdirSync(new URL("frontend/e2e/", root)).filter((f) => f.endsWith(".spec.ts"));
+    expect(specs.length).toBeGreaterThan(0);
+    for (const f of specs) expect(read(`frontend/e2e/${f}`), f).not.toMatch(/\b(?:test|describe)\.(?:skip|only|fixme)\b/);
   });
 });
 

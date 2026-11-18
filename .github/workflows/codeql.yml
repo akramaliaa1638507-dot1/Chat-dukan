@@ -5,9 +5,7 @@ name: CodeQL
 # Runs on main and next-migration branches.
 on:
   push:
-    branches:
-      - main
-      - next-migration
+    branches: [main, next-migration]
   pull_request:
   schedule:
     - cron: "17 3 * * 1"

@@ -139,19 +139,19 @@ describe("POST /webhooks/:provider", () => {
 
 describe("limits", () => {
   it("the global per-IP limit does not apply to webhooks, but still applies to the rest of the API", async () => {
-    app = makeApp({ ip: { name: "ip", limit: 2, windowMs: 60_000 } });
+    app = makeApp({ ip: { name: "ip", limit: 2 as never, windowMs: 60_000 } });
     for (let i = 0; i < 8; i += 1) {
       const res = await post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: `burst-${i}`, type: "m", account: "EXT-A" })));
       expect(res.status, String(i)).toBe(200);
     }
     expect(inbox.events).toHaveLength(8);
-    expect((await request(app).get("/v1/config")).status).toBe(200);
-    expect((await request(app).get("/v1/config")).status).toBe(200);
-    expect((await request(app).get("/v1/config")).status).toBe(429);
+    expect((await request(app).get("/v1/config/countries")).status).toBe(200);
+    expect((await request(app).get("/v1/config/countries")).status).toBe(200);
+    expect((await request(app).get("/v1/config/countries")).status).toBe(429);
   });
 
   it("forged requests use up the sender's failure budget and then get 429, before any body is read", async () => {
-    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 3, windowMs: 60_000 } });
+    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 3 as never, windowMs: 60_000 } });
     const forged = () => post("/webhooks/test_hook", signedTestHook('{"id":"f"}', { secret: "forged-secret-0123456" }));
     // The counter allows its limit and refuses the next one: four forged requests are answered 401, the fifth is stopped.
     for (let i = 0; i < 4; i += 1) expect((await forged()).status).toBe(401);
@@ -162,18 +162,18 @@ describe("limits", () => {
   });
 
   it("real events never use up the failure budget", async () => {
-    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 2, windowMs: 60_000 } });
+    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 2 as never, windowMs: 60_000 } });
     for (let i = 0; i < 6; i += 1) {
       expect((await post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: `ok-${i}`, type: "m", account: "EXT-A" })))).status).toBe(200);
     }
   });
 
   it("unknown provider names also count as refusals (scanning is stopped), the overload backstop answers 429", async () => {
-    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 2, windowMs: 60_000 } });
+    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 2 as never, windowMs: 60_000 } });
     for (let i = 0; i < 3; i += 1) expect((await post(`/webhooks/scan_${i}`, signedTestHook("{}"))).status).toBe(404);
     expect((await post("/webhooks/scan_x", signedTestHook("{}"))).status).toBe(429);
 
-    app = makeApp({ webhook: { name: "webhook", limit: 2, windowMs: 60_000 } });
+    app = makeApp({ webhook: { name: "webhook", limit: 2 as never, windowMs: 60_000 } });
     const ok = (i: number) => post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: `bp-${i}`, type: "m", account: "EXT-A" })));
     expect((await ok(1)).status).toBe(200);
     expect((await ok(2)).status).toBe(200);

@@ -15,6 +15,7 @@ import { OnboardingGate } from "./onboarding-wizard";
 import { ProductsPanel } from "./product-panel";
 import { SettingsPanel } from "./settings-panel";
 import { ShopPanel } from "./shop-panel";
+import { WhatsAppPanel } from "./whatsapp-panel";
 
 /**
  * The frame of the signed-in app (phase 12): a header with the shop name, the screen, and a bar of places at the bottom.
@@ -49,6 +50,7 @@ export function MobileShell() {
   else if (current === "customers") content = <CustomersPanel initialId={link?.key === "customers" ? link.id : null} onOpenConversation={(id) => go("conversations", id)} />;
   else if (current === "products") content = <ProductsPanel />;
   else if (current === "inventory") content = <InventoryPanel />;
+  else if (current === "whatsapp") content = <WhatsAppPanel />;
   else if (current === "account") {
     content = (
       <>

@@ -14,6 +14,7 @@ const files = {
   customersRoute: read("../../routes/customers.ts"),
   conversationsRoute: read("../../routes/conversations.ts"),
 };
+const code = (s: string) => s.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
 const SIX = ["customers", "customer_addresses", "channel_identities", "conversations", "message_media", "messages"];
 
 describe("migration 17", () => {
@@ -120,8 +121,9 @@ describe("the services and routes", () => {
   });
 
   it("inbound makes no outside call and enqueues nothing (no AI handler exists before phase 33A)", () => {
-    expect(files.inbound).not.toMatch(/fetch\(|https?:\/\/|enqueue|agent-run|node:http/);
-    expect(files.conversationsService).not.toMatch(/fetch\(|enqueue/);
+    // Comments may say "enqueue" (the doc of recordInbound explains that it does NOT): only real code is checked.
+    expect(code(files.inbound)).not.toMatch(/fetch\(|https?:\/\/|enqueue|agent-run|node:http/);
+    expect(code(files.conversationsService)).not.toMatch(/fetch\(|enqueue/);
   });
 
   it("the shop id is never read from the body, the query or the URL of a customer or conversation route", () => {

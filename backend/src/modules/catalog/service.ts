@@ -19,8 +19,8 @@ import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
 import { SkuTakenError } from "./repo.js";
-import { createCatalogValidators, fail } from "./validators.js";
-export { checkQuantityRules } from "./validators.js";
+import { checkQuantityRules, createCatalogValidators, fail } from "./validators.js";
+export { checkQuantityRules };
 import type { CatalogRegistryRepo, CatalogRepo, ProductRow, VariantRow } from "./repo.js";
 
 /** Facts about the shop, from the verified membership (never from the client). */
@@ -305,7 +305,7 @@ export function createCatalogRegistryService(deps: { tx: TxRunner; registry: Cat
         const c = await registry.getCategory(q, key);
         if (!c || c.status !== "active") throw new HttpError(404, "category_not_found", "Category not found");
         const { status: _s, ...rest } = c;
-        return { ...rest, attributes: await registry.attributeDefs(q, key) };
+        return { ...rest, attributes: (await registry.attributeDefs(q, key)) as never };
       }),
   };
 }

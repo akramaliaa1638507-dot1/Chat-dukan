@@ -179,6 +179,8 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "catalog-page.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/catalog-page", scope: "shop", permission: "catalog.write" },
   { file: "web-chat.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/web-chat", scope: "shop", permission: "integrations.manage" },
   { file: "web-chat.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/web-chat", scope: "shop", permission: "integrations.manage" },
+  { file: "whatsapp-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
+  { file: "whatsapp-connection.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "inventory.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
   { file: "inventory.ts", method: "POST", path: "/adjustments", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.adjust" },
   { file: "inventory.ts", method: "GET", path: "/:variantId/movements", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
@@ -198,7 +200,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/webhooks", "/v1/catalog"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/webhooks", "/v1/catalog"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = [];

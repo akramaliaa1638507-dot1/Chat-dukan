@@ -1,8 +1,9 @@
 name: CI
 
+# Runs on both working branches: `main` and `next-migration` (owner decision), and on every pull request.
 on:
   push:
-    branches: [main]
+    branches: [main, next-migration]
   pull_request:
   workflow_dispatch:
 
@@ -103,6 +104,44 @@ jobs:
       - name: Supabase logs (on failure)
         if: failure()
         run: supabase status || true
+
+  # Advisory: unused files, exports and packages (knip). Shows red so it is seen, but it is not part of `ci-ok` until the first
+  # run shows how noisy it is (change `needs` of ci-ok then).
+  unused:
+    name: Unused code (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @chatdukan/shared build
+      - run: pnpm knip
+
+  # Advisory: a real browser (Playwright, Chromium) opens the built website and checks the pages and the security headers.
+  # No backend or database is started here, so only what works without them is checked. Not part of `ci-ok` until it is green once.
+  e2e:
+    name: Browser tests (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:3001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @chatdukan/shared build
+      - run: pnpm --filter @chatdukan/web build
+      - run: pnpm --filter @chatdukan/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @chatdukan/web e2e
+      - name: Keep the Playwright report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
   secrets:
     name: Secret scan

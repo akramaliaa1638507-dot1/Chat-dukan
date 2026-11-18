@@ -23,6 +23,8 @@ import { createCustomersService } from "../modules/customers/index.js";
 import { createConversationsService } from "../modules/conversations/index.js";
 import { FakeCatalogPublishing } from "../test-support/fake-public-catalog.js";
 import { FakeWebChat } from "../test-support/fake-web-chat.js";
+import { FakeWhatsAppAccounts } from "../test-support/fake-whatsapp-connection.js";
+import { createWhatsAppConnectionService } from "../modules/whatsapp-connection/service.js";
 import { createWebChatPageService } from "../modules/web-chat/service.js";
 import { createCatalogPageService, createPublicCatalogService } from "../modules/public-catalog/service.js";
 import { ROUTES } from "./registry.js";
@@ -95,10 +97,10 @@ beforeAll(async () => {
   publishing.seedProduct(SHOP_B, PRODUCT_ID, { name: "Bravo shirt" });
   publishing.seedProduct(SHOP_C, PRODUCT_ID, { name: "Charlie secret" });
   // Website chat switch (phase 21): A and B have a widget, C does not.
-  const webChat = new FakeWebChat(privacyEnv);
-  webChat.seedShop(SHOP_A, "alpha-store", { name: "Alpha", enabled: true });
-  webChat.seedShop(SHOP_B, "bravo-store", { name: "Bravo", enabled: true });
-  webChat.seedShop(SHOP_C, "charlie-store", { name: "Charlie", enabled: false });
+  const web_chat = new FakeWebChat(privacyEnv);
+  web_chat.seedShop(SHOP_A, "alpha-store", { name: "Alpha", enabled: true });
+  web_chat.seedShop(SHOP_B, "bravo-store", { name: "Bravo", enabled: true });
+  web_chat.seedShop(SHOP_C, "charlie-store", { name: "Charlie", enabled: false });
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: createJwksVerifier({ getKey: createLocalJWKSet({ keys: [jwk] }), issuer: ISSUER }),
     identityStore: ids,
@@ -111,7 +113,8 @@ beforeAll(async () => {
     conversationsService: createConversationsService({ tx: privacyEnv.tx, repo: chat.conversationsRepo }),
     publicCatalogService: createPublicCatalogService({ tx: privacyEnv.tx, repo: publishing }),
     catalogPageService: createCatalogPageService({ tx: privacyEnv.tx, repo: publishing }),
-    webChatPageService: createWebChatPageService({ tx: privacyEnv.tx, repo: webChat }),
+    web_chatPageService: createWebChatPageService({ tx: privacyEnv.tx, repo: web_chat }),
+    whatsappConnectionService: createWhatsAppConnectionService({ tx: privacyEnv.tx, repo: new FakeWhatsAppAccounts(privacyEnv), graph: null, credentials: null, signup: null }),
     settingsService: createSettingsService({ tx: privacyEnv.tx, repo: new FakeSettingsRepo(privacyEnv) }),
     privacyService: createPrivacyService({ tx: privacyEnv.tx, repo: privacyEnv.repo, handlers: privacyHandlers, customers: privacyEnv.directory }),
   });
