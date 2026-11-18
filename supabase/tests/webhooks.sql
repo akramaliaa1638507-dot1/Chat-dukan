@@ -215,9 +215,10 @@ end $$;
 
 -- a permanent failure is dead at once
 update private.webhook_events set status = 'processing', attempts = 1, locked_until = now() + interval '1 minute' where dedupe_key = 'stuck-1';
+select set_config('test.stuck1', (select id::text from private.webhook_events where dedupe_key = 'stuck-1'), true);
 set local role app_worker;
 do $$ begin
-  if private.fail_webhook_event((select id from private.webhook_events where dedupe_key = 'stuck-1'), 'cannot parse', 0, true) <> 'dead' then raise exception 'permanent must be dead'; end if;
+  if private.fail_webhook_event(current_setting('test.stuck1')::uuid, 'cannot parse', 0, true) <> 'dead' then raise exception 'permanent must be dead'; end if;
 end $$;
 reset role;
 
