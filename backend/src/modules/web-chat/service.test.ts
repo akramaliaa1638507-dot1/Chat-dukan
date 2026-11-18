@@ -169,7 +169,7 @@ describe("reading the conversation", () => {
     const { token } = await svc.session("alpha-store");
     await svc.send("alpha-store", token, { text: "Hi", client_message_id: MSG_1 });
     const conversationId = chat.store.conversations[0]!.id;
-    chat.seedMessage(SHOP_A, conversationId, { direction: "out", senderType: "merchant", contentType: "template", text: null, deliveryStatus: "queued" });
+    chat.seedMessage(SHOP_A, conversationId, { direction: "out", senderType: "merchant", contentType: "template", text: "", deliveryStatus: "queued" });
     expect((await svc.messages("alpha-store", token)).messages.map((m) => m.text)).toEqual(["Hi"]);
   });
 });
