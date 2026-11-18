@@ -103,7 +103,7 @@ describe("settings", () => {
   });
 
   it("refuses values outside the lists, missing values, and any shop id from the client (422)", async () => {
-    for (const body of [{ ...GOOD, retention_chat_days: 30 }, { ...GOOD, retention_media_days: 45 }, { retention_chat_days: 90 }, { ...GOOD, shop_id: OTHER }, "text"]) {
+    for (const body of [{ ...GOOD, retention_chat_days: 30 }, { ...GOOD, retention_media_days: 45 }, { retention_chat_days: 90 }, { ...GOOD, shop_id: OTHER }, ["text"]]) {
       const res = await as(OWNER, "put", "/settings", body);
       expect(res.status).toBe(422);
       expect(problemSchema.parse(res.body).code).toBe("validation_error");
