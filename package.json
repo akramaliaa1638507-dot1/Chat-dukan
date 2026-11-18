@@ -19,7 +19,7 @@
     "knip": "^5.43.0",
     "prettier": "^3.4.2",
     "turbo": "^2.5.0",
-    "typescript": "~5.9.2",
+    "typescript": "~7.0.2",
     "typescript-eslint": "^8.18.0"
   },
   "pnpm": {

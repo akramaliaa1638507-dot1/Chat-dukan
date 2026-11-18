@@ -1,7 +1,8 @@
+
 name: CodeQL
 
-# Static security analysis of the TypeScript code. Free for public repositories; a private repository needs GitHub Code Security,
-# so the job is skipped there (the dependency audit and gitleaks in CI still run).
+# Static security analysis of TypeScript and JavaScript code.
+# Runs on main and next-migration branches.
 on:
   push:
     branches: [main, next-migration]
@@ -19,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
