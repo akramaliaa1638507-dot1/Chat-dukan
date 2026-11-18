@@ -11,7 +11,6 @@ import type { DeadLetterService } from "./dead-letters.js";
 import { safeErrorMessage } from "./errors.js";
 import type { Outbox } from "./outbox.js";
 
-/** What a scheduled task returns: counts only. They go into one log line. */
 export type MaintenanceSummary = Record<string, number>;
 export interface MaintenanceContext {
   signal: AbortSignal;
@@ -19,7 +18,6 @@ export interface MaintenanceContext {
 }
 export type MaintenanceRun = (ctx: MaintenanceContext) => Promise<MaintenanceSummary>;
 
-/** The three narrow reads and one delete the tasks need (migration 16 and phase 9). Each runs in a transaction with no shop. */
 export interface MaintenanceRepo {
   shopsWithDueReservations(q: Queryable, limit: number): Promise<string[]>;
   listShopIds(q: Queryable, after: string | null, limit: number): Promise<string[]>;
@@ -59,23 +57,15 @@ export interface MaintenanceDeps {
   inbox: WebhookInbox;
   outbox: Outbox;
   deadLetters: DeadLetterService;
-  /** Null when no master keys are configured (allowed outside production). */
   keyRing: KeyRing | null;
-  /** The privacy repo and the registered retention targets. Left out in tests that do not need expiry: the task then does nothing. */
   retention?: { repo: PrivacyRepo; targets: RetentionTargets };
   now?: () => Date;
 }
 
-/**
- * The scheduled tasks, one per cron queue of the catalog. Each does its work shop by shop where it touches tenant data: the list of shops
- * is a narrow cross-shop read, then every shop's work runs in that shop's own transaction (so a failure in one shop changes nothing in
- * another, and the error of one shop does not stop the others). Every task is safe to run twice and safe to be skipped for a while.
- */
 export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string, MaintenanceRun>> {
   const { tx, repo, stock } = deps;
   const now = deps.now ?? (() => new Date());
 
-  /** Holds that ran out their timer are given back to the stock (docs/01 section 27). Every minute. */
   const stockExpire: MaintenanceRun = async ({ signal, logger }): Promise<MaintenanceSummary> => {
     const shops = await tx.inJobTx(null, (q) => repo.shopsWithDueReservations(q, EXPIRE_SHOPS_PER_RUN));
     let expired = 0;
@@ -96,7 +86,6 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     return { shops: shops.length, expired, failedShops };
   };
 
-  /** The nightly check that stock numbers still add up (docs/03 section 28 item 5). Reports; it never changes stock. */
   const stockDrift: MaintenanceRun = async ({ signal, logger }): Promise<MaintenanceSummary> => {
     let after: string | null = null;
     let shops = 0;
@@ -104,7 +93,7 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     let failedShops = 0;
     for (;;) {
       const cursor: string | null = after;
-      const page = await tx.inJobTx<string[]>(null, (q) => repo.listShopIds(q, cursor, DRIFT_PAGE));
+      const page: string[] = await tx.inJobTx<string[]>(null, (q) => repo.listShopIds(q, cursor, DRIFT_PAGE));
       if (page.length === 0) break;
       for (const shopId of page) {
         if (signal.aborted) return { shops, drifting, failedShops, aborted: 1 };
@@ -130,7 +119,6 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
   const purgeOutbox: MaintenanceRun = async () => ({ deleted: await deps.outbox.purge() });
   const purgeRequestKeys: MaintenanceRun = async () => ({ deleted: await tx.inJobTx(null, (q) => repo.purgeRequestKeys(q, REQUEST_KEY_DAYS)) });
 
-  /** Re-wraps credentials that still use an old master key version (phase 6, brief item 54). */
   const rewrapCredentials: MaintenanceRun = async ({ signal, logger }): Promise<MaintenanceSummary> => {
     if (!deps.keyRing) {
       logger.info("no key ring configured: nothing to re-wrap");
@@ -148,7 +136,6 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     return { rewrapped, failed };
   };
 
-  /** Numbers for the alerts of docs/03 section 9: any dead letter is an error line (the alert hook of phase 53), and the oldest waiting age. */
   const queueStats: MaintenanceRun = async ({ logger }) => {
     const stats = await deps.deadLetters.stats();
     const sum = (status: string) => stats.filter((s) => s.status === status).reduce((n, s) => n + s.count, 0);
@@ -158,10 +145,6 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     return { waiting: sum("pending") + sum("accepted") + sum("failed"), running: sum("processing"), dead, oldestWaitingSeconds: oldestWaiting };
   };
 
-  /**
-   * Deletes customer data older than each shop's retention choice (chat messages, media marks). Shop by shop: a failing target of one
-   * shop is counted and the others go on. At most 5000 shops per run; the rest follow on the next night (every task is safe to repeat).
-   */
   const retention: MaintenanceRun = async ({ signal, logger }): Promise<MaintenanceSummary> => {
     if (!deps.retention) return { skipped: 1 };
     let shops = 0;
