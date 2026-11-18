@@ -594,3 +594,11 @@ Web: the merchant pastes `<script src="<web origin>/widget.js" data-shop="<slug>
 5. Migration 20: a partial unique index, one live WhatsApp number per shop at a time (states pending, connected, error). A disabled or revoked account frees the number.
 6. Disconnect, a second number's choice and phone registration (the `register` call) are NOT built (brief item 210).
 
+## 43. WhatsApp, sending (phase 22C, written, not run)
+1. A merchant reply (`POST .../conversations/:id/messages`) in a conversation whose channel is `whatsapp` writes, in the SAME transaction as the message, one outbox event `whatsapp.send` with payload `{ messageId }` (idempotency key `whatsapp.send:<messageId>`, thread key `conv:<conversationId>`). The text is never in the event. A reply on any other channel writes no event.
+2. The worker handler (`modules/whatsapp/send.ts`, queue `outbox.deliver`, 5 attempts, 15 s doubling up to 10 minutes) reads the message, then: only text is sent (else `failed` / `unsupported_content`); the 24 hour window must be open (`shared/src/whatsapp/window.ts`; else `failed` / `window_closed`, a template is needed, phase 22D); the conversation's account must be `connected` (else `not_connected`) and its token must exist (else `no_credential`); then ONE call `POST /{phone_number_id}/messages` outside any transaction. Meta says no (a 4xx other than 429): `failed` / `rejected`, final. Not reachable, 429 or 5xx: the event is tried again. Success: the id Meta gave is stored in `messages.external_message_id` and the message becomes `sent`.
+3. Reports: status events from Meta (`sent`, `delivered`, `read`, `failed`) are matched by that id (inside the shop of the event) and move the message forward only; an older, repeated or unknown report changes nothing. A `failed` report stores `meta_<code>` (digits of Meta's error code) as `failed_reason`.
+4. Migration 21: the worker (not the API) may set `external_message_id` once, on an outgoing message (guard trigger); index `messages_by_external_id`.
+5. Without the Meta app settings or the secrets keys the worker registers no sender: replies stay `queued` and the event waits in the outbox (nothing is lost).
+6. Known gaps: brief items 213 to 215.
+

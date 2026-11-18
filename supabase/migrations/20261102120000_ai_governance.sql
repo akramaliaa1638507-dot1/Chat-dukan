@@ -172,9 +172,6 @@ begin
   if private.current_actor_type() <> 'user' then
     raise exception 'only a human-authenticated request may change %', tg_table_name using errcode = 'CD020';
   end if;
-  if tg_op = 'DELETE' then
-    return old;
-  end if;
   return new;
 end
 $$;

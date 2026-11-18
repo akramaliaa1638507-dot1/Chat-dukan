@@ -27,7 +27,7 @@ export class FakeWebChat implements WebChatRepo {
   constructor(private readonly env: FakePrivacyEnv) {}
 
   get shops(): FakeChatShop[] {
-    return (this.env.state["web_chatShops"] ??= []) as FakeChatShop[];
+    return (this.env.state["webChatShops"] ??= []) as FakeChatShop[];
   }
 
   seedShop(id: string, slug: string, o: Partial<Omit<FakeChatShop, "id" | "slug">> = {}): FakeChatShop {

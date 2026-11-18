@@ -119,8 +119,6 @@ describe("config", () => {
         NODE_ENV: "production",
         SUPABASE_URL: "https://x.supabase.co",
         DATABASE_URL: "postgresql://app_api:pw@db.example.com:6543/postgres",
-        SECRETS_KEYS: "main:1:" + Buffer.alloc(32, 1).toString("base64"),
-        SECRETS_ACTIVE_KEY: "main:1",
       }),
     ).not.toThrow();
   });

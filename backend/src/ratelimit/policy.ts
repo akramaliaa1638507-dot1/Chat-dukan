@@ -37,12 +37,12 @@ export const DEFAULT_POLICIES = {
   /**
    * The website chat widget (phase 21), counted per client network. `publicWebChat` covers opening the widget and the polling of replies
    * (one open widget asks every few seconds, so it is generous); `publicWebChatSend` covers sending, which is what creates work and rows.
-   * `web_chatShop` is counted PER SHOP (the service uses it): all visitors of one shop together cannot flood its inbox. Starting values
+   * `webChatShop` is counted PER SHOP (the service uses it): all visitors of one shop together cannot flood its inbox. Starting values
    * chosen by Claude (brief item 193), to be tuned from real traffic.
    */
   publicWebChat: { name: "public_web_chat", limit: 300, windowMs: 60_000 },
   publicWebChatSend: { name: "public_web_chat_send", limit: 20, windowMs: 60_000 },
-  web_chatShop: { name: "web_chat_shop", limit: 300, windowMs: 60_000 },
+  webChatShop: { name: "web_chat_shop", limit: 300, windowMs: 60_000 },
   /**
    * Webhooks (phase 17). Providers send many events from few addresses, so the global per-IP limit does not apply to /webhooks.
    * `webhook` is an overload backstop per sender address, high on purpose (about 100 events a second). `webhookFailures` counts only

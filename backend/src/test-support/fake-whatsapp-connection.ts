@@ -64,6 +64,8 @@ export class FakeGraph implements GraphClient {
   failExchange: Error | null = null;
   failPhones: Error | null = null;
   failSubscribe: Error | null = null;
+  failSend: Error | null = null;
+  readonly sent: { token: string; phoneNumberId: string; to: string; text: string }[] = [];
 
   exchangeCode(code: string): Promise<string> {
     this.calls.push(`exchange:${code}`);
@@ -72,6 +74,12 @@ export class FakeGraph implements GraphClient {
   phoneNumbers(token: string, wabaId: string): Promise<GraphPhone[]> {
     this.calls.push(`phones:${token}:${wabaId}`);
     return this.failPhones ? Promise.reject(this.failPhones) : Promise.resolve(this.phones);
+  }
+  sendText(token: string, phoneNumberId: string, to: string, text: string): Promise<string> {
+    this.calls.push(`send:${phoneNumberId}:${to}`);
+    if (this.failSend) return Promise.reject(this.failSend);
+    this.sent.push({ token, phoneNumberId, to, text });
+    return Promise.resolve(`wamid.OUT${this.sent.length}`);
   }
   subscribeApp(token: string, wabaId: string): Promise<void> {
     this.calls.push(`subscribe:${token}:${wabaId}`);

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { AuthAdapter, AuthUser } from "../auth/adapter.js";
-import { type AuthFailure, mapAuthError } from "../auth/failure.js";
+import { AuthFailure, mapAuthError } from "../auth/failure.js";
 import type { MfaState, TotpEnrollment } from "../auth/mfa.js";
 
 export type AuthStatus = "loading" | "signedOut" | "signedIn";

@@ -13,7 +13,7 @@ const ci = read(".github/workflows/ci.yml");
 /** Job name -> its text, for the jobs of a workflow file. */
 function jobsOf(workflow: string): Record<string, string> {
   const body = workflow.slice(workflow.indexOf("\njobs:\n") + 6);
-  const parts = body.split(/^ {2}([a-z][a-z0-9-]*):\s*$/m);
+  const parts = body.split(/^  ([a-z][a-z0-9-]*):\s*$/m);
   const out: Record<string, string> = {};
   for (let i = 1; i < parts.length; i += 2) out[parts[i] as string] = parts[i + 1] ?? "";
   return out;

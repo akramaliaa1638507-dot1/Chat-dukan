@@ -403,7 +403,7 @@ export const en = {
       invalid: { city: "Enter the city.", line1: "Enter the address.", country_code: "Choose the country.", label: "The label is too long.", line2: "The detail is too long.", postal_code: "The postal code is too long." },
     },
   },
-  web_chat: {
+  webChat: {
     title: "Website chat",
     intro: "Add a chat button to your own website. Visitors write to you without an account, and their messages arrive in your inbox.",
     loading: "Loading...",
@@ -464,7 +464,7 @@ export const en = {
     products: "Products",
     inventory: "Stock",
     catalog: "Catalog link",
-    web_chat: "Website chat",
+    webChat: "Website chat",
     whatsapp: "WhatsApp",
     customers: "Customers",
     payments: "Payments",

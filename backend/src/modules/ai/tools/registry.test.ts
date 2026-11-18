@@ -1,4 +1,3 @@
-type ToolDefinition = any;
 import { FORBIDDEN_TOOL_KEYS, PERMISSIONS, PLATFORM_PERMISSIONS } from "@chatdukan/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";

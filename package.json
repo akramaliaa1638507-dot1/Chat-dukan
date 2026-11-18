@@ -19,23 +19,14 @@
     "knip": "^5.43.0",
     "prettier": "^3.4.2",
     "turbo": "^2.5.0",
-    "typescript": "~7.0.2",
+    "typescript": "~5.9.2",
     "typescript-eslint": "^8.18.0"
   },
   "pnpm": {
     "overrides": {
       "react": "19.1.0",
       "react-dom": "19.1.0",
-      "@types/react": "~19.1.0",
-      "postcss": "^8.5.18"
-    },
-    "auditConfig": {
-      "ignoreGhsas": [
-        "GHSA-5p2g-fcmc-qvqq",
-        "GHSA-w3rx-r6r6-pgpr",
-        "GHSA-qr28-fpjm-wq7f",
-        "GHSA-fc5q-39xc-vjpf"
-      ]
+      "@types/react": "~19.1.0"
     }
   }
 }

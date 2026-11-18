@@ -47,13 +47,13 @@ export const publicChatMessagesSchema = z.object({ messages: z.array(visitorMess
 export type PublicChatMessages = z.infer<typeof publicChatMessagesSchema>;
 
 /** What a merchant sees on the switch screen. */
-export const web_chatStateSchema = z.object({
+export const webChatStateSchema = z.object({
   enabled: z.boolean(),
   slug: z.string(),
   /** False while the shop is still in setup or is not active: the chat cannot be turned on then (it can always be turned off). */
   can_enable: z.boolean(),
 });
-export type WebChatState = z.infer<typeof web_chatStateSchema>;
+export type WebChatState = z.infer<typeof webChatStateSchema>;
 
 /** Full replacement, so sending the same body twice is harmless. A shop id in the body is refused (strict). */
 export const setWebChatRequestSchema = z.object({ enabled: z.boolean() }).strict();
