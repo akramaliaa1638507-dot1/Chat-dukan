@@ -78,7 +78,7 @@ export function createDeadLetterService(deps: { tx: TxRunner; repo: DeadLetterRe
       const last = items[items.length - 1];
       return { items, nextBefore: items.length === limit && last ? last.createdAt : null };
     },
-    replay: (source, id) => {
+    async replay(source, id) {
       deadLetterSourceSchema.parse(source);
       z.string().uuid().parse(id);
       return tx.inJobTx(null, (q) => repo.replay(q, source, id));
