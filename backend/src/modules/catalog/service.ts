@@ -1,4 +1,3 @@
-const checkQuantityRules = (..._a: any[]) => [];
 import { PRODUCT_LIMITS, normalizeAttributes, validateAttributes } from "@chatdukan/shared";
 import type {
   AttributeError,
@@ -20,8 +19,8 @@ import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
 import { SkuTakenError } from "./repo.js";
-import { createCatalogValidators, fail } from "./validators.js";
-export { checkQuantityRules } from "./validators.js";
+import { checkQuantityRules, createCatalogValidators, fail } from "./validators.js";
+export { checkQuantityRules };
 import type { CatalogRegistryRepo, CatalogRepo, ProductRow, VariantRow } from "./repo.js";
 
 /** Facts about the shop, from the verified membership (never from the client). */

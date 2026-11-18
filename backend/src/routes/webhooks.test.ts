@@ -145,9 +145,9 @@ describe("limits", () => {
       expect(res.status, String(i)).toBe(200);
     }
     expect(inbox.events).toHaveLength(8);
-    expect((await request(app).get("/v1/config")).status).toBe(200);
-    expect((await request(app).get("/v1/config")).status).toBe(200);
-    expect((await request(app).get("/v1/config")).status).toBe(429);
+    expect((await request(app).get("/v1/config/countries")).status).toBe(200);
+    expect((await request(app).get("/v1/config/countries")).status).toBe(200);
+    expect((await request(app).get("/v1/config/countries")).status).toBe(429);
   });
 
   it("forged requests use up the sender's failure budget and then get 429, before any body is read", async () => {
