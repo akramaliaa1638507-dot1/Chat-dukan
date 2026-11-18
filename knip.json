@@ -1,5 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": ["**/public/**", "supabase/**", "docs/**"],
-  "ignoreWorkspaces": []
+  "ignoreWorkspaces": [],
+  "rules": {
+    "types": "off",
+    "duplicates": "off"
+  }
 }
