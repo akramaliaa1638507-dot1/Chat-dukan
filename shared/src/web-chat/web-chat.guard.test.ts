@@ -105,8 +105,8 @@ describe("the switch screen", () => {
 describe("strings", () => {
   it("every key the two screens use exists in English and Urdu", () => {
     for (const src of [chat, panel, read("app/dashboard/web-chat/page.tsx")]) {
-      const keys = [...src.matchAll(/(?<![\w.])t\(\s*(?:"((?:widget|web_chat)\.[A-Za-z]+)"|(?:[a-z]+ === [^?]+\?\s*)"((?:widget|web_chat)\.[A-Za-z]+)")/g)].map((m) => m[1] ?? m[2] ?? "");
-      const all = [...src.matchAll(/"((?:widget|web_chat)\.[A-Za-z]+)"/g)].map((m) => m[1] as string);
+      const keys = [...src.matchAll(/(?<![\w.])t\(\s*(?:"((?:widget|webChat)\.[A-Za-z]+)"|(?:[a-z]+ === [^?]+\?\s*)"((?:widget|webChat)\.[A-Za-z]+)")/g)].map((m) => m[1] ?? m[2] ?? "");
+      const all = [...src.matchAll(/"((?:widget|webChat)\.[A-Za-z]+)"/g)].map((m) => m[1] as string);
       expect(all.length).toBeGreaterThan(0);
       for (const key of new Set([...keys, ...all].filter(Boolean))) {
         expect(typeof get(en, key), `en ${key}`).toBe("string");
@@ -117,7 +117,7 @@ describe("strings", () => {
 
   it("the nav label and the new error code exist in both languages", () => {
     for (const lang of [en, ur]) {
-      expect(typeof get(lang, "nav.web_chat")).toBe("string");
+      expect(typeof get(lang, "nav.webChat")).toBe("string");
       expect(typeof get(lang, "errors.invalid_session")).toBe("string");
     }
   });

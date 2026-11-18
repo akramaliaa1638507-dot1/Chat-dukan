@@ -6,7 +6,7 @@ import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
 import { createLogger } from "../logger.js";
-import { PrivacyHandlerRegistry, consentHandler, createPrivacyService, webhookEventsHandler } from "../modules/privacy/index.js";
+import { createPrivacyService, privacyHandlers } from "../modules/privacy/index.js";
 import { DEFAULT_POLICIES } from "../ratelimit/policy.js";
 import { FakeIdentityStore } from "../test-support/fake-identity-store.js";
 import { FakePrivacyEnv } from "../test-support/fake-privacy.js";
@@ -18,12 +18,6 @@ const SHOP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const CUSTOMER = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const GOOD = { retention_chat_days: 180, retention_media_days: 30, ai_memory_days: 90 };
-
-// This test uses the fake environment, which only knows the consent and webhook event tables. The real registry also holds the
-// handlers of phase 19 (media, conversations, customers): they need the real tables and are tested in their own files.
-const privacyHandlers = new PrivacyHandlerRegistry();
-privacyHandlers.register(consentHandler);
-privacyHandlers.register(webhookEventsHandler);
 
 let sign: (sub: string) => Promise<string>;
 let verifier: ReturnType<typeof createJwksVerifier>;
@@ -103,7 +97,7 @@ describe("settings", () => {
   });
 
   it("refuses values outside the lists, missing values, and any shop id from the client (422)", async () => {
-    for (const body of [{ ...GOOD, retention_chat_days: 30 }, { ...GOOD, retention_media_days: 45 }, { retention_chat_days: 90 }, { ...GOOD, shop_id: OTHER }, ["text"]]) {
+    for (const body of [{ ...GOOD, retention_chat_days: 30 }, { ...GOOD, retention_media_days: 45 }, { retention_chat_days: 90 }, { ...GOOD, shop_id: OTHER }, "text"]) {
       const res = await as(OWNER, "put", "/settings", body);
       expect(res.status).toBe(422);
       expect(problemSchema.parse(res.body).code).toBe("validation_error");

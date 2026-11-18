@@ -14,7 +14,7 @@
   var origin;
   try {
     origin = new URL(script.src, window.location.href).origin;
-  } catch (_e) {
+  } catch (e) {
     return;
   }
   window.__chatdukanWidget = true;

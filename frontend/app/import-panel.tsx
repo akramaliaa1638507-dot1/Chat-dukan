@@ -82,7 +82,7 @@ function Importer({ shop }: { shop: ShopMembership }) {
     if (file.size > IMPORT_LIMITS.maxFileBytes) return setMessage(t("import.fileTooBig"));
     try {
       const isXlsx = /\.xlsx$/i.test(file.name);
-      const table = isXlsx ? await (await import("read-excel-file/browser")).readSheet(file) : parseCsv(await file.text());
+      const table = isXlsx ? await (await import("read-excel-file")).default(file) : parseCsv(await file.text());
       const read = readTable(table, defs);
       setSource(isXlsx ? "xlsx" : "csv");
       setFileName(file.name);

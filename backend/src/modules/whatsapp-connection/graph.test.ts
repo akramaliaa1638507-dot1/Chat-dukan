@@ -83,3 +83,29 @@ describe("subscribeApp", () => {
     expect((await failure(graph.subscribeApp("tok", "9876"))).kind).toBe("rejected");
   });
 });
+
+describe("sendText", () => {
+  it("posts the text to the number's messages and returns the message id", async () => {
+    const { graph, calls } = client(() => json({ messaging_product: "whatsapp", messages: [{ id: "wamid.XYZ" }] }));
+    expect(await graph.sendText("tok", "5550001", "923001234567", "salam")).toBe("wamid.XYZ");
+    expect(calls[0]?.url).toBe("https://graph.facebook.com/v99.0/5550001/messages");
+    expect(calls[0]?.init.method).toBe("POST");
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(headers["Authorization"]).toBe("Bearer tok");
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ messaging_product: "whatsapp", recipient_type: "individual", to: "923001234567", type: "text", text: { preview_url: false, body: "salam" } });
+    expect(calls[0]?.url).not.toContain("tok");
+  });
+
+  it("a 4xx is rejected (final), too many requests and a server error are unavailable (try again)", async () => {
+    for (const [status, kind] of [[400, "rejected"], [403, "rejected"], [429, "unavailable"], [500, "unavailable"]] as const) {
+      const { graph } = client(() => json({ error: {} }, status));
+      expect((await failure(graph.sendText("t", "1", "2", "x"))).kind, String(status)).toBe(kind);
+    }
+  });
+
+  it("an answer without a message id is rejected, never retried (a retry could send twice)", async () => {
+    const { graph } = client(() => json({ messages: [] }));
+    expect((await failure(graph.sendText("t", "1", "2", "x"))).kind).toBe("rejected");
+  });
+});

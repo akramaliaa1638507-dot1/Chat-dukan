@@ -10,7 +10,9 @@ import type {
 } from "@chatdukan/shared";
 import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
+import type { Outbox } from "../../jobs/outbox.js";
 import { HttpError } from "../../problem.js";
+import { WHATSAPP_SEND_EVENT } from "../whatsapp/events.js";
 import { DuplicateMessageError } from "./repo.js";
 import type { ConversationPatch, ConversationRow, ConversationsRepo, MessageRow } from "./repo.js";
 
@@ -61,8 +63,8 @@ const toMessage = (r: MessageRow) => ({ ...r });
  * this phase starts no outside call. When a member replies the AI steps back (ai_mode `human`) and the thread is marked read:
  * an assumption chosen by Claude, brief item 158.
  */
-export function createConversationsService(deps: { tx: TxRunner; repo: ConversationsRepo }): ConversationsService {
-  const { tx, repo } = deps;
+export function createConversationsService(deps: { tx: TxRunner; repo: ConversationsRepo; outbox?: Pick<Outbox, "enqueue"> }): ConversationsService {
+  const { tx, repo, outbox } = deps;
 
   async function mustGet(q: Queryable, shopId: string, id: string): Promise<ConversationRow> {
     const row = await repo.get(q, shopId, id);
@@ -132,6 +134,11 @@ export function createConversationsService(deps: { tx: TxRunner; repo: Conversat
           if (conv.ai_mode === "on") patch.aiMode = "human";
           if (conv.status !== "open") patch.status = "open";
           await repo.update(q, shop.id, conversationId, patch);
+          // A reply on WhatsApp is sent by the worker (phase 22C). The event is written in THIS transaction, so it exists if and only if the
+          // message does, and it carries the id only (never the text). Without an outbox (tests, a process that does not send) the reply stays queued.
+          if (outbox && conv.channel_key === "whatsapp") {
+            await outbox.enqueue(q, { shopId: shop.id, eventType: WHATSAPP_SEND_EVENT, idempotencyKey: `whatsapp.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
+          }
           return { message: toMessage(message), replayed: false };
         });
       } catch (err) {

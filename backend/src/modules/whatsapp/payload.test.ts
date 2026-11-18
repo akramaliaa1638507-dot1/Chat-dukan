@@ -69,6 +69,31 @@ describe("extractWhatsApp", () => {
     expect(extractWhatsApp(two).phoneNumberIds.sort()).toEqual(["111", "222"]);
   });
 
+  it("reads status reports of our messages, with a short failure code", () => {
+    const x = extractWhatsApp(
+      waBody([], {
+        statuses: [
+          { id: "wamid.1", status: "sent" },
+          { id: "wamid.2", status: "delivered" },
+          { id: "wamid.3", status: "read" },
+          { id: "wamid.4", status: "failed", errors: [{ code: 131047, title: "Re-engagement message" }] },
+          { id: "wamid.5", status: "failed" },
+          { id: "wamid.6", status: "failed", errors: [{ code: "<script>" }] },
+          { id: "wamid.7", status: "deleted" },
+          { status: "sent" },
+        ],
+      }),
+    );
+    expect(x.statuses).toEqual([
+      { externalMessageId: "wamid.1", status: "sent", reason: null },
+      { externalMessageId: "wamid.2", status: "delivered", reason: null },
+      { externalMessageId: "wamid.3", status: "read", reason: null },
+      { externalMessageId: "wamid.4", status: "failed", reason: "meta_131047" },
+      { externalMessageId: "wamid.5", status: "failed", reason: "meta_error" },
+      { externalMessageId: "wamid.6", status: "failed", reason: "meta_error" },
+    ]);
+  });
+
   it("never throws on anything else", () => {
     for (const v of [null, undefined, 5, "x", [], {}, { object: "page" }, { object: "whatsapp_business_account", entry: "x" }, { object: "whatsapp_business_account", entry: [null, 1, { changes: [null, { value: 3 }] }] }]) {
       expect(extractWhatsApp(v).messages).toEqual([]);

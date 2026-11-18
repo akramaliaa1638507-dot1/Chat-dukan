@@ -45,7 +45,7 @@ import type { CatalogRegistryService, CatalogService } from "./modules/catalog/s
 import { catalogPageRouter } from "./routes/catalog-page.js";
 import { publicCatalogRouter } from "./routes/public-catalog.js";
 import { publicWebChatRouter } from "./routes/public-web-chat.js";
-import { web_chatRouter } from "./routes/web-chat.js";
+import { webChatRouter } from "./routes/web-chat.js";
 import { whatsAppConnectionRouter } from "./routes/whatsapp-connection.js";
 import { unavailableWhatsAppConnectionService } from "./modules/whatsapp-connection/service.js";
 import type { WhatsAppConnectionService } from "./modules/whatsapp-connection/service.js";
@@ -91,7 +91,7 @@ export interface AppDeps {
   catalogPageService?: CatalogPageService;
   /** Website chat (phase 21). Default: answers 503 until DATABASE_URL and WEB_CHAT_TOKEN_SECRET are set (see server.ts). */
   publicWebChatService?: PublicWebChatService;
-  web_chatPageService?: WebChatPageService;
+  webChatPageService?: WebChatPageService;
   whatsappConnectionService?: WhatsAppConnectionService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   webhookIngestService?: WebhookIngestService;
@@ -173,7 +173,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/catalog", catalogRouter(deps.catalogRegistryService ?? unavailableCatalogRegistryService, limits));
   api.use("/shops/:shopId/products", productsRouter(store, deps.catalogService ?? unavailableCatalogService, deps.catalogImportService ?? unavailableCatalogImportService, limits));
   api.use("/shops/:shopId/catalog-page", catalogPageRouter(store, deps.catalogPageService ?? unavailableCatalogPageService, limits));
-  api.use("/shops/:shopId/web-chat", web_chatRouter(store, deps.web_chatPageService ?? unavailableWebChatPageService, limits));
+  api.use("/shops/:shopId/web-chat", webChatRouter(store, deps.webChatPageService ?? unavailableWebChatPageService, limits));
   api.use("/shops/:shopId/whatsapp", whatsAppConnectionRouter(store, deps.whatsappConnectionService ?? unavailableWhatsAppConnectionService, limits));
   api.use("/shops/:shopId/inventory", inventoryRouter(store, deps.inventoryService ?? unavailableInventoryService, limits));
   api.use("/shops/:shopId/customers", customersRouter(store, deps.customersService ?? unavailableCustomersService, limits));

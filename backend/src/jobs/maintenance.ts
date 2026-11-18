@@ -104,7 +104,7 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     let failedShops = 0;
     for (;;) {
       const cursor: string | null = after;
-      const page: string[] = await tx.inJobTx(null, (q) => repo.listShopIds(q, cursor, DRIFT_PAGE));
+      const page = await tx.inJobTx(null, (q) => repo.listShopIds(q, cursor, DRIFT_PAGE));
       if (page.length === 0) break;
       for (const shopId of page) {
         if (signal.aborted) return { shops, drifting, failedShops, aborted: 1 };
