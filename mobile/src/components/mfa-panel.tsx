@@ -65,7 +65,9 @@ export function MfaPanel() {
           {errorMessage(state.error)}
         </Text>
       )}
-      {state.isSuccess && factors.length === 0 && <Text className="mt-2 text-sm text-slate-900">{t("auth.mfa.none")}</Text>}
+      {state.isSuccess && factors.length === 0 && (
+        <Text className="mt-2 text-sm text-slate-900">{t("auth.mfa.none")}</Text>
+      )}
       {factors.map((f) => (
         <View key={f.id} className="mt-2 flex-row items-center justify-between gap-2">
           <Text className="flex-1 text-sm text-slate-900">
@@ -83,7 +85,9 @@ export function MfaPanel() {
           </Pressable>
         </View>
       ))}
-      {factors.length === 1 && <Text className="mt-2 text-sm text-amber-800">{t("auth.mfa.lostDevice")}</Text>}
+      {factors.length === 1 && (
+        <Text className="mt-2 text-sm text-amber-800">{t("auth.mfa.lostDevice")}</Text>
+      )}
       {!enrollment && state.isSuccess && (
         <Pressable
           onPress={() => void onStart()}
@@ -92,7 +96,11 @@ export function MfaPanel() {
           className={`mt-3 self-start rounded bg-slate-900 px-3 py-2 ${busy ? "opacity-50" : ""}`}
         >
           <Text className="text-sm text-white">
-            {start.isPending ? t("auth.mfa.working") : factors.length === 0 ? t("auth.mfa.setUp") : t("auth.mfa.addAnother")}
+            {start.isPending
+              ? t("auth.mfa.working")
+              : factors.length === 0
+                ? t("auth.mfa.setUp")
+                : t("auth.mfa.addAnother")}
           </Text>
         </Pressable>
       )}

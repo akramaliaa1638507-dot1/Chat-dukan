@@ -41,17 +41,36 @@ beforeEach(() => {
   events = [];
   failEnqueue = false;
   chat.seedCustomer(SHOP, CUSTOMER, { display_name: "Ayesha", phone_e164: "+923001234567" });
-  chat.seedConversation(SHOP, WA_CONV, CUSTOMER, { channel_key: "whatsapp", identityId: "00000000-0000-4000-8000-0000000000e1", externalId: "923001234567" });
-  chat.seedConversation(SHOP, WEB_CONV, CUSTOMER, { channel_key: "web_chat", identityId: "00000000-0000-4000-8000-0000000000e2", externalId: "visitor-1" });
+  chat.seedConversation(SHOP, WA_CONV, CUSTOMER, {
+    channel_key: "whatsapp",
+    identityId: "00000000-0000-4000-8000-0000000000e1",
+    externalId: "923001234567",
+  });
+  chat.seedConversation(SHOP, WEB_CONV, CUSTOMER, {
+    channel_key: "web_chat",
+    identityId: "00000000-0000-4000-8000-0000000000e2",
+    externalId: "visitor-1",
+  });
   chat.seedMembership(SHOP, USER);
 });
 
 describe("reply in a WhatsApp conversation", () => {
   it("writes ONE send event with the message id only, in the same transaction", async () => {
-    const r = await make(true).send(USER, manager, WA_CONV, { text: "Your order is ready", idempotency_key: KEY(1) });
+    const r = await make(true).send(USER, manager, WA_CONV, {
+      text: "Your order is ready",
+      idempotency_key: KEY(1),
+    });
     expect(r.message.delivery_status).toBe("queued");
     expect(events).toEqual([
-      { shopId: SHOP, eventType: "whatsapp.send", idempotencyKey: `whatsapp.send:${r.message.id}`, aggregateType: "message", aggregateId: r.message.id, threadKey: `conv:${WA_CONV}`, payload: { messageId: r.message.id } },
+      {
+        shopId: SHOP,
+        eventType: "whatsapp.send",
+        idempotencyKey: `whatsapp.send:${r.message.id}`,
+        aggregateType: "message",
+        aggregateId: r.message.id,
+        threadKey: `conv:${WA_CONV}`,
+        payload: { messageId: r.message.id },
+      },
     ]);
     expect(JSON.stringify(events)).not.toContain("Your order is ready");
   });
@@ -70,13 +89,18 @@ describe("reply in a WhatsApp conversation", () => {
   });
 
   it("without an outbox the reply is stored and stays queued", async () => {
-    const r = await make(false).send(USER, manager, WA_CONV, { text: "hi", idempotency_key: KEY(3) });
+    const r = await make(false).send(USER, manager, WA_CONV, {
+      text: "hi",
+      idempotency_key: KEY(3),
+    });
     expect(r.message.delivery_status).toBe("queued");
     expect(events).toHaveLength(0);
   });
 
   it("if the event cannot be written the reply fails (no message without its event)", async () => {
     failEnqueue = true;
-    await expect(make(true).send(USER, manager, WA_CONV, { text: "hi", idempotency_key: KEY(4) })).rejects.toThrow("outbox down");
+    await expect(
+      make(true).send(USER, manager, WA_CONV, { text: "hi", idempotency_key: KEY(4) }),
+    ).rejects.toThrow("outbox down");
   });
 });

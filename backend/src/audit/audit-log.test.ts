@@ -51,7 +51,12 @@ describe("writeAudit", () => {
 
   it("a system row has no actor id", async () => {
     const { q, calls } = recorder();
-    await writeAudit(q, { shopId: SHOP, actor: { type: "system" }, action: "job.run", entityType: "job" });
+    await writeAudit(q, {
+      shopId: SHOP,
+      actor: { type: "system" },
+      action: "job.run",
+      entityType: "job",
+    });
     expect(calls[0]!.values[1]).toBe("system");
     expect(calls[0]!.values[2]).toBeNull();
     expect(calls[0]!.values[8]).toBeNull();
@@ -80,21 +85,39 @@ describe("writeAudit", () => {
     ];
     for (const b of bad) {
       const { q, calls } = recorder();
-      await expect(writeAudit(q, { shopId: SHOP, actor: { type: "system" }, ...b })).rejects.toThrow();
+      await expect(
+        writeAudit(q, { shopId: SHOP, actor: { type: "system" }, ...b }),
+      ).rejects.toThrow();
       expect(calls).toHaveLength(0);
     }
     const { q, calls } = recorder();
-    await expect(writeAudit(q, { shopId: "nope", actor: { type: "system" }, action: "a.b", entityType: "xy" })).rejects.toThrow();
-    await expect(writeAudit(q, { shopId: SHOP, actor: { type: "user", id: "nope" }, action: "a.b", entityType: "xy" })).rejects.toThrow();
     await expect(
-      writeAudit(q, { shopId: SHOP, actor: { type: "ai", id: USER, agentRunId: "nope" }, action: "a.b", entityType: "xy" }),
+      writeAudit(q, { shopId: "nope", actor: { type: "system" }, action: "a.b", entityType: "xy" }),
+    ).rejects.toThrow();
+    await expect(
+      writeAudit(q, {
+        shopId: SHOP,
+        actor: { type: "user", id: "nope" },
+        action: "a.b",
+        entityType: "xy",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      writeAudit(q, {
+        shopId: SHOP,
+        actor: { type: "ai", id: USER, agentRunId: "nope" },
+        action: "a.b",
+        entityType: "xy",
+      }),
     ).rejects.toThrow();
     expect(calls).toHaveLength(0);
   });
 
   it("lets a database failure through, so the caller's transaction rolls back", async () => {
     const q: Queryable = { query: () => Promise.reject(new Error("db down")) };
-    await expect(writeAudit(q, { shopId: SHOP, actor: { type: "system" }, action: "a.b", entityType: "xy" })).rejects.toThrow("db down");
+    await expect(
+      writeAudit(q, { shopId: SHOP, actor: { type: "system" }, action: "a.b", entityType: "xy" }),
+    ).rejects.toThrow("db down");
   });
 
   it("cuts long free-text fields", async () => {

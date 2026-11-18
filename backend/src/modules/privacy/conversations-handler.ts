@@ -14,7 +14,12 @@ export const conversationsHandler: PrivacyHandler = {
   tables: ["public.messages", "public.conversations"],
 
   async export(q: Queryable, ctx: PrivacyContext) {
-    const conversations = await q.query<{ id: string; channel_key: string; status: string; created_at: Date | string }>(
+    const conversations = await q.query<{
+      id: string;
+      channel_key: string;
+      status: string;
+      created_at: Date | string;
+    }>(
       "select id, channel_key, status, created_at from public.conversations where shop_id = $1 and customer_id = $2 order by created_at, id",
       [ctx.shopId, ctx.customerId],
     );
@@ -30,8 +35,15 @@ export const conversationsHandler: PrivacyHandler = {
     );
     const cut = messages.rows.length > EXPORT_CAP;
     return {
-      conversations: conversations.rows.map((c) => ({ id: c.id, channel_key: c.channel_key, status: c.status, created_at: iso(c.created_at) })),
-      messages: messages.rows.slice(0, EXPORT_CAP).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]))),
+      conversations: conversations.rows.map((c) => ({
+        id: c.id,
+        channel_key: c.channel_key,
+        status: c.status,
+        created_at: iso(c.created_at),
+      })),
+      messages: messages.rows
+        .slice(0, EXPORT_CAP)
+        .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]))),
       messages_cut_at: cut ? EXPORT_CAP : null,
     };
   },
@@ -41,7 +53,13 @@ export const conversationsHandler: PrivacyHandler = {
       "delete from public.messages where shop_id = $1 and conversation_id in (select id from public.conversations where shop_id = $1 and customer_id = $2)",
       [ctx.shopId, ctx.customerId],
     );
-    const conversations = await q.query("delete from public.conversations where shop_id = $1 and customer_id = $2", [ctx.shopId, ctx.customerId]);
-    return { messages_deleted: messages.rowCount ?? 0, conversations_deleted: conversations.rowCount ?? 0 };
+    const conversations = await q.query(
+      "delete from public.conversations where shop_id = $1 and customer_id = $2",
+      [ctx.shopId, ctx.customerId],
+    );
+    return {
+      messages_deleted: messages.rowCount ?? 0,
+      conversations_deleted: conversations.rowCount ?? 0,
+    };
   },
 };

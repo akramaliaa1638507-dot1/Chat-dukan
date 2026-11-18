@@ -20,12 +20,23 @@ beforeEach(() => {
 function make(handlers: PrivacyHandler[] = [consentHandler]) {
   const registry = new PrivacyHandlerRegistry();
   for (const h of handlers) registry.register(h);
-  return createPrivacyService({ tx: env.tx, repo: env.repo, handlers: registry, customers: env.directory, now: () => new Date("2026-11-03T10:00:00Z") });
+  return createPrivacyService({
+    tx: env.tx,
+    repo: env.repo,
+    handlers: registry,
+    customers: env.directory,
+    now: () => new Date("2026-11-03T10:00:00Z"),
+  });
 }
 
 /** Handlers for tests: names must be in the data map, so these reuse the consent id with a different behavior. */
 function fakeHandler(over: Partial<PrivacyHandler>): PrivacyHandler {
-  return { id: "consent", tables: ["public.consent_records"], export: () => Promise.resolve([]), ...over };
+  return {
+    id: "consent",
+    tables: ["public.consent_records"],
+    export: () => Promise.resolve([]),
+    ...over,
+  };
 }
 
 async function code(p: Promise<unknown>): Promise<string> {
@@ -40,24 +51,48 @@ async function code(p: Promise<unknown>): Promise<string> {
 describe("settings", () => {
   it("answers the defaults until something is saved", async () => {
     const s = await make().getSettings(USER, SHOP);
-    expect(s).toEqual({ retention_chat_days: 365, retention_media_days: 90, ai_memory_days: 365, customized: false });
+    expect(s).toEqual({
+      retention_chat_days: 365,
+      retention_media_days: 90,
+      ai_memory_days: 365,
+      customized: false,
+    });
   });
 
   it("saves, answers customized, and audits before and after", async () => {
     const svc = make();
-    const out = await svc.updateSettings(USER, SHOP, { retention_chat_days: 90, retention_media_days: 30, ai_memory_days: 180 }, "req-1");
+    const out = await svc.updateSettings(
+      USER,
+      SHOP,
+      { retention_chat_days: 90, retention_media_days: 30, ai_memory_days: 180 },
+      "req-1",
+    );
     expect(out.customized).toBe(true);
     expect((await svc.getSettings(USER, SHOP)).retention_chat_days).toBe(90);
     const a = env.audits[0]!;
     expect(a.action).toBe("privacy.settings.update");
     expect(a.actor_type).toBe("user");
-    expect(a.before).toEqual({ retention_chat_days: 365, retention_media_days: 90, ai_memory_days: 365 });
-    expect(a.after).toEqual({ retention_chat_days: 90, retention_media_days: 30, ai_memory_days: 180 });
+    expect(a.before).toEqual({
+      retention_chat_days: 365,
+      retention_media_days: 90,
+      ai_memory_days: 365,
+    });
+    expect(a.after).toEqual({
+      retention_chat_days: 90,
+      retention_media_days: 30,
+      ai_memory_days: 180,
+    });
   });
 
   it("rolls the change back when the audit write fails", async () => {
     env.failAudit = true;
-    await expect(make().updateSettings(USER, SHOP, { retention_chat_days: 90, retention_media_days: 30, ai_memory_days: 180 })).rejects.toThrow("audit write failed");
+    await expect(
+      make().updateSettings(USER, SHOP, {
+        retention_chat_days: 90,
+        retention_media_days: 30,
+        ai_memory_days: 180,
+      }),
+    ).rejects.toThrow("audit write failed");
     expect(env.settings.size).toBe(0);
   });
 
@@ -68,29 +103,52 @@ describe("settings", () => {
 });
 
 describe("consent", () => {
-  const body = { customer_id: CUSTOMER, purpose: "marketing" as const, granted: true, channel: "whatsapp" as const, text_version: "privacy-2026-11" };
+  const body = {
+    customer_id: CUSTOMER,
+    purpose: "marketing" as const,
+    granted: true,
+    channel: "whatsapp" as const,
+    text_version: "privacy-2026-11",
+  };
 
   it("records consent for a known customer and audits it without the free text", async () => {
     const entry = await make().recordConsent(USER, SHOP, body);
     expect(entry.purpose).toBe("marketing");
     expect(env.consents).toHaveLength(1);
     expect(env.audits[0]!.action).toBe("privacy.consent.record");
-    expect(env.audits[0]!.after).toEqual({ purpose: "marketing", granted: true, channel: "whatsapp", text_version: "privacy-2026-11" });
+    expect(env.audits[0]!.after).toEqual({
+      purpose: "marketing",
+      granted: true,
+      channel: "whatsapp",
+      text_version: "privacy-2026-11",
+    });
   });
 
   it("refuses an unknown customer, and a customer of another shop", async () => {
     env.addCustomer(OTHER_SHOP, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
-    expect(await code(make().recordConsent(USER, SHOP, { ...body, customer_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" }))).toBe("customer_not_found");
+    expect(
+      await code(
+        make().recordConsent(USER, SHOP, {
+          ...body,
+          customer_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        }),
+      ),
+    ).toBe("customer_not_found");
     expect(env.consents).toHaveLength(0);
   });
 
   it("lists newest first with a cursor", async () => {
     const svc = make();
-    for (let i = 0; i < 3; i += 1) await svc.recordConsent(USER, SHOP, { ...body, granted: i % 2 === 0 });
+    for (let i = 0; i < 3; i += 1)
+      await svc.recordConsent(USER, SHOP, { ...body, granted: i % 2 === 0 });
     const first = await svc.listConsents(USER, SHOP, { customerId: null, limit: 2, before: null });
     expect(first.entries.map((e) => e.id)).toEqual(["3", "2"]);
     expect(first.next_before).toBe("2");
-    const second = await svc.listConsents(USER, SHOP, { customerId: null, limit: 2, before: first.next_before });
+    const second = await svc.listConsents(USER, SHOP, {
+      customerId: null,
+      limit: 2,
+      before: first.next_before,
+    });
     expect(second.entries.map((e) => e.id)).toEqual(["1"]);
     expect(second.next_before).toBeNull();
   });
@@ -98,17 +156,26 @@ describe("consent", () => {
 
 describe("export", () => {
   it("refuses an unknown customer and leaves no request behind", async () => {
-    expect(await code(make().exportCustomer(USER, SHOP, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"))).toBe("customer_not_found");
+    expect(
+      await code(make().exportCustomer(USER, SHOP, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")),
+    ).toBe("customer_not_found");
     expect(env.requests).toHaveLength(0);
   });
 
   it("collects the parts of every handler, records sizes only, and audits", async () => {
     const svc = make();
-    await svc.recordConsent(USER, SHOP, { customer_id: CUSTOMER, purpose: "terms", granted: true, text_version: "v1" });
+    await svc.recordConsent(USER, SHOP, {
+      customer_id: CUSTOMER,
+      purpose: "terms",
+      granted: true,
+      text_version: "v1",
+    });
     const out = await svc.exportCustomer(USER, SHOP, CUSTOMER, "req-7");
     expect(out.export.customer_id).toBe(CUSTOMER);
     expect(out.export.generated_at).toBe("2026-11-03T10:00:00.000Z");
-    expect((out.export.parts["consent"] as { purpose: string }[]).map((c) => c.purpose)).toEqual(["terms"]);
+    expect((out.export.parts["consent"] as { purpose: string }[]).map((c) => c.purpose)).toEqual([
+      "terms",
+    ]);
     expect(out.request.status).toBe("completed");
     expect(out.request.type).toBe("export");
     expect(Object.keys(out.request.result)).toEqual(["consent"]);
@@ -119,7 +186,10 @@ describe("export", () => {
   });
 
   it("refuses a second request while one is open", async () => {
-    await env.repo.insertRequest({ query: () => Promise.reject(new Error("unused")) }, { shopId: SHOP, type: "export", customerId: CUSTOMER, requestedBy: USER });
+    await env.repo.insertRequest(
+      { query: () => Promise.reject(new Error("unused")) },
+      { shopId: SHOP, type: "export", customerId: CUSTOMER, requestedBy: USER },
+    );
     expect(await code(make().exportCustomer(USER, SHOP, CUSTOMER))).toBe("request_in_progress");
   });
 
@@ -133,8 +203,15 @@ describe("export", () => {
   });
 
   it("a failing handler gives a generic 500, records the code only, and leaks nothing", async () => {
-    const boom = fakeHandler({ export: () => Promise.reject(Object.assign(new Error("secret detail about +923001234567"), { code: "XX001" })) });
-    const err = await make([boom]).exportCustomer(USER, SHOP, CUSTOMER).catch((e: unknown) => e as HttpError);
+    const boom = fakeHandler({
+      export: () =>
+        Promise.reject(
+          Object.assign(new Error("secret detail about +923001234567"), { code: "XX001" }),
+        ),
+    });
+    const err = await make([boom])
+      .exportCustomer(USER, SHOP, CUSTOMER)
+      .catch((e: unknown) => e as HttpError);
     expect(err).toBeInstanceOf(HttpError);
     expect((err as HttpError).code).toBe("request_failed");
     expect((err as HttpError).message).not.toContain("secret");
@@ -146,7 +223,9 @@ describe("export", () => {
 
 describe("delete customer", () => {
   it("refuses an unknown customer", async () => {
-    expect(await code(make().deleteCustomer(USER, SHOP, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"))).toBe("customer_not_found");
+    expect(
+      await code(make().deleteCustomer(USER, SHOP, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")),
+    ).toBe("customer_not_found");
     expect(env.requests).toHaveLength(0);
   });
 
@@ -173,7 +252,11 @@ describe("delete customer", () => {
         return Promise.resolve({ rows: 1 });
       },
     });
-    const second = fakeHandler({ id: "consent2", tables: ["public.consent_records"], erase: () => Promise.reject(new Error("db down")) });
+    const second = fakeHandler({
+      id: "consent2",
+      tables: ["public.consent_records"],
+      erase: () => Promise.reject(new Error("db down")),
+    });
     // the real registry would refuse "consent2"; build the service with a stub registry that lists both
     reg.register(first);
     const svc = createPrivacyService({
@@ -203,7 +286,9 @@ describe("delete customer", () => {
       },
     });
     env.failAudit = true;
-    await expect(make([msgs]).deleteCustomer(USER, SHOP, CUSTOMER)).rejects.toThrow("audit write failed");
+    await expect(make([msgs]).deleteCustomer(USER, SHOP, CUSTOMER)).rejects.toThrow(
+      "audit write failed",
+    );
     expect(env.state["erased"]).toBeUndefined();
     expect(env.requests).toHaveLength(0);
   });

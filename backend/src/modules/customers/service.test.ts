@@ -45,13 +45,20 @@ describe("create", () => {
 
   it("the same number in another shop is a different customer", async () => {
     await svc.create(USER, shop, { phone: "03001234567" });
-    expect(await code(svc.create(USER, { id: OTHER, country: "PK" }, { phone: "03001234567" }))).toBe("ok");
+    expect(
+      await code(svc.create(USER, { id: OTHER, country: "PK" }, { phone: "03001234567" })),
+    ).toBe("ok");
   });
 
   it("the audit row names the fields, never their values", async () => {
-    await svc.create(USER, shop, { display_name: "Ayesha Khan", phone: "03001234567", email: "ayesha@example.com" });
+    await svc.create(USER, shop, {
+      display_name: "Ayesha Khan",
+      phone: "03001234567",
+      email: "ayesha@example.com",
+    });
     const text = JSON.stringify(env.audits);
-    for (const secret of ["Ayesha", "3001234567", "ayesha@example.com"]) expect(text).not.toContain(secret);
+    for (const secret of ["Ayesha", "3001234567", "ayesha@example.com"])
+      expect(text).not.toContain(secret);
     expect(text).toContain("display_name");
   });
 });
@@ -60,7 +67,9 @@ describe("read", () => {
   it("lists and searches only this shop's customers", async () => {
     chat.seedCustomer(SHOP, "00000000-0000-4000-8000-0000000000a1", { display_name: "Ayesha" });
     chat.seedCustomer(SHOP, "00000000-0000-4000-8000-0000000000a2", { display_name: "Bilal" });
-    chat.seedCustomer(OTHER, "00000000-0000-4000-8000-0000000000a3", { display_name: "Ayesha elsewhere" });
+    chat.seedCustomer(OTHER, "00000000-0000-4000-8000-0000000000a3", {
+      display_name: "Ayesha elsewhere",
+    });
     const all = await svc.list(USER, shop, { limit: 50, offset: 0 });
     expect(all.total).toBe(2);
     const found = await svc.list(USER, shop, { q: "ayesha", limit: 50, offset: 0 });
@@ -69,7 +78,9 @@ describe("read", () => {
 
   it("a customer of another shop is a 404, never a 403", async () => {
     chat.seedCustomer(OTHER, "00000000-0000-4000-8000-0000000000a3", { display_name: "Elsewhere" });
-    expect(await code(svc.get(USER, shop, "00000000-0000-4000-8000-0000000000a3"))).toBe("customer_not_found");
+    expect(await code(svc.get(USER, shop, "00000000-0000-4000-8000-0000000000a3"))).toBe(
+      "customer_not_found",
+    );
   });
 });
 
@@ -80,7 +91,9 @@ describe("update", () => {
     expect(renamed.display_name).toBe("Ayesha K");
     const cleared = await svc.update(USER, shop, c.id, { email: null });
     expect(cleared.email).toBeNull();
-    expect(await code(svc.update(USER, shop, c.id, { display_name: null }))).toBe("customer_needs_contact");
+    expect(await code(svc.update(USER, shop, c.id, { display_name: null }))).toBe(
+      "customer_needs_contact",
+    );
   });
 
   it("an anonymized customer cannot be changed and cannot get personal data back", async () => {
@@ -88,13 +101,19 @@ describe("update", () => {
     const row = chat.store.customers.find((x) => x.id === c.id)!;
     row.display_name = null;
     row.anonymized_at = "2026-11-13T10:00:00.000Z";
-    expect(await code(svc.update(USER, shop, c.id, { display_name: "Back again" }))).toBe("customer_anonymized");
-    expect(await code(svc.addAddress(USER, shop, c.id, { country_code: "PK", city: "Lahore", line1: "House 1" }))).toBe("customer_anonymized");
+    expect(await code(svc.update(USER, shop, c.id, { display_name: "Back again" }))).toBe(
+      "customer_anonymized",
+    );
+    expect(
+      await code(
+        svc.addAddress(USER, shop, c.id, { country_code: "PK", city: "Lahore", line1: "House 1" }),
+      ),
+    ).toBe("customer_anonymized");
   });
 });
 
 describe("addresses", () => {
-  const addr = { country_code: "PK", city: "Lahore", line1: "House 1, Street 2" };
+  const addr = { country_code: "PK" as const, city: "Lahore", line1: "House 1, Street 2" };
 
   it("the first address is the default, a later default replaces it", async () => {
     const c = await svc.create(USER, shop, { display_name: "Ayesha" });
@@ -102,7 +121,11 @@ describe("addresses", () => {
     expect(first.is_default).toBe(true);
     const second = await svc.addAddress(USER, shop, c.id, { ...addr, city: "Karachi" });
     expect(second.is_default).toBe(false);
-    const switched = await svc.addAddress(USER, shop, c.id, { ...addr, city: "Multan", is_default: true });
+    const switched = await svc.addAddress(USER, shop, c.id, {
+      ...addr,
+      city: "Multan",
+      is_default: true,
+    });
     expect(switched.is_default).toBe(true);
     const detail = await svc.get(USER, shop, c.id);
     expect(detail.addresses.filter((a) => a.is_default).map((a) => a.city)).toEqual(["Multan"]);
@@ -120,7 +143,8 @@ describe("addresses", () => {
 
   it("at most 10 addresses per customer (409)", async () => {
     const c = await svc.create(USER, shop, { display_name: "Ayesha" });
-    for (let i = 0; i < 10; i++) await svc.addAddress(USER, shop, c.id, { ...addr, line1: `House ${i}` });
+    for (let i = 0; i < 10; i++)
+      await svc.addAddress(USER, shop, c.id, { ...addr, line1: `House ${i}` });
     expect(await code(svc.addAddress(USER, shop, c.id, addr))).toBe("address_limit");
   });
 
@@ -129,7 +153,9 @@ describe("addresses", () => {
     const b = await svc.create(USER, shop, { display_name: "Bilal" });
     const addrA = await svc.addAddress(USER, shop, a.id, addr);
     expect(await code(svc.deleteAddress(USER, shop, b.id, addrA.id))).toBe("address_not_found");
-    expect(await code(svc.updateAddress(USER, shop, b.id, addrA.id, { city: "X" }))).toBe("address_not_found");
+    expect(await code(svc.updateAddress(USER, shop, b.id, addrA.id, { city: "X" }))).toBe(
+      "address_not_found",
+    );
     await svc.deleteAddress(USER, shop, a.id, addrA.id);
     expect((await svc.get(USER, shop, a.id)).addresses).toEqual([]);
   });

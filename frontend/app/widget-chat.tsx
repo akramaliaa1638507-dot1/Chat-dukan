@@ -1,6 +1,14 @@
 "use client";
 
-import { ApiError, WEB_CHAT_LIMITS, createApiClient, getPublicChatConfig, getPublicChatMessages, sendPublicChatMessage, startPublicChatSession } from "@chatdukan/shared";
+import {
+  ApiError,
+  WEB_CHAT_LIMITS,
+  createApiClient,
+  getPublicChatConfig,
+  getPublicChatMessages,
+  sendPublicChatMessage,
+  startPublicChatSession,
+} from "@chatdukan/shared";
 import type { VisitorMessage } from "@chatdukan/shared";
 import { I18nProvider, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -50,7 +58,10 @@ function Chat({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const { language, dir, setLanguage } = useLanguage();
   const tokenRef = useRef<string | null>(null);
-  const api = useMemo(() => createApiClient({ baseUrl, getAccessToken: () => tokenRef.current }), []);
+  const api = useMemo(
+    () => createApiClient({ baseUrl, getAccessToken: () => tokenRef.current }),
+    [],
+  );
   const [phase, setPhase] = useState<"loading" | "ready" | "unavailable">("loading");
   const [shopName, setShopName] = useState("");
   const [messages, setMessages] = useState<VisitorMessage[]>([]);
@@ -148,7 +159,11 @@ function Chat({ slug }: { slug: string }) {
     pendingId.current = id;
     const first = messages.length === 0 && name.trim() !== "";
     const attempt = () =>
-      sendPublicChatMessage(api, slug, { text: body, client_message_id: id, ...(first ? { name: name.trim().slice(0, WEB_CHAT_LIMITS.maxNameLength) } : {}) });
+      sendPublicChatMessage(api, slug, {
+        text: body,
+        client_message_id: id,
+        ...(first ? { name: name.trim().slice(0, WEB_CHAT_LIMITS.maxNameLength) } : {}),
+      });
     try {
       try {
         await attempt();
@@ -176,7 +191,12 @@ function Chat({ slug }: { slug: string }) {
     <main className="flex h-screen flex-col bg-white text-sm text-slate-900">
       <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
         <h1 className="truncate font-semibold">{shopName || t("widget.title")}</h1>
-        <button type="button" onClick={close} aria-label={t("widget.close")} className="rounded px-2 py-1 text-slate-600">
+        <button
+          type="button"
+          onClick={close}
+          aria-label={t("widget.close")}
+          className="rounded px-2 py-1 text-slate-600"
+        >
           ×
         </button>
       </header>
@@ -184,8 +204,13 @@ function Chat({ slug }: { slug: string }) {
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-3" aria-live="polite">
         {messages.length === 0 && <p className="text-slate-600">{t("widget.empty")}</p>}
         {messages.map((m) => (
-          <div key={m.id} className={`max-w-[85%] rounded px-3 py-2 ${m.from === "visitor" ? "self-end bg-slate-900 text-white" : "self-start bg-slate-100"}`}>
-            <p className="text-xs opacity-70">{t(m.from === "visitor" ? "widget.you" : "widget.shop")}</p>
+          <div
+            key={m.id}
+            className={`max-w-[85%] rounded px-3 py-2 ${m.from === "visitor" ? "self-end bg-slate-900 text-white" : "self-start bg-slate-100"}`}
+          >
+            <p className="text-xs opacity-70">
+              {t(m.from === "visitor" ? "widget.you" : "widget.shop")}
+            </p>
             <p className="whitespace-pre-wrap break-words">{m.text}</p>
           </div>
         ))}
@@ -223,7 +248,12 @@ function Chat({ slug }: { slug: string }) {
             {t(error === "tooFast" ? "widget.tooFast" : "widget.failed")}
           </p>
         )}
-        <button type="button" onClick={() => void submit()} disabled={sending || text.trim() === ""} className="self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50">
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={sending || text.trim() === ""}
+          className="self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50"
+        >
           {sending ? t("widget.sending") : t("widget.send")}
         </button>
         <p className="text-xs text-slate-500">{t("widget.privacy")}</p>

@@ -64,7 +64,9 @@ describe("put and get", () => {
 
   it("refuses an unknown integration account", async () => {
     const store = pgCredentialStore(db.tx, ring1);
-    await expect(store.put(SHOP_A, "d0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0", "x", user)).rejects.toBeInstanceOf(CredentialError);
+    await expect(
+      store.put(SHOP_A, "d0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0", "x", user),
+    ).rejects.toBeInstanceOf(CredentialError);
   });
 
   it("does not let shop A write or read the account of shop B", async () => {
@@ -128,7 +130,10 @@ describe("revoke", () => {
     expect(row.wrapped_key).toBeNull();
     expect(await store.get(SHOP_A, ACC_A1, user)).toBeNull();
     expect(await store.revoke(SHOP_A, ACC_A1, user)).toBe(false);
-    expect(db.audits.map((a) => a.action)).toEqual(["integration.credential.set", "integration.credential.revoke"]);
+    expect(db.audits.map((a) => a.action)).toEqual([
+      "integration.credential.set",
+      "integration.credential.revoke",
+    ]);
   });
 
   it("returns false and audits nothing when there is nothing to revoke", async () => {
@@ -180,7 +185,11 @@ describe("master key rotation", () => {
   it("a second run finds nothing to do", async () => {
     await seed();
     await rewrapStaleCredentials(db.tx, ring12, 100);
-    expect(await rewrapStaleCredentials(db.tx, ring12, 100)).toEqual({ rewrapped: 0, failed: [], moreMayRemain: false });
+    expect(await rewrapStaleCredentials(db.tx, ring12, 100)).toEqual({
+      rewrapped: 0,
+      failed: [],
+      moreMayRemain: false,
+    });
   });
 
   it("works in batches and says when more may remain", async () => {

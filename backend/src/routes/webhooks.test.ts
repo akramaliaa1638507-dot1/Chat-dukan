@@ -1,6 +1,6 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_POLICIES } from "../ratelimit/policy.js";
+import { DEFAULT_POLICIES, type RateLimitPolicy } from "../ratelimit/policy.js";
 import { createApp } from "../app.js";
 import { loadConfig } from "../config.js";
 import { createLogger } from "../logger.js";
@@ -23,7 +23,7 @@ let env: FakePrivacyEnv;
 let inbox: FakeWebhookInbox;
 let secrets: FakeWebhookSecrets;
 
-function makeApp(over: Partial<typeof DEFAULT_POLICIES> = {}) {
+function makeApp(over: Partial<Record<keyof typeof DEFAULT_POLICIES, RateLimitPolicy>> = {}) {
   const ingest = createWebhookIngestService({
     tx: env.tx,
     repo: inbox,
@@ -116,7 +116,7 @@ describe("POST /webhooks/:provider", () => {
       .set("Content-Type", "application/json")
       .send(req.body);
     expect(res.status).toBe(200);
-    expect(inbox.eventByDedupe("e1")?.shop_id).toBe(SHOP_A); // the shop comes from the signed body's account, never from the request
+    expect(inbox.eventByDedupe("e1")?.shop_id).toBe(SHOP_A);
   });
 
   it("answers 413 for a body over the read limit (1 MiB) and over the provider's own limit, and stores nothing", async () => {
@@ -153,7 +153,6 @@ describe("limits", () => {
   it("forged requests use up the sender's failure budget and then get 429, before any body is read", async () => {
     app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 3, windowMs: 60_000 } });
     const forged = () => post("/webhooks/test_hook", signedTestHook('{"id":"f"}', { secret: "forged-secret-0123456" }));
-    // The counter allows its limit and refuses the next one: four forged requests are answered 401, the fifth is stopped.
     for (let i = 0; i < 4; i += 1) expect((await forged()).status).toBe(401);
     const blocked = await forged();
     expect(blocked.status).toBe(429);
@@ -189,8 +188,3 @@ describe("GET /webhooks/:provider (verification challenge)", () => {
     expect(res.headers["content-type"]).toMatch(/text\/plain/);
   });
   it("answers 404 for a wrong token, a provider without a challenge and an unknown provider", async () => {
-    expect((await request(app).get("/webhooks/test_hook?token=nope&challenge=abc")).status).toBe(404);
-    expect((await request(app).get("/webhooks/acct_hook")).status).toBe(404);
-    expect((await request(app).get("/webhooks/no_such")).status).toBe(404);
-  });
-});

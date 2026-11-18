@@ -22,7 +22,16 @@ export const IMPORT_LIMITS = {
 } as const;
 
 /** The fixed columns. Every other column must be an attribute key of the chosen category. */
-export const IMPORT_COLUMNS = ["product_name", "description", "variant_name", "sku", "price", "unit", "quantity_step", "min_quantity"] as const;
+export const IMPORT_COLUMNS = [
+  "product_name",
+  "description",
+  "variant_name",
+  "sku",
+  "price",
+  "unit",
+  "quantity_step",
+  "min_quantity",
+] as const;
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 
 const cellKey = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
@@ -33,7 +42,9 @@ export const importRowSchema = z
     row: z.number().int().min(2).max(1_000_000),
     cells: z
       .record(cellKey, z.string().max(IMPORT_LIMITS.maxCellChars))
-      .refine((c) => Object.keys(c).length <= IMPORT_LIMITS.maxColumns, { message: "Too many columns" }),
+      .refine((c) => Object.keys(c).length <= IMPORT_LIMITS.maxColumns, {
+        message: "Too many columns",
+      }),
   })
   .strict();
 export type ImportRow = z.infer<typeof importRowSchema>;

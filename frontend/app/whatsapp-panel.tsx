@@ -9,7 +9,12 @@ interface FbLoginResponse {
   authResponse?: { code?: string } | null;
 }
 interface FbSdk {
-  init(options: { appId: string; autoLogAppEvents: boolean; xfbml: boolean; version: string }): void;
+  init(options: {
+    appId: string;
+    autoLogAppEvents: boolean;
+    xfbml: boolean;
+    version: string;
+  }): void;
   login(callback: (response: FbLoginResponse) => void, options: Record<string, unknown>): void;
 }
 declare global {
@@ -79,10 +84,15 @@ function WhatsApp({ shop }: { shop: ShopMembership }) {
     const onMessage = (event: MessageEvent) => {
       if (!fromFacebook(event.origin) || typeof event.data !== "string") return;
       try {
-        const data = JSON.parse(event.data) as { type?: string; event?: string; data?: { phone_number_id?: unknown; waba_id?: unknown } };
+        const data = JSON.parse(event.data) as {
+          type?: string;
+          event?: string;
+          data?: { phone_number_id?: unknown; waba_id?: unknown };
+        };
         if (data.type !== "WA_EMBEDDED_SIGNUP" || data.event !== "FINISH") return;
         const { phone_number_id, waba_id } = data.data ?? {};
-        if (typeof phone_number_id === "string" && typeof waba_id === "string") ids.current = { wabaId: waba_id, phoneNumberId: phone_number_id };
+        if (typeof phone_number_id === "string" && typeof waba_id === "string")
+          ids.current = { wabaId: waba_id, phoneNumberId: phone_number_id };
       } catch {
         // Not a message of ours.
       }
@@ -92,7 +102,12 @@ function WhatsApp({ shop }: { shop: ShopMembership }) {
   }, []);
 
   if (state.isPending) return <p className="mt-6 text-sm">{t("whatsapp.loading")}</p>;
-  if (state.isError) return <p role="alert" className="mt-6 text-sm text-red-700">{errorMessage(state.error)}</p>;
+  if (state.isError)
+    return (
+      <p role="alert" className="mt-6 text-sm text-red-700">
+        {errorMessage(state.error)}
+      </p>
+    );
 
   const { configured, signup, accounts } = state.data;
 
@@ -128,7 +143,12 @@ function WhatsApp({ shop }: { shop: ShopMembership }) {
         }
         void finish(code);
       },
-      { config_id: signup.config_id, response_type: "code", override_default_response_type: true, extras: { setup: {}, sessionInfoVersion: 3 } },
+      {
+        config_id: signup.config_id,
+        response_type: "code",
+        override_default_response_type: true,
+        extras: { setup: {}, sessionInfoVersion: 3 },
+      },
     );
   };
 
@@ -145,9 +165,21 @@ function WhatsApp({ shop }: { shop: ShopMembership }) {
         <ul className="flex flex-col gap-2">
           {accounts.map((a) => (
             <li key={a.id} className="rounded border border-slate-200 p-3">
-              <p className="font-medium" dir="ltr">{a.phone ?? a.id}</p>
+              <p className="font-medium" dir="ltr">
+                {a.phone ?? a.id}
+              </p>
               {a.name && <p className="text-slate-600">{a.name}</p>}
-              <p className={a.status === "connected" ? "text-green-700" : a.status === "error" ? "text-red-700" : "text-slate-600"}>{t(`whatsapp.status.${a.status}`)}</p>
+              <p
+                className={
+                  a.status === "connected"
+                    ? "text-green-700"
+                    : a.status === "error"
+                      ? "text-red-700"
+                      : "text-slate-600"
+                }
+              >
+                {t(`whatsapp.status.${a.status}`)}
+              </p>
             </li>
           ))}
         </ul>
@@ -157,14 +189,30 @@ function WhatsApp({ shop }: { shop: ShopMembership }) {
         <p>{t("whatsapp.notConfigured")}</p>
       ) : (
         <button type="button" className={button} disabled={busy} onClick={() => void launch()}>
-          {busy ? t("whatsapp.connecting") : accounts.length === 0 ? t("whatsapp.connect") : t("whatsapp.connectAnother")}
+          {busy
+            ? t("whatsapp.connecting")
+            : accounts.length === 0
+              ? t("whatsapp.connect")
+              : t("whatsapp.connectAnother")}
         </button>
       )}
 
       {problem === "cancelled" && <p role="status">{t("whatsapp.cancelled")}</p>}
-      {problem === "sdk" && <p role="alert" className="text-red-700">{t("whatsapp.sdkFailed")}</p>}
-      {problem === "other" && <p role="alert" className="text-red-700">{t("whatsapp.problem")}</p>}
-      {connect.isError && <p role="alert" className="text-red-700">{errorMessage(connect.error)}</p>}
+      {problem === "sdk" && (
+        <p role="alert" className="text-red-700">
+          {t("whatsapp.sdkFailed")}
+        </p>
+      )}
+      {problem === "other" && (
+        <p role="alert" className="text-red-700">
+          {t("whatsapp.problem")}
+        </p>
+      )}
+      {connect.isError && (
+        <p role="alert" className="text-red-700">
+          {errorMessage(connect.error)}
+        </p>
+      )}
     </section>
   );
 }

@@ -54,7 +54,12 @@ let tokenOf: string | null;
 
 const run = (payload: Record<string, unknown> = { messageId: MSG }) => {
   creds.get = () => Promise.resolve(tokenOf);
-  const handler: OutboxHandler = createWhatsAppSendHandler({ repo, graph, credentials: creds, now: () => NOW });
+  const handler: OutboxHandler = createWhatsAppSendHandler({
+    repo,
+    graph,
+    credentials: creds,
+    now: () => NOW,
+  });
   const ctx = {
     shopId: SHOP,
     inTx: (fn: (q: Queryable) => Promise<unknown>) => fn({} as Queryable),
@@ -75,7 +80,14 @@ beforeEach(() => {
 describe("whatsapp send handler", () => {
   it("sends the text to the customer from the shop's number and marks the message sent with Meta's id", async () => {
     await run();
-    expect(graph.sent).toEqual([{ token: "tok-business", phoneNumberId: "5550001", to: "923001234567", text: "Your order is ready" }]);
+    expect(graph.sent).toEqual([
+      {
+        token: "tok-business",
+        phoneNumberId: "5550001",
+        to: "923001234567",
+        text: "Your order is ready",
+      },
+    ]);
     expect(repo.sentWith).toBe("wamid.OUT1");
     expect(repo.failedWith).toBeNull();
   });
@@ -132,7 +144,11 @@ describe("whatsapp send handler", () => {
   });
 
   it("leaves a message alone that is no longer queued or already has Meta's id (a repeat of the event)", async () => {
-    for (const patch of [{ delivery_status: "sent" }, { delivery_status: "failed" }, { external_message_id: "wamid.OLD" }]) {
+    for (const patch of [
+      { delivery_status: "sent" },
+      { delivery_status: "failed" },
+      { external_message_id: "wamid.OLD" },
+    ]) {
       repo.job = { ...baseJob(), ...patch };
       await run();
     }

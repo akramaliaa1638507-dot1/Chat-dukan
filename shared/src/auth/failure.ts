@@ -79,7 +79,11 @@ export function mapAuthError(error: unknown): AuthFailure {
   const name = typeof e.name === "string" ? e.name : "";
   if (name === "AuthSessionMissingError") return new AuthFailure("session_missing");
   const message = typeof e.message === "string" ? e.message.toLowerCase() : "";
-  if (name === "AuthRetryableFetchError" || message.includes("fetch") || message.includes("network")) {
+  if (
+    name === "AuthRetryableFetchError" ||
+    message.includes("fetch") ||
+    message.includes("network")
+  ) {
     return new AuthFailure("network_error");
   }
   return new AuthFailure("unknown_error");

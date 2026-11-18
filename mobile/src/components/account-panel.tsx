@@ -10,7 +10,9 @@ export function AccountPanel() {
 
   return (
     <View className="mt-6 rounded border border-slate-200 p-4">
-      <Text className="text-sm text-slate-900">{t("auth.signedInAs", { email: user?.email ?? "" })}</Text>
+      <Text className="text-sm text-slate-900">
+        {t("auth.signedInAs", { email: user?.email ?? "" })}
+      </Text>
       <Text className="mt-1 text-sm text-slate-600">
         {me.isPending && t("auth.loading")}
         {me.isError && errorMessage(me.error)}

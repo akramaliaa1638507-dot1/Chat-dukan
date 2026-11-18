@@ -57,7 +57,8 @@ function checkValue(def: AttributeDef, value: unknown): string | null {
       if (typeof value !== "string") return "must be text";
       const v = value.trim();
       if (v.length === 0) return "must not be empty";
-      if (v.length > (c.max_length ?? DEFAULT_TEXT_MAX)) return `must be at most ${c.max_length ?? DEFAULT_TEXT_MAX} characters`;
+      if (v.length > (c.max_length ?? DEFAULT_TEXT_MAX))
+        return `must be at most ${c.max_length ?? DEFAULT_TEXT_MAX} characters`;
       return null;
     }
     case "integer": {
@@ -76,9 +77,13 @@ function checkValue(def: AttributeDef, value: unknown): string | null {
     case "boolean":
       return typeof value === "boolean" ? null : "must be true or false";
     case "enum":
-      return typeof value === "string" && (c.options ?? []).includes(value) ? null : "is not one of the allowed options";
+      return typeof value === "string" && (c.options ?? []).includes(value)
+        ? null
+        : "is not one of the allowed options";
     case "date":
-      return typeof value === "string" && isRealDate(value) ? null : "must be a date like 2026-11-30";
+      return typeof value === "string" && isRealDate(value)
+        ? null
+        : "must be a date like 2026-11-30";
   }
 }
 
@@ -97,11 +102,15 @@ export function validateAttributes(
   const errors: AttributeError[] = [];
   const mine = new Map(defs.filter((d) => d.level === level).map((d) => [d.key, d]));
   const keys = Object.keys(values);
-  if (keys.length > MAX_ATTRIBUTE_KEYS) errors.push({ path: prefix, message: `at most ${MAX_ATTRIBUTE_KEYS} attributes` });
+  if (keys.length > MAX_ATTRIBUTE_KEYS)
+    errors.push({ path: prefix, message: `at most ${MAX_ATTRIBUTE_KEYS} attributes` });
   for (const key of keys) {
     const def = mine.get(key);
     if (!def) {
-      errors.push({ path: `${prefix}.${key}`, message: "is not an attribute of this category at this level" });
+      errors.push({
+        path: `${prefix}.${key}`,
+        message: "is not an attribute of this category at this level",
+      });
       continue;
     }
     const problem = checkValue(def, values[key]);
@@ -109,7 +118,8 @@ export function validateAttributes(
   }
   if (options.strict) {
     for (const def of mine.values()) {
-      if (def.required && values[def.key] === undefined) errors.push({ path: `${prefix}.${def.key}`, message: "is required" });
+      if (def.required && values[def.key] === undefined)
+        errors.push({ path: `${prefix}.${def.key}`, message: "is required" });
     }
   }
   return errors;
@@ -126,6 +136,10 @@ export function normalizeAttributes(values: Record<string, unknown>): AttributeV
 }
 
 /** A name for a label map in the person's language, falling back to English, then to the key. */
-export function labelFor(labels: Record<string, string>, language: string, fallback: string): string {
+export function labelFor(
+  labels: Record<string, string>,
+  language: string,
+  fallback: string,
+): string {
   return labels[language] ?? labels["en"] ?? fallback;
 }

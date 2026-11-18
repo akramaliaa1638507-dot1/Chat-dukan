@@ -9,7 +9,9 @@ export function majorTextToMinor(text: string, currencyCode: string): number | n
   if (!m) return null;
   const fraction = m[2] ?? "";
   if (fraction.length > currency.minorUnit) return null;
-  const minor = Number(m[1]) * 10 ** currency.minorUnit + Number(fraction.padEnd(currency.minorUnit, "0") || "0");
+  const minor =
+    Number(m[1]) * 10 ** currency.minorUnit +
+    Number(fraction.padEnd(currency.minorUnit, "0") || "0");
   return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
 }
 
@@ -19,6 +21,8 @@ export function minorToMajorText(minor: number, currencyCode: string): string {
   if (!currency || currency.minorUnit === 0) return String(minor);
   const base = 10 ** currency.minorUnit;
   const whole = Math.floor(minor / base);
-  const frac = String(minor % base).padStart(currency.minorUnit, "0").replace(/0+$/, "");
+  const frac = String(minor % base)
+    .padStart(currency.minorUnit, "0")
+    .replace(/0+$/, "");
   return frac ? `${whole}.${frac}` : String(whole);
 }

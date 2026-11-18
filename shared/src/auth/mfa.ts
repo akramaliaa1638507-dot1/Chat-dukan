@@ -45,17 +45,25 @@ export function parseMfaState(factorsData: unknown, aalData: unknown): MfaState 
   const factors: MfaFactor[] = [];
   for (const f of factorList(factorsData, "totp")) {
     if (f["status"] !== "verified" || typeof f["id"] !== "string") continue;
-    factors.push({ id: f["id"], friendlyName: typeof f["friendly_name"] === "string" ? f["friendly_name"] : null });
+    factors.push({
+      id: f["id"],
+      friendlyName: typeof f["friendly_name"] === "string" ? f["friendly_name"] : null,
+    });
   }
   const a = isRecord(aalData) ? aalData : {};
-  return { factors, currentLevel: parseAuthLevel(a["currentLevel"]), nextLevel: parseAuthLevel(a["nextLevel"]) };
+  return {
+    factors,
+    currentLevel: parseAuthLevel(a["currentLevel"]),
+    nextLevel: parseAuthLevel(a["nextLevel"]),
+  };
 }
 
 /** Ids of TOTP factors that were started but never verified. They block a new enrollment with the same name. */
 export function staleUnverifiedFactorIds(factorsData: unknown): string[] {
   const ids: string[] = [];
   for (const f of factorList(factorsData, "all")) {
-    if (f["factor_type"] === "totp" && f["status"] === "unverified" && typeof f["id"] === "string") ids.push(f["id"]);
+    if (f["factor_type"] === "totp" && f["status"] === "unverified" && typeof f["id"] === "string")
+      ids.push(f["id"]);
   }
   return ids;
 }

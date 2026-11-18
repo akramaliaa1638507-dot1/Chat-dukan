@@ -77,9 +77,17 @@ export interface PersistInput {
 
 /** Storage for the logistics rules of ONE shop. Every function runs on the Queryable of an open transaction (RLS on). */
 export interface LogisticsRepo {
-  loadContext(q: Queryable, shopId: string, req: { country: string; city: string; currency: string; serviceLevel: string }): Promise<LogisticsContext>;
+  loadContext(
+    q: Queryable,
+    shopId: string,
+    req: { country: string; city: string; currency: string; serviceLevel: string },
+  ): Promise<LogisticsContext>;
   /** Supersedes older valid quotes of the same request, stores the new ones and the selection record. Returns their ids. */
-  persist(q: Queryable, shopId: string, input: PersistInput): Promise<{ quoteIds: Record<string, string>; selectionId: string }>;
+  persist(
+    q: Queryable,
+    shopId: string,
+    input: PersistInput,
+  ): Promise<{ quoteIds: Record<string, string>; selectionId: string }>;
   getQuote(q: Queryable, shopId: string, quoteId: string): Promise<QuoteRow | null>;
   expireQuote(q: Queryable, shopId: string, quoteId: string): Promise<void>;
   getPolicy(q: Queryable, shopId: string): Promise<PolicyRow | null>;
@@ -136,7 +144,10 @@ function toCard(source: RateCardRow["source"], r: Record<string, unknown>): Rate
 
 export const pgLogisticsRepo: LogisticsRepo = {
   async loadContext(q, shopId, req) {
-    const policyRows = await q.query<Record<string, unknown>>(`select ${POLICY_COLS} from public.shop_delivery_policies where shop_id = $1`, [shopId]);
+    const policyRows = await q.query<Record<string, unknown>>(
+      `select ${POLICY_COLS} from public.shop_delivery_policies where shop_id = $1`,
+      [shopId],
+    );
     const policy = policyRows.rows[0] ? toPolicy(policyRows.rows[0]) : DEFAULT_POLICY;
 
     const courierRows = await q.query<Record<string, unknown>>(
@@ -162,7 +173,15 @@ export const pgLogisticsRepo: LogisticsRepo = {
       supportsIdempotencyKey: Boolean(r["supports_idempotency_key"]),
     }));
     const keys = couriers.map((c) => c.courierKey);
-    if (keys.length === 0) return { policy, couriers, serviceability: [], cards: [], reliability: [], spentTodayMinor: 0 };
+    if (keys.length === 0)
+      return {
+        policy,
+        couriers,
+        serviceability: [],
+        cards: [],
+        reliability: [],
+        spentTodayMinor: 0,
+      };
 
     const service = await q.query<Record<string, unknown>>(
       `select courier_key, city, cod_supported, max_weight_kg from public.courier_serviceability
@@ -198,7 +217,10 @@ export const pgLogisticsRepo: LogisticsRepo = {
         cod_supported: Boolean(r["cod_supported"]),
         max_weight_kg: numOrNull(r["max_weight_kg"]),
       })),
-      cards: [...shopCards.rows.map((r) => toCard("shop_rate", r)), ...platformCards.rows.map((r) => toCard("rate_card", r))],
+      cards: [
+        ...shopCards.rows.map((r) => toCard("shop_rate", r)),
+        ...platformCards.rows.map((r) => toCard("rate_card", r)),
+      ],
       reliability: reliability.rows.map((r) => ({
         courier_key: String(r["courier_key"]),
         delivered_count: num(r["delivered_count"]),
@@ -220,7 +242,19 @@ export const pgLogisticsRepo: LogisticsRepo = {
         `insert into public.delivery_quotes
            (shop_id, courier_key, fingerprint, request, fee_minor, currency, eta_min_minutes, eta_max_minutes, source, provider_quote_ref, expires_at)
          values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11) returning id`,
-        [shopId, nq.courierKey, input.fingerprint, JSON.stringify(input.request), nq.quote.feeMinor, nq.currency, nq.quote.etaMinMinutes, nq.quote.etaMaxMinutes, nq.quote.source, nq.quote.providerQuoteRef ?? null, nq.expiresAt.toISOString()],
+        [
+          shopId,
+          nq.courierKey,
+          input.fingerprint,
+          JSON.stringify(input.request),
+          nq.quote.feeMinor,
+          nq.currency,
+          nq.quote.etaMinMinutes,
+          nq.quote.etaMaxMinutes,
+          nq.quote.source,
+          nq.quote.providerQuoteRef ?? null,
+          nq.expiresAt.toISOString(),
+        ],
       );
       quoteIds[nq.courierKey] = (rows[0] as { id: string }).id;
     }
@@ -230,7 +264,18 @@ export const pgLogisticsRepo: LogisticsRepo = {
       `insert into public.courier_selections
          (shop_id, fingerprint, candidates, chosen_courier_key, chosen_quote_id, reason, policy_snapshot, previous_selection_id, created_by_type, created_by)
        values ($1, $2, $3::jsonb, $4, $5, $6, $7::jsonb, $8, $9, $10) returning id`,
-      [shopId, input.fingerprint, JSON.stringify(s.candidates), s.chosenCourierKey, chosenQuote, s.reason, JSON.stringify(s.policySnapshot), s.previousSelectionId, s.createdByType, s.createdBy],
+      [
+        shopId,
+        input.fingerprint,
+        JSON.stringify(s.candidates),
+        s.chosenCourierKey,
+        chosenQuote,
+        s.reason,
+        JSON.stringify(s.policySnapshot),
+        s.previousSelectionId,
+        s.createdByType,
+        s.createdBy,
+      ],
     );
     return { quoteIds, selectionId: (rows[0] as { id: string }).id };
   },
@@ -244,19 +289,32 @@ export const pgLogisticsRepo: LogisticsRepo = {
     const r = rows[0];
     return r
       ? {
-          id: String(r["id"]), courier_key: String(r["courier_key"]), fingerprint: String(r["fingerprint"]), fee_minor: num(r["fee_minor"]),
-          currency: String(r["currency"]), eta_min_minutes: num(r["eta_min_minutes"]), eta_max_minutes: num(r["eta_max_minutes"]),
-          source: r["source"] as PricedQuote["source"], expires_at: iso(r["expires_at"]), status: r["status"] as QuoteRow["status"],
+          id: String(r["id"]),
+          courier_key: String(r["courier_key"]),
+          fingerprint: String(r["fingerprint"]),
+          fee_minor: num(r["fee_minor"]),
+          currency: String(r["currency"]),
+          eta_min_minutes: num(r["eta_min_minutes"]),
+          eta_max_minutes: num(r["eta_max_minutes"]),
+          source: r["source"] as PricedQuote["source"],
+          expires_at: iso(r["expires_at"]),
+          status: r["status"] as QuoteRow["status"],
         }
       : null;
   },
 
   async expireQuote(q, shopId, quoteId) {
-    await q.query("update public.delivery_quotes set status = 'expired' where shop_id = $1 and id = $2 and status = 'valid'", [shopId, quoteId]);
+    await q.query(
+      "update public.delivery_quotes set status = 'expired' where shop_id = $1 and id = $2 and status = 'valid'",
+      [shopId, quoteId],
+    );
   },
 
   async getPolicy(q, shopId) {
-    const { rows } = await q.query<Record<string, unknown>>(`select ${POLICY_COLS} from public.shop_delivery_policies where shop_id = $1`, [shopId]);
+    const { rows } = await q.query<Record<string, unknown>>(
+      `select ${POLICY_COLS} from public.shop_delivery_policies where shop_id = $1`,
+      [shopId],
+    );
     return rows[0] ? toPolicy(rows[0]) : null;
   },
 
@@ -274,8 +332,22 @@ export const pgLogisticsRepo: LogisticsRepo = {
          allow_alternative_provider = excluded.allow_alternative_provider, max_booking_attempts = excluded.max_booking_attempts,
          cod_allowed = excluded.cod_allowed, updated_by = excluded.updated_by
        returning ${POLICY_COLS}`,
-      [shopId, p.weight_price, p.weight_eta, p.weight_reliability, p.preferred_courier_key, p.max_delivery_fee_minor, p.max_fee_bp_of_order,
-        p.daily_spend_limit_minor, p.approval_above_fee_minor, p.auto_dispatch, p.allow_alternative_provider, p.max_booking_attempts, p.cod_allowed, userId],
+      [
+        shopId,
+        p.weight_price,
+        p.weight_eta,
+        p.weight_reliability,
+        p.preferred_courier_key,
+        p.max_delivery_fee_minor,
+        p.max_fee_bp_of_order,
+        p.daily_spend_limit_minor,
+        p.approval_above_fee_minor,
+        p.auto_dispatch,
+        p.allow_alternative_provider,
+        p.max_booking_attempts,
+        p.cod_allowed,
+        userId,
+      ],
     );
     return toPolicy(rows[0] as Record<string, unknown>);
   },

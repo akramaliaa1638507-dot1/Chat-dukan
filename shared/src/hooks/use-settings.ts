@@ -4,7 +4,8 @@ import type { UpdateSettingsRequest } from "../schemas/settings.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
-const key = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "settings"] as const;
+const key = (userId: string | null, shopId: string | null) =>
+  ["me", userId, "shops", shopId, "settings"] as const;
 
 export function useSettings(shopId: string | null) {
   const client = useApiClient();
@@ -28,7 +29,10 @@ export function useUpdateSettings(shopId: string | null) {
     },
     onSuccess: (data) => {
       queryClient.setQueryData(key(user?.id ?? null, shopId), data);
-      return queryClient.invalidateQueries({ queryKey: ["me", user?.id ?? null, "shops"], exact: true });
+      return queryClient.invalidateQueries({
+        queryKey: ["me", user?.id ?? null, "shops"],
+        exact: true,
+      });
     },
   });
 }

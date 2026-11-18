@@ -13,7 +13,16 @@ export const INVENTORY_LIMITS = {
   maxNoteLength: 200,
 } as const;
 
-export const MOVEMENT_REASONS = ["reserve", "release", "expire", "sale", "restock", "adjustment", "cancel_restore", "external_sync"] as const;
+export const MOVEMENT_REASONS = [
+  "reserve",
+  "release",
+  "expire",
+  "sale",
+  "restock",
+  "adjustment",
+  "cancel_restore",
+  "external_sync",
+] as const;
 export type MovementReason = (typeof MOVEMENT_REASONS)[number];
 export const MOVEMENT_SOURCES = ["user", "system", "ai", "external"] as const;
 export type MovementSource = (typeof MOVEMENT_SOURCES)[number];
@@ -40,8 +49,20 @@ export const adjustStockRequestSchema = z
     reason: z.enum(ADJUSTMENT_REASONS),
     note: z.string().trim().min(1).max(INVENTORY_LIMITS.maxNoteLength).optional(),
     change: z.discriminatedUnion("mode", [
-      z.object({ mode: z.literal("set"), quantity: stockNumber.min(0).max(INVENTORY_LIMITS.maxQuantity) }).strict(),
-      z.object({ mode: z.literal("change"), delta: stockNumber.refine((n) => n !== 0, "must not be zero").refine((n) => Math.abs(n) <= INVENTORY_LIMITS.maxQuantity, "too large") }).strict(),
+      z
+        .object({
+          mode: z.literal("set"),
+          quantity: stockNumber.min(0).max(INVENTORY_LIMITS.maxQuantity),
+        })
+        .strict(),
+      z
+        .object({
+          mode: z.literal("change"),
+          delta: stockNumber
+            .refine((n) => n !== 0, "must not be zero")
+            .refine((n) => Math.abs(n) <= INVENTORY_LIMITS.maxQuantity, "too large"),
+        })
+        .strict(),
     ]),
   })
   .strict();
@@ -55,7 +76,12 @@ export const listInventoryQuerySchema = z
       .enum(["true", "false"])
       .transform((v) => v === "true")
       .optional(),
-    limit: z.coerce.number().int().min(1).max(INVENTORY_LIMITS.maxPageSize).default(INVENTORY_LIMITS.pageSize),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(INVENTORY_LIMITS.maxPageSize)
+      .default(INVENTORY_LIMITS.pageSize),
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
   })
   .strict();
@@ -63,7 +89,12 @@ export type ListInventoryQuery = z.infer<typeof listInventoryQuerySchema>;
 
 export const listMovementsQuerySchema = z
   .object({
-    limit: z.coerce.number().int().min(1).max(INVENTORY_LIMITS.maxPageSize).default(INVENTORY_LIMITS.pageSize),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(INVENTORY_LIMITS.maxPageSize)
+      .default(INVENTORY_LIMITS.pageSize),
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
   })
   .strict();

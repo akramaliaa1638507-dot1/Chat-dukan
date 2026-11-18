@@ -1,7 +1,13 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { PERMISSIONS, adjustStockResultSchema, inventoryPageSchema, movementPageSchema, problemSchema } from "@chatdukan/shared";
+import {
+  PERMISSIONS,
+  adjustStockResultSchema,
+  inventoryPageSchema,
+  movementPageSchema,
+  problemSchema,
+} from "@chatdukan/shared";
 import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
@@ -59,18 +65,35 @@ beforeEach(() => {
 
 const base = `/v1/shops/${SHOP}/inventory`;
 const as = async (user: string, method: "get" | "post", path: string, body?: unknown) => {
-  const r = request(app)[method](path).set("Authorization", `Bearer ${await sign(user)}`);
+  const r = request(app)
+    [method](path)
+    .set("Authorization", `Bearer ${await sign(user)}`);
   return body === undefined ? r : r.send(body as object);
 };
 const setStock = (quantity: number, key = 1, extra: object = {}) =>
-  as(OWNER, "post", `${base}/adjustments`, { variant_id: V1, idempotency_key: KEY(key), reason: "adjustment", change: { mode: "set", quantity }, ...extra });
+  as(OWNER, "post", `${base}/adjustments`, {
+    variant_id: V1,
+    idempotency_key: KEY(key),
+    reason: "adjustment",
+    change: { mode: "set", quantity },
+    ...extra,
+  });
 
 describe("access", () => {
   it("needs a sign-in; inventory.read to read, inventory.adjust to change; a stranger gets 404", async () => {
     expect((await request(app).get(base)).status).toBe(401);
     expect((await as(STAFF, "get", base)).status).toBe(403);
     expect((await as(READER, "get", base)).status).toBe(200);
-    expect((await as(READER, "post", `${base}/adjustments`, { variant_id: V1, idempotency_key: KEY(1), reason: "adjustment", change: { mode: "set", quantity: 1 } })).status).toBe(403);
+    expect(
+      (
+        await as(READER, "post", `${base}/adjustments`, {
+          variant_id: V1,
+          idempotency_key: KEY(1),
+          reason: "adjustment",
+          change: { mode: "set", quantity: 1 },
+        })
+      ).status,
+    ).toBe(403);
     expect((await as(STRANGER, "get", base)).status).toBe(404);
     expect((await as(STRANGER, "post", `${base}/adjustments`, {})).status).toBe(404);
     expect((await as(STAFF, "get", `${base}/${V1}/movements`)).status).toBe(403);
@@ -84,9 +107,20 @@ describe("adjustments", () => {
     expect(res.status).toBe(200);
     expect(adjustStockResultSchema.parse(res.body).item.on_hand).toBe(12);
     const page = inventoryPageSchema.parse((await as(READER, "get", base)).body);
-    expect(page.items[0]).toMatchObject({ product_name: "Shirt", on_hand: 12, available: 12, counted: true });
-    const ledger = movementPageSchema.parse((await as(READER, "get", `${base}/${V1}/movements`)).body);
-    expect(ledger.movements[0]).toMatchObject({ reason: "adjustment", delta_on_hand: 12, note: "first count" });
+    expect(page.items[0]).toMatchObject({
+      product_name: "Shirt",
+      on_hand: 12,
+      available: 12,
+      counted: true,
+    });
+    const ledger = movementPageSchema.parse(
+      (await as(READER, "get", `${base}/${V1}/movements`)).body,
+    );
+    expect(ledger.movements[0]).toMatchObject({
+      reason: "adjustment",
+      delta_on_hand: 12,
+      note: "first count",
+    });
     expect(env.audits.map((a) => a.action)).toEqual(["inventory.adjust"]);
     expect(res.headers["cache-control"]).toBe("no-store");
   });
@@ -99,7 +133,12 @@ describe("adjustments", () => {
   });
 
   it("refuses unknown fields, a shop id, a bad key, a zero change and too many decimals (422)", async () => {
-    const good = { variant_id: V1, idempotency_key: KEY(1), reason: "adjustment", change: { mode: "set", quantity: 1 } };
+    const good = {
+      variant_id: V1,
+      idempotency_key: KEY(1),
+      reason: "adjustment",
+      change: { mode: "set", quantity: 1 },
+    };
     const bad = [
       { ...good, shop_id: SHOP },
       { ...good, idempotency_key: "not-a-uuid" },
@@ -122,10 +161,20 @@ describe("adjustments", () => {
 
   it("answers 409 for stock below zero, 404 for an unknown or malformed variant", async () => {
     await setStock(2, 1);
-    const res = await as(OWNER, "post", `${base}/adjustments`, { variant_id: V1, idempotency_key: KEY(2), reason: "adjustment", change: { mode: "change", delta: -5 } });
+    const res = await as(OWNER, "post", `${base}/adjustments`, {
+      variant_id: V1,
+      idempotency_key: KEY(2),
+      reason: "adjustment",
+      change: { mode: "change", delta: -5 },
+    });
     expect(res.status).toBe(409);
     expect(problemSchema.parse(res.body).code).toBe("negative_stock");
-    const unknown = await as(OWNER, "post", `${base}/adjustments`, { variant_id: "99999999-9999-4999-8999-999999999999", idempotency_key: KEY(3), reason: "adjustment", change: { mode: "set", quantity: 1 } });
+    const unknown = await as(OWNER, "post", `${base}/adjustments`, {
+      variant_id: "99999999-9999-4999-8999-999999999999",
+      idempotency_key: KEY(3),
+      reason: "adjustment",
+      change: { mode: "set", quantity: 1 },
+    });
     expect(unknown.status).toBe(404);
     expect((await as(OWNER, "get", `${base}/not-a-uuid/movements`)).status).toBe(404);
   });

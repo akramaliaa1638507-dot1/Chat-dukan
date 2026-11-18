@@ -1,7 +1,14 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { PERMISSIONS, conversationPageSchema, conversationSummarySchema, messagePageSchema, problemSchema, sendMessageResultSchema } from "@chatdukan/shared";
+import {
+  PERMISSIONS,
+  conversationPageSchema,
+  conversationSummarySchema,
+  messagePageSchema,
+  problemSchema,
+  sendMessageResultSchema,
+} from "@chatdukan/shared";
 import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
@@ -68,7 +75,9 @@ beforeEach(() => {
 
 const base = `/v1/shops/${SHOP}/conversations`;
 const as = async (user: string, method: "get" | "post" | "patch", path: string, body?: unknown) => {
-  const r = request(app)[method](path).set("Authorization", `Bearer ${await sign(user)}`);
+  const r = request(app)
+    [method](path)
+    .set("Authorization", `Bearer ${await sign(user)}`);
   return body === undefined ? r : r.send(body as object);
 };
 
@@ -77,7 +86,14 @@ describe("access", () => {
     expect((await request(app).get(base)).status).toBe(401);
     expect((await as(STAFF, "get", base)).status).toBe(403);
     expect((await as(VIEWER, "get", base)).status).toBe(200);
-    expect((await as(VIEWER, "post", `${base}/${CONV}/messages`, { text: "hi", idempotency_key: KEY(1) })).status).toBe(403);
+    expect(
+      (
+        await as(VIEWER, "post", `${base}/${CONV}/messages`, {
+          text: "hi",
+          idempotency_key: KEY(1),
+        })
+      ).status,
+    ).toBe(403);
     expect((await as(VIEWER, "patch", `${base}/${CONV}`, { status: "closed" })).status).toBe(403);
     expect((await as(VIEWER, "post", `${base}/${CONV}/read`)).status).toBe(200);
     expect((await as(STRANGER, "get", base)).status).toBe(404);
@@ -95,8 +111,12 @@ describe("inbox and thread", () => {
   });
 
   it("reads one conversation and its messages; a bad id is 404 conversation_not_found", async () => {
-    expect(conversationSummarySchema.parse((await as(VIEWER, "get", `${base}/${CONV}`)).body).id).toBe(CONV);
-    expect(messagePageSchema.parse((await as(VIEWER, "get", `${base}/${CONV}/messages`)).body).messages).toHaveLength(1);
+    expect(
+      conversationSummarySchema.parse((await as(VIEWER, "get", `${base}/${CONV}`)).body).id,
+    ).toBe(CONV);
+    expect(
+      messagePageSchema.parse((await as(VIEWER, "get", `${base}/${CONV}/messages`)).body).messages,
+    ).toHaveLength(1);
     for (const id of ["not-a-uuid", "00000000-0000-4000-8000-0000000000ee"]) {
       const res = await as(VIEWER, "get", `${base}/${id}`);
       expect(res.status).toBe(404);
@@ -106,29 +126,71 @@ describe("inbox and thread", () => {
 
   it("refuses unknown query keys and an unknown message cursor", async () => {
     expect((await as(VIEWER, "get", `${base}?shop_id=${SHOP}`)).status).toBe(422);
-    expect((await as(VIEWER, "get", `${base}/${CONV}/messages?before=00000000-0000-4000-8000-0000000000ee`)).status).toBe(422);
+    expect(
+      (
+        await as(
+          VIEWER,
+          "get",
+          `${base}/${CONV}/messages?before=00000000-0000-4000-8000-0000000000ee`,
+        )
+      ).status,
+    ).toBe(422);
   });
 });
 
 describe("reply", () => {
   it("stores it queued with 201, answers a repeat of the same key with 200, and refuses a bad body", async () => {
-    const first = await as(REPLIER, "post", `${base}/${CONV}/messages`, { text: "Salam, Rs 1500", idempotency_key: KEY(1) });
+    const first = await as(REPLIER, "post", `${base}/${CONV}/messages`, {
+      text: "Salam, Rs 1500",
+      idempotency_key: KEY(1),
+    });
     expect(first.status).toBe(201);
     expect(sendMessageResultSchema.parse(first.body).message.delivery_status).toBe("queued");
-    const again = await as(REPLIER, "post", `${base}/${CONV}/messages`, { text: "Salam, Rs 1500", idempotency_key: KEY(1) });
+    const again = await as(REPLIER, "post", `${base}/${CONV}/messages`, {
+      text: "Salam, Rs 1500",
+      idempotency_key: KEY(1),
+    });
     expect(again.status).toBe(200);
     expect(again.body.replayed).toBe(true);
     expect(chat.store.messages.filter((m) => m.direction === "out")).toHaveLength(1);
-    expect((await as(REPLIER, "post", `${base}/${CONV}/messages`, { text: "", idempotency_key: KEY(2) })).status).toBe(422);
-    expect((await as(REPLIER, "post", `${base}/${CONV}/messages`, { text: "x", idempotency_key: "not-a-uuid" })).status).toBe(422);
-    expect((await as(REPLIER, "post", `${base}/${CONV}/messages`, { text: "x", idempotency_key: KEY(3), direction: "in" })).status).toBe(422);
-    expect((await as(REPLIER, "post", `${base}/${CONV}/messages`, { text: "x".repeat(4097), idempotency_key: KEY(4) })).status).toBe(422);
+    expect(
+      (await as(REPLIER, "post", `${base}/${CONV}/messages`, { text: "", idempotency_key: KEY(2) }))
+        .status,
+    ).toBe(422);
+    expect(
+      (
+        await as(REPLIER, "post", `${base}/${CONV}/messages`, {
+          text: "x",
+          idempotency_key: "not-a-uuid",
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await as(REPLIER, "post", `${base}/${CONV}/messages`, {
+          text: "x",
+          idempotency_key: KEY(3),
+          direction: "in",
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await as(REPLIER, "post", `${base}/${CONV}/messages`, {
+          text: "x".repeat(4097),
+          idempotency_key: KEY(4),
+        })
+      ).status,
+    ).toBe(422);
   });
 });
 
 describe("change", () => {
   it("changes status and AI mode, and refuses an unknown value, a shop id and an empty body", async () => {
-    const ok = await as(REPLIER, "patch", `${base}/${CONV}`, { status: "closed", ai_mode: "paused" });
+    const ok = await as(REPLIER, "patch", `${base}/${CONV}`, {
+      status: "closed",
+      ai_mode: "paused",
+    });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ status: "closed", ai_mode: "paused" });
     expect((await as(REPLIER, "patch", `${base}/${CONV}`, { status: "deleted" })).status).toBe(422);
@@ -137,8 +199,17 @@ describe("change", () => {
   });
 
   it("assigning: yourself needs messages.send only; another member needs conversations.assign (403 for the replier, ok for the owner)", async () => {
-    expect((await as(REPLIER, "patch", `${base}/${CONV}`, { assigned_membership_id: "me" })).body.assigned_membership_id).toBe(replierMembership);
-    expect((await as(REPLIER, "patch", `${base}/${CONV}`, { assigned_membership_id: ownerMembership })).status).toBe(403);
-    expect((await as(OWNER, "patch", `${base}/${CONV}`, { assigned_membership_id: ownerMembership })).body.assigned_membership_id).toBe(ownerMembership);
+    expect(
+      (await as(REPLIER, "patch", `${base}/${CONV}`, { assigned_membership_id: "me" })).body
+        .assigned_membership_id,
+    ).toBe(replierMembership);
+    expect(
+      (await as(REPLIER, "patch", `${base}/${CONV}`, { assigned_membership_id: ownerMembership }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await as(OWNER, "patch", `${base}/${CONV}`, { assigned_membership_id: ownerMembership }))
+        .body.assigned_membership_id,
+    ).toBe(ownerMembership);
   });
 });

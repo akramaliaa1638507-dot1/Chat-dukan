@@ -40,14 +40,24 @@ describe("checkNewPassword", () => {
 
 describe("resolveAccessGate", () => {
   it("stays closed until the server answered, and when it failed", () => {
-    expect(resolveAccessGate({ pending: true, failed: false, accessBlocked: undefined })).toBe("loading");
-    expect(resolveAccessGate({ pending: false, failed: true, accessBlocked: undefined })).toBe("error");
-    expect(resolveAccessGate({ pending: false, failed: false, accessBlocked: undefined })).toBe("error");
+    expect(resolveAccessGate({ pending: true, failed: false, accessBlocked: undefined })).toBe(
+      "loading",
+    );
+    expect(resolveAccessGate({ pending: false, failed: true, accessBlocked: undefined })).toBe(
+      "error",
+    );
+    expect(resolveAccessGate({ pending: false, failed: false, accessBlocked: undefined })).toBe(
+      "error",
+    );
   });
   it("opens only on an explicit null", () => {
     expect(resolveAccessGate({ pending: false, failed: false, accessBlocked: null })).toBe("open");
-    expect(resolveAccessGate({ pending: false, failed: false, accessBlocked: "mfa_required" })).toBe("mfa_required");
-    expect(resolveAccessGate({ pending: false, failed: false, accessBlocked: "email_not_verified" })).toBe("email_not_verified");
+    expect(
+      resolveAccessGate({ pending: false, failed: false, accessBlocked: "mfa_required" }),
+    ).toBe("mfa_required");
+    expect(
+      resolveAccessGate({ pending: false, failed: false, accessBlocked: "email_not_verified" }),
+    ).toBe("email_not_verified");
   });
 });
 
@@ -69,6 +79,8 @@ describe("mapAuthError, phase 5 codes", () => {
     expect(mapAuthError(input).code).toBe(expected);
   });
   it("never keeps server text", () => {
-    expect(mapAuthError({ code: "same_password", message: "secret detail" }).message).toBe("same_password");
+    expect(mapAuthError({ code: "same_password", message: "secret detail" }).message).toBe(
+      "same_password",
+    );
   });
 });

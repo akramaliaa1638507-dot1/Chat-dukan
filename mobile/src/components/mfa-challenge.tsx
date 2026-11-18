@@ -79,7 +79,11 @@ export function MfaChallenge() {
       >
         <Text className="text-center text-sm text-white">{t("auth.mfa.confirm")}</Text>
       </Pressable>
-      <Pressable onPress={() => void signOut().catch(() => undefined)} accessibilityRole="button" className="mt-3">
+      <Pressable
+        onPress={() => void signOut().catch(() => undefined)}
+        accessibilityRole="button"
+        className="mt-3"
+      >
         <Text className="text-sm text-slate-600 underline">{t("auth.signOut")}</Text>
       </Pressable>
     </View>

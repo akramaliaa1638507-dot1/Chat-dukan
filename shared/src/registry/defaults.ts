@@ -1,4 +1,5 @@
 import { getCountryPack } from "./packs/index.js";
+import { isCurrencyCode } from "./currencies.js";
 import type { MerchantDefaults } from "../schemas/registry.js";
 
 /** Global default set (brief 3.8 and assumption 9). Country packs override parts of it. */
@@ -18,17 +19,19 @@ export function getMerchantDefaults(countryCode: string): MerchantDefaults | nul
   const pack = getCountryPack(countryCode);
   if (!pack) return null;
   const { country, defaults } = pack;
+  const currency = country.currency;
+  if (!isCurrencyCode(currency)) return null;
   return {
     country: country.code,
     language: country.defaultLanguage,
-    currency: country.currency,
+    currency,
     timezone: country.defaultTimezone,
     cod: defaults.codDefault,
     aiOrderMode: GLOBAL_DEFAULTS.aiOrderMode,
     autoOrderValueLimit:
       defaults.autoOrderValueLimitMinor === null
         ? null
-        : { amount_minor: defaults.autoOrderValueLimitMinor, currency: country.currency },
+        : { amount_minor: defaults.autoOrderValueLimitMinor, currency },
     messageRetentionDays: GLOBAL_DEFAULTS.messageRetentionDays,
     mediaRetentionDays: GLOBAL_DEFAULTS.mediaRetentionDays,
     reservationHold: { ...GLOBAL_DEFAULTS.reservationHold },

@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Queryable } from "../../db/pool.js";
 import { webhookEventsHandler } from "./webhook-events-handler.js";
 
-const ctx = { shopId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", customerId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", now: new Date("2026-11-11T10:00:00Z") };
+const ctx = {
+  shopId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  customerId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  now: new Date("2026-11-11T10:00:00Z"),
+};
 
 function recorder(rows: unknown[] = [], rowCount = 0) {
   const calls: { text: string; values: unknown[] }[] = [];
@@ -22,7 +26,16 @@ describe("webhook events handler", () => {
   });
 
   it("exports only this shop's events of this customer, capped, with dates as text", async () => {
-    const { q, calls } = recorder([{ provider_key: "test_hook", event_type: "message", received_at: new Date("2026-11-10T10:00:00Z"), status: "processed", payload: { a: 1 }, payload_purged_at: null }]);
+    const { q, calls } = recorder([
+      {
+        provider_key: "test_hook",
+        event_type: "message",
+        received_at: new Date("2026-11-10T10:00:00Z"),
+        status: "processed",
+        payload: { a: 1 },
+        payload_purged_at: null,
+      },
+    ]);
     const out = (await webhookEventsHandler.export(q, ctx)) as { received_at: string }[];
     expect(out[0]?.received_at).toBe("2026-11-10T10:00:00.000Z");
     expect(calls[0]?.values).toEqual([ctx.shopId, ctx.customerId]);

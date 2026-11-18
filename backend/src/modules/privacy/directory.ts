@@ -12,7 +12,10 @@ export interface CustomerDirectory {
  */
 export const pgCustomerDirectory: CustomerDirectory = {
   async exists(q, shopId, customerId) {
-    const { rows } = await q.query("select 1 from public.customers where shop_id = $1 and id = $2", [shopId, customerId]);
+    const { rows } = await q.query(
+      "select 1 from public.customers where shop_id = $1 and id = $2",
+      [shopId, customerId],
+    );
     return rows.length > 0;
   },
 };

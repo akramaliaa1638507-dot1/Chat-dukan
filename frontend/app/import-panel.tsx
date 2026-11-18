@@ -1,6 +1,14 @@
 "use client";
 
-import { IMPORT_LIMITS, chunkImportRows, labelFor, parseCsv, readTable, templateHeader, toCsvLine } from "@chatdukan/shared";
+import {
+  IMPORT_LIMITS,
+  chunkImportRows,
+  labelFor,
+  parseCsv,
+  readTable,
+  templateHeader,
+  toCsvLine,
+} from "@chatdukan/shared";
 import type { ColumnProblem, ImportError, ImportRow, ShopMembership } from "@chatdukan/shared";
 import { useActiveShop, useCategories, useCategory, useImportBatch } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
@@ -25,7 +33,12 @@ const ZERO: Totals = { products: 0, variants: 0, rejectedProducts: 0, rejectedRo
  */
 export function ImportPanel() {
   const { activeShop } = useActiveShop();
-  if (!activeShop || activeShop.status === "onboarding" || !activeShop.permissions.includes("catalog.write")) return null;
+  if (
+    !activeShop ||
+    activeShop.status === "onboarding" ||
+    !activeShop.permissions.includes("catalog.write")
+  )
+    return null;
   return <Importer shop={activeShop} />;
 }
 
@@ -67,7 +80,9 @@ function Importer({ shop }: { shop: ShopMembership }) {
   }
 
   function downloadTemplate() {
-    const blob = new Blob([`\uFEFF${toCsvLine(templateHeader(defs))}\n`], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([`\uFEFF${toCsvLine(templateHeader(defs))}\n`], {
+      type: "text/csv;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -82,14 +97,17 @@ function Importer({ shop }: { shop: ShopMembership }) {
     if (file.size > IMPORT_LIMITS.maxFileBytes) return setMessage(t("import.fileTooBig"));
     try {
       const isXlsx = /\.xlsx$/i.test(file.name);
-      const table = isXlsx ? await (await import("read-excel-file")).default(file) : parseCsv(await file.text());
+      const table = isXlsx
+        ? await (await import("read-excel-file")).default(file)
+        : parseCsv(await file.text());
       const read = readTable(table, defs);
       setSource(isXlsx ? "xlsx" : "csv");
       setFileName(file.name);
       setColumnProblems(read.problems);
       setRows(read.rows);
       if (read.rows.length === 0) setMessage(t("import.noRows"));
-      else if (read.tooManyRows) setMessage(t("import.tooManyRows", { count: IMPORT_LIMITS.maxFileRows }));
+      else if (read.tooManyRows)
+        setMessage(t("import.tooManyRows", { count: IMPORT_LIMITS.maxFileRows }));
     } catch {
       setMessage(t("import.readFailed"));
     }
@@ -111,7 +129,12 @@ function Importer({ shop }: { shop: ShopMembership }) {
           status,
           rows: batches[i] as ImportRow[],
         });
-        setTotals((x) => ({ products: x.products + r.totals.products_accepted, variants: x.variants + r.totals.variants_accepted, rejectedProducts: x.rejectedProducts + r.totals.products_rejected, rejectedRows: x.rejectedRows + r.totals.rows_rejected }));
+        setTotals((x) => ({
+          products: x.products + r.totals.products_accepted,
+          variants: x.variants + r.totals.variants_accepted,
+          rejectedProducts: x.rejectedProducts + r.totals.products_rejected,
+          rejectedRows: x.rejectedRows + r.totals.rows_rejected,
+        }));
         setErrors((x) => [...x, ...r.errors].slice(0, 200));
         if (r.errors_truncated) setTruncated(true);
         nextBatch.current = i + 1;
@@ -174,19 +197,35 @@ function Importer({ shop }: { shop: ShopMembership }) {
       </label>
       <label className="flex flex-col gap-1">
         {t("import.status")}
-        <select value={status} disabled={busy || phase === "importing"} onChange={(e) => setStatus(e.target.value as "active" | "draft")} className={input}>
+        <select
+          value={status}
+          disabled={busy || phase === "importing"}
+          onChange={(e) => setStatus(e.target.value as "active" | "draft")}
+          className={input}
+        >
           <option value="active">{t("products.statuses.active")}</option>
           <option value="draft">{t("products.statuses.draft")}</option>
         </select>
       </label>
       {status === "draft" && <p className="text-slate-600">{t("products.hints.draft")}</p>}
-      <button type="button" onClick={downloadTemplate} disabled={!category.data} className={plainButton}>
+      <button
+        type="button"
+        onClick={downloadTemplate}
+        disabled={!category.data}
+        className={plainButton}
+      >
         {t("import.template")}
       </button>
       <p className="text-slate-600">{t("import.hint", { currency: shop.default_currency })}</p>
       <label className="flex flex-col gap-1">
         {t("import.chooseFile")}
-        <input type="file" accept=".csv,.xlsx" disabled={busy || phase === "importing" || !category.data} onChange={(e) => void onFile(e.target.files?.[0])} className={input} />
+        <input
+          type="file"
+          accept=".csv,.xlsx"
+          disabled={busy || phase === "importing" || !category.data}
+          onChange={(e) => void onFile(e.target.files?.[0])}
+          className={input}
+        />
       </label>
 
       {columnProblems.length > 0 && (
@@ -201,7 +240,9 @@ function Importer({ shop }: { shop: ShopMembership }) {
           </ul>
         </div>
       )}
-      {rows.length > 0 && columnProblems.length === 0 && <p>{t("import.rowsFound", { count: rows.length })}</p>}
+      {rows.length > 0 && columnProblems.length === 0 && (
+        <p>{t("import.rowsFound", { count: rows.length })}</p>
+      )}
       {message && (
         <p role="alert" className="text-red-700">
           {message}
@@ -210,22 +251,51 @@ function Importer({ shop }: { shop: ShopMembership }) {
 
       {phase !== "done" && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={blocked || busy || phase === "importing"} onClick={() => void check()} className={plainButton}>
+          <button
+            type="button"
+            disabled={blocked || busy || phase === "importing"}
+            onClick={() => void check()}
+            className={plainButton}
+          >
             {phase === "checking" ? t("import.checking") : t("import.checkFile")}
           </button>
-          <button type="button" disabled={blocked || busy || (phase !== "checked" && phase !== "importing")} onClick={() => void importNow()} className={button}>
-            {phase === "importing" && !busy && nextBatch.current > 0 ? t("import.resume") : busy && phase === "importing" ? t("import.importing") : t("import.importNow")}
+          <button
+            type="button"
+            disabled={blocked || busy || (phase !== "checked" && phase !== "importing")}
+            onClick={() => void importNow()}
+            className={button}
+          >
+            {phase === "importing" && !busy && nextBatch.current > 0
+              ? t("import.resume")
+              : busy && phase === "importing"
+                ? t("import.importing")
+                : t("import.importNow")}
           </button>
         </div>
       )}
-      {progress.total > 0 && (phase === "checking" || phase === "importing") && <p>{t("import.progress", { done: progress.done, total: progress.total })}</p>}
+      {progress.total > 0 && (phase === "checking" || phase === "importing") && (
+        <p>{t("import.progress", { done: progress.done, total: progress.total })}</p>
+      )}
 
       {(phase === "checked" || phase === "done") && (
         <div className="rounded border border-slate-200 p-3">
-          <p className="font-medium">{phase === "done" ? t("import.doneTitle") : t("import.checkedTitle")}</p>
-          <p>{t("import.resultAccepted", { products: totals.products, variants: totals.variants })}</p>
-          {totals.rejectedProducts > 0 && <p className="text-red-700">{t("import.resultRejected", { products: totals.rejectedProducts, rows: totals.rejectedRows })}</p>}
-          {totals.rejectedProducts > 0 && phase === "checked" && <p className="text-slate-600">{t("import.rejectedNote")}</p>}
+          <p className="font-medium">
+            {phase === "done" ? t("import.doneTitle") : t("import.checkedTitle")}
+          </p>
+          <p>
+            {t("import.resultAccepted", { products: totals.products, variants: totals.variants })}
+          </p>
+          {totals.rejectedProducts > 0 && (
+            <p className="text-red-700">
+              {t("import.resultRejected", {
+                products: totals.rejectedProducts,
+                rows: totals.rejectedRows,
+              })}
+            </p>
+          )}
+          {totals.rejectedProducts > 0 && phase === "checked" && (
+            <p className="text-slate-600">{t("import.rejectedNote")}</p>
+          )}
         </div>
       )}
       {errors.length > 0 && (
@@ -249,7 +319,9 @@ function Importer({ shop }: { shop: ShopMembership }) {
               ))}
             </tbody>
           </table>
-          {(truncated || errors.length >= 200) && <p className="text-slate-600">{t("import.truncated")}</p>}
+          {(truncated || errors.length >= 200) && (
+            <p className="text-slate-600">{t("import.truncated")}</p>
+          )}
         </div>
       )}
       {phase === "done" && (
@@ -257,7 +329,14 @@ function Importer({ shop }: { shop: ShopMembership }) {
           <a href="/dashboard/products" className={button}>
             {t("import.backToProducts")}
           </a>
-          <button type="button" onClick={() => { reset(); setFileName(null); }} className={plainButton}>
+          <button
+            type="button"
+            onClick={() => {
+              reset();
+              setFileName(null);
+            }}
+            className={plainButton}
+          >
             {t("import.again")}
           </button>
         </div>

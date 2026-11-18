@@ -53,7 +53,9 @@ describe("sealSecret and openSecret", () => {
   it("refuses an empty secret and one over the size limit", () => {
     expect(() => sealSecret(ring1, "", CTX)).toThrow(SecretsError);
     expect(() => sealSecret(ring1, "a".repeat(MAX_SECRET_BYTES + 1), CTX)).toThrow(SecretsError);
-    expect(openSecret(ring1, sealSecret(ring1, "a".repeat(MAX_SECRET_BYTES), CTX), CTX)).toHaveLength(MAX_SECRET_BYTES);
+    expect(
+      openSecret(ring1, sealSecret(ring1, "a".repeat(MAX_SECRET_BYTES), CTX), CTX),
+    ).toHaveLength(MAX_SECRET_BYTES);
   });
 
   it("fails for another context (a row pasted onto another account)", () => {
@@ -70,11 +72,19 @@ describe("sealSecret and openSecret", () => {
 
   it("fails when any stored part is changed", () => {
     const s = sealSecret(ring1, "secret", CTX);
-    expect(() => openSecret(ring1, { ...s, ciphertext: flip(s.ciphertext) }, CTX)).toThrow(SecretsError);
+    expect(() => openSecret(ring1, { ...s, ciphertext: flip(s.ciphertext) }, CTX)).toThrow(
+      SecretsError,
+    );
     expect(() => openSecret(ring1, { ...s, nonce: flip(s.nonce) }, CTX)).toThrow(SecretsError);
-    expect(() => openSecret(ring1, { ...s, wrappedKey: flip(s.wrappedKey) }, CTX)).toThrow(SecretsError);
-    expect(() => openSecret(ring1, { ...s, wrapNonce: flip(s.wrapNonce) }, CTX)).toThrow(SecretsError);
-    expect(() => openSecret(ring1, { ...s, ciphertext: s.ciphertext.subarray(0, 3) }, CTX)).toThrow(SecretsError);
+    expect(() => openSecret(ring1, { ...s, wrappedKey: flip(s.wrappedKey) }, CTX)).toThrow(
+      SecretsError,
+    );
+    expect(() => openSecret(ring1, { ...s, wrapNonce: flip(s.wrapNonce) }, CTX)).toThrow(
+      SecretsError,
+    );
+    expect(() => openSecret(ring1, { ...s, ciphertext: s.ciphertext.subarray(0, 3) }, CTX)).toThrow(
+      SecretsError,
+    );
   });
 
   it("fails when the key label is edited to another existing version", () => {

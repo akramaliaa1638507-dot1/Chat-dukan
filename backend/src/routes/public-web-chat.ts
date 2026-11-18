@@ -1,6 +1,12 @@
 import { Router } from "express";
 import type { Request, RequestHandler } from "express";
-import { publicChatConfigSchema, publicChatMessagesSchema, publicChatSendRequestSchema, publicChatSentSchema, publicChatSessionSchema } from "@chatdukan/shared";
+import {
+  publicChatConfigSchema,
+  publicChatMessagesSchema,
+  publicChatSendRequestSchema,
+  publicChatSentSchema,
+  publicChatSessionSchema,
+} from "@chatdukan/shared";
 import type { PublicWebChatService } from "../modules/web-chat/service.js";
 import { HttpError } from "../problem.js";
 
@@ -15,9 +21,13 @@ import { HttpError } from "../problem.js";
  *    service adds a cap per shop.
  * A body is checked BEFORE the shop is looked up, so a bad body answers the same for every slug.
  */
-export function publicWebChatRouter(chat: PublicWebChatService, limits: { publicWebChat: RequestHandler; publicWebChatSend: RequestHandler }): Router {
+export function publicWebChatRouter(
+  chat: PublicWebChatService,
+  limits: { publicWebChat: RequestHandler; publicWebChatSend: RequestHandler },
+): Router {
   const router = Router();
-  const tokenOf = (req: Request): string | undefined => /^Bearer (\S+)$/.exec(req.header("authorization") ?? "")?.[1];
+  const tokenOf = (req: Request): string | undefined =>
+    /^Bearer (\S+)$/.exec(req.header("authorization") ?? "")?.[1];
 
   router.get("/:slug/config", limits.publicWebChat, async (req, res) => {
     res.json(publicChatConfigSchema.parse(await chat.config(String(req.params["slug"]))));
@@ -30,13 +40,29 @@ export function publicWebChatRouter(chat: PublicWebChatService, limits: { public
   router.post("/:slug/messages", limits.publicWebChatSend, async (req, res) => {
     const parsed = publicChatSendRequestSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, parsed.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
+      throw new HttpError(
+        422,
+        "validation_error",
+        "Validation failed",
+        undefined,
+        {},
+        parsed.error.issues.map((i) => ({
+          path: i.path.map(String).join("."),
+          message: i.message,
+        })),
+      );
     }
-    res.json(publicChatSentSchema.parse(await chat.send(String(req.params["slug"]), tokenOf(req), parsed.data)));
+    res.json(
+      publicChatSentSchema.parse(
+        await chat.send(String(req.params["slug"]), tokenOf(req), parsed.data),
+      ),
+    );
   });
 
   router.get("/:slug/messages", limits.publicWebChat, async (req, res) => {
-    res.json(publicChatMessagesSchema.parse(await chat.messages(String(req.params["slug"]), tokenOf(req))));
+    res.json(
+      publicChatMessagesSchema.parse(await chat.messages(String(req.params["slug"]), tokenOf(req))),
+    );
   });
 
   return router;

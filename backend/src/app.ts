@@ -40,7 +40,10 @@ import type { ConversationsService } from "./modules/conversations/service.js";
 import type { InventoryService } from "./modules/inventory/service.js";
 import { unavailableCatalogImportService } from "./modules/catalog/import-service.js";
 import type { CatalogImportService } from "./modules/catalog/import-service.js";
-import { unavailableCatalogRegistryService, unavailableCatalogService } from "./modules/catalog/service.js";
+import {
+  unavailableCatalogRegistryService,
+  unavailableCatalogService,
+} from "./modules/catalog/service.js";
 import type { CatalogRegistryService, CatalogService } from "./modules/catalog/service.js";
 import { catalogPageRouter } from "./routes/catalog-page.js";
 import { publicCatalogRouter } from "./routes/public-catalog.js";
@@ -49,12 +52,18 @@ import { webChatRouter } from "./routes/web-chat.js";
 import { whatsAppConnectionRouter } from "./routes/whatsapp-connection.js";
 import { unavailableWhatsAppConnectionService } from "./modules/whatsapp-connection/service.js";
 import type { WhatsAppConnectionService } from "./modules/whatsapp-connection/service.js";
-import { unavailablePublicWebChatService, unavailableWebChatPageService } from "./modules/web-chat/service.js";
+import {
+  unavailablePublicWebChatService,
+  unavailableWebChatPageService,
+} from "./modules/web-chat/service.js";
 import type { PublicWebChatService, WebChatPageService } from "./modules/web-chat/service.js";
 import { webhooksRouter } from "./routes/webhooks.js";
 import { unavailableWebhookIngestService } from "./webhooks/service.js";
 import type { WebhookIngestService } from "./webhooks/service.js";
-import { unavailableCatalogPageService, unavailablePublicCatalogService } from "./modules/public-catalog/service.js";
+import {
+  unavailableCatalogPageService,
+  unavailablePublicCatalogService,
+} from "./modules/public-catalog/service.js";
 import type { CatalogPageService, PublicCatalogService } from "./modules/public-catalog/service.js";
 import { onboardingRouter } from "./routes/onboarding.js";
 import { privacyRouter } from "./routes/privacy.js";
@@ -123,7 +132,10 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   // loaded or framed from an API answer.
   app.use(
     helmet({
-      contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+      },
       referrerPolicy: { policy: "no-referrer" },
     }),
   );
@@ -133,14 +145,23 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   app.use(healthRouter());
 
   const limiter = new RateLimiter(deps.rateLimitStore ?? new MemoryRateLimitStore(), {
-    onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed"),
+    onStoreError: (err, policy) =>
+      logger.warn({ err, policy: policy.name }, "rate limit store failed"),
   });
-  const limits = createRateLimitHandlers(limiter, config.RATE_LIMIT_ENABLED, deps.rateLimitPolicies);
-  if (!config.RATE_LIMIT_ENABLED) logger.warn("RATE_LIMIT_ENABLED is false: no rate limits are applied");
+  const limits = createRateLimitHandlers(
+    limiter,
+    config.RATE_LIMIT_ENABLED,
+    deps.rateLimitPolicies,
+  );
+  if (!config.RATE_LIMIT_ENABLED)
+    logger.warn("RATE_LIMIT_ENABLED is false: no rate limits are applied");
 
   // Webhooks (phase 17): raw body, their own limits, NOT the global per-IP limit (a provider sends many events from few addresses) and
   // NOT under /v1. Mounted before every JSON parser, because the signature covers the exact bytes.
-  app.use("/webhooks", webhooksRouter(deps.webhookIngestService ?? unavailableWebhookIngestService, limits));
+  app.use(
+    "/webhooks",
+    webhooksRouter(deps.webhookIngestService ?? unavailableWebhookIngestService, limits),
+  );
 
   // Before the body is read: a flood is refused without parsing anything.
   app.use(limits.ip);
@@ -152,9 +173,15 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
 
   app.use("/v1/config", configRouter(config));
   // The public catalog page: no sign-in. Mounted BEFORE the signed-in router below, so nothing about a person is read here.
-  app.use("/v1/public/catalog", publicCatalogRouter(deps.publicCatalogService ?? unavailablePublicCatalogService, limits));
+  app.use(
+    "/v1/public/catalog",
+    publicCatalogRouter(deps.publicCatalogService ?? unavailablePublicCatalogService, limits),
+  );
   // The website chat widget (phase 21): no sign-in either. The visitor proves themselves with a signed token, never with a profile.
-  app.use("/v1/public/chat", publicWebChatRouter(deps.publicWebChatService ?? unavailablePublicWebChatService, limits));
+  app.use(
+    "/v1/public/chat",
+    publicWebChatRouter(deps.publicWebChatService ?? unavailablePublicWebChatService, limits),
+  );
 
   const verify = deps.tokenVerifier ?? defaultVerifier(config, logger);
   const store = deps.identityStore ?? unavailableStore;
@@ -169,18 +196,67 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use(enforceSecurity(config.REQUIRE_VERIFIED_EMAIL));
   api.use(meShopsRouter(store));
   // Before /shops so the longer path is matched by its own router (permission audit.read).
-  api.use("/shops/:shopId/audit", auditRouter(store, deps.auditStore ?? unavailableAuditStore, limits));
-  api.use("/catalog", catalogRouter(deps.catalogRegistryService ?? unavailableCatalogRegistryService, limits));
-  api.use("/shops/:shopId/products", productsRouter(store, deps.catalogService ?? unavailableCatalogService, deps.catalogImportService ?? unavailableCatalogImportService, limits));
-  api.use("/shops/:shopId/catalog-page", catalogPageRouter(store, deps.catalogPageService ?? unavailableCatalogPageService, limits));
-  api.use("/shops/:shopId/web-chat", webChatRouter(store, deps.webChatPageService ?? unavailableWebChatPageService, limits));
-  api.use("/shops/:shopId/whatsapp", whatsAppConnectionRouter(store, deps.whatsappConnectionService ?? unavailableWhatsAppConnectionService, limits));
-  api.use("/shops/:shopId/inventory", inventoryRouter(store, deps.inventoryService ?? unavailableInventoryService, limits));
-  api.use("/shops/:shopId/customers", customersRouter(store, deps.customersService ?? unavailableCustomersService, limits));
-  api.use("/shops/:shopId/conversations", conversationsRouter(store, deps.conversationsService ?? unavailableConversationsService, limits));
-  api.use("/shops/:shopId/settings", settingsRouter(store, deps.settingsService ?? unavailableSettingsService, limits));
-  api.use("/shops/:shopId/onboarding", onboardingRouter(store, deps.onboardingService ?? unavailableOnboardingService, limits));
-  api.use("/shops/:shopId/privacy", privacyRouter(store, deps.privacyService ?? unavailablePrivacyService, limits));
+  api.use(
+    "/shops/:shopId/audit",
+    auditRouter(store, deps.auditStore ?? unavailableAuditStore, limits),
+  );
+  api.use(
+    "/catalog",
+    catalogRouter(deps.catalogRegistryService ?? unavailableCatalogRegistryService, limits),
+  );
+  api.use(
+    "/shops/:shopId/products",
+    productsRouter(
+      store,
+      deps.catalogService ?? unavailableCatalogService,
+      deps.catalogImportService ?? unavailableCatalogImportService,
+      limits,
+    ),
+  );
+  api.use(
+    "/shops/:shopId/catalog-page",
+    catalogPageRouter(store, deps.catalogPageService ?? unavailableCatalogPageService, limits),
+  );
+  api.use(
+    "/shops/:shopId/web-chat",
+    webChatRouter(store, deps.webChatPageService ?? unavailableWebChatPageService, limits),
+  );
+  api.use(
+    "/shops/:shopId/whatsapp",
+    whatsAppConnectionRouter(
+      store,
+      deps.whatsappConnectionService ?? unavailableWhatsAppConnectionService,
+      limits,
+    ),
+  );
+  api.use(
+    "/shops/:shopId/inventory",
+    inventoryRouter(store, deps.inventoryService ?? unavailableInventoryService, limits),
+  );
+  api.use(
+    "/shops/:shopId/customers",
+    customersRouter(store, deps.customersService ?? unavailableCustomersService, limits),
+  );
+  api.use(
+    "/shops/:shopId/conversations",
+    conversationsRouter(
+      store,
+      deps.conversationsService ?? unavailableConversationsService,
+      limits,
+    ),
+  );
+  api.use(
+    "/shops/:shopId/settings",
+    settingsRouter(store, deps.settingsService ?? unavailableSettingsService, limits),
+  );
+  api.use(
+    "/shops/:shopId/onboarding",
+    onboardingRouter(store, deps.onboardingService ?? unavailableOnboardingService, limits),
+  );
+  api.use(
+    "/shops/:shopId/privacy",
+    privacyRouter(store, deps.privacyService ?? unavailablePrivacyService, limits),
+  );
   api.use("/shops", shopsRouter(store, config, limits));
   app.use("/v1", api);
 

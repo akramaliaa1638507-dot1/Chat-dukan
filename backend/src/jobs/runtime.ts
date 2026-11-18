@@ -48,10 +48,12 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
   let dispatcher: Dispatcher | null = null;
 
   for (const def of QUEUES.filter((q) => q.source === "schedule")) {
-    if (!deps.maintenance[def.name]) throw new Error(`scheduled queue ${def.name} has no maintenance task`);
+    if (!deps.maintenance[def.name])
+      throw new Error(`scheduled queue ${def.name} has no maintenance task`);
   }
 
-  const signalFor = (def: QueueDef): AbortSignal => AbortSignal.any([shutdown.signal, AbortSignal.timeout(def.timeoutSeconds * 1000)]);
+  const signalFor = (def: QueueDef): AbortSignal =>
+    AbortSignal.any([shutdown.signal, AbortSignal.timeout(def.timeoutSeconds * 1000)]);
 
   function baseContext(def: QueueDef, shopId: string, eventId: string): JobContext {
     return {
@@ -74,36 +76,69 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
       return;
     }
     if (row.status !== "processing") {
-      logger.info({ job: def.name, eventId, status: row.status }, "outbox row is not leased; skipping a stale or duplicate job");
+      logger.info(
+        { job: def.name, eventId, status: row.status },
+        "outbox row is not leased; skipping a stale or duplicate job",
+      );
       return;
     }
     const entry = deps.outboxHandlers.get(row.eventType);
     if (!entry) {
       // Transient on purpose: during a rolling deploy a newer app can write an event type this worker does not know yet.
-      await outbox.fail(shopId, row, `no handler registered for event type ${row.eventType}`, { policy: DEFAULT_RETRY });
+      await outbox.fail(shopId, row, `no handler registered for event type ${row.eventType}`, {
+        policy: DEFAULT_RETRY,
+      });
       return;
     }
 
     const ctx = {
       ...baseContext(def, shopId, eventId),
-      event: { id: row.id, eventType: row.eventType, aggregateType: row.aggregateType, aggregateId: row.aggregateId, threadKey: row.threadKey, payload: row.payload, attempts: row.attempts },
+      event: {
+        id: row.id,
+        eventType: row.eventType,
+        aggregateType: row.aggregateType,
+        aggregateId: row.aggregateId,
+        threadKey: row.threadKey,
+        payload: row.payload,
+        attempts: row.attempts,
+      },
     };
     try {
       await entry.handler(ctx);
     } catch (err) {
       const permanent = err instanceof PermanentJobError;
       const stopping = shutdown.signal.aborted;
-      const outcome = await outbox.fail(shopId, row, stopping ? "worker was stopping" : safeErrorMessage(err), {
-        policy: entry.retry,
-        permanent: permanent && !stopping,
-        ...(stopping ? { retryAfterSeconds: 5 } : err instanceof RetryLaterError && err.retryAfterSeconds !== undefined ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
-      });
-      const log = { job: def.name, eventId, shopId, eventType: row.eventType, attempts: row.attempts, outcome };
+      const outcome = await outbox.fail(
+        shopId,
+        row,
+        stopping ? "worker was stopping" : safeErrorMessage(err),
+        {
+          policy: entry.retry,
+          permanent: permanent && !stopping,
+          ...(stopping
+            ? { retryAfterSeconds: 5 }
+            : err instanceof RetryLaterError && err.retryAfterSeconds !== undefined
+              ? { retryAfterSeconds: err.retryAfterSeconds }
+              : {}),
+        },
+      );
+      const log = {
+        job: def.name,
+        eventId,
+        shopId,
+        eventType: row.eventType,
+        attempts: row.attempts,
+        outcome,
+      };
       if (outcome === "dead") logger.error(log, "outbox event gave up and is a dead letter");
       else logger.warn({ ...log, err: safeErrorMessage(err) }, "outbox event failed");
       return;
     }
-    if (!(await outbox.complete(shopId, eventId))) logger.warn({ job: def.name, eventId, shopId }, "the lease was lost before the row could be completed");
+    if (!(await outbox.complete(shopId, eventId)))
+      logger.warn(
+        { job: def.name, eventId, shopId },
+        "the lease was lost before the row could be completed",
+      );
   }
 
   async function runWebhookJob(def: QueueDef, job: QueuedJob): Promise<void> {
@@ -113,11 +148,17 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
 
     const row = await inbox.read(shopId, eventId);
     if (!row) {
-      logger.warn({ job: def.name, eventId }, "webhook event not found for this shop; nothing to do");
+      logger.warn(
+        { job: def.name, eventId },
+        "webhook event not found for this shop; nothing to do",
+      );
       return;
     }
     if (row.status !== "processing") {
-      logger.info({ job: def.name, eventId, status: row.status }, "webhook event is not leased; skipping a stale or duplicate job");
+      logger.info(
+        { job: def.name, eventId, status: row.status },
+        "webhook event is not leased; skipping a stale or duplicate job",
+      );
       return;
     }
     const handler = deps.webhookHandlers.get(row.providerKey);
@@ -128,33 +169,63 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
 
     const ctx = {
       ...baseContext(def, shopId, eventId),
-      event: { id: row.id, providerKey: row.providerKey, eventType: row.eventType, attempts: row.attempts },
+      event: {
+        id: row.id,
+        providerKey: row.providerKey,
+        eventType: row.eventType,
+        attempts: row.attempts,
+      },
       payload: row.payload,
     };
     try {
       await handler(ctx);
     } catch (err) {
       const stopping = shutdown.signal.aborted;
-      const outcome = await inbox.fail(row, stopping ? "worker was stopping" : safeErrorMessage(err), { permanent: err instanceof PermanentJobError && !stopping });
-      const log = { job: def.name, eventId, shopId, providerKey: row.providerKey, attempts: row.attempts, outcome };
+      const outcome = await inbox.fail(
+        row,
+        stopping ? "worker was stopping" : safeErrorMessage(err),
+        { permanent: err instanceof PermanentJobError && !stopping },
+      );
+      const log = {
+        job: def.name,
+        eventId,
+        shopId,
+        providerKey: row.providerKey,
+        attempts: row.attempts,
+        outcome,
+      };
       if (outcome === "dead") logger.error(log, "webhook event gave up and is a dead letter");
       else logger.warn({ ...log, err: safeErrorMessage(err) }, "webhook event failed");
       return;
     }
-    if (!(await inbox.complete(eventId))) logger.warn({ job: def.name, eventId, shopId }, "the lease was lost before the event could be completed");
+    if (!(await inbox.complete(eventId)))
+      logger.warn(
+        { job: def.name, eventId, shopId },
+        "the lease was lost before the event could be completed",
+      );
   }
 
   async function runScheduledJob(def: QueueDef, job: QueuedJob): Promise<void> {
-    if (!scheduledJobDataSchema.safeParse(job.data ?? {}).success) throw new Error(`job data of ${def.name} must be empty`);
+    if (!scheduledJobDataSchema.safeParse(job.data ?? {}).success)
+      throw new Error(`job data of ${def.name} must be empty`);
     const run = deps.maintenance[def.name];
     if (!run) throw new Error(`no maintenance task for ${def.name}`);
     const started = Date.now();
     try {
-      const summary = await run({ signal: signalFor(def), logger: logger.child({ job: def.name }) });
-      logger.info({ job: def.name, ms: Date.now() - started, ...summary }, "scheduled job finished");
+      const summary = await run({
+        signal: signalFor(def),
+        logger: logger.child({ job: def.name }),
+      });
+      logger.info(
+        { job: def.name, ms: Date.now() - started, ...summary },
+        "scheduled job finished",
+      );
     } catch (err) {
       // pg-boss records the failure; the next cron tick tries again (a scheduled queue has no retry of its own).
-      logger.error({ job: def.name, ms: Date.now() - started, err: safeErrorMessage(err) }, "scheduled job failed");
+      logger.error(
+        { job: def.name, ms: Date.now() - started, err: safeErrorMessage(err) },
+        "scheduled job failed",
+      );
       throw err;
     }
   }
@@ -169,11 +240,23 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
       for (const def of QUEUES) {
         await queue.ensureQueue({ name: def.name, expireInSeconds: def.timeoutSeconds });
         const handler =
-          def.source === "outbox" ? (j: QueuedJob) => runOutboxJob(def, j) : def.source === "webhook" ? (j: QueuedJob) => runWebhookJob(def, j) : (j: QueuedJob) => runScheduledJob(def, j);
+          def.source === "outbox"
+            ? (j: QueuedJob) => runOutboxJob(def, j)
+            : def.source === "webhook"
+              ? (j: QueuedJob) => runWebhookJob(def, j)
+              : (j: QueuedJob) => runScheduledJob(def, j);
         await queue.work(def.name, { concurrency: def.concurrency }, handler);
         if (def.source === "schedule" && def.cron) await queue.schedule(def.name, def.cron);
       }
-      dispatcher = createDispatcher({ outbox, inbox, queue, handlers: deps.outboxHandlers, logger, aiBlocked: deps.aiBlocked, ...(deps.dispatcher ? { options: deps.dispatcher } : {}) });
+      dispatcher = createDispatcher({
+        outbox,
+        inbox,
+        queue,
+        handlers: deps.outboxHandlers,
+        logger,
+        aiBlocked: deps.aiBlocked,
+        ...(deps.dispatcher ? { options: deps.dispatcher } : {}),
+      });
       dispatcher.start();
       logger.info({ queues: QUEUES.map((q) => q.name) }, "job runtime started");
     },

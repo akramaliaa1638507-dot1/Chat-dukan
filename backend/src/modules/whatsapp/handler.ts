@@ -19,21 +19,29 @@ const E164_DIGITS = /^[1-9][0-9]{7,14}$/;
  * The event is linked to the customer only when every message of it is from ONE sender: the link holds one customer, a second sender
  * would roll the whole event back (brief item 205).
  */
-export function createWhatsAppHandler(deps: { inbound: InboundService; statuses: Pick<SendRepo, "applyStatus"> }): WebhookEventHandler {
+export function createWhatsAppHandler(deps: {
+  inbound: InboundService;
+  statuses: Pick<SendRepo, "applyStatus">;
+}): WebhookEventHandler {
   return async (ctx) => {
     const x = extractWhatsApp(ctx.payload);
     if (x.messages.length === 0 && x.statuses.length === 0) return;
     if (x.messages.length > 0) await storeMessages(ctx, x);
     if (x.statuses.length > 0) {
       await ctx.inTx(async (q) => {
-        for (const s of x.statuses) await deps.statuses.applyStatus(q, ctx.shopId, s.externalMessageId, s.status, s.reason);
+        for (const s of x.statuses)
+          await deps.statuses.applyStatus(q, ctx.shopId, s.externalMessageId, s.status, s.reason);
       });
     }
   };
 
-  async function storeMessages(ctx: WebhookJobContext, x: ReturnType<typeof extractWhatsApp>): Promise<void> {
+  async function storeMessages(
+    ctx: WebhookJobContext,
+    x: ReturnType<typeof extractWhatsApp>,
+  ): Promise<void> {
     const phoneNumberId = x.phoneNumberIds.length === 1 ? x.phoneNumberIds[0] : undefined;
-    if (!phoneNumberId) throw new PermanentJobError("whatsapp event does not name exactly one phone number");
+    if (!phoneNumberId)
+      throw new PermanentJobError("whatsapp event does not name exactly one phone number");
 
     const accountId = await ctx.inTx(async (q) => {
       const { rows } = await q.query<{ id: string }>(
@@ -71,6 +79,10 @@ export function createWhatsAppHandler(deps: { inbound: InboundService; statuses:
         ctx.logger.warn({ code: err.code }, "whatsapp message skipped");
       }
     }
-    if (skipped > 0 || dropped > 0) ctx.logger.warn({ skipped, dropped, total: x.messages.length }, "some whatsapp messages were not stored");
+    if (skipped > 0 || dropped > 0)
+      ctx.logger.warn(
+        { skipped, dropped, total: x.messages.length },
+        "some whatsapp messages were not stored",
+      );
   }
 }

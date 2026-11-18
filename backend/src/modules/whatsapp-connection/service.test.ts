@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { HttpError } from "../../problem.js";
-import { FakeCredentials, FakeGraph, FakeWhatsAppAccounts } from "../../test-support/fake-whatsapp-connection.js";
+import {
+  FakeCredentials,
+  FakeGraph,
+  FakeWhatsAppAccounts,
+} from "../../test-support/fake-whatsapp-connection.js";
 import { FakePrivacyEnv } from "../../test-support/fake-privacy.js";
 import { GraphError } from "./graph.js";
 import { createWhatsAppConnectionService } from "./service.js";
@@ -47,7 +51,11 @@ beforeEach(() => {
 
 describe("state", () => {
   it("offers the sign-up values only when the server is fully set up", async () => {
-    expect(await svc.state(USER, { id: SHOP_A })).toEqual({ configured: true, signup: { app_id: "12345678", config_id: "87654321", graph_version: "v99.0" }, accounts: [] });
+    expect(await svc.state(USER, { id: SHOP_A })).toEqual({
+      configured: true,
+      signup: { app_id: "12345678", config_id: "87654321", graph_version: "v99.0" },
+      accounts: [],
+    });
     expect((await make({ signup: null }).state(USER, { id: SHOP_A })).configured).toBe(false);
     const noKeys = await make({ credentials: false }).state(USER, { id: SHOP_A });
     expect(noKeys).toMatchObject({ configured: false, signup: null });
@@ -58,19 +66,41 @@ describe("state", () => {
     await svc.connect(USER, { id: SHOP_A }, BODY);
     const s = await svc.state(USER, { id: SHOP_A });
     expect(s.accounts).toHaveLength(1);
-    expect(s.accounts[0]).toMatchObject({ status: "connected", phone: "+92 300 1234567", name: "Alpha Store", last_error: null });
+    expect(s.accounts[0]).toMatchObject({
+      status: "connected",
+      phone: "+92 300 1234567",
+      name: "Alpha Store",
+      last_error: null,
+    });
   });
 });
 
 describe("connect", () => {
   it("checks the number with the token, stores the account and the encrypted token, subscribes, and ends connected", async () => {
     const out = await svc.connect(USER, { id: SHOP_A }, BODY, "req-1");
-    expect(graph.calls).toEqual(["exchange:code-1", `phones:${graph.token}:777`, `subscribe:${graph.token}:777`]);
+    expect(graph.calls).toEqual([
+      "exchange:code-1",
+      `phones:${graph.token}:777`,
+      `subscribe:${graph.token}:777`,
+    ]);
     expect(out.accounts).toHaveLength(1);
     expect(out.accounts[0]?.status).toBe("connected");
-    expect(creds.puts).toEqual([{ shopId: SHOP_A, accountId: out.accounts[0]?.id, secret: graph.token, actor: { type: "user", id: USER } }]);
-    expect(env.audits.map((a) => a.action)).toEqual(["whatsapp.connect_started", "whatsapp.connect"]);
-    expect(accounts.rows[0]?.capabilities).toMatchObject({ waba_id: "777", display_phone_number: "+92 300 1234567" });
+    expect(creds.puts).toEqual([
+      {
+        shopId: SHOP_A,
+        accountId: out.accounts[0]?.id,
+        secret: graph.token,
+        actor: { type: "user", id: USER },
+      },
+    ]);
+    expect(env.audits.map((a) => a.action)).toEqual([
+      "whatsapp.connect_started",
+      "whatsapp.connect",
+    ]);
+    expect(accounts.rows[0]?.capabilities).toMatchObject({
+      waba_id: "777",
+      display_phone_number: "+92 300 1234567",
+    });
   });
 
   it("never returns or audits the token", async () => {
@@ -81,7 +111,9 @@ describe("connect", () => {
   });
 
   it("refuses a number that the token does not reach, and stores nothing", async () => {
-    const e = await rejection(svc.connect(USER, { id: SHOP_A }, { ...BODY, phone_number_id: "5559999" }));
+    const e = await rejection(
+      svc.connect(USER, { id: SHOP_A }, { ...BODY, phone_number_id: "5559999" }),
+    );
     expect([e.status, e.code]).toEqual([422, "whatsapp_number_not_found"]);
     expect(accounts.rows).toHaveLength(0);
     expect(creds.puts).toHaveLength(0);
@@ -90,7 +122,10 @@ describe("connect", () => {
 
   it("maps a refusal by Meta to 422 and a failure to reach Meta to 502, and stores nothing", async () => {
     graph.failExchange = new GraphError("rejected", 400);
-    expect([(await rejection(svc.connect(USER, { id: SHOP_A }, BODY))).status, (await rejection(svc.connect(USER, { id: SHOP_A }, BODY))).code]).toEqual([422, "whatsapp_rejected"]);
+    expect([
+      (await rejection(svc.connect(USER, { id: SHOP_A }, BODY))).status,
+      (await rejection(svc.connect(USER, { id: SHOP_A }, BODY))).code,
+    ]).toEqual([422, "whatsapp_rejected"]);
     graph.failExchange = null;
     graph.failPhones = new GraphError("unavailable", 503);
     const e = await rejection(svc.connect(USER, { id: SHOP_A }, BODY));
@@ -116,7 +151,9 @@ describe("connect", () => {
     graph.failSubscribe = new GraphError("unavailable", 500);
     const e = await rejection(svc.connect(USER, { id: SHOP_A }, BODY));
     expect(e.code).toBe("whatsapp_unavailable");
-    expect((await svc.state(USER, { id: SHOP_A })).accounts).toMatchObject([{ status: "error", last_error: "subscribe_failed" }]);
+    expect((await svc.state(USER, { id: SHOP_A })).accounts).toMatchObject([
+      { status: "error", last_error: "subscribe_failed" },
+    ]);
     const firstId = accounts.rows[0]?.id;
 
     graph.failSubscribe = null;
@@ -126,7 +163,11 @@ describe("connect", () => {
   });
 
   it("answers 503 and calls nothing when the server is not set up", async () => {
-    for (const s of [make({ signup: null }), make({ credentials: false }), make({ graph: false })]) {
+    for (const s of [
+      make({ signup: null }),
+      make({ credentials: false }),
+      make({ graph: false }),
+    ]) {
       const e = await rejection(s.connect(USER, { id: SHOP_A }, BODY));
       expect([e.status, e.code]).toEqual([503, "whatsapp_not_configured"]);
     }

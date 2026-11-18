@@ -10,20 +10,27 @@ const app = read("../../app.ts");
 
 describe("migration 12", () => {
   it("one table, shop scoped, row security on, classified in the registry", () => {
-    expect([...sql.matchAll(/create table public\.(\w+)/g)].map((m) => m[1])).toEqual(["catalog_import_batches"]);
+    expect([...sql.matchAll(/create table public\.(\w+)/g)].map((m) => m[1])).toEqual([
+      "catalog_import_batches",
+    ]);
     expect(sql).toContain("alter table public.catalog_import_batches enable row level security");
     expect(TABLES.find((t) => t.name === "public.catalog_import_batches")?.kind).toBe("tenant");
-    expect(sql).toMatch(/create policy catalog_import_batches_backend_all[\s\S]*shop_id = private\.current_shop_id\(\)/);
+    expect(sql).toMatch(
+      /create policy catalog_import_batches_backend_all[\s\S]*shop_id = private\.current_shop_id\(\)/,
+    );
   });
   it("append only: no update and no delete grant for any backend role, and the key is the idempotency key", () => {
     expect(sql).not.toMatch(/grant[^;]*\b(update|delete)\b[^;]*catalog_import_batches/i);
     expect(sql).toContain("primary key (shop_id, import_id, batch_no)");
   });
   it("only a person imports", () => {
-    expect(sql).toContain("create trigger catalog_import_batches_human_only before insert on public.catalog_import_batches");
+    expect(sql).toContain(
+      "create trigger catalog_import_batches_human_only before insert on public.catalog_import_batches",
+    );
   });
   it("stores no rows and no cell values", () => {
-    for (const bad of ["rows jsonb", "cells", "payload"]) expect(sql.toLowerCase(), bad).not.toMatch(new RegExp(`^\\s+${bad}`, "m"));
+    for (const bad of ["rows jsonb", "cells", "payload"])
+      expect(sql.toLowerCase(), bad).not.toMatch(new RegExp(`^\\s+${bad}`, "m"));
   });
 });
 
@@ -37,7 +44,9 @@ describe("import route", () => {
     expect(DEFAULT_POLICIES.catalogImport.limit).toBeLessThan(DEFAULT_POLICIES.catalog.limit);
   });
   it("the larger body limit applies to the import route only and comes before the global small limit", () => {
-    const big = app.indexOf('app.use("/v1/shops/:shopId/products/import", express.json({ limit: "1mb" }))');
+    const big = app.indexOf(
+      'app.use("/v1/shops/:shopId/products/import", express.json({ limit: "1mb" }))',
+    );
     const small = app.indexOf('app.use(express.json({ limit: "100kb" }))');
     expect(big).toBeGreaterThan(-1);
     expect(small).toBeGreaterThan(big);

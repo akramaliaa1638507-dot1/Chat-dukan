@@ -19,7 +19,13 @@ export interface DispatcherOptions {
   busyMs: number;
 }
 
-export const DEFAULT_DISPATCHER_OPTIONS: DispatcherOptions = { batch: 20, perShop: 3, maxQueued: 200, idleMs: 2000, busyMs: 200 };
+export const DEFAULT_DISPATCHER_OPTIONS: DispatcherOptions = {
+  batch: 20,
+  perShop: 3,
+  maxQueued: 200,
+  idleMs: 2000,
+  busyMs: 200,
+};
 
 export interface DispatchResult {
   outbox: number;
@@ -63,7 +69,8 @@ export function createDispatcher(deps: {
 
   async function waiting(): Promise<number> {
     let total = 0;
-    for (const q of QUEUES.filter((x) => x.source !== "schedule")) total += await queue.depth(q.name);
+    for (const q of QUEUES.filter((x) => x.source !== "schedule"))
+      total += await queue.depth(q.name);
     return total;
   }
 
@@ -85,23 +92,45 @@ export function createDispatcher(deps: {
       const name = handlers.get(row.eventType)?.queue ?? QUEUE.outboxDeliver;
       const def = queueDef(name);
       try {
-        await queue.send(name, { eventId: row.id, shopId: row.shopId }, { singletonKey: `row:${row.id}`, ...(def ? { expireInSeconds: def.timeoutSeconds } : {}) });
+        await queue.send(
+          name,
+          { eventId: row.id, shopId: row.shopId },
+          {
+            singletonKey: `row:${row.id}`,
+            ...(def ? { expireInSeconds: def.timeoutSeconds } : {}),
+          },
+        );
         result.outbox += 1;
       } catch (err) {
         result.sendFailed += 1;
-        logger.error({ eventId: row.id, shopId: row.shopId, err: safeErrorMessage(err) }, "could not send the job of an outbox row; it will be tried again");
-        await outbox.fail(row.shopId, row, `enqueue failed: ${safeErrorMessage(err)}`, { policy: DEFAULT_RETRY });
+        logger.error(
+          { eventId: row.id, shopId: row.shopId, err: safeErrorMessage(err) },
+          "could not send the job of an outbox row; it will be tried again",
+        );
+        await outbox.fail(row.shopId, row, `enqueue failed: ${safeErrorMessage(err)}`, {
+          policy: DEFAULT_RETRY,
+        });
       }
     }
 
     const events = await inbox.claim(o.batch);
     for (const ev of events) {
       try {
-        await queue.send(QUEUE.webhookProcess, { eventId: ev.id, shopId: ev.shop_id }, { singletonKey: `row:${ev.id}`, expireInSeconds: queueDef(QUEUE.webhookProcess)?.timeoutSeconds ?? 60 });
+        await queue.send(
+          QUEUE.webhookProcess,
+          { eventId: ev.id, shopId: ev.shop_id },
+          {
+            singletonKey: `row:${ev.id}`,
+            expireInSeconds: queueDef(QUEUE.webhookProcess)?.timeoutSeconds ?? 60,
+          },
+        );
         result.webhook += 1;
       } catch (err) {
         result.sendFailed += 1;
-        logger.error({ eventId: ev.id, shopId: ev.shop_id, err: safeErrorMessage(err) }, "could not send the job of a webhook event; it will be tried again");
+        logger.error(
+          { eventId: ev.id, shopId: ev.shop_id, err: safeErrorMessage(err) },
+          "could not send the job of a webhook event; it will be tried again",
+        );
         await inbox.fail(ev, `enqueue failed: ${safeErrorMessage(err)}`);
       }
     }

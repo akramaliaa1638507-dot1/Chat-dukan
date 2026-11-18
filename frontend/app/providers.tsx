@@ -1,7 +1,12 @@
 "use client";
 
 import { createApiClient } from "@chatdukan/shared";
-import { ActiveShopProvider, ApiClientProvider, AuthProvider, RealtimeProvider } from "@chatdukan/shared/hooks";
+import {
+  ActiveShopProvider,
+  ApiClientProvider,
+  AuthProvider,
+  RealtimeProvider,
+} from "@chatdukan/shared/hooks";
 import { I18nProvider } from "@chatdukan/shared/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";

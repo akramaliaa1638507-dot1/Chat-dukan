@@ -1,4 +1,10 @@
-import { FORBIDDEN_TOOL_KEYS, MIN_AUTONOMY, PERMISSIONS, PLATFORM_PERMISSIONS, RISK_CLASSES } from "@chatdukan/shared";
+import {
+  FORBIDDEN_TOOL_KEYS,
+  MIN_AUTONOMY,
+  PERMISSIONS,
+  PLATFORM_PERMISSIONS,
+  RISK_CLASSES,
+} from "@chatdukan/shared";
 import type { AgentScope, RiskClass } from "@chatdukan/shared";
 import { z } from "zod";
 
@@ -48,19 +54,28 @@ export function validateToolDefinition(tool: ToolDefinition): void {
   const fail = (why: string): never => {
     throw new ToolRegistryError(`tool ${tool.key}: ${why}`);
   };
-  if (!TOOL_KEY.test(tool.key) || tool.key.length > 80) fail("bad key (dotted lowercase name, at most 80 characters)");
-  if ((FORBIDDEN_TOOL_KEYS as readonly string[]).includes(tool.key)) fail("this key is on the forbidden list and can never be registered");
+  if (!TOOL_KEY.test(tool.key) || tool.key.length > 80)
+    fail("bad key (dotted lowercase name, at most 80 characters)");
+  if ((FORBIDDEN_TOOL_KEYS as readonly string[]).includes(tool.key))
+    fail("this key is on the forbidden list and can never be registered");
   if (!RISK_CLASSES.includes(tool.riskClass)) fail("unknown risk class");
-  if (tool.riskClass === "forbidden") fail("risk class forbidden cannot be registered (it exists only as a documented denial)");
+  if (tool.riskClass === "forbidden")
+    fail("risk class forbidden cannot be registered (it exists only as a documented denial)");
   if (tool.scope !== "shop" && tool.scope !== "platform") fail("scope must be shop or platform");
-  if (!isStrictObject(tool.inputSchema)) fail("inputSchema must be a strict object (unknown fields rejected)");
+  if (!isStrictObject(tool.inputSchema))
+    fail("inputSchema must be a strict object (unknown fields rejected)");
   if (!(tool.outputSchema instanceof z.ZodType)) fail("outputSchema is missing");
   const allowed: readonly string[] = tool.scope === "shop" ? PERMISSIONS : PLATFORM_PERMISSIONS;
-  if (!allowed.includes(tool.requiredPermission)) fail(`requiredPermission must be a ${tool.scope} permission`);
-  if (tool.riskClass === "bounded_write" && tool.limits.length === 0) fail("a bounded_write tool must name its limits");
-  if (tool.riskClass !== "bounded_write" && tool.limits.length > 0) fail("only bounded_write tools have limits");
-  if (tool.riskClass === "read" && tool.idempotency !== "none_read_only") fail("a read tool needs no idempotency key");
-  if (tool.riskClass !== "read" && tool.idempotency === "none_read_only") fail("a tool that writes needs an idempotency rule");
+  if (!allowed.includes(tool.requiredPermission))
+    fail(`requiredPermission must be a ${tool.scope} permission`);
+  if (tool.riskClass === "bounded_write" && tool.limits.length === 0)
+    fail("a bounded_write tool must name its limits");
+  if (tool.riskClass !== "bounded_write" && tool.limits.length > 0)
+    fail("only bounded_write tools have limits");
+  if (tool.riskClass === "read" && tool.idempotency !== "none_read_only")
+    fail("a read tool needs no idempotency key");
+  if (tool.riskClass !== "read" && tool.idempotency === "none_read_only")
+    fail("a tool that writes needs an idempotency rule");
   if (MIN_AUTONOMY[tool.riskClass] === null) fail("risk class has no autonomy level");
 }
 
@@ -69,7 +84,8 @@ export class ToolRegistry {
 
   register(tool: ToolDefinition): void {
     validateToolDefinition(tool);
-    if (this.tools.has(tool.key)) throw new ToolRegistryError(`tool ${tool.key} is registered twice`);
+    if (this.tools.has(tool.key))
+      throw new ToolRegistryError(`tool ${tool.key} is registered twice`);
     this.tools.set(tool.key, tool);
   }
 

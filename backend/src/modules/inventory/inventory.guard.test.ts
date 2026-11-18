@@ -14,17 +14,25 @@ describe("migration 13", () => {
   it("the database itself refuses overselling and negative stock", () => {
     expect(migration).toContain("check (on_hand >= 0");
     expect(migration).toContain("check (reserved >= 0)");
-    expect(migration).toContain("inventory_levels_reserved_within_on_hand check (reserved <= on_hand)");
+    expect(migration).toContain(
+      "inventory_levels_reserved_within_on_hand check (reserved <= on_hand)",
+    );
   });
 
   it("one live hold per order and variant, and a repeated movement key is impossible", () => {
-    expect(migration).toMatch(/unique index stock_reservations_one_active[^;]*where status = 'active'/);
-    expect(migration).toContain("inventory_movements_idempotency unique (shop_id, idempotency_key)");
+    expect(migration).toMatch(
+      /unique index stock_reservations_one_active[^;]*where status = 'active'/,
+    );
+    expect(migration).toContain(
+      "inventory_movements_idempotency unique (shop_id, idempotency_key)",
+    );
   });
 
   it("the ledger is append only: select and insert, never update or delete", () => {
     const grants = [...migration.matchAll(/^grant ([^;]*?) on ([^;]*?) to ([^;]*);/gim)];
-    const onMovements = grants.filter((g) => (g[2] ?? "").includes("inventory_movements") && !(g[2] ?? "").includes("sequence"));
+    const onMovements = grants.filter(
+      (g) => (g[2] ?? "").includes("inventory_movements") && !(g[2] ?? "").includes("sequence"),
+    );
     expect(onMovements.length).toBeGreaterThan(0);
     for (const g of onMovements) expect(g[1], g[0]).toMatch(/^select, insert$/);
   });
@@ -32,8 +40,12 @@ describe("migration 13", () => {
   it("nothing in the migration grants delete, and level and reservation updates are limited to named columns", () => {
     expect(migration).not.toMatch(/^grant[^;]*\bdelete\b/im);
     expect(migration).toContain("grant update (on_hand, reserved) on public.inventory_levels");
-    expect(migration).toContain("grant update (status, release_reason, finished_at) on public.stock_reservations");
-    expect(migration).not.toMatch(/grant update on public\.(inventory_levels|stock_reservations|inventory_movements)/);
+    expect(migration).toContain(
+      "grant update (status, release_reason, finished_at) on public.stock_reservations",
+    );
+    expect(migration).not.toMatch(
+      /grant update on public\.(inventory_levels|stock_reservations|inventory_movements)/,
+    );
   });
 
   it("no foreign key points at a table that does not exist yet (orders)", () => {
@@ -41,12 +53,19 @@ describe("migration 13", () => {
   });
 
   it("whole quantities are enforced for units that do not allow fractions on all three tables", () => {
-    for (const t of ["inventory_levels_whole", "stock_reservations_whole", "inventory_movements_whole"]) expect(migration).toContain(t);
+    for (const t of [
+      "inventory_levels_whole",
+      "stock_reservations_whole",
+      "inventory_movements_whole",
+    ])
+      expect(migration).toContain(t);
   });
 });
 
 describe("the only place that changes a level is the repo, with a condition in the statement", () => {
-  const updates = [...repoSrc.matchAll(/update public\.inventory_levels set[^`]*`/g)].map((m) => m[0]);
+  const updates = [...repoSrc.matchAll(/update public\.inventory_levels set[^`]*`/g)].map(
+    (m) => m[0],
+  );
 
   it("there are exactly four level updates (reserve, release, commit, set) and each pins the shop and the variant", () => {
     expect(updates).toHaveLength(4);
@@ -54,9 +73,22 @@ describe("the only place that changes a level is the repo, with a condition in t
   });
 
   it("each level update carries its own rule, so the database decides", () => {
-    const rules = ["and on_hand - reserved >= $3", "and reserved >= $3 and on_hand >= $3", "and $3 >= reserved"];
-    for (const r of rules) expect(updates.some((u) => u.includes(r)), r).toBe(true);
-    expect(updates.some((u) => /set reserved = reserved - \$3\s+where[^]*and reserved >= \$3\s+returning/.test(u)), "release rule").toBe(true);
+    const rules = [
+      "and on_hand - reserved >= $3",
+      "and reserved >= $3 and on_hand >= $3",
+      "and $3 >= reserved",
+    ];
+    for (const r of rules)
+      expect(
+        updates.some((u) => u.includes(r)),
+        r,
+      ).toBe(true);
+    expect(
+      updates.some((u) =>
+        /set reserved = reserved - \$3\s+where[^]*and reserved >= \$3\s+returning/.test(u),
+      ),
+      "release rule",
+    ).toBe(true);
   });
 
   it("a reservation leaves 'active' only through a statement that requires 'active'", () => {
@@ -67,11 +99,15 @@ describe("the only place that changes a level is the repo, with a condition in t
 
   it("no other file writes the stock tables", () => {
     const root = new URL("../../", import.meta.url);
-    const files = readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.includes("test-support"));
+    const files = readdirSync(root, { recursive: true })
+      .map(String)
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.includes("test-support"));
     for (const f of files) {
       if (f.startsWith("modules/inventory/")) continue;
       const src = readFileSync(new URL(f, root), "utf8");
-      expect(src, f).not.toMatch(/(insert into|update|delete from)\s+public\.(inventory_levels|stock_reservations|inventory_movements)/);
+      expect(src, f).not.toMatch(
+        /(insert into|update|delete from)\s+public\.(inventory_levels|stock_reservations|inventory_movements)/,
+      );
     }
   });
 });
@@ -104,6 +140,8 @@ describe("the routes", () => {
 
   it("the service changes a level only after locking it and writes the audit entry in the same transaction", () => {
     expect(serviceSrc.indexOf("repo.lockLevel")).toBeLessThan(serviceSrc.indexOf("repo.setOnHand"));
-    expect(serviceSrc.indexOf("repo.setOnHand")).toBeLessThan(serviceSrc.indexOf("await writeAudit("));
+    expect(serviceSrc.indexOf("repo.setOnHand")).toBeLessThan(
+      serviceSrc.indexOf("await writeAudit("),
+    );
   });
 });

@@ -28,7 +28,11 @@ export const updateDeliveryPolicyRequestSchema = z
     weight_price: z.number().int().min(0).max(100).optional(),
     weight_eta: z.number().int().min(0).max(100).optional(),
     weight_reliability: z.number().int().min(0).max(100).optional(),
-    preferred_courier_key: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).nullable().optional(),
+    preferred_courier_key: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{1,40}$/)
+      .nullable()
+      .optional(),
     max_delivery_fee_minor: money.nullable().optional(),
     max_fee_bp_of_order: z.number().int().min(1).max(10_000).nullable().optional(),
     daily_spend_limit_minor: money.nullable().optional(),
@@ -52,7 +56,10 @@ export const compareCouriersRequestSchema = z
     weight_kg: z.number().gt(0).max(1000),
     cod_amount_minor: z.number().int().min(0).max(1_000_000_000),
     order_value_minor: money,
-    service_level: z.string().regex(/^[a-z][a-z0-9_]{1,24}$/).optional(),
+    service_level: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{1,24}$/)
+      .optional(),
   })
   .strict();
 export type CompareCouriersRequest = z.infer<typeof compareCouriersRequestSchema>;

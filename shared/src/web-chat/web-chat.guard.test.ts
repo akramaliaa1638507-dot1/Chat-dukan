@@ -13,11 +13,14 @@ const nextConfig = read("next.config.mjs");
 const providers = read("app/providers.tsx");
 const chat = read("app/widget-chat.tsx");
 const panel = read("app/web-chat-panel.tsx");
-const get = (obj: unknown, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], obj);
+const get = (obj: unknown, path: string) =>
+  path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], obj);
 
 describe("public/widget.js (the one line a merchant pastes)", () => {
   it("sends no data anywhere and builds no markup from text", () => {
-    expect(widgetJs).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
+    expect(widgetJs).not.toMatch(
+      /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/,
+    );
   });
 
   it("refuses a shop name that is not a well formed slug", () => {
@@ -41,16 +44,23 @@ describe("public/widget.js (the one line a merchant pastes)", () => {
 
 describe("headers", () => {
   it("every path except /widget/ stays protected against framing", () => {
-    expect(nextConfig).toContain('source: "/((?!widget/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }]');
+    expect(nextConfig).toContain(
+      'source: "/((?!widget/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }]',
+    );
     // the general rule no longer carries it (it would apply to the chat window too)
-    const general = nextConfig.slice(nextConfig.indexOf('source: "/:path*"'), nextConfig.indexOf("]", nextConfig.indexOf('source: "/:path*"')));
+    const general = nextConfig.slice(
+      nextConfig.indexOf('source: "/:path*"'),
+      nextConfig.indexOf("]", nextConfig.indexOf('source: "/:path*"')),
+    );
     expect(general).not.toContain("X-Frame-Options");
     expect(general).toContain("X-Content-Type-Options");
     expect(general).toContain("Strict-Transport-Security");
   });
 
   it("only the chat window may be framed, and it says so itself", () => {
-    expect(nextConfig).toContain('source: "/widget/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }]');
+    expect(nextConfig).toContain(
+      'source: "/widget/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }]',
+    );
     expect((nextConfig.match(/frame-ancestors/g) ?? []).length).toBe(2); // one in the comment, one in the header
   });
 
@@ -64,8 +74,12 @@ describe("headers", () => {
 describe("the chat window", () => {
   it("does not start the sign-in machinery (providers skip /widget/)", () => {
     expect(providers).toContain('pathname?.startsWith("/widget/")');
-    expect(providers.indexOf('pathname?.startsWith("/widget/")')).toBeLessThan(providers.indexOf("<QueryClientProvider"));
-    expect(chat).not.toMatch(/supabase|useAuth|AuthProvider|ApiClientProvider|useApiClient|useActiveShop/);
+    expect(providers.indexOf('pathname?.startsWith("/widget/")')).toBeLessThan(
+      providers.indexOf("<QueryClientProvider"),
+    );
+    expect(chat).not.toMatch(
+      /supabase|useAuth|AuthProvider|ApiClientProvider|useApiClient|useActiveShop/,
+    );
   });
 
   it("uses its own client whose only credential is the visitor token", () => {
@@ -79,7 +93,9 @@ describe("the chat window", () => {
 
   it("a retry sends the same message id (the shop receives the message once)", () => {
     expect(chat).toContain("pendingId.current ?? crypto.randomUUID()");
-    expect(chat.indexOf("pendingId.current = null")).toBeGreaterThan(chat.indexOf("await attempt()"));
+    expect(chat.indexOf("pendingId.current = null")).toBeGreaterThan(
+      chat.indexOf("await attempt()"),
+    );
   });
 
   it("an expired session starts a new visitor, and the page polls only while visible", () => {
@@ -98,15 +114,23 @@ describe("the switch screen", () => {
   });
 
   it("builds the pasted line from where the page is open and the shop slug", () => {
-    expect(panel).toContain('<script src="${origin}/widget.js" data-shop="${slug}" defer></script>');
+    expect(panel).toContain(
+      '<script src="${origin}/widget.js" data-shop="${slug}" defer></script>',
+    );
   });
 });
 
 describe("strings", () => {
   it("every key the two screens use exists in English and Urdu", () => {
     for (const src of [chat, panel, read("app/dashboard/web-chat/page.tsx")]) {
-      const keys = [...src.matchAll(/(?<![\w.])t\(\s*(?:"((?:widget|webChat)\.[A-Za-z]+)"|(?:[a-z]+ === [^?]+\?\s*)"((?:widget|webChat)\.[A-Za-z]+)")/g)].map((m) => m[1] ?? m[2] ?? "");
-      const all = [...src.matchAll(/"((?:widget|webChat)\.[A-Za-z]+)"/g)].map((m) => m[1] as string);
+      const keys = [
+        ...src.matchAll(
+          /(?<![\w.])t\(\s*(?:"((?:widget|webChat)\.[A-Za-z]+)"|(?:[a-z]+ === [^?]+\?\s*)"((?:widget|webChat)\.[A-Za-z]+)")/g,
+        ),
+      ].map((m) => m[1] ?? m[2] ?? "");
+      const all = [...src.matchAll(/"((?:widget|webChat)\.[A-Za-z]+)"/g)].map(
+        (m) => m[1] as string,
+      );
       expect(all.length).toBeGreaterThan(0);
       for (const key of new Set([...keys, ...all].filter(Boolean))) {
         expect(typeof get(en, key), `en ${key}`).toBe("string");

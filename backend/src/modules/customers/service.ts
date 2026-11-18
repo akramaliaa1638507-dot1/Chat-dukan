@@ -14,7 +14,13 @@ import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
 import { AddressLimitError, DuplicatePhoneError } from "./repo.js";
-import type { AddressPatch, AddressRow, CustomerPatch, CustomerRow, CustomersRepo } from "./repo.js";
+import type {
+  AddressPatch,
+  AddressRow,
+  CustomerPatch,
+  CustomerRow,
+  CustomersRepo,
+} from "./repo.js";
 
 /** Facts about the shop, from the verified membership (never from the client). The country picks the phone number rules. */
 export interface CustomersShop {
@@ -25,21 +31,63 @@ export interface CustomersShop {
 export interface CustomersService {
   list(userId: string, shop: CustomersShop, query: ListCustomersQuery): Promise<CustomerPage>;
   get(userId: string, shop: CustomersShop, customerId: string): Promise<CustomerDetail>;
-  create(userId: string, shop: CustomersShop, body: CreateCustomerRequest, requestId?: string): Promise<CustomerDetail>;
-  update(userId: string, shop: CustomersShop, customerId: string, body: UpdateCustomerRequest, requestId?: string): Promise<CustomerDetail>;
-  addAddress(userId: string, shop: CustomersShop, customerId: string, body: CreateAddressRequest, requestId?: string): Promise<CustomerAddress>;
-  updateAddress(userId: string, shop: CustomersShop, customerId: string, addressId: string, body: UpdateAddressRequest, requestId?: string): Promise<CustomerAddress>;
-  deleteAddress(userId: string, shop: CustomersShop, customerId: string, addressId: string, requestId?: string): Promise<void>;
+  create(
+    userId: string,
+    shop: CustomersShop,
+    body: CreateCustomerRequest,
+    requestId?: string,
+  ): Promise<CustomerDetail>;
+  update(
+    userId: string,
+    shop: CustomersShop,
+    customerId: string,
+    body: UpdateCustomerRequest,
+    requestId?: string,
+  ): Promise<CustomerDetail>;
+  addAddress(
+    userId: string,
+    shop: CustomersShop,
+    customerId: string,
+    body: CreateAddressRequest,
+    requestId?: string,
+  ): Promise<CustomerAddress>;
+  updateAddress(
+    userId: string,
+    shop: CustomersShop,
+    customerId: string,
+    addressId: string,
+    body: UpdateAddressRequest,
+    requestId?: string,
+  ): Promise<CustomerAddress>;
+  deleteAddress(
+    userId: string,
+    shop: CustomersShop,
+    customerId: string,
+    addressId: string,
+    requestId?: string,
+  ): Promise<void>;
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+  new Proxy({} as T, {
+    get: () => () =>
+      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  });
 export const unavailableCustomersService: CustomersService = unavailable<CustomersService>();
 
 const notFound = () => new HttpError(404, "customer_not_found", "Customer not found");
 const addressNotFound = () => new HttpError(404, "address_not_found", "Address not found");
-const anonymized = () => new HttpError(409, "customer_anonymized", "This customer was erased and cannot be changed");
-const badPhone = () => new HttpError(422, "invalid_phone", "Not a valid phone number for this shop's country", undefined, {}, [{ path: "phone", message: "Not a valid phone number" }]);
+const anonymized = () =>
+  new HttpError(409, "customer_anonymized", "This customer was erased and cannot be changed");
+const badPhone = () =>
+  new HttpError(
+    422,
+    "invalid_phone",
+    "Not a valid phone number for this shop's country",
+    undefined,
+    {},
+    [{ path: "phone", message: "Not a valid phone number" }],
+  );
 
 export const toSummary = (r: CustomerRow): CustomerSummary => ({
   id: r.id,
@@ -66,7 +114,10 @@ export function normalizePhoneFor(country: string, input: string): string | null
  * brief item 157). Every change is one transaction with its audit row. The audit row names the fields that changed, never their
  * values: a name, number or e-mail must not be copied into a log that outlives the customer.
  */
-export function createCustomersService(deps: { tx: TxRunner; repo: CustomersRepo }): CustomersService {
+export function createCustomersService(deps: {
+  tx: TxRunner;
+  repo: CustomersRepo;
+}): CustomersService {
   const { tx, repo } = deps;
 
   async function detail(q: Queryable, shopId: string, row: CustomerRow): Promise<CustomerDetail> {
@@ -75,7 +126,12 @@ export function createCustomersService(deps: { tx: TxRunner; repo: CustomersRepo
       repo.identities(q, shopId, row.id),
       repo.conversationIds(q, shopId, row.id),
     ]);
-    return { ...toSummary(row), addresses: addresses.map(toAddress), identities, conversation_ids: conversationIds };
+    return {
+      ...toSummary(row),
+      addresses: addresses.map(toAddress),
+      identities,
+      conversation_ids: conversationIds,
+    };
   }
 
   async function mustGet(q: Queryable, shopId: string, id: string): Promise<CustomerRow> {
@@ -93,11 +149,18 @@ export function createCustomersService(deps: { tx: TxRunner; repo: CustomersRepo
   return {
     list: (userId, shop, query) =>
       tx.inShopTx(userId, shop.id, async (q) => {
-        const { rows, total } = await repo.list(q, shop.id, { ...(query.q ? { search: query.q } : {}), limit: query.limit, offset: query.offset });
+        const { rows, total } = await repo.list(q, shop.id, {
+          ...(query.q ? { search: query.q } : {}),
+          limit: query.limit,
+          offset: query.offset,
+        });
         return { customers: rows.map(toSummary), total, limit: query.limit, offset: query.offset };
       }),
 
-    get: (userId, shop, customerId) => tx.inShopTx(userId, shop.id, async (q) => detail(q, shop.id, await mustGet(q, shop.id, customerId))),
+    get: (userId, shop, customerId) =>
+      tx.inShopTx(userId, shop.id, async (q) =>
+        detail(q, shop.id, await mustGet(q, shop.id, customerId)),
+      ),
 
     async create(userId, shop, body, requestId) {
       let phone: string | null = null;
@@ -121,13 +184,26 @@ export function createCustomersService(deps: { tx: TxRunner; repo: CustomersRepo
             action: "customer.create",
             entityType: "customer",
             entityId: row.id,
-            after: { source: "merchant", fields: Object.keys(body).filter((k) => (body as Record<string, unknown>)[k] !== undefined) },
+            after: {
+              source: "merchant",
+              fields: Object.keys(body).filter(
+                (k) => (body as Record<string, unknown>)[k] !== undefined,
+              ),
+            },
             ...(requestId ? { requestId } : {}),
           });
           return detail(q, shop.id, row);
         });
       } catch (err) {
-        if (err instanceof DuplicatePhoneError) throw new HttpError(409, "phone_in_use", "Another customer already has this phone number", undefined, {}, [{ path: "phone", message: "Already in use" }]);
+        if (err instanceof DuplicatePhoneError)
+          throw new HttpError(
+            409,
+            "phone_in_use",
+            "Another customer already has this phone number",
+            undefined,
+            {},
+            [{ path: "phone", message: "Already in use" }],
+          );
         throw err;
       }
     },
@@ -154,7 +230,14 @@ export function createCustomersService(deps: { tx: TxRunner; repo: CustomersRepo
             email: patch.email !== undefined ? patch.email : before.email,
           };
           if (after.display_name === null && after.phone_e164 === null && after.email === null) {
-            throw new HttpError(422, "customer_needs_contact", "A customer needs a name, a phone number or an e-mail", undefined, {}, [{ path: "display_name", message: "Keep at least one of name, phone or e-mail" }]);
+            throw new HttpError(
+              422,
+              "customer_needs_contact",
+              "A customer needs a name, a phone number or an e-mail",
+              undefined,
+              {},
+              [{ path: "display_name", message: "Keep at least one of name, phone or e-mail" }],
+            );
           }
           const row = await repo.update(q, shop.id, customerId, patch);
           if (!row) throw notFound();
@@ -164,13 +247,25 @@ export function createCustomersService(deps: { tx: TxRunner; repo: CustomersRepo
             action: "customer.update",
             entityType: "customer",
             entityId: customerId,
-            after: { fields: Object.keys(body).filter((k) => (body as Record<string, unknown>)[k] !== undefined) },
+            after: {
+              fields: Object.keys(body).filter(
+                (k) => (body as Record<string, unknown>)[k] !== undefined,
+              ),
+            },
             ...(requestId ? { requestId } : {}),
           });
           return detail(q, shop.id, row);
         });
       } catch (err) {
-        if (err instanceof DuplicatePhoneError) throw new HttpError(409, "phone_in_use", "Another customer already has this phone number", undefined, {}, [{ path: "phone", message: "Already in use" }]);
+        if (err instanceof DuplicatePhoneError)
+          throw new HttpError(
+            409,
+            "phone_in_use",
+            "Another customer already has this phone number",
+            undefined,
+            {},
+            [{ path: "phone", message: "Already in use" }],
+          );
         throw err;
       }
     },
@@ -204,7 +299,8 @@ export function createCustomersService(deps: { tx: TxRunner; repo: CustomersRepo
           return toAddress(row);
         });
       } catch (err) {
-        if (err instanceof AddressLimitError) throw new HttpError(409, "address_limit", "A customer can have at most 10 addresses");
+        if (err instanceof AddressLimitError)
+          throw new HttpError(409, "address_limit", "A customer can have at most 10 addresses");
         throw err;
       }
     },
@@ -230,7 +326,12 @@ export function createCustomersService(deps: { tx: TxRunner; repo: CustomersRepo
           action: "customer.address.update",
           entityType: "customer",
           entityId: customerId,
-          after: { address_id: addressId, fields: Object.keys(body).filter((k) => (body as Record<string, unknown>)[k] !== undefined) },
+          after: {
+            address_id: addressId,
+            fields: Object.keys(body).filter(
+              (k) => (body as Record<string, unknown>)[k] !== undefined,
+            ),
+          },
           ...(requestId ? { requestId } : {}),
         });
         return toAddress(row);
