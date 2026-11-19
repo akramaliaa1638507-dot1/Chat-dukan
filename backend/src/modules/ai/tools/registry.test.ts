@@ -1,9 +1,8 @@
 import { FORBIDDEN_TOOL_KEYS, PERMISSIONS, PLATFORM_PERMISSIONS } from "@chatdukan/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { ToolRegistry, ToolRegistryError, toolRegistry, validateToolDefinition } from "./registry.js";
+import { type ToolDefinition, ToolRegistry, ToolRegistryError, toolRegistry, validateToolDefinition } from "./registry.js";
 import { fakeTool } from "./test-tool.js";
-
 
 describe("validateToolDefinition", () => {
   it("accepts a good tool of every class", () => {
