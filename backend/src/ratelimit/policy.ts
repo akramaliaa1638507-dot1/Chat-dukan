@@ -1,191 +1,70 @@
-import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_POLICIES, type Policies } from "../ratelimit/policy.js";
-import { createApp } from "../app.js";
-import { loadConfig } from "../config.js";
-import { createLogger } from "../logger.js";
-import { FakePrivacyEnv } from "../test-support/fake-privacy.js";
-import {
-  FakeWebhookInbox,
-  FakeWebhookSecrets,
-  TEST_SECRET,
-  signedTestHook,
-  testAccountProvider,
-  testAppProvider,
-} from "../test-support/fake-webhooks.js";
-import { WebhookRegistry } from "../webhooks/registry.js";
-import { createWebhookIngestService } from "../webhooks/service.js";
+import type { Policy } from "./limiter.js";
 
-const SHOP_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const SHOP_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+/**
+ * Starting values. They are guesses chosen by Claude (brief assumption 19) and must be tuned from real
+ * traffic (phase 53 metrics, phase 55 load test). Many phones in Pakistan share one carrier IP address
+ * (carrier-grade NAT), so the per-IP numbers are deliberately high: the real limits are per user and
+ * per shop.
+ */
+export const DEFAULT_POLICIES = {
+  /** Every request, before anything is parsed. Protects the server itself. */
+  ip: { name: "ip", limit: 600, windowMs: 60_000 },
+  /** Requests whose token was refused (not second-factor or email refusals). Limits wasted verification work. */
+  authFailures: { name: "authfail", limit: 100, windowMs: 15 * 60_000, failClosed: true },
+  /** A signed-in person, across all shops. */
+  user: { name: "user", limit: 240, windowMs: 60_000 },
+  /** One shop, across all its members (per-tenant fairness, docs/03 section 7 item 6). */
+  shop: { name: "shop", limit: 1200, windowMs: 60_000 },
+  /** Creating shops. The five-shop cap in the database stays as the hard limit. */
+  createShop: { name: "create_shop", limit: 10, windowMs: 60 * 60_000, failClosed: true },
+  /** Reading the audit log (large reads). */
+  auditRead: { name: "audit_read", limit: 30, windowMs: 60_000 },
+  /** Privacy settings, consent and request lists. */
+  privacy: { name: "privacy", limit: 60, windowMs: 60_000 },
+  /** Reading and changing shop settings. */
+  settings: { name: "settings", limit: 60, windowMs: 60_000 },
+  /** Products, variants and the catalog reference data (lists, edits). */
+  catalog: { name: "catalog", limit: 120, windowMs: 60_000 },
+  /** Bulk product import: one call is up to 500 rows, so fewer calls are allowed. */
+  catalogImport: { name: "catalog_import", limit: 30, windowMs: 60_000 },
+  /** The setup wizard: reading and saving steps. */
+  onboarding: { name: "onboarding", limit: 60, windowMs: 60_000 },
+  /**
+   * The public catalog page. Counted per client network (IP), because a visitor has no account. The people behind one carrier address
+   * share this number (carrier-grade NAT), so it is generous; the global per-IP limit still applies on top. Phase 16.
+   */
+  publicCatalog: { name: "public_catalog", limit: 120, windowMs: 60_000 },
+  /**
+   * The website chat widget (phase 21), counted per client network. `publicWebChat` covers opening the widget and the polling of replies
+   * (one open widget asks every few seconds, so it is generous); `publicWebChatSend` covers sending, which is what creates work and rows.
+   * `webChatShop` is counted PER SHOP (the service uses it): all visitors of one shop together cannot flood its inbox. Starting values
+   * chosen by Claude (brief item 193), to be tuned from real traffic.
+   */
+  publicWebChat: { name: "public_web_chat", limit: 300, windowMs: 60_000 },
+  publicWebChatSend: { name: "public_web_chat_send", limit: 20, windowMs: 60_000 },
+  webChatShop: { name: "web_chat_shop", limit: 300, windowMs: 60_000 },
+  /**
+   * Webhooks (phase 17). Providers send many events from few addresses, so the global per-IP limit does not apply to /webhooks.
+   * `webhook` is an overload backstop per sender address, high on purpose (about 100 events a second). `webhookFailures` counts only
+   * REFUSED requests (bad signature, unknown provider) per address, so forged traffic is stopped early while real events are never counted.
+   * A failed limiter store lets events through (fail open): losing a provider's event is worse than a forged one that is refused anyway.
+   */
+  webhook: { name: "webhook", limit: 6000, windowMs: 60_000 },
+  webhookFailures: { name: "webhook_fail", limit: 60, windowMs: 15 * 60_000 },
+  /** Customer export and deletion: heavy and irreversible. Per person. */
+  privacyRequest: { name: "privacy_request", limit: 10, windowMs: 60 * 60_000, failClosed: true },
+  /** The inbox screens: lists, threads, replies, status changes (members, not customers). */
+  conversations: { name: "conversations", limit: 240, windowMs: 60_000 },
+  /** Customer records and their addresses (members). */
+  customers: { name: "customers", limit: 120, windowMs: 60_000 },
+  /**
+   * Incoming customer messages, per customer (phase 19, key = principalKey("customer", hash of shop, channel and the channel's id)).
+   * Over the SOFT limit a message is still stored (a customer message is never thrown away) but it does not start the AI.
+   * Over the HARD limit the message is not stored at all and the adapter answers its provider normally (a flood from one number).
+   * Starting values chosen by Claude (brief item 159), to be tuned from real traffic.
+   */
+  customerInbound: { name: "customer_inbound", limit: 20, windowMs: 60_000 },
+  customerInboundHard: { name: "customer_inbound_hard", limit: 600, windowMs: 60 * 60_000 },
+} as const satisfies Record<string, Policy>;
 
-let env: FakePrivacyEnv;
-let inbox: FakeWebhookInbox;
-let secrets: FakeWebhookSecrets;
-
-function makeApp(over: Partial<Policies> = {}) {
-  const ingest = createWebhookIngestService({
-    tx: env.tx,
-    repo: inbox,
-    registry: new WebhookRegistry().register(testAppProvider).register(testAccountProvider),
-    secrets,
-    now: () => Date.now(),
-  });
-  return createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
-    webhookIngestService: ingest,
-    rateLimitPolicies: { ...DEFAULT_POLICIES, ...over },
-  });
-}
-
-let app: ReturnType<typeof createApp>;
-beforeEach(() => {
-  env = new FakePrivacyEnv();
-  inbox = new FakeWebhookInbox(env);
-  secrets = new FakeWebhookSecrets();
-  inbox.addAccount({ id: "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1", shop_id: SHOP_A, provider_key: "test_hook", external_account_id: "EXT-A" });
-  inbox.addAccount({ id: "b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1", shop_id: SHOP_B, provider_key: "test_hook", external_account_id: "EXT-B" });
-  app = makeApp();
-});
-
-const post = (path: string, req: { headers: Record<string, string>; body: string }, contentType = "application/json") =>
-  request(app).post(path).set(req.headers).set("Content-Type", contentType).send(req.body);
-
-describe("POST /webhooks/:provider", () => {
-  it("stores a correctly signed event BEFORE it answers 200, and the answer carries nothing about the shop", async () => {
-    const res = await post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: "e1", type: "message", account: "EXT-A" })));
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ received: true });
-    expect(res.headers["cache-control"]).toBe("no-store");
-    expect(inbox.eventByDedupe("e1")).toMatchObject({ shop_id: SHOP_A, status: "accepted" });
-    expect(JSON.stringify(res.body)).not.toContain(SHOP_A);
-  });
-
-  it("verifies the exact bytes received: odd spacing, unicode and key order are kept, so the signature still matches", async () => {
-    const body = '{ "type" :"message",\n  "account":"EXT-B", "text":"caf\u00e9 \u0627\u0631\u062f\u0648 \ud83d\ude00", "id":"e-odd" }';
-    const res = await post("/webhooks/test_hook", signedTestHook(body));
-    expect(res.status).toBe(200);
-    expect(inbox.eventByDedupe("e-odd")?.shop_id).toBe(SHOP_B);
-  });
-
-  it("does not care which content type the provider uses", async () => {
-    for (const [i, type] of ["application/json", "text/plain", "application/x-www-form-urlencoded", "application/octet-stream"].entries()) {
-      const res = await post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: `ct-${i}`, type: "m", account: "EXT-A" })), type);
-      expect(res.status, type).toBe(200);
-    }
-    expect(inbox.events).toHaveLength(4);
-  });
-
-  it("a duplicate delivery gets 200 as well and adds nothing", async () => {
-    const req = signedTestHook(JSON.stringify({ id: "dup", type: "m", account: "EXT-A" }));
-    expect((await post("/webhooks/test_hook", req)).status).toBe(200);
-    expect((await post("/webhooks/test_hook", req)).status).toBe(200);
-    expect(inbox.events).toHaveLength(1);
-  });
-
-  it("an event for an unknown account gets 200 too (so the provider stops retrying) and is kept unresolved", async () => {
-    const res = await post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: "u1", type: "m", account: "EXT-NOBODY" })));
-    expect(res.status).toBe(200);
-    expect(inbox.eventByDedupe("u1")?.shop_id).toBeNull();
-  });
-
-  it("refuses a bad signature with 401 and a problem body, stores nothing, and says nothing about why", async () => {
-    const res = await post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: "e1", type: "m", account: "EXT-A" }), { secret: "another-secret-0123456" }));
-    expect(res.status).toBe(401);
-    expect(res.body.code).toBe("invalid_signature");
-    expect(res.headers["content-type"]).toMatch(/problem\+json|json/);
-    expect(JSON.stringify(res.body)).not.toMatch(/secret|stale|timestamp|account|EXT-A/i);
-    expect(inbox.events).toHaveLength(0);
-  });
-
-  it("refuses an old valid request (replay) and a request with no signature at all", async () => {
-    const old = signedTestHook(JSON.stringify({ id: "e1", type: "m", account: "EXT-A" }), { at: Math.floor(Date.now() / 1000) - 3600 });
-    expect((await post("/webhooks/test_hook", old)).status).toBe(401);
-    expect((await request(app).post("/webhooks/test_hook").set("Content-Type", "application/json").send('{"id":"x"}')).status).toBe(401);
-    expect((await request(app).post("/webhooks/test_hook")).status).toBe(401);
-    expect(inbox.events).toHaveLength(0);
-  });
-
-  it("unknown provider is 404; a shop id or a token in the request changes nothing", async () => {
-    expect((await post("/webhooks/no_such_provider", signedTestHook("{}"))).status).toBe(404);
-    const req = signedTestHook(JSON.stringify({ id: "e1", type: "m", account: "EXT-A" }));
-    const res = await request(app)
-      .post("/webhooks/test_hook?shop_id=" + SHOP_B)
-      .set(req.headers)
-      .set("X-Shop-Id", SHOP_B)
-      .set("Authorization", "Bearer whatever")
-      .set("Content-Type", "application/json")
-      .send(req.body);
-    expect(res.status).toBe(200);
-    expect(inbox.eventByDedupe("e1")?.shop_id).toBe(SHOP_A);
-  });
-
-  it("answers 413 for a body over the read limit (1 MiB) and over the provider's own limit, and stores nothing", async () => {
-    const huge = signedTestHook("x".repeat(1024 * 1024 + 10));
-    expect((await post("/webhooks/test_hook", huge)).status).toBe(413);
-    const big = signedTestHook(JSON.stringify({ id: "e1", type: "m", account: "EXT-A", pad: "x".repeat(5000) }));
-    expect((await post("/webhooks/test_hook", big)).status).toBe(413);
-    expect(inbox.events).toHaveLength(0);
-  });
-
-  it("a signed body that cannot be read is 400 and is not stored", async () => {
-    expect((await post("/webhooks/test_hook", signedTestHook("not json"))).status).toBe(400);
-    expect(inbox.events).toHaveLength(0);
-  });
-
-  it("is not under /v1: the signed-in rules do not apply and /v1 does not serve it", async () => {
-    expect((await request(app).post("/v1/webhooks/test_hook").send({})).status).not.toBe(200);
-  });
-});
-
-describe("limits", () => {
-  it("the global per-IP limit does not apply to webhooks, but still applies to the rest of the API", async () => {
-    app = makeApp({ ip: { name: "ip", limit: 2, windowMs: 60_000 } });
-    for (let i = 0; i < 8; i += 1) {
-      const res = await post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: `burst-${i}`, type: "m", account: "EXT-A" })));
-      expect(res.status, String(i)).toBe(200);
-    }
-    expect(inbox.events).toHaveLength(8);
-    expect((await request(app).get("/v1/config")).status).toBe(200);
-    expect((await request(app).get("/v1/config")).status).toBe(200);
-    expect((await request(app).get("/v1/config")).status).toBe(429);
-  });
-
-  it("forged requests use up the sender's failure budget and then get 429, before any body is read", async () => {
-    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 3, windowMs: 60_000 } });
-    const forged = () => post("/webhooks/test_hook", signedTestHook('{"id":"f"}', { secret: "forged-secret-0123456" }));
-    for (let i = 0; i < 4; i += 1) expect((await forged()).status).toBe(401);
-    const blocked = await forged();
-    expect(blocked.status).toBe(429);
-    expect(blocked.headers["retry-after"]).toBeDefined();
-    expect(inbox.events).toHaveLength(0);
-  });
-
-  it("real events never use up the failure budget", async () => {
-    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 2, windowMs: 60_000 } });
-    for (let i = 0; i < 6; i += 1) {
-      expect((await post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: `ok-${i}`, type: "m", account: "EXT-A" })))).status).toBe(200);
-    }
-  });
-
-  it("unknown provider names also count as refusals (scanning is stopped), the overload backstop answers 429", async () => {
-    app = makeApp({ webhookFailures: { name: "webhook_fail", limit: 2, windowMs: 60_000 } });
-    for (let i = 0; i < 3; i += 1) expect((await post(`/webhooks/scan_${i}`, signedTestHook("{}"))).status).toBe(404);
-    expect((await post("/webhooks/scan_x", signedTestHook("{}"))).status).toBe(429);
-
-    app = makeApp({ webhook: { name: "webhook", limit: 2, windowMs: 60_000 } });
-    const ok = (i: number) => post("/webhooks/test_hook", signedTestHook(JSON.stringify({ id: `bp-${i}`, type: "m", account: "EXT-A" })));
-    expect((await ok(1)).status).toBe(200);
-    expect((await ok(2)).status).toBe(200);
-    expect((await ok(3)).status).toBe(429);
-  });
-});
-
-describe("GET /webhooks/:provider (verification challenge)", () => {
-  it("answers what the provider defines, as plain text", async () => {
-    const res = await request(app).get(`/webhooks/test_hook?token=${TEST_SECRET}&challenge=abc123`);
-    expect(res.status).toBe(200);
-    expect(res.text).toBe("abc123");
-    expect(res.headers["content-type"]).toMatch(/text\/plain/);
-  });
-  it("answers 404 for a wrong token, a provider without a challenge and an unknown provider", async () => {
-    expect((await request(app).get("/webhooks/test_hook?token=nope&challenge=abc")).status).toBe(404);
+export type Policies = { [K in keyof typeof DEFAULT_POLICIES]: Policy };
