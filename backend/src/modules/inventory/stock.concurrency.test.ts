@@ -48,6 +48,22 @@ run("stock under real concurrency", () => {
     }
   }
 
+  /** One transaction as the table owner with a signed-in person in the context (for the seed rows). */
+  async function asUser(fn: (db: pg.PoolClient) => Promise<void>): Promise<void> {
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("select set_config('app.user_id', $1, true), set_config('app.shop_id', $2, true), set_config('app.actor_type', 'user', true)", [user, shop]);
+      await fn(client);
+      await client.query("commit");
+    } catch (err) {
+      await client.query("rollback").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   beforeAll(async () => {
     await pool.query("insert into auth.users (id, aud, role, email) values ($1, 'authenticated', 'authenticated', $2)", [user, `${user}@example.test`]);
     await pool.query("insert into public.profiles (user_id) values ($1)", [user]);
@@ -72,13 +88,16 @@ run("stock under real concurrency", () => {
   });
 
   it("20 orders race for 5 units: exactly 5 win, 15 are told 'short', and nothing is lost", async () => {
-    await pool.query("insert into public.products (id, shop_id, name) values ($1, $2, 'Race item')", [productId, shop]);
-    await pool.query("insert into public.product_variants (id, shop_id, product_id, name, price_minor) values ($1, $2, $3, 'One', 1000)", [variantId, shop, productId]);
-    await pool.query("insert into public.inventory_levels (shop_id, variant_id, on_hand) values ($1, $2, 5)", [shop, variantId]);
-    await pool.query(
-      "insert into public.inventory_movements (shop_id, variant_id, reason, delta_on_hand, on_hand_after, reserved_after, source, idempotency_key) values ($1, $2, 'restock', 5, 5, 0, 'user', $3)",
-      [shop, variantId, `seed:${variantId}`],
-    );
+    // The seed rows go in as a signed-in person (app.actor_type 'user'): products, variants and levels refuse any other actor.
+    await asUser(async (db) => {
+      await db.query("insert into public.products (id, shop_id, name) values ($1, $2, 'Race item')", [productId, shop]);
+      await db.query("insert into public.product_variants (id, shop_id, product_id, name, price_minor) values ($1, $2, $3, 'One', 1000)", [variantId, shop, productId]);
+      await db.query("insert into public.inventory_levels (shop_id, variant_id, on_hand) values ($1, $2, 5)", [shop, variantId]);
+      await db.query(
+        "insert into public.inventory_movements (shop_id, variant_id, reason, delta_on_hand, on_hand_after, reserved_after, source, idempotency_key) values ($1, $2, 'restock', 5, 5, 0, 'user', $3)",
+        [shop, variantId, `seed:${variantId}`],
+      );
+    });
     const results = await Promise.allSettled(
       Array.from({ length: 20 }, () =>
         inTx("app_api", (q) => ops.reserve(q, shop, { orderId: randomUUID(), lines: [{ variantId, quantity: 1 }], expiresAt: new Date(Date.now() - 1000), actor: { source: "system" } })),
