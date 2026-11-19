@@ -38,12 +38,7 @@ export function createPool(connectionString: string): pg.Pool {
 }
 
 export function createTxRunner(pool: pg.Pool): TxRunner {
-  async function run<T>(
-    actor: ActorType,
-    userId: string,
-    shopId: string,
-    fn: (q: Queryable) => Promise<T>,
-  ): Promise<T> {
+  async function run<T>(actor: ActorType, userId: string, shopId: string, fn: (q: Queryable) => Promise<T>): Promise<T> {
     const client = await pool.connect();
     let broken = false;
     try {

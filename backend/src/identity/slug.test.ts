@@ -12,15 +12,7 @@ describe("slug", () => {
     expect(slugify("--")).toBe("shop");
   });
   it("always fits the database rule, even for long or odd names", () => {
-    const names = [
-      "Ali Store",
-      "x".repeat(200),
-      "  -- Café Ünï -- ",
-      "علی",
-      "A B",
-      "1",
-      "a-".repeat(40),
-    ];
+    const names = ["Ali Store", "x".repeat(200), "  -- Café Ünï -- ", "علی", "A B", "1", "a-".repeat(40)];
     for (const name of names) {
       for (let i = 0; i < 20; i += 1) expect(makeSlug(name), name).toMatch(DB_RULE);
     }

@@ -26,10 +26,7 @@ import { FakeWebChat } from "../test-support/fake-web-chat.js";
 import { FakeWhatsAppAccounts } from "../test-support/fake-whatsapp-connection.js";
 import { createWhatsAppConnectionService } from "../modules/whatsapp-connection/service.js";
 import { createWebChatPageService } from "../modules/web-chat/service.js";
-import {
-  createCatalogPageService,
-  createPublicCatalogService,
-} from "../modules/public-catalog/service.js";
+import { createCatalogPageService, createPublicCatalogService } from "../modules/public-catalog/service.js";
 import { ROUTES } from "./registry.js";
 import type { RouteEntry } from "./registry.js";
 
@@ -57,15 +54,7 @@ let publishing: FakeCatalogPublishing;
 const REQUEST_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 let sign: (sub: string) => Promise<string>;
 
-const urlOf = (r: RouteEntry, shopId: string) =>
-  `${r.mount}${r.path === "/" ? "" : r.path}`
-    .replace(":shopId", shopId)
-    .replace(":requestId", REQUEST_ID)
-    .replace(":productId", PRODUCT_ID)
-    .replace(":variantId", VARIANT_ID)
-    .replace(":customerId", CUSTOMER_ID)
-    .replace(":conversationId", CONVERSATION_ID)
-    .replace(":categoryKey", "clothing");
+const urlOf = (r: RouteEntry, shopId: string) => `${r.mount}${r.path === "/" ? "" : r.path}`.replace(":shopId", shopId).replace(":requestId", REQUEST_ID).replace(":productId", PRODUCT_ID).replace(":variantId", VARIANT_ID).replace(":customerId", CUSTOMER_ID).replace(":conversationId", CONVERSATION_ID).replace(":categoryKey", "clothing");
 const call = async (user: string | null, url: string) => {
   const req = request(app).get(url);
   return user ? req.set("Authorization", `Bearer ${await sign(user)}`) : req;
@@ -83,10 +72,7 @@ beforeAll(async () => {
   privacyEnv = new FakePrivacyEnv();
   for (const shop of [SHOP_A, SHOP_B]) {
     // one request with the SAME id in both shops: each shop must only ever see its own
-    await privacyEnv.repo.insertRequest(
-      { query: () => Promise.reject(new Error("unused")) },
-      { shopId: shop, type: "export", customerId: shop, requestedBy: OWNER_AB },
-    );
+    await privacyEnv.repo.insertRequest({ query: () => Promise.reject(new Error("unused")) }, { shopId: shop, type: "export", customerId: shop, requestedBy: OWNER_AB });
     privacyEnv.requests[privacyEnv.requests.length - 1]!.id = REQUEST_ID;
   }
   const catalogRepo = new FakeCatalogRepo(privacyEnv);
@@ -97,14 +83,8 @@ beforeAll(async () => {
   inventoryRepo.seedVariant(SHOP_A, VARIANT_ID, { product_name: "Alpha item" });
   inventoryRepo.seedVariant(SHOP_B, VARIANT_ID, { product_name: "Bravo item" });
   const chat = new FakeChat(privacyEnv);
-  for (const [shop, name] of [
-    [SHOP_A, "Alpha buyer"],
-    [SHOP_B, "Bravo buyer"],
-  ] as const) {
-    chat.seedCustomer(shop, CUSTOMER_ID, {
-      display_name: name,
-      phone_e164: shop === SHOP_A ? "+923001110000" : "+923002220000",
-    });
+  for (const [shop, name] of [[SHOP_A, "Alpha buyer"], [SHOP_B, "Bravo buyer"]] as const) {
+    chat.seedCustomer(shop, CUSTOMER_ID, { display_name: name, phone_e164: shop === SHOP_A ? "+923001110000" : "+923002220000" });
     chat.seedConversation(shop, CONVERSATION_ID, CUSTOMER_ID);
     chat.seedMessage(shop, CONVERSATION_ID, { text: `${name} says hello` });
   }
@@ -117,58 +97,26 @@ beforeAll(async () => {
   publishing.seedProduct(SHOP_B, PRODUCT_ID, { name: "Bravo shirt" });
   publishing.seedProduct(SHOP_C, PRODUCT_ID, { name: "Charlie secret" });
   // Website chat switch (phase 21): A and B have a widget, C does not.
-  const webChat = new FakeWebChat(privacyEnv);
-  webChat.seedShop(SHOP_A, "alpha-store", { name: "Alpha", enabled: true });
-  webChat.seedShop(SHOP_B, "bravo-store", { name: "Bravo", enabled: true });
-  webChat.seedShop(SHOP_C, "charlie-store", { name: "Charlie", enabled: false });
+  const web_chat = new FakeWebChat(privacyEnv);
+  web_chat.seedShop(SHOP_A, "alpha-store", { name: "Alpha", enabled: true });
+  web_chat.seedShop(SHOP_B, "bravo-store", { name: "Bravo", enabled: true });
+  web_chat.seedShop(SHOP_C, "charlie-store", { name: "Charlie", enabled: false });
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
-    tokenVerifier: createJwksVerifier({
-      getKey: createLocalJWKSet({ keys: [jwk] }),
-      issuer: ISSUER,
-    }),
+    tokenVerifier: createJwksVerifier({ getKey: createLocalJWKSet({ keys: [jwk] }), issuer: ISSUER }),
     identityStore: ids,
     auditStore: audit,
-    onboardingService: createOnboardingService({
-      tx: privacyEnv.tx,
-      repo: new FakeOnboardingRepo(privacyEnv),
-      privacyRepo: privacyEnv.repo,
-      settingsRepo: new FakeSettingsRepo(privacyEnv),
-    }),
-    catalogService: createCatalogService({
-      tx: privacyEnv.tx,
-      repo: catalogRepo,
-      registry: catalogRegistry,
-    }),
-    catalogRegistryService: createCatalogRegistryService({
-      tx: privacyEnv.tx,
-      registry: catalogRegistry,
-    }),
+    onboardingService: createOnboardingService({ tx: privacyEnv.tx, repo: new FakeOnboardingRepo(privacyEnv), privacyRepo: privacyEnv.repo, settingsRepo: new FakeSettingsRepo(privacyEnv) }),
+    catalogService: createCatalogService({ tx: privacyEnv.tx, repo: catalogRepo, registry: catalogRegistry }),
+    catalogRegistryService: createCatalogRegistryService({ tx: privacyEnv.tx, registry: catalogRegistry }),
     inventoryService: createInventoryService({ tx: privacyEnv.tx, repo: inventoryRepo }),
     customersService: createCustomersService({ tx: privacyEnv.tx, repo: chat.customersRepo }),
-    conversationsService: createConversationsService({
-      tx: privacyEnv.tx,
-      repo: chat.conversationsRepo,
-    }),
+    conversationsService: createConversationsService({ tx: privacyEnv.tx, repo: chat.conversationsRepo }),
     publicCatalogService: createPublicCatalogService({ tx: privacyEnv.tx, repo: publishing }),
     catalogPageService: createCatalogPageService({ tx: privacyEnv.tx, repo: publishing }),
-    webChatPageService: createWebChatPageService({ tx: privacyEnv.tx, repo: webChat }),
-    whatsappConnectionService: createWhatsAppConnectionService({
-      tx: privacyEnv.tx,
-      repo: new FakeWhatsAppAccounts(privacyEnv),
-      graph: null,
-      credentials: null,
-      signup: null,
-    }),
-    settingsService: createSettingsService({
-      tx: privacyEnv.tx,
-      repo: new FakeSettingsRepo(privacyEnv),
-    }),
-    privacyService: createPrivacyService({
-      tx: privacyEnv.tx,
-      repo: privacyEnv.repo,
-      handlers: privacyHandlers,
-      customers: privacyEnv.directory,
-    }),
+    web_chatPageService: createWebChatPageService({ tx: privacyEnv.tx, repo: web_chat }),
+    whatsappConnectionService: createWhatsAppConnectionService({ tx: privacyEnv.tx, repo: new FakeWhatsAppAccounts(privacyEnv), graph: null, credentials: null, signup: null }),
+    settingsService: createSettingsService({ tx: privacyEnv.tx, repo: new FakeSettingsRepo(privacyEnv) }),
+    privacyService: createPrivacyService({ tx: privacyEnv.tx, repo: privacyEnv.repo, handlers: privacyHandlers, customers: privacyEnv.directory }),
   });
   sign = (sub) =>
     new SignJWT({ role: "authenticated", email: "a@example.com" })
@@ -222,11 +170,7 @@ describe("every shop route (from the registry)", () => {
         const b = await call(OWNER_AB, urlOf(r, SHOP_B));
         expect(a.status).toBe(200);
         expect(b.status).toBe(200);
-        const seen = [
-          ...audit.calls.map((c) => c.shopId),
-          ...ids.scopedReads,
-          ...privacyEnv.contexts.map((c) => c.shopId),
-        ];
+        const seen = [...audit.calls.map((c) => c.shopId), ...ids.scopedReads, ...privacyEnv.contexts.map((c) => c.shopId)];
         expect(seen).toEqual([SHOP_A, SHOP_B]);
         if (r.mount === "/v1/shops") {
           expect(a.body.name).toBe("Alpha");
@@ -239,8 +183,7 @@ describe("every shop route (from the registry)", () => {
 
 describe("every user route (from the registry)", () => {
   it("GET /v1/me/shops lists only the caller's shops", async () => {
-    const names = async (u: string) =>
-      ((await call(u, "/v1/me/shops")).body.shops as { name: string }[]).map((s) => s.name).sort();
+    const names = async (u: string) => ((await call(u, "/v1/me/shops")).body.shops as { name: string }[]).map((s) => s.name).sort();
     expect(await names(OWNER_AB)).toEqual(["Alpha", "Bravo"]);
     expect(await names(STAFF_A)).toEqual(["Alpha"]);
     expect(await names(OWNER_C)).toEqual(["Charlie"]);
@@ -260,16 +203,14 @@ describe("every public route (from the registry)", () => {
       const res = await call(null, urlOf(r, SHOP_A));
       expect(res.status, r.path).toBe(200);
       const text = JSON.stringify(res.body);
-      for (const needle of [SHOP_A, SHOP_B, SHOP_C, "Alpha", "Bravo", "Charlie", "@"])
-        expect(text, r.path).not.toContain(needle);
+      for (const needle of [SHOP_A, SHOP_B, SHOP_C, "Alpha", "Bravo", "Charlie", "@"]) expect(text, r.path).not.toContain(needle);
     }
   });
 });
 
 describe("every public_shop route (from the registry)", () => {
   const slugUrl = (r: RouteEntry, slug: string) => `${r.mount}${r.path.replace(":slug", slug)}`;
-  const same = (x: { body: Record<string, unknown> }, y: { body: Record<string, unknown> }) =>
-    expect({ ...x.body, request_id: "" }).toEqual({ ...y.body, request_id: "" });
+  const same = (x: { body: Record<string, unknown> }, y: { body: Record<string, unknown> }) => expect({ ...x.body, request_id: "" }).toEqual({ ...y.body, request_id: "" });
 
   for (const r of ROUTES.filter((x) => x.scope === "public_shop")) {
     describe(`${r.method} ${r.mount}${r.path}`, () => {
@@ -286,19 +227,7 @@ describe("every public_shop route (from the registry)", () => {
       it("never carries a shop id, a person or a private value", async () => {
         const res = await call(null, slugUrl(r, "alpha-store"));
         const text = JSON.stringify(res.body);
-        for (const needle of [
-          SHOP_A,
-          SHOP_B,
-          SHOP_C,
-          OWNER_AB,
-          OWNER_C,
-          "@",
-          "SKU-SECRET",
-          "SECRET-BRAND",
-          "on_hand",
-          "created_by",
-        ])
-          expect(text, needle).not.toContain(needle);
+        for (const needle of [SHOP_A, SHOP_B, SHOP_C, OWNER_AB, OWNER_C, "@", "SKU-SECRET", "SECRET-BRAND", "on_hand", "created_by"]) expect(text, needle).not.toContain(needle);
       });
 
       it("a page that is off, an unknown slug and a malformed slug are the same 404, with nothing of the shop in it", async () => {
@@ -317,20 +246,14 @@ describe("every public_shop route (from the registry)", () => {
         expect((await call(null, slugUrl(r, "alpha-store"))).status).toBe(200);
         publishing.shop(SHOP_B).status = "active";
         expect((await call(OWNER_AB, `/v1/shops/${SHOP_A}/catalog-page`)).status).toBe(200);
-        await request(app)
-          .put(`/v1/shops/${SHOP_A}/catalog-page`)
-          .set("Authorization", `Bearer ${await sign(OWNER_AB)}`)
-          .send({ enabled: false });
+        await request(app).put(`/v1/shops/${SHOP_A}/catalog-page`).set("Authorization", `Bearer ${await sign(OWNER_AB)}`).send({ enabled: false });
         expect((await call(null, slugUrl(r, "alpha-store"))).status).toBe(404);
         expect((await call(null, slugUrl(r, "bravo-store"))).status).toBe(200);
       });
 
       it("a member of one shop cannot use a header, a token or a query to read another shop's page", async () => {
         const token = await sign(OWNER_C);
-        const res = await request(app)
-          .get(slugUrl(r, "charlie-store"))
-          .set("Authorization", `Bearer ${token}`)
-          .set("X-Shop-Id", SHOP_C);
+        const res = await request(app).get(slugUrl(r, "charlie-store")).set("Authorization", `Bearer ${token}`).set("X-Shop-Id", SHOP_C);
         expect(res.status).toBe(404); // OWNER_C's own page is off: the token changes nothing
         const viaQuery = await request(app).get(`${slugUrl(r, "alpha-store")}?shop_id=${SHOP_C}`);
         expect(viaQuery.status).toBe(422);

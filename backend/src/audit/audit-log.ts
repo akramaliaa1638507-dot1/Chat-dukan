@@ -50,8 +50,7 @@ export async function writeAudit(q: Queryable, e: AuditEntry): Promise<void> {
   const a = e.actor;
   if (a.type !== "system" && !UUID.test(a.id)) throw new Error("invalid audit actor id");
   if (a.type === "ai" && !UUID.test(a.agentRunId)) throw new Error("invalid audit agent run id");
-  if (a.type === "ai" && a.approvedBy !== undefined && !UUID.test(a.approvedBy))
-    throw new Error("invalid audit approver id");
+  if (a.type === "ai" && a.approvedBy !== undefined && !UUID.test(a.approvedBy)) throw new Error("invalid audit approver id");
 
   const before = redactForAudit(e.before);
   const after = redactForAudit(e.after);

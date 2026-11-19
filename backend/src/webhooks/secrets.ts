@@ -7,11 +7,7 @@ export interface WebhookSecretResolver extends WebhookSecretLookup {
   /** Secrets of a platform app (secretScope "app"), newest first. More than one allows rotation without downtime. Empty means none: the event is refused. */
   appSecrets(providerKey: string): Promise<Buffer[]>;
   /** Secrets of one shop's own account (secretScope "account"). Empty means none: the event is refused. */
-  accountSecrets(account: {
-    shopId: string;
-    integrationAccountId: string;
-    providerKey: string;
-  }): Promise<Buffer[]>;
+  accountSecrets(account: { shopId: string; integrationAccountId: string; providerKey: string }): Promise<Buffer[]>;
 }
 
 /**
@@ -22,9 +18,7 @@ export interface WebhookSecretResolver extends WebhookSecretLookup {
  * Account secrets belong in the encrypted credential store (phase 5). Reading them is wired by the first adapter that needs them;
  * until then this returns none, so an account-scoped provider refuses everything instead of guessing.
  */
-export function envWebhookSecrets(
-  env: Readonly<Record<string, string | undefined>>,
-): WebhookSecretResolver {
+export function envWebhookSecrets(env: Readonly<Record<string, string | undefined>>): WebhookSecretResolver {
   return {
     appSecrets(providerKey) {
       const raw = env[`WEBHOOK_SECRET_${providerKey.toUpperCase()}`];

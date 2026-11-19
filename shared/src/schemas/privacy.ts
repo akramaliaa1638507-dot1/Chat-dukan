@@ -9,9 +9,7 @@ export const RETENTION_MEDIA_DAYS = [30, 90, 180, 365] as const;
 export const AI_MEMORY_DAYS = [90, 180, 365, 730] as const;
 
 const oneOf = <T extends readonly number[]>(values: T) =>
-  z
-    .number()
-    .refine((n) => (values as readonly number[]).includes(n), { message: "Not an allowed value" });
+  z.number().refine((n) => (values as readonly number[]).includes(n), { message: "Not an allowed value" });
 
 export const retentionSettingsSchema = z.object({
   retention_chat_days: oneOf(RETENTION_CHAT_DAYS),
@@ -37,14 +35,7 @@ export type PrivacySettingsResponse = z.infer<typeof privacySettingsResponseSche
 export const updatePrivacySettingsRequestSchema = retentionSettingsSchema.strict();
 export type UpdatePrivacySettingsRequest = z.infer<typeof updatePrivacySettingsRequestSchema>;
 
-export const CONSENT_PURPOSES = [
-  "messaging_opt_in",
-  "marketing",
-  "data_processing",
-  "terms",
-  "privacy_notice",
-  "ai_processing",
-] as const;
+export const CONSENT_PURPOSES = ["messaging_opt_in", "marketing", "data_processing", "terms", "privacy_notice", "ai_processing"] as const;
 export const CONSENT_CHANNELS = ["whatsapp", "sms", "email", "web", "api", "in_app"] as const;
 export const consentPurposeSchema = z.enum(CONSENT_PURPOSES);
 export const consentChannelSchema = z.enum(CONSENT_CHANNELS);
@@ -77,21 +68,12 @@ export type ConsentEntry = z.infer<typeof consentEntrySchema>;
 
 export const consentPageSchema = z.object({
   entries: z.array(consentEntrySchema),
-  next_before: z
-    .string()
-    .regex(/^[0-9]{1,19}$/)
-    .nullable(),
+  next_before: z.string().regex(/^[0-9]{1,19}$/).nullable(),
 });
 export type ConsentPage = z.infer<typeof consentPageSchema>;
 
 export const DATA_REQUEST_TYPES = ["export", "delete_customer"] as const;
-export const DATA_REQUEST_STATUSES = [
-  "requested",
-  "processing",
-  "completed",
-  "failed",
-  "cancelled",
-] as const;
+export const DATA_REQUEST_STATUSES = ["requested", "processing", "completed", "failed", "cancelled"] as const;
 
 export const dataRequestSchema = z.object({
   id: z.string().uuid(),
@@ -119,9 +101,7 @@ export const exportRequestSchema = z.object({ customer_id: z.string().uuid() }).
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
 
 /** Body of POST /privacy/delete-customer. `confirm: true` must be sent on purpose: deletion cannot be undone. */
-export const deleteCustomerRequestSchema = z
-  .object({ customer_id: z.string().uuid(), confirm: z.literal(true) })
-  .strict();
+export const deleteCustomerRequestSchema = z.object({ customer_id: z.string().uuid(), confirm: z.literal(true) }).strict();
 export type DeleteCustomerRequest = z.infer<typeof deleteCustomerRequestSchema>;
 
 /** Export answer: the request record plus the data, delivered once in this response and not stored. */

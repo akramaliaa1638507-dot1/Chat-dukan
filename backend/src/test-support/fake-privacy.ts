@@ -43,10 +43,7 @@ export class FakePrivacyEnv {
     this.customers.add(`${shopId}:${customerId}`);
   }
 
-  readonly directory: CustomerDirectory = {
-    exists: (_q, shopId, customerId) =>
-      Promise.resolve(this.customers.has(`${shopId}:${customerId}`)),
-  };
+  readonly directory: CustomerDirectory = { exists: (_q, shopId, customerId) => Promise.resolve(this.customers.has(`${shopId}:${customerId}`)) };
 
   readonly repo: PrivacyRepo = {
     getSettings: (_q, shopId) => Promise.resolve(this.settings.get(shopId) ?? null),
@@ -75,25 +72,12 @@ export class FakePrivacyEnv {
     listConsents: (_q, shopId, o) =>
       Promise.resolve(
         this.consents
-          .filter(
-            (c) =>
-              c.shop_id === shopId &&
-              (o.customerId === null || c.customer_id === o.customerId) &&
-              (o.before === null || BigInt(c.id) < BigInt(o.before)),
-          )
+          .filter((c) => c.shop_id === shopId && (o.customerId === null || c.customer_id === o.customerId) && (o.before === null || BigInt(c.id) < BigInt(o.before)))
           .sort((a, b) => Number(BigInt(b.id) - BigInt(a.id)))
           .slice(0, o.limit),
       ),
     insertRequest: (_q, r) => {
-      if (
-        this.requests.some(
-          (x) =>
-            x.shop_id === r.shopId &&
-            x.type === r.type &&
-            x.customer_id === r.customerId &&
-            ["requested", "processing"].includes(x.status),
-        )
-      ) {
+      if (this.requests.some((x) => x.shop_id === r.shopId && x.type === r.type && x.customer_id === r.customerId && ["requested", "processing"].includes(x.status))) {
         return Promise.reject(new RequestInProgressError());
       }
       const row = {
@@ -115,11 +99,8 @@ export class FakePrivacyEnv {
     setRequestStatus: (_q, shopId, id, status, extra) => {
       const r = this.requests.find((x) => x.id === id && x.shop_id === shopId);
       if (!r) return Promise.reject(new Error("data request not found"));
-      const ok =
-        (r.status === "requested" && ["processing", "cancelled"].includes(status)) ||
-        (r.status === "processing" && ["completed", "failed"].includes(status));
-      if (!ok)
-        return Promise.reject(new Error(`data request cannot go from ${r.status} to ${status}`));
+      const ok = (r.status === "requested" && ["processing", "cancelled"].includes(status)) || (r.status === "processing" && ["completed", "failed"].includes(status));
+      if (!ok) return Promise.reject(new Error(`data request cannot go from ${r.status} to ${status}`));
       r.status = status;
       if (status === "processing") r.started_at = "2026-11-03T10:00:01.000Z";
       if (status !== "processing") r.completed_at = "2026-11-03T10:00:02.000Z";
@@ -127,8 +108,7 @@ export class FakePrivacyEnv {
       if (extra?.result) r.result = extra.result;
       return Promise.resolve({ ...r });
     },
-    getRequest: (_q, shopId, id) =>
-      Promise.resolve(this.requests.find((x) => x.id === id && x.shop_id === shopId) ?? null),
+    getRequest: (_q, shopId, id) => Promise.resolve(this.requests.find((x) => x.id === id && x.shop_id === shopId) ?? null),
     listRequests: (_q, shopId, o) =>
       Promise.resolve(
         this.requests
@@ -145,10 +125,7 @@ export class FakePrivacyEnv {
     inAgentTx: (shopId, fn) => this.run({ kind: "job", userId: null, shopId }, fn),
   };
 
-  private async run<T>(
-    ctx: { kind: "shop" | "job"; userId: string | null; shopId: string | null },
-    fn: (q: Queryable) => Promise<T>,
-  ): Promise<T> {
+  private async run<T>(ctx: { kind: "shop" | "job"; userId: string | null; shopId: string | null }, fn: (q: Queryable) => Promise<T>): Promise<T> {
     this.contexts.push(ctx);
     const snap = {
       settings: new Map([...this.settings].map(([k, v]) => [k, { ...v }])),
@@ -174,20 +151,8 @@ export class FakePrivacyEnv {
       query: (text, values = []) => {
         if (text.includes("insert into public.audit_logs")) {
           if (this.failAudit) return Promise.reject(new Error("audit write failed"));
-          const v = values as [
-            string,
-            string,
-            string | null,
-            unknown,
-            unknown,
-            string,
-            string,
-            string | null,
-            string | null,
-            string | null,
-          ];
-          if (v[0] !== ctx.shopId)
-            return Promise.reject(new Error("RLS: audit row for another shop"));
+          const v = values as [string, string, string | null, unknown, unknown, string, string, string | null, string | null, string | null];
+          if (v[0] !== ctx.shopId) return Promise.reject(new Error("RLS: audit row for another shop"));
           this.audits.push({
             shop_id: v[0],
             actor_type: v[1],
@@ -203,21 +168,12 @@ export class FakePrivacyEnv {
           const [shop, customer] = values as [string, string];
           const rows = this.consents
             .filter((c) => c.shop_id === shop && c.customer_id === customer)
-            .map((c) => ({
-              purpose: c.purpose,
-              granted: c.granted,
-              channel: c.channel,
-              text_version: c.text_version,
-              source: c.source,
-              created_at: new Date(c.created_at),
-            }));
+            .map((c) => ({ purpose: c.purpose, granted: c.granted, channel: c.channel, text_version: c.text_version, source: c.source, created_at: new Date(c.created_at) }));
           return Promise.resolve({ rows: rows as never[], rowCount: rows.length });
         }
         // Phase 17: provider events linked to a customer. Nothing links an event to a customer yet, so there is never a row.
-        if (text.includes("from private.webhook_events") && text.includes("customer_id = $2"))
-          return Promise.resolve({ rows: [] as never[], rowCount: 0 });
-        if (text.includes("update private.webhook_events") && text.includes("customer_id = $2"))
-          return Promise.resolve({ rows: [] as never[], rowCount: 0 });
+        if (text.includes("from private.webhook_events") && text.includes("customer_id = $2")) return Promise.resolve({ rows: [] as never[], rowCount: 0 });
+        if (text.includes("update private.webhook_events") && text.includes("customer_id = $2")) return Promise.resolve({ rows: [] as never[], rowCount: 0 });
         if (text.includes("/*privacy:shops*/")) {
           const [after, limit] = values as [string | null, number];
           const rows = this.shops

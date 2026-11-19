@@ -14,10 +14,7 @@ async function killOutbox(t: ReturnType<typeof makeJobEnv>, shop: string, key: s
 describe("dead letters", () => {
   it("lists dead outbox rows and dead webhook events together, newest first, with no payload", async () => {
     const t = makeJobEnv();
-    const svc = createDeadLetterService({
-      tx: t.env.tx,
-      repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo),
-    });
+    const svc = createDeadLetterService({ tx: t.env.tx, repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo) });
     await killOutbox(t, SHOP_A, "o1");
     t.clock.now += 1000;
     const w = await t.putWebhook("e1");
@@ -32,10 +29,7 @@ describe("dead letters", () => {
   });
   it("pages with nextBefore", async () => {
     const t = makeJobEnv();
-    const svc = createDeadLetterService({
-      tx: t.env.tx,
-      repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo),
-    });
+    const svc = createDeadLetterService({ tx: t.env.tx, repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo) });
     for (const [i, shop] of [SHOP_A, SHOP_B, SHOP_A].entries()) {
       await killOutbox(t, shop, `k${i}`);
       t.clock.now += 1000;
@@ -47,10 +41,7 @@ describe("dead letters", () => {
   });
   it("replay starts the row again with zero attempts, once; an unknown source or id is refused", async () => {
     const t = makeJobEnv();
-    const svc = createDeadLetterService({
-      tx: t.env.tx,
-      repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo),
-    });
+    const svc = createDeadLetterService({ tx: t.env.tx, repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo) });
     await killOutbox(t, SHOP_A, "o1");
     const [d] = (await svc.list()).items;
     expect(await svc.replay("outbox", d!.id)).toBe(true);
@@ -61,10 +52,7 @@ describe("dead letters", () => {
   });
   it("a webhook event whose payload was blanked cannot be replayed", async () => {
     const t = makeJobEnv();
-    const svc = createDeadLetterService({
-      tx: t.env.tx,
-      repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo),
-    });
+    const svc = createDeadLetterService({ tx: t.env.tx, repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo) });
     const w = await t.putWebhook("e1");
     await t.inbox.claim();
     await t.inbox.fail({ id: w.id, attempts: 1 }, "bad", { permanent: true });

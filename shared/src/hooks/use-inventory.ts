@@ -1,15 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adjustStock, listInventory, listMovements } from "../api/endpoints.js";
-import type {
-  AdjustStockRequest,
-  ListInventoryQuery,
-  ListMovementsQuery,
-} from "../schemas/inventory.js";
+import type { AdjustStockRequest, ListInventoryQuery, ListMovementsQuery } from "../schemas/inventory.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
-const root = (userId: string | null, shopId: string | null) =>
-  ["me", userId, "shops", shopId, "inventory"] as const;
+const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "inventory"] as const;
 
 export function useInventory(shopId: string | null, query: Partial<ListInventoryQuery> = {}) {
   const client = useApiClient();
@@ -21,11 +16,7 @@ export function useInventory(shopId: string | null, query: Partial<ListInventory
   });
 }
 
-export function useMovements(
-  shopId: string | null,
-  variantId: string | null,
-  query: Partial<ListMovementsQuery> = {},
-) {
+export function useMovements(shopId: string | null, variantId: string | null, query: Partial<ListMovementsQuery> = {}) {
   const client = useApiClient();
   const { status, user } = useAuth();
   return useQuery({

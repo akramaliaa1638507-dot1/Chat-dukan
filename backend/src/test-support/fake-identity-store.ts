@@ -59,10 +59,7 @@ export class FakeIdentityStore implements IdentityStore {
 
   getAccountSecurity(userId: string): Promise<AccountSecurity> {
     this.securityReads += 1;
-    return Promise.resolve({
-      emailVerified: !this.unverifiedEmail.has(userId),
-      mfaEnrolled: this.mfaUsers.has(userId),
-    });
+    return Promise.resolve({ emailVerified: !this.unverifiedEmail.has(userId), mfaEnrolled: this.mfaUsers.has(userId) });
   }
 
   private toMembership(row: Row): ShopMembership {
@@ -70,9 +67,7 @@ export class FakeIdentityStore implements IdentityStore {
   }
 
   listShops(userId: string): Promise<ShopMembership[]> {
-    return Promise.resolve(
-      this.rows.filter((r) => r.userId === userId).map((r) => this.toMembership(r)),
-    );
+    return Promise.resolve(this.rows.filter((r) => r.userId === userId).map((r) => this.toMembership(r)));
   }
 
   getMembership(userId: string, shopId: string): Promise<ShopMembership | null> {
@@ -92,13 +87,10 @@ export class FakeIdentityStore implements IdentityStore {
   createShop(userId: string, input: NewShop, idempotencyKey?: string): Promise<ShopMembership> {
     if (idempotencyKey) {
       const seen = this.keys.get(`${userId}:${idempotencyKey}`);
-      const row = seen
-        ? this.rows.find((r) => r.userId === userId && r.shop.id === seen)
-        : undefined;
+      const row = seen ? this.rows.find((r) => r.userId === userId && r.shop.id === seen) : undefined;
       if (row) return Promise.resolve(this.toMembership(row));
     }
-    if (this.disabled.has(userId))
-      return Promise.reject(new HttpError(403, "account_disabled", "disabled"));
+    if (this.disabled.has(userId)) return Promise.reject(new HttpError(403, "account_disabled", "disabled"));
     if (this.rows.filter((r) => r.userId === userId && r.roleKey === "owner").length >= 5) {
       return Promise.reject(new HttpError(409, "shop_limit_reached", "limit"));
     }

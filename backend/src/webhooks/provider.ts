@@ -33,12 +33,7 @@ export type VerifyOutcome = "ok" | "bad_signature" | "stale";
 /** For a scheme that is not plain HMAC (for example a signature over a URL and form fields). Must compare in constant time. */
 export interface CustomScheme {
   kind: "custom";
-  verify(input: {
-    raw: Buffer;
-    headers: IncomingHttpHeaders;
-    secrets: readonly Buffer[];
-    nowMs: number;
-  }): VerifyOutcome;
+  verify(input: { raw: Buffer; headers: IncomingHttpHeaders; secrets: readonly Buffer[]; nowMs: number }): VerifyOutcome;
 }
 
 export type SignatureScheme = HmacScheme | CustomScheme;
@@ -89,10 +84,7 @@ export interface WebhookProvider {
   /** Called ONLY after the signature is verified. Throw WebhookParseError for a body that cannot be understood. */
   parse(raw: Buffer, headers: IncomingHttpHeaders): ParsedWebhook;
   /** Optional GET verification (a provider asks "is this really your endpoint?"). Return null to answer 404. */
-  challenge?(
-    query: Record<string, string | undefined>,
-    secrets: WebhookSecretLookup,
-  ): Promise<ChallengeAnswer | null>;
+  challenge?(query: Record<string, string | undefined>, secrets: WebhookSecretLookup): Promise<ChallengeAnswer | null>;
 }
 
 /** The part of the secret store a challenge may use. */

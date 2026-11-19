@@ -17,10 +17,7 @@ export class FakeJobQueue implements JobQueue {
   readonly queues = new Map<string, { expireInSeconds: number }>();
   readonly sent: SentJob[] = [];
   readonly schedules = new Map<string, string>();
-  readonly workers = new Map<
-    string,
-    { concurrency: number; handler: (job: QueuedJob) => Promise<void> }
-  >();
+  readonly workers = new Map<string, { concurrency: number; handler: (job: QueuedJob) => Promise<void> }>();
   failSend: Error | null = null;
   waitingOverride: number | null = null;
   private pending: SentJob[] = [];
@@ -40,22 +37,14 @@ export class FakeJobQueue implements JobQueue {
   }
   send(queue: string, data: JobData, opts: SendOptions = {}): Promise<string | null> {
     if (this.failSend) return Promise.reject(this.failSend);
-    if (
-      opts.singletonKey !== undefined &&
-      this.pending.some((j) => j.queue === queue && j.opts.singletonKey === opts.singletonKey)
-    )
-      return Promise.resolve(null);
+    if (opts.singletonKey !== undefined && this.pending.some((j) => j.queue === queue && j.opts.singletonKey === opts.singletonKey)) return Promise.resolve(null);
     this.seq += 1;
     const job: SentJob = { id: `job-${this.seq}`, queue, data, opts };
     this.sent.push(job);
     this.pending.push(job);
     return Promise.resolve(job.id);
   }
-  work(
-    queue: string,
-    opts: { concurrency: number },
-    handler: (job: QueuedJob) => Promise<void>,
-  ): Promise<void> {
+  work(queue: string, opts: { concurrency: number }, handler: (job: QueuedJob) => Promise<void>): Promise<void> {
     this.workers.set(queue, { concurrency: opts.concurrency, handler });
     return Promise.resolve();
   }
@@ -64,9 +53,7 @@ export class FakeJobQueue implements JobQueue {
     return Promise.resolve();
   }
   depth(queue: string): Promise<number> {
-    return Promise.resolve(
-      this.waitingOverride ?? this.pending.filter((j) => j.queue === queue).length,
-    );
+    return Promise.resolve(this.waitingOverride ?? this.pending.filter((j) => j.queue === queue).length);
   }
 
   /** Runs every waiting job. A handler that throws fails that job only (like pg-boss with no retry). Returns the errors. */

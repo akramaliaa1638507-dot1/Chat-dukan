@@ -90,11 +90,7 @@ function asPgError(err: unknown): PgError {
   return typeof err === "object" && err !== null ? (err as PgError) : {};
 }
 
-async function loadMemberships(
-  q: Queryable,
-  userId: string,
-  shopId: string | null,
-): Promise<ShopMembership[]> {
+async function loadMemberships(q: Queryable, userId: string, shopId: string | null): Promise<ShopMembership[]> {
   const { rows } = await q.query(MEMBERSHIP_SQL, [userId, shopId]);
   return rows.map((row) => shopMembershipSchema.parse(row));
 }
@@ -103,26 +99,16 @@ export function pgIdentityStore(tx: TxRunner): IdentityStore {
   return {
     ensureProfile: (userId) =>
       tx.inUserTx(userId, async (q) => {
-        await q.query(
-          "insert into public.profiles (user_id) values ($1) on conflict (user_id) do nothing",
-          [userId],
-        );
+        await q.query("insert into public.profiles (user_id) values ($1) on conflict (user_id) do nothing", [userId]);
         const { rows } = await q.query<{
           user_id: string;
           display_name: string | null;
           locale: string | null;
           status: "active" | "disabled";
-        }>("select user_id, display_name, locale, status from public.profiles where user_id = $1", [
-          userId,
-        ]);
+        }>("select user_id, display_name, locale, status from public.profiles where user_id = $1", [userId]);
         const row = rows[0];
         if (!row) throw new HttpError(500, "internal_error", "Internal error");
-        return {
-          userId: row.user_id,
-          displayName: row.display_name,
-          locale: row.locale,
-          status: row.status,
-        };
+        return { userId: row.user_id, displayName: row.display_name, locale: row.locale, status: row.status };
       }),
 
     getAccountSecurity: (userId) =>
@@ -133,14 +119,8 @@ export function pgIdentityStore(tx: TxRunner): IdentityStore {
         );
         const row = rows[0];
         // No row means the auth account is gone: the token is no longer worth anything.
-        if (!row)
-          throw new HttpError(401, "unauthorized", "Authentication required", undefined, {
-            "WWW-Authenticate": "Bearer",
-          });
-        return {
-          emailVerified: row.email_verified === true,
-          mfaEnrolled: row.mfa_enrolled === true,
-        };
+        if (!row) throw new HttpError(401, "unauthorized", "Authentication required", undefined, { "WWW-Authenticate": "Bearer" });
+        return { emailVerified: row.email_verified === true, mfaEnrolled: row.mfa_enrolled === true };
       }),
 
     listShops: (userId) => tx.inUserTx(userId, (q) => loadMemberships(q, userId, null)),
@@ -175,24 +155,13 @@ export function pgIdentityStore(tx: TxRunner): IdentityStore {
           }
           const { rows } = await q.query<{ id: string }>(
             "select private.create_shop($1, $2, $3, $4, $5, $6, $7) as id",
-            [
-              userId,
-              input.name,
-              input.slug,
-              input.businessCountry,
-              input.defaultLanguage,
-              input.defaultCurrency,
-              input.timezone,
-            ],
+            [userId, input.name, input.slug, input.businessCountry, input.defaultLanguage, input.defaultCurrency, input.timezone],
           );
           const id = rows[0]?.id;
           const created = id ? (await loadMemberships(q, userId, id))[0] : undefined;
           if (!created || !id) throw new HttpError(500, "internal_error", "Internal error");
           if (idempotencyKey) {
-            await q.query(
-              "insert into private.request_keys (user_id, key, shop_id) values ($1, $2, $3)",
-              [userId, idempotencyKey, id],
-            );
+            await q.query("insert into private.request_keys (user_id, key, shop_id) values ($1, $2, $3)", [userId, idempotencyKey, id]);
           }
           return created;
         });
@@ -200,12 +169,9 @@ export function pgIdentityStore(tx: TxRunner): IdentityStore {
         const pg = asPgError(err);
         if (pg.code === "23505" && pg.constraint === "shops_slug_key") throw new SlugTakenError();
         // Two requests with the same key at the same moment: the second one lost the race. Ask again, it finds the first shop.
-        if (pg.code === "23505" && pg.constraint === "request_keys_pkey" && idempotencyKey)
-          return create(userId, input, idempotencyKey);
-        if (pg.code === "CD001")
-          throw new HttpError(403, "account_disabled", "Account is disabled");
-        if (pg.code === "CD002")
-          throw new HttpError(409, "shop_limit_reached", "Shop limit reached");
+        if (pg.code === "23505" && pg.constraint === "request_keys_pkey" && idempotencyKey) return create(userId, input, idempotencyKey);
+        if (pg.code === "CD001") throw new HttpError(403, "account_disabled", "Account is disabled");
+        if (pg.code === "CD002") throw new HttpError(409, "shop_limit_reached", "Shop limit reached");
         throw err;
       }
     },

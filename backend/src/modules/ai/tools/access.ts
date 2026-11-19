@@ -36,8 +36,7 @@ export type DenyReason =
   | "principal_not_allowed"
   | "human_lacks_permission";
 
-export type Access =
-  { allowed: true; mode: "execute" | "propose" } | { allowed: false; reason: DenyReason };
+export type Access = { allowed: true; mode: "execute" | "propose" } | { allowed: false; reason: DenyReason };
 
 /**
  * The effective authority of one tool call, computed by the server and never by the model (docs/05 section 4.2).
@@ -59,17 +58,14 @@ export function evaluateToolAccess(input: {
   const deny = (reason: DenyReason): Access => ({ allowed: false, reason });
   const { agent, principal } = input;
 
-  if ((FORBIDDEN_TOOL_KEYS as readonly string[]).includes(input.toolKey))
-    return deny("forbidden_tool");
+  if ((FORBIDDEN_TOOL_KEYS as readonly string[]).includes(input.toolKey)) return deny("forbidden_tool");
   const tool: ToolDefinition | undefined = input.registry.get(input.toolKey);
   if (!tool) return deny("tool_not_registered");
 
   // Scope: a shop tool for a shop agent of THIS shop, a platform tool for a platform agent. Nothing crosses.
   if (tool.scope !== agent.scope) return deny("scope_mismatch");
-  if (agent.scope === "shop" && (agent.shopId === null || agent.shopId !== input.runShopId))
-    return deny("scope_mismatch");
-  if (agent.scope === "platform" && (agent.shopId !== null || input.runShopId !== null))
-    return deny("scope_mismatch");
+  if (agent.scope === "shop" && (agent.shopId === null || agent.shopId !== input.runShopId)) return deny("scope_mismatch");
+  if (agent.scope === "platform" && (agent.shopId !== null || input.runShopId !== null)) return deny("scope_mismatch");
 
   if (agent.status !== "active") return deny("agent_not_active");
   if (input.blocked) return deny("kill_switch");
@@ -77,10 +73,8 @@ export function evaluateToolAccess(input: {
   if (!input.grant.enabled) return deny("grant_disabled");
 
   // Principal rules. A customer may only talk to the customer chat agent.
-  if (principal.kind === "customer" && agent.kind !== "customer_chat")
-    return deny("principal_not_allowed");
-  if (principal.kind !== "customer" && agent.kind === "customer_chat")
-    return deny("principal_not_allowed");
+  if (principal.kind === "customer" && agent.kind !== "customer_chat") return deny("principal_not_allowed");
+  if (principal.kind !== "customer" && agent.kind === "customer_chat") return deny("principal_not_allowed");
 
   // Autonomy: the agent's level, capped at read-only for scheduled runs.
   const level = principal.kind === "schedule" ? 0 : agent.autonomyLevel;
@@ -88,8 +82,7 @@ export function evaluateToolAccess(input: {
   if (minimum === null || level < minimum) return deny("autonomy_too_low");
 
   // The human's own permission is part of the intersection.
-  if (principal.kind === "human" && !principal.permissions.includes(tool.requiredPermission))
-    return deny("human_lacks_permission");
+  if (principal.kind === "human" && !principal.permissions.includes(tool.requiredPermission)) return deny("human_lacks_permission");
 
   return { allowed: true, mode: tool.riskClass === "sensitive" ? "propose" : "execute" };
 }

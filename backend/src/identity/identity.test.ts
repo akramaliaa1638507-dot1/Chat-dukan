@@ -14,8 +14,7 @@ const SHOP_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SHOP_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 // In these tests the "token" is simply the user id. Real token checks are in auth/auth.test.ts.
-const verifier: TokenVerifier = (token) =>
-  Promise.resolve({ userId: token, email: `${token.slice(0, 4)}@example.com`, aal: "aal1" });
+const verifier: TokenVerifier = (token) => Promise.resolve({ userId: token, email: `${token.slice(0, 4)}@example.com`, aal: "aal1" });
 
 let store: FakeIdentityStore;
 let app: ReturnType<typeof createApp>;
@@ -53,9 +52,7 @@ describe("GET /v1/me and /v1/me/shops", () => {
   });
 
   it("gives a user with no shops an empty list", async () => {
-    const res = await request(app)
-      .get("/v1/me/shops")
-      .set(as("44444444-4444-4444-8444-444444444444"));
+    const res = await request(app).get("/v1/me/shops").set(as("44444444-4444-4444-8444-444444444444"));
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ shops: [] });
   });
@@ -69,10 +66,7 @@ describe("disabled accounts", () => {
       expect(res.status, path).toBe(403);
       expect(problemSchema.parse(res.body).code).toBe("account_disabled");
     }
-    const create = await request(app)
-      .post("/v1/shops")
-      .set(as(USER_A))
-      .send({ name: "New Shop", business_country: "PK" });
+    const create = await request(app).post("/v1/shops").set(as(USER_A)).send({ name: "New Shop", business_country: "PK" });
     expect(create.status).toBe(403);
   });
 });
@@ -93,9 +87,7 @@ describe("GET /v1/shops/:shopId (tenant resolution)", () => {
   });
 
   it("gives the same 404 for a shop that does not exist and for a malformed id", async () => {
-    const unknown = await request(app)
-      .get("/v1/shops/cccccccc-cccc-4ccc-8ccc-cccccccccccc")
-      .set(as(USER_A));
+    const unknown = await request(app).get("/v1/shops/cccccccc-cccc-4ccc-8ccc-cccccccccccc").set(as(USER_A));
     const malformed = await request(app).get("/v1/shops/not-a-uuid").set(as(USER_A));
     const other = await request(app).get(`/v1/shops/${SHOP_B}`).set(as(USER_A));
     expect(unknown.status).toBe(404);
@@ -125,10 +117,7 @@ describe("GET /v1/shops/:shopId (tenant resolution)", () => {
 
 describe("POST /v1/shops", () => {
   it("creates a shop with defaults from the country pack and makes the caller owner", async () => {
-    const res = await request(app)
-      .post("/v1/shops")
-      .set(as(USER_B))
-      .send({ name: "  Ali Store  ", business_country: "PK" });
+    const res = await request(app).post("/v1/shops").set(as(USER_B)).send({ name: "  Ali Store  ", business_country: "PK" });
     expect(res.status).toBe(201);
     const shop = shopMembershipSchema.parse(res.body);
     expect(shop).toMatchObject({
@@ -150,13 +139,7 @@ describe("POST /v1/shops", () => {
     const res = await request(app)
       .post("/v1/shops")
       .set(as(USER_B))
-      .send({
-        name: "Ali Store",
-        business_country: "PK",
-        default_currency: "USD",
-        status: "active",
-        shop_id: SHOP_A,
-      });
+      .send({ name: "Ali Store", business_country: "PK", default_currency: "USD", status: "active", shop_id: SHOP_A });
     expect(res.status).toBe(201);
     expect(res.body.default_currency).toBe("PKR");
     expect(res.body.status).toBe("onboarding");
@@ -164,19 +147,13 @@ describe("POST /v1/shops", () => {
   });
 
   it("refuses a country that is not enabled on the server", async () => {
-    const res = await request(app)
-      .post("/v1/shops")
-      .set(as(USER_B))
-      .send({ name: "Delhi Store", business_country: "IN" });
+    const res = await request(app).post("/v1/shops").set(as(USER_B)).send({ name: "Delhi Store", business_country: "IN" });
     expect(res.status).toBe(422);
     expect(res.body.code).toBe("country_not_enabled");
   });
 
   it("refuses an invalid body with field errors", async () => {
-    const res = await request(app)
-      .post("/v1/shops")
-      .set(as(USER_B))
-      .send({ name: "A", business_country: "ZZ" });
+    const res = await request(app).post("/v1/shops").set(as(USER_B)).send({ name: "A", business_country: "ZZ" });
     expect(res.status).toBe(422);
     expect(res.body.code).toBe("validation_error");
     expect(Array.isArray(res.body.errors)).toBe(true);
@@ -185,61 +162,39 @@ describe("POST /v1/shops", () => {
   it("refuses a missing body and broken JSON without a 500", async () => {
     const none = await request(app).post("/v1/shops").set(as(USER_B));
     expect(none.status).toBe(422);
-    const broken = await request(app)
-      .post("/v1/shops")
-      .set(as(USER_B))
-      .set("Content-Type", "application/json")
-      .send("{oops");
+    const broken = await request(app).post("/v1/shops").set(as(USER_B)).set("Content-Type", "application/json").send("{oops");
     expect(broken.status).toBe(400);
     expect(broken.body.code).toBe("invalid_json");
   });
 
   it("checks language and time zone against the country", async () => {
-    const lang = await request(app)
-      .post("/v1/shops")
-      .set(as(USER_B))
-      .send({ name: "Ali Store", business_country: "PK", default_language: "fr" });
+    const lang = await request(app).post("/v1/shops").set(as(USER_B)).send({ name: "Ali Store", business_country: "PK", default_language: "fr" });
     expect(lang.body.code).toBe("invalid_language");
-    const tz = await request(app)
-      .post("/v1/shops")
-      .set(as(USER_B))
-      .send({ name: "Ali Store", business_country: "PK", timezone: "Europe/Paris" });
+    const tz = await request(app).post("/v1/shops").set(as(USER_B)).send({ name: "Ali Store", business_country: "PK", timezone: "Europe/Paris" });
     expect(tz.body.code).toBe("invalid_timezone");
   });
 
   it("stops at five shops per owner", async () => {
     for (let i = 0; i < 4; i += 1) {
-      const ok = await request(app)
-        .post("/v1/shops")
-        .set(as(USER_B))
-        .send({ name: `Store ${i}`, business_country: "PK" });
+      const ok = await request(app).post("/v1/shops").set(as(USER_B)).send({ name: `Store ${i}`, business_country: "PK" });
       expect(ok.status).toBe(201);
     }
-    const sixth = await request(app)
-      .post("/v1/shops")
-      .set(as(USER_B))
-      .send({ name: "Store six", business_country: "PK" });
+    const sixth = await request(app).post("/v1/shops").set(as(USER_B)).send({ name: "Store six", business_country: "PK" });
     expect(sixth.status).toBe(409);
     expect(sixth.body.code).toBe("shop_limit_reached");
   });
 
   it("needs a signed-in user", async () => {
-    const res = await request(app)
-      .post("/v1/shops")
-      .send({ name: "Ali Store", business_country: "PK" });
+    const res = await request(app).post("/v1/shops").send({ name: "Ali Store", business_country: "PK" });
     expect(res.status).toBe(401);
   });
 });
 
 describe("database not configured", () => {
   it("answers 503 for identity routes", async () => {
-    const bare = createApp(
-      loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }),
-      createLogger("silent"),
-      {
-        tokenVerifier: verifier,
-      },
-    );
+    const bare = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
+      tokenVerifier: verifier,
+    });
     const res = await request(bare).get("/v1/me").set(as(USER_A));
     expect(res.status).toBe(503);
     expect(res.body.code).toBe("database_unavailable");

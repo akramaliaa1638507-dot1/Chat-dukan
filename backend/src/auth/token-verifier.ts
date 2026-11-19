@@ -20,10 +20,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * Only asymmetric algorithms are accepted, so a token signed with a shared secret
  * (or "alg: none") is refused. Issuer, audience, expiry, role and subject are all required.
  */
-export function createJwksVerifier(options: {
-  getKey: JWTVerifyGetKey;
-  issuer: string;
-}): TokenVerifier {
+export function createJwksVerifier(options: { getKey: JWTVerifyGetKey; issuer: string }): TokenVerifier {
   return async (token) => {
     const { payload } = await jwtVerify(token, options.getKey, {
       issuer: options.issuer,
@@ -41,5 +38,4 @@ export function createJwksVerifier(options: {
 }
 
 /** Used when no Supabase URL is configured: nobody can sign in (fail closed). */
-export const rejectAllVerifier: TokenVerifier = () =>
-  Promise.reject(new Error("auth not configured"));
+export const rejectAllVerifier: TokenVerifier = () => Promise.reject(new Error("auth not configured"));

@@ -1,12 +1,4 @@
-import {
-  createContext,
-  createElement,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { pickActiveShop } from "../shop/pick-active.js";
 import type { ShopMembership } from "../schemas/shop.js";
@@ -73,15 +65,7 @@ export function ActiveShopProvider(props: { storage: ActiveShopStorage; children
       activeShop: pickActiveShop(shops, storedId),
       setActiveShopId,
     }),
-    [
-      shopsQuery.isPending,
-      shopsQuery.isError,
-      shopsQuery.error,
-      storageReady,
-      shops,
-      storedId,
-      setActiveShopId,
-    ],
+    [shopsQuery.isPending, shopsQuery.isError, shopsQuery.error, storageReady, shops, storedId, setActiveShopId],
   );
 
   return createElement(ActiveShopContext.Provider, { value }, props.children);

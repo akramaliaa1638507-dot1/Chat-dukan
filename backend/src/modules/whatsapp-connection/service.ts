@@ -17,30 +17,19 @@ export interface SignupSettings {
 
 export interface WhatsAppConnectionService {
   state(userId: string, shop: { id: string }): Promise<WhatsAppConnectionState>;
-  connect(
-    userId: string,
-    shop: { id: string },
-    body: ConnectWhatsAppRequest,
-    requestId?: string,
-  ): Promise<WhatsAppConnectionState>;
+  connect(userId: string, shop: { id: string }, body: ConnectWhatsAppRequest, requestId?: string): Promise<WhatsAppConnectionState>;
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, {
-    get: () => () =>
-      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
-  });
-export const unavailableWhatsAppConnectionService: WhatsAppConnectionService =
-  unavailable<WhatsAppConnectionService>();
+  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+export const unavailableWhatsAppConnectionService: WhatsAppConnectionService = unavailable<WhatsAppConnectionService>();
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
 function view(rows: WhatsAppAccountRow[], signup: SignupSettings | null): WhatsAppConnectionState {
   return {
     configured: signup !== null,
-    signup: signup
-      ? { app_id: signup.appId, config_id: signup.configId, graph_version: signup.graphVersion }
-      : null,
+    signup: signup ? { app_id: signup.appId, config_id: signup.configId, graph_version: signup.graphVersion } : null,
     accounts: rows.map((r) => ({
       id: r.id,
       status: r.status,
@@ -70,8 +59,7 @@ export function createWhatsAppConnectionService(deps: {
   signup: SignupSettings | null;
 }): WhatsAppConnectionService {
   const { tx, repo, graph, credentials, signup } = deps;
-  const list = (userId: string, shopId: string) =>
-    tx.inShopTx(userId, shopId, (q) => repo.list(q, shopId));
+  const list = (userId: string, shopId: string) => tx.inShopTx(userId, shopId, (q) => repo.list(q, shopId));
 
   return {
     async state(userId, shop) {
@@ -79,27 +67,15 @@ export function createWhatsAppConnectionService(deps: {
     },
 
     async connect(userId, shop, body, requestId) {
-      if (!graph || !credentials || !signup)
-        throw new HttpError(
-          503,
-          "whatsapp_not_configured",
-          "WhatsApp connection is not set up on this server",
-        );
+      if (!graph || !credentials || !signup) throw new HttpError(503, "whatsapp_not_configured", "WhatsApp connection is not set up on this server");
       const actor = { type: "user", id: userId } as const;
 
       let token: string;
       let phone: { display_phone_number: string | null; verified_name: string | null };
       try {
         token = await graph.exchangeCode(body.code);
-        const found = (await graph.phoneNumbers(token, body.waba_id)).find(
-          (p) => p.id === body.phone_number_id,
-        );
-        if (!found)
-          throw new HttpError(
-            422,
-            "whatsapp_number_not_found",
-            "That number is not in the authorized account",
-          );
+        const found = (await graph.phoneNumbers(token, body.waba_id)).find((p) => p.id === body.phone_number_id);
+        if (!found) throw new HttpError(422, "whatsapp_number_not_found", "That number is not in the authorized account");
         phone = found;
       } catch (err) {
         throw mapGraph(err);
@@ -108,11 +84,7 @@ export function createWhatsAppConnectionService(deps: {
       let accountId: string;
       try {
         accountId = await tx.inShopTx(userId, shop.id, async (q) => {
-          const id = await repo.upsertPending(q, shop.id, body.phone_number_id, {
-            waba_id: body.waba_id,
-            display_phone_number: phone.display_phone_number,
-            verified_name: phone.verified_name,
-          });
+          const id = await repo.upsertPending(q, shop.id, body.phone_number_id, { waba_id: body.waba_id, display_phone_number: phone.display_phone_number, verified_name: phone.verified_name });
           await writeAudit(q, {
             shopId: shop.id,
             actor,
@@ -126,12 +98,7 @@ export function createWhatsAppConnectionService(deps: {
           return id;
         });
       } catch (err) {
-        if (err instanceof NumberTakenError)
-          throw new HttpError(
-            409,
-            "whatsapp_number_taken",
-            "This number is already connected to another shop",
-          );
+        if (err instanceof NumberTakenError) throw new HttpError(409, "whatsapp_number_taken", "This number is already connected to another shop");
         throw err;
       }
 
@@ -140,9 +107,7 @@ export function createWhatsAppConnectionService(deps: {
       try {
         await graph.subscribeApp(token, body.waba_id);
       } catch (err) {
-        await tx.inShopTx(userId, shop.id, (q) =>
-          repo.setStatus(q, shop.id, accountId, "error", "subscribe_failed"),
-        );
+        await tx.inShopTx(userId, shop.id, (q) => repo.setStatus(q, shop.id, accountId, "error", "subscribe_failed"));
         throw mapGraph(err);
       }
 

@@ -7,15 +7,10 @@ import { HttpError } from "../problem.js";
  * Mounted on /v1 only: webhooks (phase 17) need raw bodies and their own content types.
  */
 export const jsonOnly: RequestHandler = (req, _res, next) => {
-  if (req.is("application/json") === false) {
-    next(
-      new HttpError(
-        415,
-        "unsupported_media_type",
-        "Unsupported media type",
-        "Send application/json",
-      ),
-    );
+  // Clients send "Content-Length: 0" on an empty PUT/POST; req.is() would treat that as a body without a type.
+  const emptyBody = req.headers["content-length"] === "0" && req.headers["transfer-encoding"] === undefined;
+  if (!emptyBody && req.is("application/json") === false) {
+    next(new HttpError(415, "unsupported_media_type", "Unsupported media type", "Send application/json"));
     return;
   }
   next();

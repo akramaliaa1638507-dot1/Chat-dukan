@@ -131,10 +131,7 @@ export function cellToText(v: unknown): string {
  * thrown) for a duplicate or empty header, a missing product_name or price column, and a column that is neither fixed nor
  * an attribute of the category. Rows keep their record number, so errors point at the right line in the file.
  */
-export function readTable(
-  table: readonly (readonly unknown[])[],
-  defs: readonly AttributeDef[],
-): ReadTable {
+export function readTable(table: readonly (readonly unknown[])[], defs: readonly AttributeDef[]): ReadTable {
   const problems: ColumnProblem[] = [];
   const first = table[0] ?? [];
   const headers = first.map((h) => normalizeHeader(cellToText(h)));
@@ -142,31 +139,15 @@ export function readTable(
   const seen = new Set<string>();
   headers.forEach((h, i) => {
     if (h === null) {
-      if (table.slice(1).some((r) => cellToText(r[i]) !== ""))
-        problems.push({
-          column: `#${i + 1}`,
-          code: "empty_header",
-          message: "This column has data but no header",
-        });
+      if (table.slice(1).some((r) => cellToText(r[i]) !== "")) problems.push({ column: `#${i + 1}`, code: "empty_header", message: "This column has data but no header" });
       return;
     }
-    if (seen.has(h))
-      problems.push({
-        column: h,
-        code: "duplicate_column",
-        message: "This column appears more than once",
-      });
+    if (seen.has(h)) problems.push({ column: h, code: "duplicate_column", message: "This column appears more than once" });
     seen.add(h);
-    if (!known.has(h))
-      problems.push({
-        column: h,
-        code: "unknown_column",
-        message: "Not a column of the template and not an attribute of this category",
-      });
+    if (!known.has(h)) problems.push({ column: h, code: "unknown_column", message: "Not a column of the template and not an attribute of this category" });
   });
   for (const must of ["product_name", "price"]) {
-    if (!seen.has(must))
-      problems.push({ column: must, code: "missing_column", message: "This column is required" });
+    if (!seen.has(must)) problems.push({ column: must, code: "missing_column", message: "This column is required" });
   }
 
   const rows: ImportRow[] = [];
@@ -195,11 +176,7 @@ export function readTable(
 
 /** Same product, same key: ignoring case, accents of spacing and punctuation. Rows without a name get their own key. */
 export function productKey(cells: Record<string, string>, row: number): string {
-  const name = (cells["product_name"] ?? "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  const name = (cells["product_name"] ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
   return name === "" ? `\u0000row-${row}` : name;
 }
 
@@ -208,10 +185,7 @@ export function productKey(cells: Record<string, string>, row: number): string {
  * product next to each other, in order of first appearance, then fills batches without splitting a product. A batch holds at
  * most `maxRows` rows and about `maxBytes` of JSON.
  */
-export function chunkImportRows(
-  rows: readonly ImportRow[],
-  options: { maxRows?: number; maxBytes?: number } = {},
-): ImportRow[][] {
+export function chunkImportRows(rows: readonly ImportRow[], options: { maxRows?: number; maxBytes?: number } = {}): ImportRow[][] {
   const maxRows = Math.min(options.maxRows ?? 400, IMPORT_LIMITS.maxRowsPerBatch);
   const maxBytes = options.maxBytes ?? 600_000;
   const groups = new Map<string, ImportRow[]>();

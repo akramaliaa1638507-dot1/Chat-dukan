@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  getCountry,
-  newIdempotencyKey,
-  timezoneChoices,
-  validateCreateShopForm,
-} from "@chatdukan/shared";
+import { getCountry, newIdempotencyKey, timezoneChoices, validateCreateShopForm } from "@chatdukan/shared";
 import { useActiveShop, useCountries, useCreateShop } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import { useRef, useState } from "react";
@@ -22,9 +17,7 @@ export function ShopPanel() {
       <h2 className="font-medium">{t("shops.title")}</h2>
       {isLoading && <p className="mt-2">{t("shops.loading")}</p>}
       {isError && <p className="mt-2 text-red-700">{errorMessage(error)}</p>}
-      {!isLoading && !isError && shops.length === 0 && (
-        <p className="mt-2 text-slate-600">{t("shops.none")}</p>
-      )}
+      {!isLoading && !isError && shops.length === 0 && <p className="mt-2 text-slate-600">{t("shops.none")}</p>}
       {shops.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-200 rounded border border-slate-200">
           {shops.map((shop) => {
@@ -35,13 +28,9 @@ export function ShopPanel() {
                   <span className="font-medium">{shop.name}</span>
                   <span className="ms-2 text-slate-500">{t(`shops.status.${shop.status}`)}</span>
                   <span className="mt-1 block text-slate-600">
-                    {t("shops.role", {
-                      role: t(`shops.roles.${shop.role_key}`, { defaultValue: shop.role_key }),
-                    })}
+                    {t("shops.role", { role: t(`shops.roles.${shop.role_key}`, { defaultValue: shop.role_key }) })}
                     {" · "}
-                    {language === "ur"
-                      ? getCountry(shop.business_country)?.nameNative
-                      : getCountry(shop.business_country)?.nameEn}
+                    {language === "ur" ? getCountry(shop.business_country)?.nameNative : getCountry(shop.business_country)?.nameEn}
                   </span>
                 </span>
                 {isActive ? (
@@ -92,16 +81,13 @@ function CreateShopForm() {
       return;
     }
     setFieldError(null);
-    create.mutate(
-      { body: result.value, idempotencyKey: idempotencyKey.current },
-      {
-        onSuccess: (shop) => {
-          idempotencyKey.current = newIdempotencyKey();
-          setActiveShopId(shop.id);
-          setName("");
-        },
+    create.mutate({ body: result.value, idempotencyKey: idempotencyKey.current }, {
+      onSuccess: (shop) => {
+        idempotencyKey.current = newIdempotencyKey();
+        setActiveShopId(shop.id);
+        setName("");
       },
-    );
+    });
   }
 
   return (
@@ -120,9 +106,7 @@ function CreateShopForm() {
       </label>
       <label className="block">
         <span className="text-slate-600">{t("shops.country")}</span>
-        {countries.isSuccess && enabled.length === 0 && (
-          <span className="mt-1 block">{t("shops.noCountries")}</span>
-        )}
+        {countries.isSuccess && enabled.length === 0 && <span className="mt-1 block">{t("shops.noCountries")}</span>}
         {enabled.length > 0 && (
           <select
             value={selectedCountry ?? ""}
@@ -157,9 +141,7 @@ function CreateShopForm() {
               </option>
             ))}
           </select>
-          {fieldError === "timezone" && (
-            <span className="text-red-700">{t("errors.timezone_required")}</span>
-          )}
+          {fieldError === "timezone" && <span className="text-red-700">{t("errors.timezone_required")}</span>}
         </label>
       )}
       {create.isError && <p className="text-red-700">{errorMessage(create.error)}</p>}

@@ -13,19 +13,13 @@ export interface RealtimeAdapter {
    * Listen to the signals of one channel. Calls `onStatus("live")` once connected and `onStatus("down")` when the connection is lost
    * or refused (the adapter reconnects by itself). Returns a function that stops listening. Never throws.
    */
-  subscribe(
-    topic: string,
-    handlers: { onSignal: (payload: unknown) => void; onStatus: (status: RealtimeStatus) => void },
-  ): () => void;
+  subscribe(topic: string, handlers: { onSignal: (payload: unknown) => void; onStatus: (status: RealtimeStatus) => void }): () => void;
 }
 
 export const inboxTopic = (shopId: string): string => `shop:${shopId}:inbox`;
 
 export const INBOX_SIGNAL_KINDS = ["message", "conversation", "customer"] as const;
-export const InboxSignalSchema = z.object({
-  kind: z.enum(INBOX_SIGNAL_KINDS),
-  id: z.string().uuid(),
-});
+export const InboxSignalSchema = z.object({ kind: z.enum(INBOX_SIGNAL_KINDS), id: z.string().uuid() });
 export type InboxSignal = z.infer<typeof InboxSignalSchema>;
 
 /** Which lists to ask for again. */

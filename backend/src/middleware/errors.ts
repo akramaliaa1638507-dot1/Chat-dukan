@@ -10,9 +10,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (err: unknown, req, res, _next) => {
     const known = err instanceof HttpError;
     const bodyError = known ? null : fromBodyParser(err);
-    const httpError = known
-      ? err
-      : (bodyError ?? new HttpError(500, "internal_error", "Internal error"));
+    const httpError = known ? err : (bodyError ?? new HttpError(500, "internal_error", "Internal error"));
     if (!known && !bodyError) {
       logger.error({ err, request_id: req.requestId }, "unhandled error");
     }
@@ -29,7 +27,6 @@ function fromBodyParser(err: unknown): HttpError | null {
   if (typeof err !== "object" || err === null) return null;
   const type = "type" in err ? err.type : undefined;
   if (type === "entity.parse.failed") return new HttpError(400, "invalid_json", "Invalid JSON");
-  if (type === "entity.too.large")
-    return new HttpError(413, "payload_too_large", "Payload too large");
+  if (type === "entity.too.large") return new HttpError(413, "payload_too_large", "Payload too large");
   return null;
 }

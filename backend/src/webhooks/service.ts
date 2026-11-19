@@ -9,16 +9,7 @@ import type { WebhookInboxRepo } from "./repo.js";
 import type { WebhookSecretResolver } from "./secrets.js";
 import { verifyWebhook } from "./signature.js";
 
-export type RejectReason =
-  | "unknown_provider"
-  | "no_secret"
-  | "missing_signature"
-  | "bad_signature"
-  | "missing_timestamp"
-  | "stale"
-  | "unknown_account"
-  | "account_mismatch"
-  | "too_large";
+export type RejectReason = "unknown_provider" | "no_secret" | "missing_signature" | "bad_signature" | "missing_timestamp" | "stale" | "unknown_account" | "account_mismatch" | "too_large";
 
 export interface IngestInput {
   providerKey: string;
@@ -36,19 +27,12 @@ export type IngestOutcome =
 export interface WebhookIngestService {
   ingest(input: IngestInput): Promise<IngestOutcome>;
   /** GET verification. Null means "answer 404". */
-  challenge(
-    providerKey: string,
-    query: Record<string, string | undefined>,
-  ): Promise<{ status: number; body: string } | null>;
+  challenge(providerKey: string, query: Record<string, string | undefined>): Promise<{ status: number; body: string } | null>;
 }
 
-export const unavailableWebhookIngestService: WebhookIngestService = new Proxy(
-  {} as WebhookIngestService,
-  {
-    get: () => () =>
-      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
-  },
-);
+export const unavailableWebhookIngestService: WebhookIngestService = new Proxy({} as WebhookIngestService, {
+  get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+});
 
 export interface IngestLogger {
   warn(obj: Record<string, unknown>, msg: string): void;
@@ -86,18 +70,9 @@ export function createWebhookIngestService(deps: {
     return reason === "unknown_provider" ? notFound() : refused();
   };
 
-  async function verifiedParse(
-    provider: WebhookProvider,
-    input: IngestInput,
-  ): Promise<{
-    parsed: ParsedWebhook;
-    account: { integrationAccountId: string; shopId: string } | null;
-  }> {
+  async function verifiedParse(provider: WebhookProvider, input: IngestInput): Promise<{ parsed: ParsedWebhook; account: { integrationAccountId: string; shopId: string } | null }> {
     if (input.raw.length > registry.bodyLimit(provider)) {
-      logger?.warn(
-        { provider: provider.key, reason: "too_large" satisfies RejectReason },
-        "webhook refused",
-      );
+      logger?.warn({ provider: provider.key, reason: "too_large" satisfies RejectReason }, "webhook refused");
       throw new HttpError(413, "payload_too_large", "Payload too large");
     }
 
@@ -108,19 +83,12 @@ export function createWebhookIngestService(deps: {
     if (provider.secretScope === "account") {
       // The claimed account only chooses WHICH secret to try. Unknown, ambiguous and unsigned are the same refusal.
       claimed = provider.peekAccount?.(input.raw, input.headers) ?? null;
-      if (claimed === null || claimed.length === 0 || claimed.length > 200)
-        throw reject(provider.key, "unknown_account");
-      const found = await tx.inJobTx(null, (q) =>
-        repo.resolveAccount(q, provider.key, claimed as string),
-      );
+      if (claimed === null || claimed.length === 0 || claimed.length > 200) throw reject(provider.key, "unknown_account");
+      const found = await tx.inJobTx(null, (q) => repo.resolveAccount(q, provider.key, claimed as string));
       const only = found.length === 1 ? found[0] : undefined;
       if (!only) throw reject(provider.key, "unknown_account");
       account = { integrationAccountId: only.integration_account_id, shopId: only.shop_id };
-      keys = await secrets.accountSecrets({
-        shopId: only.shop_id,
-        integrationAccountId: only.integration_account_id,
-        providerKey: provider.key,
-      });
+      keys = await secrets.accountSecrets({ shopId: only.shop_id, integrationAccountId: only.integration_account_id, providerKey: provider.key });
     } else {
       keys = await secrets.appSecrets(provider.key);
     }
@@ -133,35 +101,19 @@ export function createWebhookIngestService(deps: {
       parsed = provider.parse(input.raw, input.headers);
     } catch (err) {
       // Signed but not understood: nothing to store (no dedupe key, maybe not JSON). Loud log, no stored event.
-      logger?.error(
-        {
-          provider: provider.key,
-          reason: err instanceof WebhookParseError ? err.message : "parser failed",
-        },
-        "verified webhook could not be parsed",
-      );
+      logger?.error({ provider: provider.key, reason: err instanceof WebhookParseError ? err.message : "parser failed" }, "verified webhook could not be parsed");
       throw new HttpError(400, "invalid_payload", "The event could not be read");
     }
-    if (
-      typeof parsed.eventType !== "string" ||
-      parsed.eventType.length < 1 ||
-      parsed.eventType.length > 100
-    ) {
+    if (typeof parsed.eventType !== "string" || parsed.eventType.length < 1 || parsed.eventType.length > 100) {
       logger?.error({ provider: provider.key }, "parser returned a bad event type");
       throw new HttpError(400, "invalid_payload", "The event could not be read");
     }
-    if (
-      parsed.dedupeKey !== null &&
-      (typeof parsed.dedupeKey !== "string" ||
-        parsed.dedupeKey.length < 1 ||
-        parsed.dedupeKey.length > 200)
-    ) {
+    if (parsed.dedupeKey !== null && (typeof parsed.dedupeKey !== "string" || parsed.dedupeKey.length < 1 || parsed.dedupeKey.length > 200)) {
       logger?.error({ provider: provider.key }, "parser returned a bad dedupe key");
       throw new HttpError(400, "invalid_payload", "The event could not be read");
     }
     // A signed body that names a DIFFERENT account than the header that picked the secret is not trusted.
-    if (account && parsed.externalAccountId !== null && parsed.externalAccountId !== claimed)
-      throw reject(provider.key, "account_mismatch");
+    if (account && parsed.externalAccountId !== null && parsed.externalAccountId !== claimed) throw reject(provider.key, "account_mismatch");
     return { parsed, account };
   }
 
@@ -177,8 +129,7 @@ export function createWebhookIngestService(deps: {
       let dedupeKey = parsed.dedupeKey ?? `body:${bodyHash}`;
       if (provider.secretScope === "account" && knownAccount && parsed.dedupeKey !== null) {
         dedupeKey = `${knownAccount.integrationAccountId}:${parsed.dedupeKey}`;
-        if (dedupeKey.length > 200)
-          throw new HttpError(400, "invalid_payload", "The event could not be read");
+        if (dedupeKey.length > 200) throw new HttpError(400, "invalid_payload", "The event could not be read");
       }
       const externalAccountId = knownAccount ? null : parsed.externalAccountId;
 
@@ -188,13 +139,8 @@ export function createWebhookIngestService(deps: {
         if (!target && externalAccountId !== null) {
           const found = await repo.resolveAccount(q, provider.key, externalAccountId);
           const only = found.length === 1 ? found[0] : undefined;
-          if (only)
-            target = { integrationAccountId: only.integration_account_id, shopId: only.shop_id };
-          else if (found.length > 1)
-            logger?.warn(
-              { provider: provider.key },
-              "provider account id is connected by more than one shop: event stored unresolved",
-            );
+          if (only) target = { integrationAccountId: only.integration_account_id, shopId: only.shop_id };
+          else if (found.length > 1) logger?.warn({ provider: provider.key }, "provider account id is connected by more than one shop: event stored unresolved");
         }
         const stored = await repo.accept(q, {
           providerKey: provider.key,
@@ -208,9 +154,7 @@ export function createWebhookIngestService(deps: {
           occurredAt: parsed.occurredAt,
         });
         if (!stored.inserted) return { kind: "duplicate", id: stored.id };
-        return target
-          ? { kind: "accepted", id: stored.id, resolved: true }
-          : { kind: "unresolved", id: stored.id, resolved: false };
+        return target ? { kind: "accepted", id: stored.id, resolved: true } : { kind: "unresolved", id: stored.id, resolved: false };
       });
     },
 

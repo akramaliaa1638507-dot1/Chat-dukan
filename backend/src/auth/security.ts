@@ -26,9 +26,7 @@ declare module "express-serve-static-core" {
  *    not asking for it.
  * Pure function, so every combination is unit tested.
  */
-export function decideAccess(
-  input: SecurityContext & { requireVerifiedEmail: boolean },
-): AccessDecision {
+export function decideAccess(input: SecurityContext & { requireVerifiedEmail: boolean }): AccessDecision {
   if (input.requireVerifiedEmail && !input.emailVerified) return "email_not_verified";
   if (input.mfaEnrolled && input.aal !== "aal2") return "mfa_required";
   return "ok";
@@ -50,11 +48,7 @@ export function loadSecurity(store: IdentityStore): RequestHandler {
     try {
       const auth = getAuth(req);
       const facts = await store.getAccountSecurity(auth.userId);
-      req.security = {
-        aal: auth.aal,
-        mfaEnrolled: facts.mfaEnrolled,
-        emailVerified: facts.emailVerified,
-      };
+      req.security = { aal: auth.aal, mfaEnrolled: facts.mfaEnrolled, emailVerified: facts.emailVerified };
       next();
     } catch (err) {
       next(err);

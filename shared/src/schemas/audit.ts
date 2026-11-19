@@ -25,10 +25,7 @@ export type AuditEntry = z.infer<typeof auditEntrySchema>;
 export const auditPageSchema = z.object({
   entries: z.array(auditEntrySchema),
   /** Pass as `before` to get the next older page. Null when there is nothing older. */
-  next_before: z
-    .string()
-    .regex(/^[0-9]{1,19}$/)
-    .nullable(),
+  next_before: z.string().regex(/^[0-9]{1,19}$/).nullable(),
 });
 
 export type AuditPage = z.infer<typeof auditPageSchema>;

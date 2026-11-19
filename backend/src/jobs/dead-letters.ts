@@ -32,50 +32,23 @@ export interface DeadLetterRepo {
 
 export const pgDeadLetterRepo: DeadLetterRepo = {
   async list(q, limit, before) {
-    const { rows } = await q.query<{
-      source: DeadLetterSource;
-      id: string;
-      shop_id: string;
-      kind: string;
-      attempts: number;
-      last_error: string | null;
-      created_at: Date;
-    }>(
+    const { rows } = await q.query<{ source: DeadLetterSource; id: string; shop_id: string; kind: string; attempts: number; last_error: string | null; created_at: Date }>(
       "select source, id, shop_id, kind, attempts, last_error, created_at from private.list_dead_letters($1, $2)",
       [limit, before],
     );
-    return rows.map((r) => ({
-      source: r.source,
-      id: r.id,
-      shopId: r.shop_id,
-      kind: r.kind,
-      attempts: Number(r.attempts),
-      lastError: r.last_error,
-      createdAt: new Date(r.created_at),
-    }));
+    return rows.map((r) => ({ source: r.source, id: r.id, shopId: r.shop_id, kind: r.kind, attempts: Number(r.attempts), lastError: r.last_error, createdAt: new Date(r.created_at) }));
   },
 
   async replay(q, source, id) {
-    const { rows } = await q.query<{ ok: boolean }>(
-      "select private.replay_dead_letter($1, $2) as ok",
-      [source, id],
-    );
+    const { rows } = await q.query<{ ok: boolean }>("select private.replay_dead_letter($1, $2) as ok", [source, id]);
     return rows[0]?.ok === true;
   },
 
   async stats(q) {
-    const { rows } = await q.query<{
-      source: DeadLetterSource;
-      status: string;
-      n: string | number;
-      oldest_age_seconds: number | null;
-    }>("select source, status, n, oldest_age_seconds from private.queue_stats()");
-    return rows.map((r) => ({
-      source: r.source,
-      status: r.status,
-      count: Number(r.n),
-      oldestAgeSeconds: Number(r.oldest_age_seconds ?? 0),
-    }));
+    const { rows } = await q.query<{ source: DeadLetterSource; status: string; n: string | number; oldest_age_seconds: number | null }>(
+      "select source, status, n, oldest_age_seconds from private.queue_stats()",
+    );
+    return rows.map((r) => ({ source: r.source, status: r.status, count: Number(r.n), oldestAgeSeconds: Number(r.oldest_age_seconds ?? 0) }));
   },
 };
 
@@ -96,10 +69,7 @@ export interface DeadLetterService {
   stats(): Promise<QueueStat[]>;
 }
 
-export function createDeadLetterService(deps: {
-  tx: TxRunner;
-  repo: DeadLetterRepo;
-}): DeadLetterService {
+export function createDeadLetterService(deps: { tx: TxRunner; repo: DeadLetterRepo }): DeadLetterService {
   const { tx, repo } = deps;
   return {
     async list(opts = {}) {
@@ -108,7 +78,7 @@ export function createDeadLetterService(deps: {
       const last = items[items.length - 1];
       return { items, nextBefore: items.length === limit && last ? last.createdAt : null };
     },
-    replay: (source, id) => {
+    async replay(source, id) {
       deadLetterSourceSchema.parse(source);
       z.string().uuid().parse(id);
       return tx.inJobTx(null, (q) => repo.replay(q, source, id));

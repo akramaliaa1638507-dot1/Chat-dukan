@@ -21,11 +21,7 @@ export type AgentRunInput = z.infer<typeof agentRunInputSchema>;
  * conversation wait for each other; the per shop cap of the claim keeps one busy shop from using every worker.
  * Only shop agents run this way. A platform agent has no shop and gets its own path in phase 33D.
  */
-export function enqueueAgentRun(
-  outbox: Pick<Outbox, "enqueue">,
-  q: Queryable,
-  input: AgentRunInput,
-): Promise<OutboxWriteResult> {
+export function enqueueAgentRun(outbox: Pick<Outbox, "enqueue">, q: Queryable, input: AgentRunInput): Promise<OutboxWriteResult> {
   const i = agentRunInputSchema.parse(input);
   return outbox.enqueue(q, {
     shopId: i.shopId,

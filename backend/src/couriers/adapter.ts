@@ -26,18 +26,7 @@ export const SHIPMENT_STATUSES = [
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
 /** Capability flags (also stored in `couriers.capabilities`). The set is open: a new flag needs no migration. */
-export const COURIER_CAPABILITIES = [
-  "quote",
-  "create_shipment",
-  "cancel",
-  "track",
-  "webhook",
-  "booking_lookup",
-  "idempotent_booking",
-  "proof_of_delivery",
-  "cod_collection",
-  "live_location",
-] as const;
+export const COURIER_CAPABILITIES = ["quote", "create_shipment", "cancel", "track", "webhook", "booking_lookup", "idempotent_booking", "proof_of_delivery", "cod_collection", "live_location"] as const;
 export type CourierCapability = (typeof COURIER_CAPABILITIES)[number];
 
 /** Places are plain data. Coordinates are optional because many addresses in the target markets are text only. */
@@ -126,24 +115,11 @@ export interface CourierAdapter {
    * uncertain booking (timeout, lost answer) is settled before anything is booked again. Only a definite "not found" from a
    * successful call counts as not found; a failed lookup is still uncertain. Declared as the `booking_lookup` capability.
    */
-  findShipmentByReference?(
-    reference: string,
-    creds: CourierCredentials,
-  ): Promise<{ found: boolean; external_id?: string; status?: ShipmentStatus }>;
-  cancelShipment?(
-    externalId: string,
-    creds: CourierCredentials,
-  ): Promise<{ status: ShipmentStatus }>;
-  track?(
-    externalId: string,
-    creds: CourierCredentials,
-  ): Promise<{ status: ShipmentStatus; provider_data?: Record<string, unknown> }>;
+  findShipmentByReference?(reference: string, creds: CourierCredentials): Promise<{ found: boolean; external_id?: string; status?: ShipmentStatus }>;
+  cancelShipment?(externalId: string, creds: CourierCredentials): Promise<{ status: ShipmentStatus }>;
+  track?(externalId: string, creds: CourierCredentials): Promise<{ status: ShipmentStatus; provider_data?: Record<string, unknown> }>;
   /** True only when the signature of the RAW body is valid (constant time compare inside). Never throws for bad input. */
-  verifyWebhook?(
-    headers: Record<string, string | undefined>,
-    rawBody: Buffer,
-    secret: string,
-  ): boolean;
+  verifyWebhook?(headers: Record<string, string | undefined>, rawBody: Buffer, secret: string): boolean;
   /** Turns a verified webhook body into events. Never trusts amounts or ids without the caller checking the shipment. */
   parseWebhook?(headers: Record<string, string | undefined>, rawBody: Buffer): ShipmentEvent[];
 }

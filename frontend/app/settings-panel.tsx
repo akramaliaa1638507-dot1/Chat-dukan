@@ -13,12 +13,7 @@ const SECTIONS: Section[] = ["languages", "ordering", "delivery", "ai", "notific
 /** Shop settings for people with settings.write. While the shop is still in setup the wizard is shown instead. */
 export function SettingsPanel() {
   const { activeShop } = useActiveShop();
-  if (
-    !activeShop ||
-    activeShop.status === "onboarding" ||
-    !activeShop.permissions.includes("settings.write")
-  )
-    return null;
+  if (!activeShop || activeShop.status === "onboarding" || !activeShop.permissions.includes("settings.write")) return null;
   return <SettingsForm shop={activeShop} />;
 }
 
@@ -43,11 +38,7 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
     );
   }
   const data = settings.data;
-  const ctx = {
-    country: shop.business_country,
-    currency: data.business.currency,
-    language: shop.default_language,
-  };
+  const ctx = { country: shop.business_country, currency: data.business.currency, language: shop.default_language };
 
   function send(key: string, body: UpdateSettingsRequest, after: () => void) {
     setProblem(null);
@@ -64,11 +55,7 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
     const draft = drafts[section] ?? (data[section] as unknown as Record<string, unknown>);
     let answer: unknown = draft;
     if (section === "ordering") {
-      const o = orderingFromDraft(
-        draft as { mode?: unknown; auto_limit_minor?: unknown },
-        amount,
-        data.business.currency,
-      );
+      const o = orderingFromDraft(draft as { mode?: unknown; auto_limit_minor?: unknown }, amount, data.business.currency);
       if (!o.ok) {
         setProblem(t("onboarding.amountInvalid"));
         return;
@@ -111,24 +98,14 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
         <h3 className="font-medium">{t("settings.sections.business")}</h3>
         <label className="flex flex-col gap-1">
           {t("settings.fields.name")}
-          <input
-            value={name ?? data.business.name}
-            maxLength={80}
-            onChange={(e) => setName(e.target.value)}
-            className="rounded border border-slate-300 px-2 py-1"
-          />
+          <input value={name ?? data.business.name} maxLength={80} onChange={(e) => setName(e.target.value)} className="rounded border border-slate-300 px-2 py-1" />
         </label>
         <p>
-          {t("settings.fields.country")}: {data.business.business_country}{" "}
-          <span className="text-slate-600">({t("settings.fields.countryNote")})</span>
+          {t("settings.fields.country")}: {data.business.business_country} <span className="text-slate-600">({t("settings.fields.countryNote")})</span>
         </p>
         <label className="flex flex-col gap-1">
           {t("settings.fields.timezone")}
-          <select
-            value={timezone ?? data.business.timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-            className="rounded border border-slate-300 px-2 py-1"
-          >
+          <select value={timezone ?? data.business.timezone} onChange={(e) => setTimezone(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
             {zones.map((z) => (
               <option key={z} value={z}>
                 {z}
@@ -137,17 +114,9 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
           </select>
         </label>
         <p>
-          {t("settings.fields.currency")}: {data.business.currency}{" "}
-          {!data.editable.currency && (
-            <span className="text-slate-600">({t("settings.fields.currencyLocked")})</span>
-          )}
+          {t("settings.fields.currency")}: {data.business.currency} {!data.editable.currency && <span className="text-slate-600">({t("settings.fields.currencyLocked")})</span>}
         </p>
-        <button
-          type="button"
-          disabled={update.isPending}
-          onClick={saveBusiness}
-          className="self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50"
-        >
+        <button type="button" disabled={update.isPending} onClick={saveBusiness} className="self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50">
           {update.isPending ? t("settings.saving") : t("settings.save")}
         </button>
         {saved === "business" && <p className="text-green-700">{t("settings.saved")}</p>}
@@ -158,12 +127,7 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
           <h3 className="font-medium">{t(`onboarding.steps.${section}.title`)}</h3>
           <StepFields
             step={section}
-            value={
-              (drafts[section] ?? (data[section] as unknown as Record<string, unknown>)) as Record<
-                string,
-                unknown
-              >
-            }
+            value={(drafts[section] ?? (data[section] as unknown as Record<string, unknown>)) as Record<string, unknown>}
             setValue={(v) => {
               setSaved(null);
               setProblem(null);
@@ -177,12 +141,7 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
               setAmount(v);
             }}
           />
-          <button
-            type="button"
-            disabled={update.isPending}
-            onClick={() => saveSection(section)}
-            className="self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50"
-          >
+          <button type="button" disabled={update.isPending} onClick={() => saveSection(section)} className="self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50">
             {update.isPending ? t("settings.saving") : t("settings.save")}
           </button>
           {saved === section && <p className="text-green-700">{t("settings.saved")}</p>}

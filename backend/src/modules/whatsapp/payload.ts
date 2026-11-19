@@ -21,14 +21,6 @@ export interface WhatsAppMessage {
   sentAt: Date | null;
 }
 
-export interface WhatsAppStatusReport {
-  /** The id of OUR message (the one Meta gave when it accepted the send). */
-  externalMessageId: string;
-  status: "sent" | "delivered" | "read" | "failed";
-  /** For `failed`: a short code such as "meta_131047" (digits of Meta's error code only), else null. */
-  reason: string | null;
-}
-
 export interface WhatsAppExtract {
   /** The distinct `phone_number_id` values in the body (normally one). */
   phoneNumberIds: string[];
@@ -37,30 +29,18 @@ export interface WhatsAppExtract {
   /** The `field` of the first change (for example "messages"), for events that carry neither messages nor statuses. */
   firstField: string | null;
   messages: WhatsAppMessage[];
-  statuses: WhatsAppStatusReport[];
 }
 
-const EMPTY: WhatsAppExtract = {
-  phoneNumberIds: [],
-  hasMessages: false,
-  hasStatuses: false,
-  firstField: null,
-  messages: [],
-  statuses: [],
-};
+const EMPTY: WhatsAppExtract = { phoneNumberIds: [], hasMessages: false, hasStatuses: false, firstField: null, messages: [] };
 
-const rec = (v: unknown): Record<string, unknown> | null =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const rec = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
 const TYPE_NAME = /^[a-z_]{1,30}$/;
 const DIGITS = /^[0-9]{5,20}$/;
 
-function mapMessage(
-  m: Record<string, unknown>,
-  names: Map<string, string>,
-): WhatsAppMessage | null {
+function mapMessage(m: Record<string, unknown>, names: Map<string, string>): WhatsAppMessage | null {
   const id = str(m["id"]);
   const from = str(m["from"]);
   const type = str(m["type"]);
@@ -74,10 +54,7 @@ function mapMessage(
       break;
     case "interactive": {
       const i = rec(m["interactive"]);
-      text =
-        str(rec(i?.["button_reply"])?.["title"]) ??
-        str(rec(i?.["list_reply"])?.["title"]) ??
-        "[interactive]";
+      text = str(rec(i?.["button_reply"])?.["title"]) ?? str(rec(i?.["list_reply"])?.["title"]) ?? "[interactive]";
       break;
     }
     case "button":
@@ -110,22 +87,6 @@ function mapMessage(
   return { externalMessageId: id, from, contentType, text, name: names.get(from) ?? null, sentAt };
 }
 
-const STATUS_NAMES = ["sent", "delivered", "read", "failed"] as const;
-
-function mapStatus(s: Record<string, unknown>): WhatsAppStatusReport | null {
-  const id = str(s["id"]);
-  const name = STATUS_NAMES.find((n) => n === s["status"]);
-  if (!id || id.length > 200 || !name) return null;
-  const code = rec(arr(s["errors"])[0])?.["code"];
-  const reason =
-    name === "failed"
-      ? typeof code === "number" && Number.isInteger(code) && code >= 0 && code < 10_000_000
-        ? `meta_${code}`
-        : "meta_error"
-      : null;
-  return { externalMessageId: id, status: name, reason };
-}
-
 /** Never throws: a body that is not a WhatsApp event gives an empty result. */
 export function extractWhatsApp(payload: unknown): WhatsAppExtract {
   const root = rec(payload);
@@ -133,7 +94,6 @@ export function extractWhatsApp(payload: unknown): WhatsAppExtract {
 
   const ids = new Set<string>();
   const messages: WhatsAppMessage[] = [];
-  const statuses: WhatsAppStatusReport[] = [];
   let hasMessages = false;
   let hasStatuses = false;
   let firstField: string | null = null;
@@ -157,13 +117,7 @@ export function extractWhatsApp(payload: unknown): WhatsAppExtract {
       }
       const raw = arr(value["messages"]);
       if (raw.length > 0) hasMessages = true;
-      const rawStatuses = arr(value["statuses"]);
-      if (rawStatuses.length > 0) hasStatuses = true;
-      for (const item of rawStatuses) {
-        const st = rec(item);
-        const mapped = st ? mapStatus(st) : null;
-        if (mapped) statuses.push(mapped);
-      }
+      if (arr(value["statuses"]).length > 0) hasStatuses = true;
       for (const item of raw) {
         const m = rec(item);
         const mapped = m ? mapMessage(m, names) : null;
@@ -171,5 +125,5 @@ export function extractWhatsApp(payload: unknown): WhatsAppExtract {
       }
     }
   }
-  return { phoneNumberIds: [...ids], hasMessages, hasStatuses, firstField, messages, statuses };
+  return { phoneNumberIds: [...ids], hasMessages, hasStatuses, firstField, messages };
 }

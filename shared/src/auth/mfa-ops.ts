@@ -1,10 +1,5 @@
 import { AuthFailure, mapAuthError } from "./failure.js";
-import {
-  normalizeTotpCode,
-  parseMfaState,
-  parseTotpEnrollment,
-  staleUnverifiedFactorIds,
-} from "./mfa.js";
+import { normalizeTotpCode, parseMfaState, parseTotpEnrollment, staleUnverifiedFactorIds } from "./mfa.js";
 import type { MfaState, TotpEnrollment } from "./mfa.js";
 
 /** What the Supabase answer looks like, without importing the SDK. The apps adapt the real SDK to this. */

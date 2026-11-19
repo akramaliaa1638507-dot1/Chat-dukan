@@ -33,9 +33,7 @@ export default function HomeScreen() {
         {health.isError && errorMessage(health.error)}
         {health.isSuccess && t("server.ok", { version: health.data.version })}
       </Text>
-      {status === "loading" && (
-        <Text className="mt-6 text-sm text-slate-700">{t("auth.loading")}</Text>
-      )}
+      {status === "loading" && <Text className="mt-6 text-sm text-slate-700">{t("auth.loading")}</Text>}
       {status === "signedOut" && <AuthForm />}
       <LanguageSwitcher />
       <CountryList />

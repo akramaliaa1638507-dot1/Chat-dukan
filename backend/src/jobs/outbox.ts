@@ -66,14 +66,7 @@ export interface OutboxRepo {
   /** Reads one row of the shop of the transaction (row level security). */
   get(q: Queryable, id: string): Promise<OutboxRow | null>;
   complete(q: Queryable, id: string): Promise<boolean>;
-  fail(
-    q: Queryable,
-    id: string,
-    error: string,
-    retryAfterSeconds: number,
-    permanent: boolean,
-    maxAttempts: number,
-  ): Promise<FailOutcome>;
+  fail(q: Queryable, id: string, error: string, retryAfterSeconds: number, permanent: boolean, maxAttempts: number): Promise<FailOutcome>;
   purge(q: Queryable, olderThanDays: number): Promise<number>;
 }
 
@@ -81,16 +74,7 @@ export const pgOutboxRepo: OutboxRepo = {
   async enqueue(q, i) {
     const { rows } = await q.query<{ event_id: string; inserted: boolean }>(
       "select event_id, inserted from private.enqueue_outbox_event($1, $2, $3, $4, $5, $6, $7::jsonb, $8)",
-      [
-        i.shopId,
-        i.eventType,
-        i.idempotencyKey,
-        i.aggregateType ?? null,
-        i.aggregateId ?? null,
-        i.threadKey ?? null,
-        JSON.stringify(i.payload ?? {}),
-        i.availableAt ?? null,
-      ],
+      [i.shopId, i.eventType, i.idempotencyKey, i.aggregateType ?? null, i.aggregateId ?? null, i.threadKey ?? null, JSON.stringify(i.payload ?? {}), i.availableAt ?? null],
     );
     const r = rows[0];
     if (!r) throw new Error("outbox returned no row");
@@ -98,23 +82,11 @@ export const pgOutboxRepo: OutboxRepo = {
   },
 
   async claim(q, o) {
-    const { rows } = await q.query<{
-      event_id: string;
-      shop_id: string;
-      event_type: string;
-      thread_key: string | null;
-      attempts: number;
-    }>(
+    const { rows } = await q.query<{ event_id: string; shop_id: string; event_type: string; thread_key: string | null; attempts: number }>(
       "select event_id, shop_id, event_type, thread_key, attempts from private.claim_outbox_events($1, $2, $3, $4, $5::text[])",
       [o.limit, o.perShop, o.leaseSeconds, o.maxAttempts, [...o.excludeTypes]],
     );
-    return rows.map((r) => ({
-      id: r.event_id,
-      shopId: r.shop_id,
-      eventType: r.event_type,
-      threadKey: r.thread_key,
-      attempts: Number(r.attempts),
-    }));
+    return rows.map((r) => ({ id: r.event_id, shopId: r.shop_id, eventType: r.event_type, threadKey: r.thread_key, attempts: Number(r.attempts) }));
   },
 
   async get(q, id) {
@@ -128,10 +100,7 @@ export const pgOutboxRepo: OutboxRepo = {
       payload: Record<string, unknown>;
       status: OutboxRow["status"];
       attempts: number;
-    }>(
-      "select id, shop_id, event_type, aggregate_type, aggregate_id, thread_key, payload, status, attempts from private.outbox_events where id = $1",
-      [id],
-    );
+    }>("select id, shop_id, event_type, aggregate_type, aggregate_id, thread_key, payload, status, attempts from private.outbox_events where id = $1", [id]);
     const r = rows[0];
     if (!r) return null;
     return {
@@ -148,40 +117,26 @@ export const pgOutboxRepo: OutboxRepo = {
   },
 
   async complete(q, id) {
-    const { rows } = await q.query<{ ok: boolean }>(
-      "select private.complete_outbox_event($1) as ok",
-      [id],
-    );
+    const { rows } = await q.query<{ ok: boolean }>("select private.complete_outbox_event($1) as ok", [id]);
     return rows[0]?.ok === true;
   },
 
   async fail(q, id, error, retryAfterSeconds, permanent, maxAttempts) {
-    const { rows } = await q.query<{ outcome: FailOutcome }>(
-      "select private.fail_outbox_event($1, $2, $3, $4, $5) as outcome",
-      [id, error, retryAfterSeconds, permanent, maxAttempts],
-    );
+    const { rows } = await q.query<{ outcome: FailOutcome }>("select private.fail_outbox_event($1, $2, $3, $4, $5) as outcome", [id, error, retryAfterSeconds, permanent, maxAttempts]);
     return rows[0]?.outcome ?? "ignored";
   },
 
   async purge(q, olderThanDays) {
-    const { rows } = await q.query<{ n: number }>("select private.purge_outbox_events($1) as n", [
-      olderThanDays,
-    ]);
+    const { rows } = await q.query<{ n: number }>("select private.purge_outbox_events($1) as n", [olderThanDays]);
     return Number(rows[0]?.n ?? 0);
   },
 };
 
 const eventInputSchema = z.object({
   shopId: z.string().uuid(),
-  eventType: z
-    .string()
-    .max(64)
-    .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$/),
+  eventType: z.string().max(64).regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$/),
   idempotencyKey: z.string().min(1).max(200),
-  aggregateType: z
-    .string()
-    .regex(/^[a-z][a-z0-9_]{1,40}$/)
-    .nullish(),
+  aggregateType: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).nullish(),
   aggregateId: z.string().uuid().nullish(),
   threadKey: z.string().min(1).max(100).nullish(),
   payload: outboxPayloadSchema.optional(),
@@ -214,20 +169,14 @@ export interface Outbox {
   purge(days?: number): Promise<number>;
 }
 
-export function createOutbox(deps: {
-  tx: TxRunner;
-  repo: OutboxRepo;
-  random?: () => number;
-}): Outbox {
+export function createOutbox(deps: { tx: TxRunner; repo: OutboxRepo; random?: () => number }): Outbox {
   const { tx, repo } = deps;
   return {
     enqueue(q, input) {
       const parsed = eventInputSchema.safeParse(input);
       if (!parsed.success) {
         // Name the fields, never the values: a refused payload may be exactly the text that must not be stored.
-        const fields = [
-          ...new Set(parsed.error.issues.map((i) => i.path.join(".") || "(root)")),
-        ].join(", ");
+        const fields = [...new Set(parsed.error.issues.map((i) => i.path.join(".") || "(root)"))].join(", ");
         throw new OutboxInputError(`outbox event refused: check ${fields}`);
       }
       return repo.enqueue(q, input);
@@ -250,18 +199,8 @@ export function createOutbox(deps: {
 
     fail: (shopId, event, error, opts) =>
       tx.inJobTx(shopId, (q) => {
-        const wait =
-          opts.retryAfterSeconds !== undefined
-            ? Math.min(86_400, Math.max(0, Math.round(opts.retryAfterSeconds)))
-            : retryDelaySeconds(opts.policy, event.attempts, deps.random);
-        return repo.fail(
-          q,
-          event.id,
-          error.slice(0, 500),
-          wait,
-          opts.permanent === true,
-          opts.policy.maxAttempts,
-        );
+        const wait = opts.retryAfterSeconds !== undefined ? Math.min(86_400, Math.max(0, Math.round(opts.retryAfterSeconds))) : retryDelaySeconds(opts.policy, event.attempts, deps.random);
+        return repo.fail(q, event.id, error.slice(0, 500), wait, opts.permanent === true, opts.policy.maxAttempts);
       }),
 
     purge: (days = OUTBOX_RETENTION_DAYS) => tx.inJobTx(null, (q) => repo.purge(q, days)),

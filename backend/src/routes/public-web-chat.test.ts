@@ -1,21 +1,13 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import {
-  PERMISSIONS,
-  problemSchema,
-  setWebChatRequestSchema,
-  webChatStateSchema,
-} from "@chatdukan/shared";
+import { PERMISSIONS, problemSchema, setWebChatRequestSchema, web_chatStateSchema } from "@chatdukan/shared";
 import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
 import { createLogger } from "../logger.js";
 import { createInboundService } from "../modules/conversations/inbound.js";
-import {
-  createPublicWebChatService,
-  createWebChatPageService,
-} from "../modules/web-chat/service.js";
+import { createPublicWebChatService, createWebChatPageService } from "../modules/web-chat/service.js";
 import { DEFAULT_POLICIES } from "../ratelimit/policy.js";
 import type { Policies } from "../ratelimit/policy.js";
 import { FakeChat } from "../test-support/fake-chat.js";
@@ -46,14 +38,7 @@ beforeAll(async () => {
   const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "ES256", use: "sig" };
   verifier = createJwksVerifier({ getKey: createLocalJWKSet({ keys: [jwk] }), issuer: ISSUER });
   sign = (sub) =>
-    new SignJWT({ role: "authenticated", email: "a@example.com" })
-      .setProtectedHeader({ alg: "ES256", kid: "k1" })
-      .setIssuedAt()
-      .setIssuer(ISSUER)
-      .setAudience("authenticated")
-      .setExpirationTime("5m")
-      .setSubject(sub)
-      .sign(privateKey);
+    new SignJWT({ role: "authenticated", email: "a@example.com" }).setProtectedHeader({ alg: "ES256", kid: "k1" }).setIssuedAt().setIssuer(ISSUER).setAudience("authenticated").setExpirationTime("5m").setSubject(sub).sign(privateKey);
 });
 
 function build(policies?: Policies) {
@@ -68,43 +53,21 @@ function build(policies?: Policies) {
   web = new FakeWebChat(env);
   web.seedShop(SHOP_A, "alpha-store", { name: "Alpha", language: "ur", enabled: true });
   web.seedShop(SHOP_B, "bravo-store", { name: "Bravo", language: "en", enabled: true });
-  web.seedShop(SETUP_SHOP, "charlie-store", {
-    name: "Charlie",
-    status: "onboarding",
-    enabled: false,
-  });
+  web.seedShop(SETUP_SHOP, "charlie-store", { name: "Charlie", status: "onboarding", enabled: false });
   const limiter = { check: () => Promise.resolve({ allowed: true }) };
-  const inbound = createInboundService({
-    tx: env.tx,
-    conversations: chat.conversationsRepo,
-    customers: chat.customersRepo,
-    limiter,
-    policies: {
-      soft: DEFAULT_POLICIES.customerInbound,
-      hard: DEFAULT_POLICIES.customerInboundHard,
-    },
-  });
+  const inbound = createInboundService({ tx: env.tx, conversations: chat.conversationsRepo, customers: chat.customersRepo, limiter, policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard } });
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: verifier,
     identityStore: ids,
-    publicWebChatService: createPublicWebChatService({
-      tx: env.tx,
-      repo: web,
-      conversations: chat.conversationsRepo,
-      inbound,
-      limiter,
-      shopPolicy: DEFAULT_POLICIES.webChatShop,
-      secret: SECRET,
-    }),
-    webChatPageService: createWebChatPageService({ tx: env.tx, repo: web }),
+    publicWebChatService: createPublicWebChatService({ tx: env.tx, repo: web, conversations: chat.conversationsRepo, inbound, limiter, shopPolicy: DEFAULT_POLICIES.web_chatShop, secret: SECRET }),
+    web_chatPageService: createWebChatPageService({ tx: env.tx, repo: web }),
     ...(policies ? { rateLimitPolicies: policies } : {}),
   });
 }
 
 beforeEach(() => build());
 
-const session = async (slug = "alpha-store") =>
-  (await request(app).post(`/v1/public/chat/${slug}/session`).send({})).body.token as string;
+const session = async (slug = "alpha-store") => (await request(app).post(`/v1/public/chat/${slug}/session`).send({})).body.token as string;
 const send = (slug: string, token: string | null, body: object) => {
   const r = request(app).post(`/v1/public/chat/${slug}/messages`);
   return (token ? r.set("Authorization", `Bearer ${token}`) : r).send(body);
@@ -112,24 +75,14 @@ const send = (slug: string, token: string | null, body: object) => {
 
 describe("public chat: open, session, send, read", () => {
   it("works without any sign-in", async () => {
-    expect((await request(app).get("/v1/public/chat/alpha-store/config")).body).toEqual({
-      shop: { name: "Alpha", language: "ur" },
-    });
+    expect((await request(app).get("/v1/public/chat/alpha-store/config")).body).toEqual({ shop: { name: "Alpha", language: "ur" } });
     const token = await session();
-    const sent = await send("alpha-store", token, {
-      text: "Salam",
-      client_message_id: MSG,
-      name: "Ayesha",
-    });
+    const sent = await send("alpha-store", token, { text: "Salam", client_message_id: MSG, name: "Ayesha" });
     expect(sent.status).toBe(200);
     expect(sent.body).toMatchObject({ duplicate: false });
-    const read = await request(app)
-      .get("/v1/public/chat/alpha-store/messages")
-      .set("Authorization", `Bearer ${token}`);
+    const read = await request(app).get("/v1/public/chat/alpha-store/messages").set("Authorization", `Bearer ${token}`);
     expect(read.status).toBe(200);
-    expect(read.body.messages.map((m: { from: string; text: string }) => [m.from, m.text])).toEqual(
-      [["visitor", "Salam"]],
-    );
+    expect(read.body.messages.map((m: { from: string; text: string }) => [m.from, m.text])).toEqual([["visitor", "Salam"]]);
   });
 
   it("never carries a shop id, a customer id or another shop's name", async () => {
@@ -137,30 +90,10 @@ describe("public chat: open, session, send, read", () => {
     await send("alpha-store", token, { text: "Hi", client_message_id: MSG });
     const texts = [
       JSON.stringify((await request(app).get("/v1/public/chat/alpha-store/config")).body),
-      JSON.stringify(
-        (
-          await request(app)
-            .get("/v1/public/chat/alpha-store/messages")
-            .set("Authorization", `Bearer ${token}`)
-        ).body,
-      ),
-      JSON.stringify(
-        (
-          await send("alpha-store", token, {
-            text: "again",
-            client_message_id: "10000000-0000-4000-8000-0000000000a2",
-          })
-        ).body,
-      ),
+      JSON.stringify((await request(app).get("/v1/public/chat/alpha-store/messages").set("Authorization", `Bearer ${token}`)).body),
+      JSON.stringify((await send("alpha-store", token, { text: "again", client_message_id: "10000000-0000-4000-8000-0000000000a2" })).body),
     ].join("");
-    for (const needle of [
-      SHOP_A,
-      SHOP_B,
-      "Bravo",
-      chat.store.customers[0]?.id ?? "x",
-      chat.store.conversations[0]?.id ?? "y",
-    ])
-      expect(texts, needle).not.toContain(needle);
+    for (const needle of [SHOP_A, SHOP_B, "Bravo", chat.store.customers[0]?.id ?? "x", chat.store.conversations[0]?.id ?? "y"]) expect(texts, needle).not.toContain(needle);
   });
 
   it("an unknown slug, a malformed slug, a widget that is off and a shop in setup are the same 404 on every route", async () => {
@@ -169,8 +102,7 @@ describe("public chat: open, session, send, read", () => {
       (s: string) => request(app).get(`/v1/public/chat/${s}/config`),
       (s: string) => request(app).post(`/v1/public/chat/${s}/session`).send({}),
       (s: string) => send(s, token, { text: "Hi", client_message_id: MSG }),
-      (s: string) =>
-        request(app).get(`/v1/public/chat/${s}/messages`).set("Authorization", `Bearer ${token}`),
+      (s: string) => request(app).get(`/v1/public/chat/${s}/messages`).set("Authorization", `Bearer ${token}`),
     ];
     for (const probe of probes) {
       const unknown = await probe("no-such-store");
@@ -189,9 +121,7 @@ describe("public chat: open, session, send, read", () => {
     const token = await session();
     web.shop(SHOP_A).enabled = false;
     expect((await request(app).get("/v1/public/chat/alpha-store/config")).status).toBe(404);
-    expect((await send("alpha-store", token, { text: "Hi", client_message_id: MSG })).status).toBe(
-      404,
-    );
+    expect((await send("alpha-store", token, { text: "Hi", client_message_id: MSG })).status).toBe(404);
     web.shop(SHOP_A).enabled = true;
     web.shop(SHOP_A).status = "suspended";
     expect((await request(app).get("/v1/public/chat/alpha-store/config")).status).toBe(404);
@@ -200,18 +130,10 @@ describe("public chat: open, session, send, read", () => {
   it("a missing token, a forged token, another shop's token and a Supabase sign-in token are all 401", async () => {
     const own = await session();
     const bravo = await session("bravo-store");
-    expect((await send("alpha-store", null, { text: "Hi", client_message_id: MSG })).status).toBe(
-      401,
-    );
-    expect(
-      (await send("alpha-store", `${own}x`, { text: "Hi", client_message_id: MSG })).status,
-    ).toBe(401);
-    expect((await send("alpha-store", bravo, { text: "Hi", client_message_id: MSG })).status).toBe(
-      401,
-    );
-    expect(
-      (await send("alpha-store", await sign(OWNER), { text: "Hi", client_message_id: MSG })).status,
-    ).toBe(401);
+    expect((await send("alpha-store", null, { text: "Hi", client_message_id: MSG })).status).toBe(401);
+    expect((await send("alpha-store", `${own}x`, { text: "Hi", client_message_id: MSG })).status).toBe(401);
+    expect((await send("alpha-store", bravo, { text: "Hi", client_message_id: MSG })).status).toBe(401);
+    expect((await send("alpha-store", await sign(OWNER), { text: "Hi", client_message_id: MSG })).status).toBe(401);
     expect((await request(app).get("/v1/public/chat/alpha-store/messages")).status).toBe(401);
     expect(chat.store.messages).toHaveLength(0);
   });
@@ -229,14 +151,7 @@ describe("public chat: open, session, send, read", () => {
 
   it("checks the body before the shop: the same 422 for a known and an unknown slug, and refuses extra fields", async () => {
     const token = await session();
-    const bad = [
-      {},
-      { text: "", client_message_id: MSG },
-      { text: "x", client_message_id: "nope" },
-      { text: "x".repeat(2001), client_message_id: MSG },
-      { text: "x", client_message_id: MSG, shop_id: SHOP_B },
-      { text: "x", client_message_id: MSG, name: "n".repeat(41) },
-    ];
+    const bad = [{}, { text: "", client_message_id: MSG }, { text: "x", client_message_id: "nope" }, { text: "x".repeat(2001), client_message_id: MSG }, { text: "x", client_message_id: MSG, shop_id: SHOP_B }, { text: "x", client_message_id: MSG, name: "n".repeat(41) }];
     for (const body of bad) {
       const known = await send("alpha-store", token, body);
       const unknown = await send("no-such-store", token, body);
@@ -254,31 +169,19 @@ describe("public chat: open, session, send, read", () => {
 
   it("customer text is stored as given and is only ever returned as JSON text", async () => {
     const token = await session();
-    await send("alpha-store", token, {
-      text: '<script>alert(1)</script> & "quotes"',
-      client_message_id: MSG,
-      name: "<b>Eve</b>",
-    });
-    const res = await request(app)
-      .get("/v1/public/chat/alpha-store/messages")
-      .set("Authorization", `Bearer ${token}`);
+    await send("alpha-store", token, { text: "<script>alert(1)</script> & \"quotes\"", client_message_id: MSG, name: "<b>Eve</b>" });
+    const res = await request(app).get("/v1/public/chat/alpha-store/messages").set("Authorization", `Bearer ${token}`);
     expect(res.headers["content-type"]).toMatch(/application\/json/);
     expect(res.headers["x-content-type-options"]).toBe("nosniff");
-    expect(res.body.messages[0].text).toBe('<script>alert(1)</script> & "quotes"');
+    expect(res.body.messages[0].text).toBe("<script>alert(1)</script> & \"quotes\"");
   });
 
   it("sending is limited per network: the third message in a minute is 429 when the limit is two", async () => {
-    build({
-      ...DEFAULT_POLICIES,
-      publicWebChatSend: { ...DEFAULT_POLICIES.publicWebChatSend, limit: 2 },
-    });
+    build({ ...DEFAULT_POLICIES, publicWebChatSend: { ...DEFAULT_POLICIES.publicWebChatSend, limit: 2 } });
     const token = await session();
     const ids = ["a1", "a2", "a3"].map((s) => `10000000-0000-4000-8000-0000000000${s}`);
     const statuses: number[] = [];
-    for (const id of ids)
-      statuses.push(
-        (await send("alpha-store", token, { text: "Hi", client_message_id: id })).status,
-      );
+    for (const id of ids) statuses.push((await send("alpha-store", token, { text: "Hi", client_message_id: id })).status);
     expect(statuses).toEqual([200, 200, 429]);
   });
 });
@@ -286,9 +189,7 @@ describe("public chat: open, session, send, read", () => {
 describe("the merchant switch (GET and PUT /v1/shops/:shopId/web-chat)", () => {
   const base = (shop = SHOP_A) => `/v1/shops/${shop}/web-chat`;
   const as = async (user: string, method: "get" | "put", path: string, body?: unknown) => {
-    const r = request(app)
-      [method](path)
-      .set("Authorization", `Bearer ${await sign(user)}`);
+    const r = request(app)[method](path).set("Authorization", `Bearer ${await sign(user)}`);
     return body === undefined ? r : r.send(body as object);
   };
 
@@ -303,11 +204,7 @@ describe("the merchant switch (GET and PUT /v1/shops/:shopId/web-chat)", () => {
 
   it("shows the state, turns it on and off, audits real changes only, and refuses a shop that is still in setup", async () => {
     web.shop(SHOP_A).enabled = false;
-    expect(webChatStateSchema.parse((await as(OWNER, "get", base())).body)).toEqual({
-      enabled: false,
-      slug: "alpha-store",
-      can_enable: true,
-    });
+    expect(web_chatStateSchema.parse((await as(OWNER, "get", base())).body)).toEqual({ enabled: false, slug: "alpha-store", can_enable: true });
     expect((await as(OWNER, "put", base(), { enabled: true })).body.enabled).toBe(true);
     await as(OWNER, "put", base(), { enabled: true });
     expect((await as(OWNER, "put", base(), { enabled: false })).body.enabled).toBe(false);

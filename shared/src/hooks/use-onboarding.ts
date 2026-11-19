@@ -4,8 +4,7 @@ import type { OnboardingStep } from "../onboarding/spec.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
-const key = (userId: string | null, shopId: string | null) =>
-  ["me", userId, "shops", shopId, "onboarding"] as const;
+const key = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "onboarding"] as const;
 
 export function useOnboarding(shopId: string | null) {
   const client = useApiClient();

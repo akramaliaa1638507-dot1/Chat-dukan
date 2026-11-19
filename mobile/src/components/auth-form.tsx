@@ -33,8 +33,7 @@ export function AuthForm() {
     setMessage(null);
     setNotice(null);
     if (mode === "forgot") {
-      if (checkCredentials({ email, password: "12345678" }) === "email")
-        return setMessage(t("auth.invalidEmail"));
+      if (checkCredentials({ email, password: "12345678" }) === "email") return setMessage(t("auth.invalidEmail"));
       setBusy(true);
       try {
         // The reset link opens the website; the new password is set there (docs/02 section 23).
@@ -44,8 +43,7 @@ export function AuthForm() {
         setNotice(`${t("auth.resetSent")} ${t("auth.resetOnWebNote")}`);
       } catch (e) {
         // The same answer for "no such account" and "mail sent", so nobody can probe which emails exist.
-        if (e instanceof AuthFailure && SHOWN_ON_RESET.includes(e.code))
-          setMessage(errorMessage(e));
+        if (e instanceof AuthFailure && SHOWN_ON_RESET.includes(e.code)) setMessage(errorMessage(e));
         else setNotice(`${t("auth.resetSent")} ${t("auth.resetOnWebNote")}`);
       } finally {
         setBusy(false);
@@ -69,8 +67,7 @@ export function AuthForm() {
       }
     } catch (e) {
       setMessage(errorMessage(e));
-      if (e instanceof AuthFailure && e.code === "email_not_confirmed")
-        setUnconfirmedEmail(email.trim());
+      if (e instanceof AuthFailure && e.code === "email_not_confirmed") setUnconfirmedEmail(email.trim());
     } finally {
       setBusy(false);
     }
@@ -95,9 +92,7 @@ export function AuthForm() {
 
   return (
     <View className="mt-6 gap-3">
-      {mode === "forgot" && (
-        <Text className="text-lg font-semibold text-slate-900">{t("auth.forgotTitle")}</Text>
-      )}
+      {mode === "forgot" && <Text className="text-lg font-semibold text-slate-900">{t("auth.forgotTitle")}</Text>}
       <View>
         <Text className="text-sm text-slate-900">{t("auth.email")}</Text>
         <TextInput
@@ -138,11 +133,7 @@ export function AuthForm() {
         className={`rounded bg-slate-900 p-3 ${busy ? "opacity-50" : ""}`}
       >
         <Text className="text-center text-sm text-white">
-          {mode === "signIn"
-            ? t("auth.signIn")
-            : mode === "signUp"
-              ? t("auth.signUp")
-              : t("auth.sendResetLink")}
+          {mode === "signIn" ? t("auth.signIn") : mode === "signUp" ? t("auth.signUp") : t("auth.sendResetLink")}
         </Text>
       </Pressable>
       {unconfirmedEmail && mode !== "forgot" && (
@@ -151,12 +142,8 @@ export function AuthForm() {
           disabled={busy || cooldown.secondsLeft > 0}
           accessibilityRole="button"
         >
-          <Text
-            className={`text-sm text-slate-700 underline ${cooldown.secondsLeft > 0 ? "opacity-60" : ""}`}
-          >
-            {cooldown.secondsLeft > 0
-              ? t("auth.resendWait", { seconds: cooldown.secondsLeft })
-              : t("auth.resendEmail")}
+          <Text className={`text-sm text-slate-700 underline ${cooldown.secondsLeft > 0 ? "opacity-60" : ""}`}>
+            {cooldown.secondsLeft > 0 ? t("auth.resendWait", { seconds: cooldown.secondsLeft }) : t("auth.resendEmail")}
           </Text>
         </Pressable>
       )}
@@ -170,10 +157,7 @@ export function AuthForm() {
           <Text className="text-sm text-slate-600 underline">{t("auth.backToSignIn")}</Text>
         </Pressable>
       ) : (
-        <Pressable
-          onPress={() => switchMode(mode === "signIn" ? "signUp" : "signIn")}
-          accessibilityRole="button"
-        >
+        <Pressable onPress={() => switchMode(mode === "signIn" ? "signUp" : "signIn")} accessibilityRole="button">
           <Text className="text-sm text-slate-600 underline">
             {mode === "signIn" ? t("auth.switchToSignUp") : t("auth.switchToSignIn")}
           </Text>

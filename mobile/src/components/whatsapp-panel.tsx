@@ -17,12 +17,8 @@ export function WhatsAppPanel() {
   return (
     <View className="mt-2 rounded border border-slate-200 p-4">
       <Text className="text-lg font-semibold text-slate-900">{t("whatsapp.title")}</Text>
-      {state.isPending && (
-        <Text className="mt-2 text-sm text-slate-700">{t("whatsapp.loading")}</Text>
-      )}
-      {state.isError && (
-        <Text className="mt-2 text-sm text-red-700">{errorMessage(state.error)}</Text>
-      )}
+      {state.isPending && <Text className="mt-2 text-sm text-slate-700">{t("whatsapp.loading")}</Text>}
+      {state.isError && <Text className="mt-2 text-sm text-red-700">{errorMessage(state.error)}</Text>}
       {state.data && (
         <>
           <Text className="mt-2 text-sm text-slate-600">{t("whatsapp.receiveOnly")}</Text>
@@ -33,17 +29,7 @@ export function WhatsAppPanel() {
               <View key={a.id} className="mt-3 rounded border border-slate-200 p-3">
                 <Text className="text-sm font-medium text-slate-900">{a.phone ?? a.id}</Text>
                 {a.name !== null && <Text className="text-sm text-slate-600">{a.name}</Text>}
-                <Text
-                  className={
-                    a.status === "connected"
-                      ? "text-sm text-green-700"
-                      : a.status === "error"
-                        ? "text-sm text-red-700"
-                        : "text-sm text-slate-600"
-                  }
-                >
-                  {t(`whatsapp.status.${a.status}`)}
-                </Text>
+                <Text className={a.status === "connected" ? "text-sm text-green-700" : a.status === "error" ? "text-sm text-red-700" : "text-sm text-slate-600"}>{t(`whatsapp.status.${a.status}`)}</Text>
               </View>
             ))
           )}

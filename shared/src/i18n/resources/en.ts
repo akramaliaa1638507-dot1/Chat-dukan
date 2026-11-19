@@ -21,10 +21,8 @@ export const en = {
     forgotPassword: "Forgot password?",
     forgotTitle: "Reset your password",
     sendResetLink: "Send reset link",
-    resetSent:
-      "If an account exists for this email, we sent a link to reset the password. Check your inbox.",
-    resetOnWebNote:
-      "The link opens the ChatDukan website. Set the new password there, then sign in here again.",
+    resetSent: "If an account exists for this email, we sent a link to reset the password. Check your inbox.",
+    resetOnWebNote: "The link opens the ChatDukan website. Set the new password there, then sign in here again.",
     setNewPasswordTitle: "Choose a new password",
     newPassword: "New password",
     confirmPassword: "Repeat the new password",
@@ -40,8 +38,7 @@ export const en = {
     verifyEmailBody: "This account is not confirmed yet. Open the email we sent and tap the link.",
     mfa: {
       title: "Two-step verification",
-      intro:
-        "Add an authenticator app (such as Google Authenticator) so a stolen password alone cannot open your account.",
+      intro: "Add an authenticator app (such as Google Authenticator) so a stolen password alone cannot open your account.",
       none: "Not turned on.",
       enrolled: "Turned on",
       setUp: "Turn on",
@@ -71,12 +68,7 @@ export const en = {
     switchTo: "Switch to this shop",
     role: "Your role: {{role}}",
     roles: { owner: "Owner", admin: "Admin", staff: "Staff", rider: "Rider" },
-    status: {
-      onboarding: "Setting up",
-      active: "Active",
-      suspended: "Suspended",
-      closed: "Closed",
-    },
+    status: { onboarding: "Setting up", active: "Active", suspended: "Suspended", closed: "Closed" },
     createTitle: "Create a shop",
     name: "Shop name",
     country: "Business country",
@@ -101,16 +93,9 @@ export const en = {
     orderNote: "Orders and payments are kept longer, as accounting and local law require.",
     requestsTitle: "Recent export and deletion requests",
     noRequests: "No requests yet.",
-    requestsLater:
-      "Customer export and deletion become available when customers are added to the shop.",
+    requestsLater: "Customer export and deletion become available when customers are added to the shop.",
     type: { export: "Export", delete_customer: "Delete customer" },
-    status: {
-      requested: "Requested",
-      processing: "Running",
-      completed: "Done",
-      failed: "Failed",
-      cancelled: "Cancelled",
-    },
+    status: { requested: "Requested", processing: "Running", completed: "Done", failed: "Failed", cancelled: "Cancelled" },
   },
   onboarding: {
     title: "Set up your shop",
@@ -143,11 +128,9 @@ export const en = {
       autoLimit: "Largest order the AI may create by itself ({{currency}})",
       terms: "I accept the terms of service (draft)",
       privacy: "I accept the privacy notice (draft)",
-      draftNote:
-        "The final legal texts are not published yet. This acceptance is recorded with the draft version.",
+      draftNote: "The final legal texts are not published yet. This acceptance is recorded with the draft version.",
       connectNote: "Nothing is connected now. You will connect each account later, one by one.",
-      paymentNote:
-        "No account numbers are asked here. Payment details are entered later, when you set up payments.",
+      paymentNote: "No account numbers are asked here. Payment details are entered later, when you set up payments.",
     },
     options: {
       website_chat: "Website chat (ChatDukan)",
@@ -206,12 +189,7 @@ export const en = {
       no: "No",
       choose: "Choose",
     },
-    statuses: {
-      draft: "Draft",
-      active: "Offered",
-      archived: "Archived",
-      variantArchived: "Archived",
-    },
+    statuses: { draft: "Draft", active: "Offered", archived: "Archived", variantArchived: "Archived" },
     actions: {
       addVariant: "Add a variant",
       archive: "Archive product",
@@ -221,16 +199,14 @@ export const en = {
       restoreVariant: "Restore variant",
     },
     hints: {
-      draft:
-        "A draft is only visible to your team. Details marked required must be filled before you offer it.",
+      draft: "A draft is only visible to your team. Details marked required must be filled before you offer it.",
       serial: "Every unit has its own number (for example IMEI). Numbers are added with stock.",
       categoryLocked: "The category can only be changed while the product is a draft.",
     },
   },
   import: {
     title: "Import products",
-    intro:
-      "Upload a CSV or Excel file. Each row is one variant. Rows with the same product name become one product. The file is read in your browser and only the rows are sent.",
+    intro: "Upload a CSV or Excel file. Each row is one variant. Rows with the same product name become one product. The file is read in your browser and only the rows are sent.",
     category: "Category of all products in this file",
     status: "Status of the imported products",
     template: "Download an empty template for this category",
@@ -252,8 +228,7 @@ export const en = {
     doneTitle: "Import finished",
     resultAccepted: "{{products}} products with {{variants}} variants.",
     resultRejected: "{{products}} products ({{rows}} rows) have problems and are skipped.",
-    rejectedNote:
-      "A product with any problem is skipped completely. Fix the file and import again, or import the rest now.",
+    rejectedNote: "A product with any problem is skipped completely. Fix the file and import again, or import the rest now.",
     errorsTitle: "Problems",
     rowLabel: "Row",
     columnLabel: "Column",
@@ -278,11 +253,7 @@ export const en = {
       currency: "Currency",
       currencyLocked: "The currency can only be changed while the shop is being set up.",
     },
-    assistant: {
-      title: "Assistant autonomy",
-      reserved:
-        "How much the AI assistant may do on its own will be set here when the assistant is available.",
-    },
+    assistant: { title: "Assistant autonomy", reserved: "How much the AI assistant may do on its own will be set here when the assistant is available." },
   },
   inventory: {
     title: "Stock",
@@ -320,17 +291,11 @@ export const en = {
       cancel_restore: "Returned to stock",
       external_sync: "Synced from another system",
     },
-    sources: {
-      user: "By a person",
-      system: "Automatic",
-      ai: "By the assistant",
-      external: "From another system",
-    },
+    sources: { user: "By a person", system: "Automatic", ai: "By the assistant", external: "From another system" },
   },
   catalogPage: {
     title: "Catalog link",
-    intro:
-      "Share one link with your customers. They see your products, prices and whether an item is in stock. They do not see how many are left, and nobody needs an account.",
+    intro: "Share one link with your customers. They see your products, prices and whether an item is in stock. They do not see how many are left, and nobody needs an account.",
     loading: "Loading...",
     statusOn: "The page is on",
     statusOff: "The page is off",
@@ -338,8 +303,7 @@ export const en = {
     copy: "Copy link",
     copied: "Link copied.",
     open: "Open the page",
-    visible:
-      "People with the link will see every offered (active) product with its name, description, category, variants, prices and whether it is in stock. Drafts and archived products are never shown.",
+    visible: "People with the link will see every offered (active) product with its name, description, category, variants, prices and whether it is in stock. Drafts and archived products are never shown.",
     turnOn: "Turn on the page",
     turnOff: "Turn off the page",
     working: "Saving...",
@@ -389,39 +353,14 @@ export const en = {
     throttled: "This customer sent many messages quickly. The AI did not answer this one.",
     noText: "(no text)",
     viewCustomer: "Open customer",
-    channel: {
-      whatsapp: "WhatsApp",
-      web_chat: "Website chat",
-      instagram: "Instagram",
-      messenger: "Messenger",
-    },
+    channel: { whatsapp: "WhatsApp", web_chat: "Website chat", instagram: "Instagram", messenger: "Messenger" },
     status: { title: "Status", open: "Open", pending_merchant: "Needs you", closed: "Closed" },
     aiMode: { title: "AI replies", on: "On", paused: "Paused", human: "You are answering" },
     aiHint: "When you send a reply the AI steps back. Turn it on again here.",
-    assign: {
-      title: "Handled by",
-      unassigned: "Nobody yet",
-      you: "You",
-      other: "A team member",
-      takeIt: "Take it",
-      giveBack: "Give it back",
-    },
-    delivery: {
-      received: "Received",
-      queued: "Waiting to be sent",
-      sent: "Sent",
-      delivered: "Delivered",
-      read: "Read",
-      failed: "Not delivered",
-    },
+    assign: { title: "Handled by", unassigned: "Nobody yet", you: "You", other: "A team member", takeIt: "Take it", giveBack: "Give it back" },
+    delivery: { received: "Received", queued: "Waiting to be sent", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Not delivered" },
     sender: { customer: "Customer", ai: "AI assistant", merchant: "You", system: "System" },
-    media: {
-      image: "Photo",
-      audio: "Voice message",
-      video: "Video",
-      document: "Document",
-      sticker: "Sticker",
-    },
+    media: { image: "Photo", audio: "Voice message", video: "Video", document: "Document", sticker: "Sticker" },
     transcript: "Heard as",
   },
   customers: {
@@ -441,14 +380,8 @@ export const en = {
     saving: "Saving...",
     saved: "Saved.",
     nothingToChange: "Nothing to change.",
-    invalid: {
-      display_name: "Check the name. Give at least a name, a number or an e-mail.",
-      phone: "Check the phone number.",
-      email: "Check the e-mail address.",
-      none: "Nothing to change.",
-    },
-    anonymized:
-      "This customer was erased at their request. Name, number and e-mail are gone and cannot be changed.",
+    invalid: { display_name: "Check the name. Give at least a name, a number or an e-mail.", phone: "Check the phone number.", email: "Check the e-mail address.", none: "Nothing to change." },
+    anonymized: "This customer was erased at their request. Name, number and e-mail are gone and cannot be changed.",
     source: { channel: "Wrote to your shop", merchant: "Added by you" },
     since: "Customer since {{date}}",
     channels: "Where they write from",
@@ -467,33 +400,22 @@ export const en = {
       default: "Main address",
       makeDefault: "Make main",
       delete: "Delete",
-      invalid: {
-        city: "Enter the city.",
-        line1: "Enter the address.",
-        country_code: "Choose the country.",
-        label: "The label is too long.",
-        line2: "The detail is too long.",
-        postal_code: "The postal code is too long.",
-      },
+      invalid: { city: "Enter the city.", line1: "Enter the address.", country_code: "Choose the country.", label: "The label is too long.", line2: "The detail is too long.", postal_code: "The postal code is too long." },
     },
   },
-  webChat: {
+  web_chat: {
     title: "Website chat",
-    intro:
-      "Add a chat button to your own website. Visitors write to you without an account, and their messages arrive in your inbox.",
+    intro: "Add a chat button to your own website. Visitors write to you without an account, and their messages arrive in your inbox.",
     loading: "Loading...",
     statusOn: "The chat is on",
     statusOff: "The chat is off",
     snippetTitle: "Code for your website",
-    snippetHelp:
-      "Paste this line into your website, just before the closing body tag. Ask your web developer if you are not sure.",
+    snippetHelp: "Paste this line into your website, just before the closing body tag. Ask your web developer if you are not sure.",
     copy: "Copy code",
     copied: "Code copied.",
     preview: "Open the chat window",
-    visible:
-      "Visitors see your shop name and the messages you exchange with them. They are not asked for an account. Their messages are stored as customers in your inbox.",
-    replyNote:
-      "Replies you write in the inbox appear in the visitor's chat window within a few seconds. A visitor who clears their browser data starts a new conversation.",
+    visible: "Visitors see your shop name and the messages you exchange with them. They are not asked for an account. Their messages are stored as customers in your inbox.",
+    replyNote: "Replies you write in the inbox appear in the visitor's chat window within a few seconds. A visitor who clears their browser data starts a new conversation.",
     turnOn: "Turn on the chat",
     turnOff: "Turn off the chat",
     working: "Saving...",
@@ -521,8 +443,7 @@ export const en = {
   },
   whatsapp: {
     title: "WhatsApp",
-    intro:
-      "Connect your shop's WhatsApp number. Messages from customers then arrive in your inbox.",
+    intro: "Connect your shop's WhatsApp number. Messages from customers then arrive in your inbox.",
     receiveOnly: "For now you receive messages. Sending replies on WhatsApp comes later.",
     loading: "Loading...",
     notConfigured: "WhatsApp connection is not set up on this server yet.",
@@ -531,17 +452,10 @@ export const en = {
     connectAnother: "Connect another number",
     connecting: "Connecting...",
     cancelled: "The sign-up was not finished. Try again.",
-    sdkFailed:
-      "The Facebook sign-up window could not be loaded. Check your connection and try again.",
+    sdkFailed: "The Facebook sign-up window could not be loaded. Check your connection and try again.",
     problem: "There was a problem. Press the connect button to try again.",
     mobileNote: "To connect or change a number, open ChatDukan on the web.",
-    status: {
-      pending: "Waiting",
-      connected: "Connected",
-      error: "Problem",
-      disabled: "Turned off",
-      revoked: "Removed",
-    },
+    status: { pending: "Waiting", connected: "Connected", error: "Problem", disabled: "Turned off", revoked: "Removed" },
   },
   nav: {
     home: "Home",
@@ -550,7 +464,7 @@ export const en = {
     products: "Products",
     inventory: "Stock",
     catalog: "Catalog link",
-    webChat: "Website chat",
+    web_chat: "Website chat",
     whatsapp: "WhatsApp",
     customers: "Customers",
     payments: "Payments",
@@ -642,8 +556,7 @@ export const en = {
     below_reserved: "Orders are holding more than that. Stock cannot go below what is held.",
     fraction_not_allowed: "This item is sold in whole units only.",
     restock_must_add: "New stock must add to the count.",
-    idempotency_key_reused:
-      "This change key was already used for another item. Open the form again.",
+    idempotency_key_reused: "This change key was already used for another item. Open the form again.",
     phone_in_use: "Another customer already has this phone number.",
     invalid_phone: "This is not a valid phone number for your country.",
     customer_anonymized: "This customer was erased and cannot be changed.",

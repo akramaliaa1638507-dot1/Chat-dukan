@@ -28,12 +28,7 @@ describe("envBlocks", () => {
 });
 
 describe("isAiBlocked (fails closed)", () => {
-  const shopTarget = {
-    scope: "shop" as const,
-    shopId: SHOP,
-    agentKind: "merchant_assistant" as const,
-    toolKey: "shop.sales_summary",
-  };
+  const shopTarget = { scope: "shop" as const, shopId: SHOP, agentKind: "merchant_assistant" as const, toolKey: "shop.sales_summary" };
 
   it("asks the database for a shop run and passes the answer through", async () => {
     const open = db(() => Promise.resolve([{ blocked: false }]));
@@ -51,29 +46,17 @@ describe("isAiBlocked (fails closed)", () => {
   });
 
   it("blocks on a database error, an empty answer or an odd answer", async () => {
-    expect(await isAiBlocked(db(() => Promise.reject(new Error("down"))).q, [], shopTarget)).toBe(
-      true,
-    );
+    expect(await isAiBlocked(db(() => Promise.reject(new Error("down"))).q, [], shopTarget)).toBe(true);
     expect(await isAiBlocked(db(() => Promise.resolve([])).q, [], shopTarget)).toBe(true);
-    expect(
-      await isAiBlocked(db(() => Promise.resolve([{ blocked: null }])).q, [], shopTarget),
-    ).toBe(true);
-    expect(
-      await isAiBlocked(db(() => Promise.resolve([{ blocked: "no" }])).q, [], shopTarget),
-    ).toBe(true);
+    expect(await isAiBlocked(db(() => Promise.resolve([{ blocked: null }])).q, [], shopTarget)).toBe(true);
+    expect(await isAiBlocked(db(() => Promise.resolve([{ blocked: "no" }])).q, [], shopTarget)).toBe(true);
   });
 
   it("blocks a shop run without a shop id, and sends no shop for a platform run", async () => {
     const d = db(() => Promise.resolve([{ blocked: false }]));
     expect(await isAiBlocked(d.q, [], { ...shopTarget, shopId: null })).toBe(true);
     expect(d.calls).toHaveLength(0);
-    expect(
-      await isAiBlocked(d.q, [], {
-        scope: "platform",
-        shopId: SHOP,
-        agentKind: "company_assistant",
-      }),
-    ).toBe(false);
+    expect(await isAiBlocked(d.q, [], { scope: "platform", shopId: SHOP, agentKind: "company_assistant" })).toBe(false);
     expect(d.calls[0]!.values).toEqual([null, "company_assistant", null]);
   });
 });
