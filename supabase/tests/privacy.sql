@@ -137,9 +137,10 @@ select pg_temp.expect_error($q$update public.data_requests set status = 'failed'
 select pg_temp.expect_error($q$update public.data_requests set customer_id = gen_random_uuid() where type = 'delete_customer'$q$, '42501');
 select pg_temp.expect_error($q$delete from public.data_requests$q$, '42501');
 -- result is counts only: size capped, must be an object
+-- (the status moves to completed in the same statement: the guard trigger refuses a processing to processing update with CD031 before the check runs)
 update public.data_requests set status = 'processing' where type = 'delete_customer';
-select pg_temp.expect_error($q$update public.data_requests set result = '[]'::jsonb where type = 'delete_customer'$q$, '23514');
-select pg_temp.expect_error($q$update public.data_requests set result = jsonb_build_object('x', repeat('a', 9000)) where type = 'delete_customer'$q$, '23514');
+select pg_temp.expect_error($q$update public.data_requests set status = 'completed', result = '[]'::jsonb where type = 'delete_customer'$q$, '23514');
+select pg_temp.expect_error($q$update public.data_requests set status = 'completed', result = jsonb_build_object('x', repeat('a', 9000)) where type = 'delete_customer'$q$, '23514');
 -- an AI actor, or an unknown actor, can never request or run an export or deletion
 select set_config('app.actor_type', 'ai', true);
 select pg_temp.expect_error($q$update public.data_requests set status = 'failed' where type = 'delete_customer'$q$, 'CD020');
