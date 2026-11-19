@@ -9,6 +9,7 @@ import { createOnboardingService, pgOnboardingRepo } from "./modules/onboarding/
 import { createInventoryService, pgInventoryRepo } from "./modules/inventory/index.js";
 import { createCustomersService, pgCustomersRepo } from "./modules/customers/index.js";
 import { createOutbox, pgOutboxRepo } from "./jobs/outbox.js";
+import { createWhatsAppTemplatesService, pgTemplatesRepo } from "./modules/whatsapp-templates/index.js";
 import { createConversationsService, pgConversationsRepo } from "./modules/conversations/index.js";
 import { createWebhookIngestService, envWebhookSecrets, pgWebhookInboxRepo, webhookProviders } from "./webhooks/index.js";
 import { createCatalogPageService, createPublicCatalogService, pgCatalogPageRepo, pgPublicCatalogRepo } from "./modules/public-catalog/index.js";
@@ -92,9 +93,16 @@ const app = createApp(
           inventoryService: createInventoryService({ tx, repo: pgInventoryRepo }),
           customersService: createCustomersService({ tx, repo: pgCustomersRepo }),
           // Replies on WhatsApp are written to the outbox in the same transaction and sent by the worker (phase 22C).
-          conversationsService: createConversationsService({ tx, repo: pgConversationsRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }) }),
+          conversationsService: createConversationsService({ tx, repo: pgConversationsRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }), templates: pgTemplatesRepo }),
           publicCatalogService: createPublicCatalogService({ tx, repo: pgPublicCatalogRepo }),
           catalogPageService: createCatalogPageService({ tx, repo: pgCatalogPageRepo }),
+          whatsappTemplatesService: createWhatsAppTemplatesService({
+            tx,
+            repo: pgTemplatesRepo,
+            accounts: pgConnectionRepo,
+            graph: whatsappGraph,
+            credentials: keyRing ? pgCredentialStore(tx, keyRing) : null,
+          }),
           whatsappConnectionService: createWhatsAppConnectionService({
             tx,
             repo: pgConnectionRepo,

@@ -56,7 +56,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "products", labelKey: "nav.products", path: `${DASHBOARD_ROOT}/products`, group: "main", permission: "catalog.read", available: true, duringSetup: false, phase: "13", platforms: ["web", "mobile"] },
   { key: "inventory", labelKey: "nav.inventory", path: `${DASHBOARD_ROOT}/inventory`, group: "main", permission: "inventory.read", available: true, duringSetup: false, phase: "15", platforms: ["web", "mobile"] },
   { key: "catalog", labelKey: "nav.catalog", path: `${DASHBOARD_ROOT}/catalog`, group: "main", permission: "catalog.write", available: true, duringSetup: false, phase: "16", platforms: ["web"] },
-  { key: "web_chat", labelKey: "nav.web_chat", path: `${DASHBOARD_ROOT}/web-chat`, group: "main", permission: "integrations.manage", available: true, duringSetup: false, phase: "21", platforms: ["web"] },
+  { key: "web_chat", labelKey: "nav.webChat", path: `${DASHBOARD_ROOT}/web-chat`, group: "main", permission: "integrations.manage", available: true, duringSetup: false, phase: "21", platforms: ["web"] },
   { key: "whatsapp", labelKey: "nav.whatsapp", path: `${DASHBOARD_ROOT}/whatsapp`, group: "main", permission: "integrations.manage", available: true, duringSetup: false, phase: "22B", platforms: ["web", "mobile"] },
   { key: "customers", labelKey: "nav.customers", path: `${DASHBOARD_ROOT}/customers`, group: "main", permission: "conversations.read", available: true, duringSetup: false, phase: "19B", platforms: ["web", "mobile"] },
   { key: "payments", labelKey: "nav.payments", path: `${DASHBOARD_ROOT}/payments`, group: "main", permission: "payments.read", available: false, duringSetup: false, phase: "34", platforms: ["web", "mobile"] },

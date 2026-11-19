@@ -40,6 +40,7 @@ Owner decision (revision 4, changed by revision 5 in the brief, section 3.15): t
 | 22A | `modules/whatsapp/{payload,provider,handler}.test.ts`, `whatsapp.guard.test.ts`, `shared/src/whatsapp/window.test.ts` |
 | 22B | `supabase/tests/whatsapp_connection.sql` (one live number per shop at a time, a disabled account frees it, other providers unaffected), `modules/whatsapp-connection/{graph,service}.test.ts` and `whatsapp-connection.guard.test.ts`, `shared/src/whatsapp/connection.test.ts`, the isolation matrix (GET) and the nav guards |
 | 22C | `supabase/tests/whatsapp_send.sql` (external id once, outgoing only, worker only, delivery still forward only), `modules/whatsapp/send.test.ts`, `conversations/service.whatsapp.test.ts`, the new cases of `payload.test.ts`, `handler.test.ts` and `whatsapp-connection/graph.test.ts`, `whatsapp.guard.test.ts` |
+| 22D | `supabase/tests/whatsapp_templates.sql` (own rows only, unique name and language, bad values, no delete, worker read only, the template columns of messages), the new table in `isolation_suite.sql` and `isolation/registry.ts`, `modules/whatsapp-templates/service.test.ts` and its guard, `conversations/service.whatsapp.test.ts` (template cases), `send.test.ts`, `graph.test.ts`, `shared/src/whatsapp/{template,templates}.test.ts` |
 | 40A | migration 11, `supabase/tests/logistics.sql`, `logistics/*.test.ts` on the real runner |
 | later phases | add a row when a phase is written |
 

@@ -25,6 +25,10 @@ const baseJob = (): SendJob => ({
   integration_account_id: ACCOUNT,
   phone_number_id: "5550001",
   account_status: "connected",
+  template_name: null,
+  template_language: null,
+  template_status: null,
+  template_params: null,
 });
 
 class FakeSendRepo implements SendRepo {
@@ -151,6 +155,26 @@ describe("whatsapp send handler", () => {
     }
     await expect(run({})).rejects.toBeInstanceOf(PermanentJobError);
     await expect(run({ messageId: 5 })).rejects.toBeInstanceOf(PermanentJobError);
+  });
+
+  it("sends an approved template even when the window is closed, with its values", async () => {
+    repo.job = { ...baseJob(), content_type: "template", text: "Hi Ayesha", last_inbound_at: "2026-01-01T00:00:00.000Z", template_name: "order_ready", template_language: "en", template_status: "approved", template_params: ["Ayesha"] };
+    await run();
+    expect(graph.sentTemplates).toEqual([{ token: "tok-business", phoneNumberId: "5550001", to: "923001234567", name: "order_ready", language: "en", params: ["Ayesha"] }]);
+    expect(graph.sent).toHaveLength(0);
+    expect(repo.sentWith).toBe("wamid.TPL1");
+  });
+
+  it("fails a template that is no longer approved, or whose row is incomplete, without calling Meta", async () => {
+    const t = { ...baseJob(), content_type: "template", text: "Hi", template_name: "order_ready", template_language: "en", template_params: [] as string[] };
+    repo.job = { ...t, template_status: "paused" };
+    await run();
+    expect(repo.failedWith).toBe("template_not_approved");
+    repo.failedWith = null;
+    repo.job = { ...t, template_status: "approved", template_name: null };
+    await run();
+    expect(repo.failedWith).toBe("unsupported_content");
+    expect(graph.calls).toHaveLength(0);
   });
 
   it("never puts the token in a failure", async () => {

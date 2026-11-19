@@ -104,13 +104,13 @@ export class FakeChat {
     this.env.addCustomer(shopId, id);
     return row;
   }
-  seedConversation(shopId: string, id: string, customerId: string, o: { channel_key?: string; identityId?: string; status?: ConversationRow["status"]; externalId?: string } = {}): void {
+  seedConversation(shopId: string, id: string, customerId: string, o: { channel_key?: string; identityId?: string; status?: ConversationRow["status"]; externalId?: string; integrationAccountId?: string } = {}): void {
     const identityId = o.identityId ?? this.id();
     if (!this.store.identities.some((i) => i.id === identityId && i.shop_id === shopId)) {
       this.store.identities.push({ shop_id: shopId, id: identityId, customer_id: customerId, channel_key: o.channel_key ?? "whatsapp", external_id: o.externalId ?? `ext-${identityId}`, handle: null, created_at: this.now() });
     }
     this.store.conversations.push({
-      shop_id: shopId, id, customer_id: customerId, channel_identity_id: identityId, channel_key: o.channel_key ?? "whatsapp", integration_account_id: null,
+      shop_id: shopId, id, customer_id: customerId, channel_identity_id: identityId, channel_key: o.channel_key ?? "whatsapp", integration_account_id: o.integrationAccountId ?? null,
       status: o.status ?? "open", ai_mode: "on", assigned_membership_id: null, unread_count: 0, language_code: null, last_message_at: null, last_inbound_at: null,
       closed_at: o.status === "closed" ? this.now() : null, created_at: this.now(),
     });

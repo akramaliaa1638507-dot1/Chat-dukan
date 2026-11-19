@@ -26,6 +26,7 @@ insert into iso_registry (table_name, kind, client_read) values
   ('public.memberships', 'tenant', true),
   ('public.audit_logs', 'tenant', false),
   ('public.integration_accounts', 'tenant', false),
+  ('public.whatsapp_templates', 'tenant', false),
   ('private.integration_credentials', 'tenant', false),
   ('public.ai_agents', 'tenant', false),
   ('public.ai_tool_grants', 'tenant', false),

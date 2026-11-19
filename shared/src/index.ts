@@ -14,3 +14,4 @@ export * from "./inventory/form.js";
 export * from "./inbox/form.js";
 export * from "./realtime/index.js";
 export * from "./whatsapp/window.js";
+export * from "./whatsapp/template.js";

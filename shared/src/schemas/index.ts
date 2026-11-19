@@ -17,3 +17,4 @@ export * from "./customers.js";
 export * from "./conversations.js";
 export * from "./web-chat.js";
 export * from "./whatsapp.js";
+export * from "./whatsapp-templates.js";

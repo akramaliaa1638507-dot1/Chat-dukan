@@ -42,6 +42,7 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.memberships", kind: "tenant", clientRead: true },
   { name: "public.audit_logs", kind: "tenant", clientRead: false },
   { name: "public.integration_accounts", kind: "tenant", clientRead: false },
+  { name: "public.whatsapp_templates", kind: "tenant", clientRead: false },
   { name: "private.integration_credentials", kind: "tenant", clientRead: false },
   // Phase 8A. Shop rows are tenant data; platform rows (shop_id null) are invisible to the shop-scoped backend roles.
   { name: "public.ai_agents", kind: "tenant", clientRead: false },
@@ -179,6 +180,10 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "catalog-page.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/catalog-page", scope: "shop", permission: "catalog.write" },
   { file: "web-chat.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/web-chat", scope: "shop", permission: "integrations.manage" },
   { file: "web-chat.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/web-chat", scope: "shop", permission: "integrations.manage" },
+  { file: "whatsapp-templates.ts", method: "GET", path: "/templates", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
+  { file: "whatsapp-templates.ts", method: "POST", path: "/templates", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
+  { file: "whatsapp-templates.ts", method: "POST", path: "/templates/sync", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
+  { file: "whatsapp-templates.ts", method: "POST", path: "/conversations/:conversationId/template", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "messages.send" },
   { file: "whatsapp-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-connection.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "inventory.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },

@@ -1,5 +1,5 @@
 import type { Queryable } from "../db/pool.js";
-import type { GraphClient, GraphPhone } from "../modules/whatsapp-connection/graph.js";
+import type { GraphClient, GraphPhone, GraphTemplate, NewGraphTemplate } from "../modules/whatsapp-connection/graph.js";
 import { NumberTakenError } from "../modules/whatsapp-connection/repo.js";
 import type { ConnectionRepo, WhatsAppAccountRow, WhatsAppAccountStatus, WhatsAppCapabilities } from "../modules/whatsapp-connection/repo.js";
 import type { CredentialActor, CredentialStore } from "../secrets/credentials.js";
@@ -74,6 +74,27 @@ export class FakeGraph implements GraphClient {
   phoneNumbers(token: string, wabaId: string): Promise<GraphPhone[]> {
     this.calls.push(`phones:${token}:${wabaId}`);
     return this.failPhones ? Promise.reject(this.failPhones) : Promise.resolve(this.phones);
+  }
+  failCreateTemplate: Error | null = null;
+  failListTemplates: Error | null = null;
+  created: { token: string; wabaId: string; template: NewGraphTemplate }[] = [];
+  remoteTemplates: GraphTemplate[] = [];
+  sentTemplates: { token: string; phoneNumberId: string; to: string; name: string; language: string; params: string[] }[] = [];
+  createTemplate(token: string, wabaId: string, template: NewGraphTemplate): Promise<{ id: string; status: string }> {
+    this.calls.push(`create_template:${template.name}`);
+    if (this.failCreateTemplate) return Promise.reject(this.failCreateTemplate);
+    this.created.push({ token, wabaId, template });
+    return Promise.resolve({ id: `tpl-${this.created.length}`, status: "PENDING" });
+  }
+  listTemplates(token: string, wabaId: string): Promise<GraphTemplate[]> {
+    this.calls.push(`list_templates:${token}:${wabaId}`);
+    return this.failListTemplates ? Promise.reject(this.failListTemplates) : Promise.resolve(this.remoteTemplates);
+  }
+  sendTemplate(token: string, phoneNumberId: string, to: string, t: { name: string; language: string; params: string[] }): Promise<string> {
+    this.calls.push(`send_template:${phoneNumberId}:${to}`);
+    if (this.failSend) return Promise.reject(this.failSend);
+    this.sentTemplates.push({ token, phoneNumberId, to, ...t });
+    return Promise.resolve(`wamid.TPL${this.sentTemplates.length}`);
   }
   sendText(token: string, phoneNumberId: string, to: string, text: string): Promise<string> {
     this.calls.push(`send:${phoneNumberId}:${to}`);
