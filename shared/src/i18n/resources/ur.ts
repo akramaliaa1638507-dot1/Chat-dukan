@@ -511,7 +511,7 @@ export const ur: Translations = {
     products: "مصنوعات",
     inventory: "اسٹاک",
     catalog: "کیٹلاگ لنک",
-    webChat: "ویب سائٹ چیٹ",
+    web_chat: "ویب سائٹ چیٹ",
     whatsapp: "واٹس ایپ",
     customers: "گاہک",
     payments: "ادائیگیاں",

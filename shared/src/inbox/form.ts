@@ -1,3 +1,4 @@
+import { isCountryCode } from "../registry/countries.js";
 import { CONVERSATION_LIMITS } from "../schemas/conversations.js";
 import type { ConversationSummary, SendMessageRequest } from "../schemas/conversations.js";
 import { CUSTOMER_LIMITS } from "../schemas/customers.js";
@@ -103,7 +104,8 @@ export function addressDraftToRequest(d: AddressDraft): Checked<CreateAddressReq
   const line1 = d.line1.trim();
   if (city === "" || city.length > 100) return { ok: false, field: "city" };
   if (line1 === "" || line1.length > 200) return { ok: false, field: "line1" };
-  if (d.countryCode.length !== 2) return { ok: false, field: "country_code" };
+  const countryCode = d.countryCode;
+  if (!isCountryCode(countryCode)) return { ok: false, field: "country_code" };
   const label = d.label.trim();
   const line2 = d.line2.trim();
   const postal = d.postalCode.trim();
@@ -113,7 +115,7 @@ export function addressDraftToRequest(d: AddressDraft): Checked<CreateAddressReq
   return {
     ok: true,
     value: {
-      country_code: d.countryCode,
+      country_code: countryCode,
       city,
       line1,
       ...(label ? { label } : {}),

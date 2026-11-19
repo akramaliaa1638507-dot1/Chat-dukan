@@ -117,7 +117,7 @@ describe("strings", () => {
 
   it("the nav label and the new error code exist in both languages", () => {
     for (const lang of [en, ur]) {
-      expect(typeof get(lang, "nav.webChat")).toBe("string");
+      expect(typeof get(lang, "nav.web_chat")).toBe("string");
       expect(typeof get(lang, "errors.invalid_session")).toBe("string");
     }
   });

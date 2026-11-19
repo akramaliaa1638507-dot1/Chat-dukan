@@ -508,7 +508,7 @@ export const en = {
     products: "Products",
     inventory: "Stock",
     catalog: "Catalog link",
-    webChat: "Website chat",
+    web_chat: "Website chat",
     whatsapp: "WhatsApp",
     customers: "Customers",
     payments: "Payments",
