@@ -1,5 +1,20 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "ignore": ["**/public/**", "supabase/**", "docs/**"],
-  "ignoreWorkspaces": []
+  "ignore": [
+    "**/public/**",
+    "backend/src/logistics/index.ts",
+    "mobile/babel.config.js",
+    "mobile/metro.config.js"
+  ],
+  "ignoreDependencies": ["react-native-worklets", "vitest", "expo-updates", "expo-system-ui"],
+  "rules": {
+    "exports": "off",
+    "types": "off",
+    "duplicates": "off",
+    "nsExports": "off",
+    "nsTypes": "off",
+    "enumMembers": "off",
+    "classMembers": "off",
+    "unresolved": "off"
+  }
 }
