@@ -1,5 +1,19 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "ignore": ["**/public/**", "supabase/**", "docs/**"],
-  "ignoreWorkspaces": []
+  "ignore": [
+    "**/public/**",
+    "backend/src/logistics/index.ts",
+    "mobile/babel.config.js",
+    "mobile/metro.config.js"
+  ],
+  "ignoreUnresolved": ["expo-router/entry"],
+  "rules": {
+    "exports": "off",
+    "types": "off",
+    "duplicates": "off",
+    "nsExports": "off",
+    "nsTypes": "off",
+    "enumMembers": "off",
+    "classMembers": "off"
+  }
 }

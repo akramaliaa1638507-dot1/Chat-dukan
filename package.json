@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@9.15.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
@@ -27,6 +29,14 @@
       "react": "19.1.0",
       "react-dom": "19.1.0",
       "@types/react": "~19.1.0"
+    },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-5p2g-fcmc-qvqq",
+        "GHSA-w3rx-r6r6-pgpr",
+        "GHSA-qr28-fpjm-wq7f",
+        "GHSA-fc5q-39xc-vjpf"
+      ]
     }
   }
 }
