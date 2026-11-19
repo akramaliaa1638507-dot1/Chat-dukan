@@ -6,7 +6,7 @@ import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
 import { createLogger } from "../logger.js";
-import { PrivacyHandlerRegistry, consentHandler, createPrivacyService } from "../modules/privacy/index.js";
+import { PrivacyHandlerRegistry, consentHandler, createPrivacyService, webhookEventsHandler } from "../modules/privacy/index.js";
 import { DEFAULT_POLICIES } from "../ratelimit/policy.js";
 import { FakeIdentityStore } from "../test-support/fake-identity-store.js";
 import { FakePrivacyEnv } from "../test-support/fake-privacy.js";
@@ -25,9 +25,10 @@ let ids: FakeIdentityStore;
 let env: FakePrivacyEnv;
 let app: ReturnType<typeof createApp>;
 
-// The route tests use the consent handler only: the other handlers run SQL that this fake database does not know (their own tests cover them).
+// The route tests use the consent and provider-event handlers only: the other handlers run SQL that this fake database does not know (their own tests cover them).
 const routeHandlers = new PrivacyHandlerRegistry();
 routeHandlers.register(consentHandler);
+routeHandlers.register(webhookEventsHandler);
 
 function build(requestLimit = 100) {
   return createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
