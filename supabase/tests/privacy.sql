@@ -94,12 +94,13 @@ select pg_temp.expect_error($q$update public.consent_records set granted = false
 select pg_temp.expect_error($q$truncate public.consent_records$q$, 'CD030');
 
 -- the job role may add a customer's own opt-in, and cannot read the table
+-- (a merchant-recorded row from the job role is stopped by the row policy first: 42501, before the check constraint 23514)
 set local role app_worker;
 select set_config('app.user_id', '', true);
 select set_config('app.shop_id', current_setting('test.shop_a'), true);
 insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, channel, text_version, source)
 values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'messaging_opt_in', true, 'whatsapp', 'optin-2026-11', 'customer_action');
-select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source) values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'marketing', true, 'v1', 'merchant_recorded')$q$, '23514');
+select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source) values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'marketing', true, 'v1', 'merchant_recorded')$q$, '42501');
 select pg_temp.expect_error($q$select 1 from public.consent_records$q$, '42501');
 reset role;
 
