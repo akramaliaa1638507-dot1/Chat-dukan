@@ -9,17 +9,18 @@ const read = (rel: string) => readFileSync(new URL(rel, src), "utf8");
 const own = readdirSync(new URL("modules/whatsapp-templates/", src)).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
 
 describe("whatsapp templates (phase 22D)", () => {
-  it("the four routes are in the isolation registry with the right permissions", () => {
+  it("the five routes are in the isolation registry with the right permissions", () => {
     const mine = ROUTES.filter((r) => r.file === "whatsapp-templates.ts").map((r) => `${r.method} ${r.path} ${r.permission}`).sort();
     expect(mine).toEqual([
       "GET /templates integrations.manage",
+      "GET /templates/approved messages.send",
       "POST /conversations/:conversationId/template messages.send",
       "POST /templates integrations.manage",
       "POST /templates/sync integrations.manage",
     ]);
     const route = read("routes/whatsapp-templates.ts");
     expect(route.match(/requireShop\(identity, "integrations\.manage"\)/g)).toHaveLength(3);
-    expect(route.match(/requireShop\(identity, "messages\.send"\)/g)).toHaveLength(1);
+    expect(route.match(/requireShop\(identity, "messages\.send"\)/g)).toHaveLength(2);
   });
 
   it("the table is in the isolation registry and in the SQL suite, as a tenant table", () => {
@@ -52,7 +53,7 @@ describe("whatsapp templates (phase 22D)", () => {
     const sql = readFileSync(new URL("supabase/migrations/20261119120000_whatsapp_templates.sql", root), "utf8");
     expect(sql).toContain("grant select on public.whatsapp_templates to app_worker;");
     expect(sql).toContain("grant select, insert, update on public.whatsapp_templates to app_api;");
-    expect(sql).not.toMatch(/grant[^;]*delete[^;]*whatsapp_templates/);
+    expect(sql.replace(/^--.*$/gm, "")).not.toMatch(/grant[^;]*delete[^;]*whatsapp_templates/); // comments left out: the header mentions "grant" and "deletes"
     expect(sql).toContain("(template_id is null) = (template_params is null)");
   });
 });

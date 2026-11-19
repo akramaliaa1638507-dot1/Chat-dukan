@@ -55,7 +55,7 @@ describe("check only (dry run)", () => {
 
 describe("import", () => {
   it("creates products and variants, stores the batch record and one audit entry", async () => {
-    const r = await importer().run(USER, SHOP, req([mug(2), row(3, { product_name: "Mug", variant_name: "Large", price: "1200" }), mug(4, "Plate")]));
+    const r = await importer().run(USER, SHOP, req([mug(2, "Mug", { variant_name: "Small" }), row(3, { product_name: "Mug", variant_name: "Large", price: "1200" }), mug(4, "Plate")]));
     expect(r.replayed).toBe(false);
     expect(r.totals).toMatchObject({ products_accepted: 2, variants_accepted: 3, products_rejected: 0 });
     expect(r.products.every((p) => p.outcome === "created" && typeof p.product_id === "string")).toBe(true);
