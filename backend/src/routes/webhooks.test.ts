@@ -1,6 +1,7 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_POLICIES } from "../ratelimit/policy.js";
+import type { Policies } from "../ratelimit/policy.js";
 import { createApp } from "../app.js";
 import { loadConfig } from "../config.js";
 import { createLogger } from "../logger.js";
@@ -23,7 +24,7 @@ let env: FakePrivacyEnv;
 let inbox: FakeWebhookInbox;
 let secrets: FakeWebhookSecrets;
 
-function makeApp(over: Partial<typeof DEFAULT_POLICIES> = {}) {
+function makeApp(over: Partial<Policies> = {}) {
   const ingest = createWebhookIngestService({
     tx: env.tx,
     repo: inbox,

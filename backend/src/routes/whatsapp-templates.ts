@@ -21,7 +21,7 @@ export function whatsAppTemplatesRouter(
 ): Router {
   const router = Router({ mergeParams: true });
   const shopOf = (req: Request): { id: string } => ({ id: getShop(req).id });
-  const invalid = (issues: { path: (string | number)[]; message: string }[]): HttpError =>
+  const invalid = (issues: { path: PropertyKey[]; message: string }[]): HttpError =>
     new HttpError(422, "validation_error", "Validation failed", undefined, {}, issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
 
   router.get("/templates", requireShop(identity, "integrations.manage"), limits.shop, limits.settings, async (req, res) => {

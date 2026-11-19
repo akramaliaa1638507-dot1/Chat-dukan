@@ -25,6 +25,8 @@ export function createPgBossQueue(opts: { connectionString: string; logger: Logg
     supervise: true,
     schedule: true,
   });
+  // pg-boss 10 takes only policy and deadLetter at createQueue: the expiry of each queue is kept here and given to every send and schedule.
+  const expireByQueue = new Map<string, number>();
   boss.on("error", (err: unknown) => opts.logger.error({ err: err instanceof Error ? { name: err.name, message: err.message } : String(err) }, "pg-boss error"));
 
   return {
@@ -37,15 +39,17 @@ export function createPgBossQueue(opts: { connectionString: string; logger: Logg
     },
 
     async ensureQueue(def) {
-      await boss.createQueue(def.name, { retryLimit: 0, expireInSeconds: def.expireInSeconds });
+      await boss.createQueue(def.name);
+      expireByQueue.set(def.name, def.expireInSeconds);
     },
 
     async send(queue: string, data: JobData, o: SendOptions = {}) {
+      const expire = o.expireInSeconds ?? expireByQueue.get(queue);
       const id = await boss.send(queue, data, {
         retryLimit: 0,
         ...(o.singletonKey !== undefined ? { singletonKey: o.singletonKey } : {}),
         ...(o.startAfterSeconds !== undefined ? { startAfter: o.startAfterSeconds } : {}),
-        ...(o.expireInSeconds !== undefined ? { expireInSeconds: o.expireInSeconds } : {}),
+        ...(expire !== undefined ? { expireInSeconds: expire } : {}),
       });
       return id ?? null;
     },
@@ -65,7 +69,8 @@ export function createPgBossQueue(opts: { connectionString: string; logger: Logg
     },
 
     async schedule(queue, cron) {
-      await boss.schedule(queue, cron, {}, { tz: "UTC" });
+      const expire = expireByQueue.get(queue);
+      await boss.schedule(queue, cron, {}, { tz: "UTC", retryLimit: 0, ...(expire !== undefined ? { expireInSeconds: expire } : {}) });
     },
 
     async depth(queue) {

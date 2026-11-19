@@ -94,7 +94,7 @@ describe("update", () => {
 });
 
 describe("addresses", () => {
-  const addr = { country_code: "PK", city: "Lahore", line1: "House 1, Street 2" };
+  const addr = { country_code: "PK" as const, city: "Lahore", line1: "House 1, Street 2" };
 
   it("the first address is the default, a later default replaces it", async () => {
     const c = await svc.create(USER, shop, { display_name: "Ayesha" });

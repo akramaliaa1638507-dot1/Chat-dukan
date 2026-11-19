@@ -14,6 +14,8 @@ export interface AttributeConstraints {
   /** Decimal places allowed for `decimal` (default 4). */
   decimals?: number;
   options?: string[];
+  /** The stored JSON may carry other keys; they are passed through untouched (the response schema allows them). */
+  [key: string]: unknown;
 }
 
 export interface AttributeDef {

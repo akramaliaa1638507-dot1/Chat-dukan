@@ -2,6 +2,7 @@ import { FORBIDDEN_TOOL_KEYS, PERMISSIONS, PLATFORM_PERMISSIONS } from "@chatduk
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ToolRegistry, ToolRegistryError, toolRegistry, validateToolDefinition } from "./registry.js";
+import type { ToolDefinition } from "./registry.js";
 import { fakeTool } from "./test-tool.js";
 
 
