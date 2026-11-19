@@ -37,7 +37,7 @@ export function createPgBossQueue(opts: { connectionString: string; logger: Logg
     },
 
     async ensureQueue(def) {
-      await boss.createQueue(def.name, { name: def.name, retryLimit: 0, expireInSeconds: def.expireInSeconds });
+      await boss.createQueue(def.name, { retryLimit: 0, expireInSeconds: def.expireInSeconds });
     },
 
     async send(queue: string, data: JobData, o: SendOptions = {}) {

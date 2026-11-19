@@ -6,11 +6,16 @@ import type {
   MessagePage,
   SendMessageRequest,
   SendMessageResult,
+  SendWhatsAppTemplateRequest,
   UpdateConversationRequest,
 } from "@chatdukan/shared";
+import { renderTemplate, templateVariableCount } from "@chatdukan/shared";
 import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
+import type { Outbox } from "../../jobs/outbox.js";
 import { HttpError } from "../../problem.js";
+import { WHATSAPP_SEND_EVENT } from "../whatsapp/events.js";
+import type { TemplatesRepo } from "../whatsapp-templates/repo.js";
 import { DuplicateMessageError } from "./repo.js";
 import type { ConversationPatch, ConversationRow, ConversationsRepo, MessageRow } from "./repo.js";
 
@@ -26,6 +31,7 @@ export interface ConversationsService {
   get(userId: string, shop: ConversationsShop, conversationId: string): Promise<ConversationSummary>;
   messages(userId: string, shop: ConversationsShop, conversationId: string, query: ListMessagesQuery): Promise<MessagePage>;
   send(userId: string, shop: ConversationsShop, conversationId: string, body: SendMessageRequest): Promise<SendMessageResult>;
+  sendTemplate(userId: string, shop: ConversationsShop, conversationId: string, body: SendWhatsAppTemplateRequest): Promise<SendMessageResult>;
   update(userId: string, shop: ConversationsShop, conversationId: string, body: UpdateConversationRequest, requestId?: string): Promise<ConversationSummary>;
   markRead(userId: string, shop: ConversationsShop, conversationId: string): Promise<ConversationSummary>;
 }
@@ -61,14 +67,74 @@ const toMessage = (r: MessageRow) => ({ ...r });
  * this phase starts no outside call. When a member replies the AI steps back (ai_mode `human`) and the thread is marked read:
  * an assumption chosen by Claude, brief item 158.
  */
-export function createConversationsService(deps: { tx: TxRunner; repo: ConversationsRepo }): ConversationsService {
-  const { tx, repo } = deps;
+export function createConversationsService(deps: { tx: TxRunner; repo: ConversationsRepo; outbox?: Pick<Outbox, "enqueue">; templates?: Pick<TemplatesRepo, "get"> }): ConversationsService {
+  const { tx, repo, outbox, templates } = deps;
 
   async function mustGet(q: Queryable, shopId: string, id: string): Promise<ConversationRow> {
     const row = await repo.get(q, shopId, id);
     if (!row) throw notFound();
     return row;
   }
+
+  /**
+   * Stores one merchant reply and, on WhatsApp, its send event, in ONE transaction. `prepare` checks what the kind of reply needs and gives
+   * its content; it runs before anything is written, so a refused reply leaves no trace.
+   */
+  const storeReply = async (
+    userId: string,
+    shop: ConversationsShop,
+    conversationId: string,
+    clientKey: string,
+    prepare: (q: Queryable, conv: ConversationRow) => Promise<{ contentType: "text" | "template"; text: string; templateId?: string; templateParams?: string[] }>,
+  ): Promise<SendMessageResult> => {
+    const replay = (): Promise<SendMessageResult> =>
+      tx.inShopTx(userId, shop.id, async (q) => {
+        const found = await repo.findMessageByClientKey(q, shop.id, conversationId, clientKey);
+        if (!found) throw notFound();
+        return { message: toMessage(found), replayed: true };
+      });
+    try {
+      return await tx.inShopTx(userId, shop.id, async (q) => {
+        if (!(await repo.lock(q, shop.id, conversationId))) throw notFound();
+        // A request that was already stored answers with that message and changes nothing.
+        const earlier = await repo.findMessageByClientKey(q, shop.id, conversationId, clientKey);
+        if (earlier) return { message: toMessage(earlier), replayed: true };
+
+        const conv = await mustGet(q, shop.id, conversationId);
+        const content = await prepare(q, conv);
+        const member = await repo.membershipOf(q, shop.id, userId);
+        const message = await repo.insertMessage(q, shop.id, {
+          conversationId,
+          direction: "out",
+          senderType: "merchant",
+          senderMembershipId: member?.id ?? null,
+          externalMessageId: null,
+          clientKey,
+          contentType: content.contentType,
+          text: content.text,
+          mediaId: null,
+          languageCode: null,
+          deliveryStatus: "queued",
+          throttled: false,
+          ...(content.templateId ? { templateId: content.templateId, templateParams: content.templateParams ?? [] } : {}),
+        });
+        const patch: ConversationPatch = { unreadCount: 0 };
+        if (conv.ai_mode === "on") patch.aiMode = "human";
+        if (conv.status !== "open") patch.status = "open";
+        await repo.update(q, shop.id, conversationId, patch);
+        // A reply on WhatsApp is sent by the worker (phase 22C). The event is written in THIS transaction, so it exists if and only if the
+        // message does, and it carries the id only (never the text). Without an outbox (tests, a process that does not send) the reply stays queued.
+        if (outbox && conv.channel_key === "whatsapp") {
+          await outbox.enqueue(q, { shopId: shop.id, eventType: WHATSAPP_SEND_EVENT, idempotencyKey: `whatsapp.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
+        }
+        return { message: toMessage(message), replayed: false };
+      });
+    } catch (err) {
+      // Two presses of Send at the same moment: the database let one in. The other answers as a repeat.
+      if (err instanceof DuplicateMessageError && err.which === "client") return replay();
+      throw err;
+    }
+  };
 
   return {
     list: (userId, shop, query) =>
@@ -98,48 +164,22 @@ export function createConversationsService(deps: { tx: TxRunner; repo: Conversat
         return { messages: page.map(toMessage), next_before: more && last ? last.id : null };
       }),
 
-    async send(userId, shop, conversationId, body) {
-      const replay = (): Promise<SendMessageResult> =>
-        tx.inShopTx(userId, shop.id, async (q) => {
-          const found = await repo.findMessageByClientKey(q, shop.id, conversationId, body.idempotency_key);
-          if (!found) throw notFound();
-          return { message: toMessage(found), replayed: true };
-        });
-      try {
-        return await tx.inShopTx(userId, shop.id, async (q) => {
-          if (!(await repo.lock(q, shop.id, conversationId))) throw notFound();
-          // A request that was already stored answers with that message and changes nothing.
-          const earlier = await repo.findMessageByClientKey(q, shop.id, conversationId, body.idempotency_key);
-          if (earlier) return { message: toMessage(earlier), replayed: true };
+    send: (userId, shop, conversationId, body) =>
+      storeReply(userId, shop, conversationId, body.idempotency_key, () => Promise.resolve({ contentType: "text" as const, text: body.text })),
 
-          const member = await repo.membershipOf(q, shop.id, userId);
-          const message = await repo.insertMessage(q, shop.id, {
-            conversationId,
-            direction: "out",
-            senderType: "merchant",
-            senderMembershipId: member?.id ?? null,
-            externalMessageId: null,
-            clientKey: body.idempotency_key,
-            contentType: "text",
-            text: body.text,
-            mediaId: null,
-            languageCode: null,
-            deliveryStatus: "queued",
-            throttled: false,
-          });
-          const conv = await mustGet(q, shop.id, conversationId);
-          const patch: ConversationPatch = { unreadCount: 0 };
-          if (conv.ai_mode === "on") patch.aiMode = "human";
-          if (conv.status !== "open") patch.status = "open";
-          await repo.update(q, shop.id, conversationId, patch);
-          return { message: toMessage(message), replayed: false };
-        });
-      } catch (err) {
-        // Two presses of Send at the same moment: the database let one in. The other answers as a repeat.
-        if (err instanceof DuplicateMessageError && err.which === "client") return replay();
-        throw err;
-      }
-    },
+    // Phase 22D: an approved WhatsApp template to the customer of a WhatsApp conversation (allowed also outside the 24 hour window).
+    sendTemplate: (userId, shop, conversationId, body) =>
+      storeReply(userId, shop, conversationId, body.idempotency_key, async (q, conv) => {
+        if (!templates) throw new HttpError(503, "whatsapp_not_configured", "WhatsApp templates are not available");
+        if (conv.channel_key !== "whatsapp") throw new HttpError(409, "whatsapp_template_wrong_channel", "Templates are only for WhatsApp conversations");
+        const t = await templates.get(q, shop.id, body.template_id);
+        if (!t) throw new HttpError(404, "whatsapp_template_not_found", "Template not found");
+        if (t.status !== "approved") throw new HttpError(409, "whatsapp_template_not_approved", "This template is not approved");
+        if (t.integration_account_id !== conv.integration_account_id) throw new HttpError(409, "whatsapp_template_other_number", "This template belongs to another number");
+        const n = templateVariableCount(t.body);
+        if (n === null || body.params.length !== n) throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, [{ path: "params", message: "one value per placeholder" }]);
+        return { contentType: "template" as const, text: renderTemplate(t.body, body.params), templateId: t.id, templateParams: body.params };
+      }),
 
     update: (userId, shop, conversationId, body, requestId) =>
       tx.inShopTx(userId, shop.id, async (q) => {

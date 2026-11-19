@@ -1,7 +1,7 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { PERMISSIONS, problemSchema, setWebChatRequestSchema, web_chatStateSchema } from "@chatdukan/shared";
+import { PERMISSIONS, problemSchema, setWebChatRequestSchema, webChatStateSchema } from "@chatdukan/shared";
 import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
@@ -59,8 +59,8 @@ function build(policies?: Policies) {
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: verifier,
     identityStore: ids,
-    publicWebChatService: createPublicWebChatService({ tx: env.tx, repo: web, conversations: chat.conversationsRepo, inbound, limiter, shopPolicy: DEFAULT_POLICIES.web_chatShop, secret: SECRET }),
-    web_chatPageService: createWebChatPageService({ tx: env.tx, repo: web }),
+    publicWebChatService: createPublicWebChatService({ tx: env.tx, repo: web, conversations: chat.conversationsRepo, inbound, limiter, shopPolicy: DEFAULT_POLICIES.webChatShop, secret: SECRET }),
+    webChatPageService: createWebChatPageService({ tx: env.tx, repo: web }),
     ...(policies ? { rateLimitPolicies: policies } : {}),
   });
 }
@@ -204,7 +204,7 @@ describe("the merchant switch (GET and PUT /v1/shops/:shopId/web-chat)", () => {
 
   it("shows the state, turns it on and off, audits real changes only, and refuses a shop that is still in setup", async () => {
     web.shop(SHOP_A).enabled = false;
-    expect(web_chatStateSchema.parse((await as(OWNER, "get", base())).body)).toEqual({ enabled: false, slug: "alpha-store", can_enable: true });
+    expect(webChatStateSchema.parse((await as(OWNER, "get", base())).body)).toEqual({ enabled: false, slug: "alpha-store", can_enable: true });
     expect((await as(OWNER, "put", base(), { enabled: true })).body.enabled).toBe(true);
     await as(OWNER, "put", base(), { enabled: true });
     expect((await as(OWNER, "put", base(), { enabled: false })).body.enabled).toBe(false);

@@ -83,6 +83,9 @@ export interface NewMessage {
   languageCode: string | null;
   deliveryStatus: DeliveryStatus;
   throttled: boolean;
+  /** Phase 22D: a message sent from a WhatsApp template. Both or neither. */
+  templateId?: string | null;
+  templateParams?: string[] | null;
 }
 
 export interface ConversationFilter {
@@ -303,9 +306,9 @@ export const pgConversationsRepo: ConversationsRepo = {
     try {
       const { rows } = await q.query<{ id: string }>(
         `insert into public.messages
-           (shop_id, conversation_id, direction, sender_type, sender_membership_id, external_message_id, client_key, content_type, text, media_id, language_code, delivery_status, throttled)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id`,
-        [shopId, m.conversationId, m.direction, m.senderType, m.senderMembershipId, m.externalMessageId, m.clientKey, m.contentType, m.text, m.mediaId, m.languageCode, m.deliveryStatus, m.throttled],
+           (shop_id, conversation_id, direction, sender_type, sender_membership_id, external_message_id, client_key, content_type, text, media_id, language_code, delivery_status, throttled, template_id, template_params)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb) returning id`,
+        [shopId, m.conversationId, m.direction, m.senderType, m.senderMembershipId, m.externalMessageId, m.clientKey, m.contentType, m.text, m.mediaId, m.languageCode, m.deliveryStatus, m.throttled, m.templateId ?? null, m.templateParams ? JSON.stringify(m.templateParams) : null],
       );
       return await messageById(q, shopId, (rows[0] as { id: string }).id);
     } catch (err) {

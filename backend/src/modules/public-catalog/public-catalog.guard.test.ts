@@ -75,11 +75,7 @@ describe("repo", () => {
 
 describe("service and route", () => {
   it("the public service uses job transactions only (no person, no write), the first one without a shop", () => {
-    // Import lines are left out: the merchant part below the marker needs its own imports (writeAudit), and an import is not a call.
-    const pub = code(serviceSource.slice(0, serviceSource.indexOf("the merchant switch")))
-      .split("\n")
-      .filter((l) => !/^\s*import\b/.test(l))
-      .join("\n");
+    const pub = code(serviceSource.slice(0, serviceSource.indexOf("the merchant switch")));
     expect(pub).toContain("tx.inJobTx(null,");
     expect(pub).toContain("tx.inJobTx(shop.shop_id,");
     expect(pub).not.toMatch(/inShopTx|inUserTx|inAgentTx|writeAudit/);

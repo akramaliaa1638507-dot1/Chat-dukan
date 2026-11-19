@@ -8,6 +8,8 @@ import { createPrivacyService, pgCustomerDirectory, pgPrivacyRepo, privacyHandle
 import { createOnboardingService, pgOnboardingRepo } from "./modules/onboarding/index.js";
 import { createInventoryService, pgInventoryRepo } from "./modules/inventory/index.js";
 import { createCustomersService, pgCustomersRepo } from "./modules/customers/index.js";
+import { createOutbox, pgOutboxRepo } from "./jobs/outbox.js";
+import { createWhatsAppTemplatesService, pgTemplatesRepo } from "./modules/whatsapp-templates/index.js";
 import { createConversationsService, pgConversationsRepo } from "./modules/conversations/index.js";
 import { createWebhookIngestService, envWebhookSecrets, pgWebhookInboxRepo, webhookProviders } from "./webhooks/index.js";
 import { createCatalogPageService, createPublicCatalogService, pgCatalogPageRepo, pgPublicCatalogRepo } from "./modules/public-catalog/index.js";
@@ -18,7 +20,7 @@ import { createCatalogImportService, createCatalogRegistryService, createCatalog
 import { createSettingsService, pgSettingsRepo } from "./modules/settings/index.js";
 import { keyRingFromConfig, pgCredentialStore } from "./secrets/index.js";
 import { createWhatsAppProvider } from "./modules/whatsapp/index.js";
-import { createGraphClient, createWhatsAppConnectionService, pgConnectionRepo } from "./modules/whatsapp-connection/index.js";
+import { createWhatsAppConnectionService, metaFromConfig, pgConnectionRepo } from "./modules/whatsapp-connection/index.js";
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
@@ -47,12 +49,9 @@ if (!config.WHATSAPP_VERIFY_TOKEN) logger.warn("WHATSAPP_VERIFY_TOKEN is not set
 if (!config.WEB_CHAT_TOKEN_SECRET) logger.warn("WEB_CHAT_TOKEN_SECRET is not set: the website chat widget answers 503");
 
 // WhatsApp connection (phase 22B): on only when the Meta app settings, the app secret and the secrets keys are all there.
-const metaAppSecret = (process.env["WEBHOOK_SECRET_WHATSAPP"] ?? "").split(",")[0]?.trim() ?? "";
-const whatsappSignup =
-  config.META_APP_ID && config.META_EMBEDDED_SIGNUP_CONFIG_ID && config.META_GRAPH_VERSION && metaAppSecret
-    ? { appId: config.META_APP_ID, configId: config.META_EMBEDDED_SIGNUP_CONFIG_ID, graphVersion: config.META_GRAPH_VERSION }
-    : null;
-const whatsappGraph = whatsappSignup ? createGraphClient({ appId: whatsappSignup.appId, appSecret: metaAppSecret, version: whatsappSignup.graphVersion }) : null;
+const meta = metaFromConfig(config, process.env);
+const whatsappSignup = meta?.signup ?? null;
+const whatsappGraph = meta?.graph ?? null;
 if (!whatsappSignup) logger.warn("Meta app settings are incomplete: connecting a WhatsApp number is off");
 
 const app = createApp(
@@ -70,7 +69,7 @@ const app = createApp(
         });
         return {
           rateLimitStore,
-          web_chatPageService: createWebChatPageService({ tx, repo: pgWebChatRepo }),
+          webChatPageService: createWebChatPageService({ tx, repo: pgWebChatRepo }),
           ...(config.WEB_CHAT_TOKEN_SECRET
             ? {
                 publicWebChatService: createPublicWebChatService({
@@ -79,7 +78,7 @@ const app = createApp(
                   conversations: pgConversationsRepo,
                   inbound,
                   limiter: serviceLimiter,
-                  shopPolicy: DEFAULT_POLICIES.web_chatShop,
+                  shopPolicy: DEFAULT_POLICIES.webChatShop,
                   secret: config.WEB_CHAT_TOKEN_SECRET,
                 }),
               }
@@ -93,9 +92,17 @@ const app = createApp(
           catalogImportService: createCatalogImportService({ tx, repo: pgCatalogRepo, registry: pgCatalogRegistryRepo, batches: pgImportBatchRepo }),
           inventoryService: createInventoryService({ tx, repo: pgInventoryRepo }),
           customersService: createCustomersService({ tx, repo: pgCustomersRepo }),
-          conversationsService: createConversationsService({ tx, repo: pgConversationsRepo }),
+          // Replies on WhatsApp are written to the outbox in the same transaction and sent by the worker (phase 22C).
+          conversationsService: createConversationsService({ tx, repo: pgConversationsRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }), templates: pgTemplatesRepo }),
           publicCatalogService: createPublicCatalogService({ tx, repo: pgPublicCatalogRepo }),
           catalogPageService: createCatalogPageService({ tx, repo: pgCatalogPageRepo }),
+          whatsappTemplatesService: createWhatsAppTemplatesService({
+            tx,
+            repo: pgTemplatesRepo,
+            accounts: pgConnectionRepo,
+            graph: whatsappGraph,
+            credentials: keyRing ? pgCredentialStore(tx, keyRing) : null,
+          }),
           whatsappConnectionService: createWhatsAppConnectionService({
             tx,
             repo: pgConnectionRepo,

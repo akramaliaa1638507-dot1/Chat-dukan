@@ -113,7 +113,7 @@ export function addressDraftToRequest(d: AddressDraft): Checked<CreateAddressReq
   return {
     ok: true,
     value: {
-      country_code: d.countryCode as CreateAddressRequest['country_code'],
+      country_code: d.countryCode,
       city,
       line1,
       ...(label ? { label } : {}),

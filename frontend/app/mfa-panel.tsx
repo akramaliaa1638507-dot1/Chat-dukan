@@ -101,7 +101,8 @@ export function MfaPanel() {
           <p>{t("auth.mfa.scanQr")}</p>
           {enrollment.qrCode && (
             // A data URL made by the auth service. Rendered as an image, never inserted as HTML.
-                        <img src={enrollment.qrCode} alt="" width={180} height={180} className="self-start" />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={enrollment.qrCode} alt="" width={180} height={180} className="self-start" />
           )}
           <p>{t("auth.mfa.enterKey")}</p>
           <code dir="ltr" className="select-all break-all rounded bg-slate-100 p-2">{enrollment.secret}</code>

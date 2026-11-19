@@ -83,3 +83,81 @@ describe("subscribeApp", () => {
     expect((await failure(graph.subscribeApp("tok", "9876"))).kind).toBe("rejected");
   });
 });
+
+describe("sendText", () => {
+  it("posts the text to the number's messages and returns the message id", async () => {
+    const { graph, calls } = client(() => json({ messaging_product: "whatsapp", messages: [{ id: "wamid.XYZ" }] }));
+    expect(await graph.sendText("tok", "5550001", "923001234567", "salam")).toBe("wamid.XYZ");
+    expect(calls[0]?.url).toBe("https://graph.facebook.com/v99.0/5550001/messages");
+    expect(calls[0]?.init.method).toBe("POST");
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(headers["Authorization"]).toBe("Bearer tok");
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ messaging_product: "whatsapp", recipient_type: "individual", to: "923001234567", type: "text", text: { preview_url: false, body: "salam" } });
+    expect(calls[0]?.url).not.toContain("tok");
+  });
+
+  it("a 4xx is rejected (final), too many requests and a server error are unavailable (try again)", async () => {
+    for (const [status, kind] of [[400, "rejected"], [403, "rejected"], [429, "unavailable"], [500, "unavailable"]] as const) {
+      const { graph } = client(() => json({ error: {} }, status));
+      expect((await failure(graph.sendText("t", "1", "2", "x"))).kind, String(status)).toBe(kind);
+    }
+  });
+
+  it("an answer without a message id is rejected, never retried (a retry could send twice)", async () => {
+    const { graph } = client(() => json({ messages: [] }));
+    expect((await failure(graph.sendText("t", "1", "2", "x"))).kind).toBe("rejected");
+  });
+});
+
+describe("templates", () => {
+  it("createTemplate posts the body with its examples and the category in capitals, and returns Meta's id and status", async () => {
+    const { graph, calls } = client(() => json({ id: "tpl-9", status: "PENDING", category: "UTILITY" }));
+    expect(await graph.createTemplate("tok", "777", { name: "order_ready", language: "en", category: "utility", body: "Hi {{1}}", examples: ["Ayesha"] })).toEqual({ id: "tpl-9", status: "PENDING" });
+    expect(calls[0]?.url).toBe("https://graph.facebook.com/v99.0/777/message_templates");
+    expect(calls[0]?.init.method).toBe("POST");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      name: "order_ready",
+      language: "en",
+      category: "UTILITY",
+      components: [{ type: "BODY", text: "Hi {{1}}", example: { body_text: [["Ayesha"]] } }],
+    });
+  });
+
+  it("createTemplate leaves out the example when the body has no placeholder, and an answer without an id is unavailable", async () => {
+    const { graph, calls } = client(() => json({ id: "tpl-9" }));
+    expect((await graph.createTemplate("tok", "777", { name: "plain", language: "ur", category: "marketing", body: "Hello", examples: [] })).status).toBe("PENDING");
+    expect(JSON.parse(String(calls[0]?.init.body)).components).toEqual([{ type: "BODY", text: "Hello" }]);
+    const bad = client(() => json({}));
+    expect((await failure(bad.graph.createTemplate("tok", "777", { name: "plain", language: "ur", category: "marketing", body: "Hello", examples: [] }))).kind).toBe("unavailable");
+  });
+
+  it("listTemplates reads id, name, language, status and the reason, and skips incomplete entries", async () => {
+    const { graph, calls } = client(() => json({ data: [{ id: "1", name: "a", language: "en", status: "APPROVED" }, { id: "2", name: "b", language: "en", status: "REJECTED", rejected_reason: "INVALID_FORMAT" }, { id: "3", name: "c" }] }));
+    expect(await graph.listTemplates("tok", "777")).toEqual([
+      { id: "1", name: "a", language: "en", status: "APPROVED", rejected_reason: null },
+      { id: "2", name: "b", language: "en", status: "REJECTED", rejected_reason: "INVALID_FORMAT" },
+    ]);
+    expect(calls[0]?.url).toContain("/v99.0/777/message_templates?");
+  });
+
+  it("sendTemplate posts the name, the language and the values as body parameters", async () => {
+    const { graph, calls } = client(() => json({ messages: [{ id: "wamid.T1" }] }));
+    expect(await graph.sendTemplate("tok", "5550001", "923001234567", { name: "order_ready", language: "en", params: ["Ayesha", "A-17"] })).toBe("wamid.T1");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: "923001234567",
+      type: "template",
+      template: { name: "order_ready", language: { code: "en" }, components: [{ type: "body", parameters: [{ type: "text", text: "Ayesha" }, { type: "text", text: "A-17" }] }] },
+    });
+  });
+
+  it("sendTemplate with no values sends no components, and an answer without an id is rejected (never retried)", async () => {
+    const ok = client(() => json({ messages: [{ id: "wamid.T2" }] }));
+    await ok.graph.sendTemplate("tok", "1", "2", { name: "plain", language: "en", params: [] });
+    expect(JSON.parse(String(ok.calls[0]?.init.body)).template.components).toEqual([]);
+    const bad = client(() => json({ messages: [] }));
+    expect((await failure(bad.graph.sendTemplate("tok", "1", "2", { name: "plain", language: "en", params: [] }))).kind).toBe("rejected");
+  });
+});

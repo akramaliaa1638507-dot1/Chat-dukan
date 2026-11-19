@@ -20,3 +20,4 @@ export * from "./realtime-context.js";
 export * from "./use-inbox-realtime.js";
 export * from "./use-web-chat.js";
 export * from "./use-whatsapp.js";
+export * from "./use-whatsapp-templates.js";

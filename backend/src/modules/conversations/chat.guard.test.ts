@@ -14,7 +14,6 @@ const files = {
   customersRoute: read("../../routes/customers.ts"),
   conversationsRoute: read("../../routes/conversations.ts"),
 };
-const code = (s: string) => s.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
 const SIX = ["customers", "customer_addresses", "channel_identities", "conversations", "message_media", "messages"];
 
 describe("migration 17", () => {
@@ -121,9 +120,11 @@ describe("the services and routes", () => {
   });
 
   it("inbound makes no outside call and enqueues nothing (no AI handler exists before phase 33A)", () => {
-    // Comments may say "enqueue" (the doc of recordInbound explains that it does NOT): only real code is checked.
-    expect(code(files.inbound)).not.toMatch(/fetch\(|https?:\/\/|enqueue|agent-run|node:http/);
-    expect(code(files.conversationsService)).not.toMatch(/fetch\(|enqueue/);
+    expect(files.inbound).not.toMatch(/fetch\(|https?:\/\/|enqueue|agent-run|node:http/);
+    // Phase 22C: the reply service enqueues exactly one thing, the WhatsApp send event, and still makes no outside call itself.
+    expect(files.conversationsService).not.toMatch(/fetch\(/);
+    expect(files.conversationsService.match(/enqueue\(/g)).toHaveLength(1);
+    expect(files.conversationsService).toContain("eventType: WHATSAPP_SEND_EVENT");
   });
 
   it("the shop id is never read from the body, the query or the URL of a customer or conversation route", () => {

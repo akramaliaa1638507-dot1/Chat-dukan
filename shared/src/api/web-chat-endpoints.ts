@@ -1,17 +1,17 @@
-import { publicChatConfigSchema, publicChatMessagesSchema, publicChatSentSchema, publicChatSessionSchema, web_chatStateSchema } from "../schemas/web-chat.js";
+import { publicChatConfigSchema, publicChatMessagesSchema, publicChatSentSchema, publicChatSessionSchema, webChatStateSchema } from "../schemas/web-chat.js";
 import type { PublicChatConfig, PublicChatMessages, PublicChatSendRequest, PublicChatSent, PublicChatSession, SetWebChatRequest, WebChatState } from "../schemas/web-chat.js";
 import type { ApiClient } from "./client.js";
 
-const web_chatBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/web-chat`;
+const webChatBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/web-chat`;
 
 /** Merchant: is the website chat on? Needs integrations.manage. */
 export function getWebChat(client: ApiClient, shopId: string): Promise<WebChatState> {
-  return client.get(web_chatBase(shopId), web_chatStateSchema);
+  return client.get(webChatBase(shopId), webChatStateSchema);
 }
 
 /** Merchant: turn the website chat on or off. Needs integrations.manage. */
 export function setWebChat(client: ApiClient, shopId: string, body: SetWebChatRequest): Promise<WebChatState> {
-  return client.put(web_chatBase(shopId), body, web_chatStateSchema);
+  return client.put(webChatBase(shopId), body, webChatStateSchema);
 }
 
 // ---- public: used by the widget page inside the visitor's browser. No sign-in; the visitor token goes in the Authorization header

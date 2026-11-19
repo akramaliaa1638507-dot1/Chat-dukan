@@ -21,14 +21,14 @@ export function getMerchantDefaults(countryCode: string): MerchantDefaults | nul
   return {
     country: country.code,
     language: country.defaultLanguage,
-    currency: country.currency as MerchantDefaults['currency'],
+    currency: country.currency,
     timezone: country.defaultTimezone,
     cod: defaults.codDefault,
     aiOrderMode: GLOBAL_DEFAULTS.aiOrderMode,
     autoOrderValueLimit:
       defaults.autoOrderValueLimitMinor === null
         ? null
-        : { amount_minor: defaults.autoOrderValueLimitMinor, currency: country.currency as MerchantDefaults['currency'] },
+        : { amount_minor: defaults.autoOrderValueLimitMinor, currency: country.currency },
     messageRetentionDays: GLOBAL_DEFAULTS.messageRetentionDays,
     mediaRetentionDays: GLOBAL_DEFAULTS.mediaRetentionDays,
     reservationHold: { ...GLOBAL_DEFAULTS.reservationHold },

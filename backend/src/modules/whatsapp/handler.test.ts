@@ -14,6 +14,7 @@ const EVENT = "e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1";
 
 function setup(opts: { accounts?: { id: string }[]; fail?: (i: InboundInput) => unknown } = {}) {
   const calls: InboundInput[] = [];
+  const applied: { shopId: string; externalId: string; status: string; reason: string | null }[] = [];
   const queries: { sql: string; params: unknown[] }[] = [];
   const inbound: InboundService = {
     recordInbound: vi.fn((_shop: string, input: InboundInput): Promise<InboundResult> => {
@@ -22,6 +23,12 @@ function setup(opts: { accounts?: { id: string }[]; fail?: (i: InboundInput) => 
       calls.push(input);
       return Promise.resolve({ status: "stored", customerId: "c", conversationId: "v", messageId: "m", newCustomer: true, newConversation: true, throttled: false, aiAllowed: false });
     }),
+  };
+  const statuses = {
+    applyStatus: (_q: Queryable, shopId: string, externalId: string, status: string, reason: string | null) => {
+      applied.push({ shopId, externalId, status, reason });
+      return Promise.resolve(true);
+    },
   };
   const run = (payload: unknown) => {
     const ctx = {
@@ -39,9 +46,9 @@ function setup(opts: { accounts?: { id: string }[]; fail?: (i: InboundInput) => 
       event: { id: EVENT, providerKey: "whatsapp", eventType: "messages", attempts: 1 },
       payload,
     } as unknown as WebhookJobContext;
-    return createWhatsAppHandler({ inbound })(ctx);
+    return createWhatsAppHandler({ inbound, statuses })(ctx);
   };
-  return { run, calls, queries, inbound };
+  return { run, calls, queries, inbound, applied };
 }
 
 describe("whatsapp handler", () => {
@@ -84,12 +91,28 @@ describe("whatsapp handler", () => {
     expect(t.inbound.recordInbound).not.toHaveBeenCalled();
   });
 
-  it("ignores status events and bodies without messages (and does not even look up the account)", async () => {
+  it("a body without messages or statuses does nothing, and a status-only body does not even look up the account", async () => {
     const t = setup();
-    await t.run(waBody([], { statuses: [{ id: "wamid.1", status: "read" }] }));
     await t.run({});
+    await t.run(waBody([], { statuses: [{ id: "wamid.1", status: "read" }] }));
     expect(t.inbound.recordInbound).not.toHaveBeenCalled();
     expect(t.queries).toHaveLength(0);
+  });
+
+  it("applies every status report of the event to the shop of the event", async () => {
+    const t = setup();
+    await t.run(waBody([], { statuses: [{ id: "wamid.1", status: "delivered" }, { id: "wamid.2", status: "failed", errors: [{ code: 131047 }] }] }));
+    expect(t.applied).toEqual([
+      { shopId: SHOP, externalId: "wamid.1", status: "delivered", reason: null },
+      { shopId: SHOP, externalId: "wamid.2", status: "failed", reason: "meta_131047" },
+    ]);
+  });
+
+  it("a body with both messages and statuses stores the messages and applies the statuses", async () => {
+    const t = setup();
+    await t.run(waBody([textMsg("wamid.1", "hi")], { statuses: [{ id: "wamid.9", status: "read" }] }));
+    expect(t.calls).toHaveLength(1);
+    expect(t.applied).toHaveLength(1);
   });
 
   it("a body with messages but not exactly one number is a permanent failure", async () => {

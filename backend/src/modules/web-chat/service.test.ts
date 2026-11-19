@@ -24,7 +24,7 @@ let shopAllowed: boolean;
 let hardAllowed: boolean;
 
 const limiter = {
-  check: (policy: Policy) => Promise.resolve({ allowed: policy.name === DEFAULT_POLICIES.web_chatShop.name ? shopAllowed : policy.name === DEFAULT_POLICIES.customerInboundHard.name ? hardAllowed : true }),
+  check: (policy: Policy) => Promise.resolve({ allowed: policy.name === DEFAULT_POLICIES.webChatShop.name ? shopAllowed : policy.name === DEFAULT_POLICIES.customerInboundHard.name ? hardAllowed : true }),
 };
 
 async function rejection(p: Promise<unknown>): Promise<HttpError> {
@@ -53,7 +53,7 @@ beforeEach(() => {
     limiter,
     policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard },
   });
-  svc = createPublicWebChatService({ tx: env.tx, repo: web, conversations: chat.conversationsRepo, inbound, limiter, shopPolicy: DEFAULT_POLICIES.web_chatShop, secret: SECRET });
+  svc = createPublicWebChatService({ tx: env.tx, repo: web, conversations: chat.conversationsRepo, inbound, limiter, shopPolicy: DEFAULT_POLICIES.webChatShop, secret: SECRET });
 });
 
 describe("opening the widget", () => {
@@ -169,7 +169,7 @@ describe("reading the conversation", () => {
     const { token } = await svc.session("alpha-store");
     await svc.send("alpha-store", token, { text: "Hi", client_message_id: MSG_1 });
     const conversationId = chat.store.conversations[0]!.id;
-    chat.seedMessage(SHOP_A, conversationId, { direction: "out", senderType: "merchant", contentType: "template", text: "", deliveryStatus: "queued" });
+    chat.seedMessage(SHOP_A, conversationId, { direction: "out", senderType: "merchant", contentType: "template", text: null, deliveryStatus: "queued" });
     expect((await svc.messages("alpha-store", token)).messages.map((m) => m.text)).toEqual(["Hi"]);
   });
 });

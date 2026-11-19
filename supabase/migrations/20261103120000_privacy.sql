@@ -111,7 +111,7 @@ begin
      or new.requested_by <> old.requested_by or new.requested_at <> old.requested_at then
     raise exception 'what a data request is about cannot change' using errcode = 'CD031';
   end if;
-  if new.status is distinct from old.status and not (
+  if not (
     (old.status = 'requested' and new.status in ('processing', 'cancelled'))
     or (old.status = 'processing' and new.status in ('completed', 'failed'))
   ) then

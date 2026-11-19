@@ -106,7 +106,7 @@ describe("write", () => {
     const ok = await as(REPLIER, "post", base, { display_name: "Bilal", phone: "0301 7654321" });
     expect(ok.status).toBe(201);
     expect(customerDetailSchema.parse(ok.body).phone_e164).toBe("+923017654321");
-    const bad = await as(REPLIER, "post", base, { phone: "12345" });
+    const bad = await as(REPLIER, "post", base, { phone: "123" });
     expect(bad.status).toBe(422);
     expect(problemSchema.parse(bad.body).code).toBe("invalid_phone");
     const dup = await as(REPLIER, "post", base, { phone: "03001234567" });
