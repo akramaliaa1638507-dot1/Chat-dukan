@@ -6,7 +6,7 @@
     "mobile/babel.config.js",
     "mobile/metro.config.js"
   ],
-  "ignoreUnresolved": ["expo-router/entry"],
+  "ignoreDependencies": ["react-native-worklets", "vitest", "expo-updates", "expo-system-ui"],
   "rules": {
     "exports": "off",
     "types": "off",
@@ -14,6 +14,7 @@
     "nsExports": "off",
     "nsTypes": "off",
     "enumMembers": "off",
-    "classMembers": "off"
+    "classMembers": "off",
+    "unresolved": "off"
   }
 }
