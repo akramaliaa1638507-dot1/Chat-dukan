@@ -56,6 +56,18 @@ describe("list", () => {
   });
 });
 
+describe("listApproved (phase 22E)", () => {
+  it("returns only approved templates of this shop, never pending, rejected, paused or another shop's", async () => {
+    templates.seed(SHOP, accountId, { name: "ok_one", status: "approved" });
+    templates.seed(SHOP, accountId, { name: "waiting", status: "pending" });
+    templates.seed(SHOP, accountId, { name: "refused", status: "rejected" });
+    templates.seed(SHOP, accountId, { name: "stopped", status: "paused" });
+    templates.seed("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", accountId, { name: "other_shop", status: "approved" });
+    const out = await svc.listApproved(USER, { id: SHOP });
+    expect(out.templates.map((t) => t.name)).toEqual(["ok_one"]);
+  });
+});
+
 describe("create", () => {
   it("sends the template to Meta with its examples, stores it as pending with Meta's id, and audits labels only", async () => {
     const out = await svc.create(USER, { id: SHOP }, BODY, "req-1");

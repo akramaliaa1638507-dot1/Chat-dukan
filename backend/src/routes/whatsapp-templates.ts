@@ -9,8 +9,8 @@ import type { WhatsAppTemplatesService } from "../modules/whatsapp-templates/ser
 import { HttpError } from "../problem.js";
 
 /**
- * Mounted at /v1/shops/:shopId/whatsapp (next to the connection routes). The three template routes need integrations.manage; sending a
- * template to a customer needs messages.send. The shop comes from the verified membership. Bodies are strict: a shop id, a status or a
+ * Mounted at /v1/shops/:shopId/whatsapp (next to the connection routes). The three template routes need integrations.manage; listing the approved
+ * templates and sending a template to a customer need messages.send. The shop comes from the verified membership. Bodies are strict: a shop id, a status or a
  * token in a body is refused.
  */
 export function whatsAppTemplatesRouter(
@@ -26,6 +26,11 @@ export function whatsAppTemplatesRouter(
 
   router.get("/templates", requireShop(identity, "integrations.manage"), limits.shop, limits.settings, async (req, res) => {
     res.json(whatsAppTemplatesSchema.parse(await templates.list(getAuth(req).userId, shopOf(req))));
+  });
+
+  // Phase 22E: the picker in the inbox is used by staff who send messages, who need not manage integrations. Approved templates only.
+  router.get("/templates/approved", requireShop(identity, "messages.send"), limits.shop, limits.conversations, async (req, res) => {
+    res.json(whatsAppTemplatesSchema.parse(await templates.listApproved(getAuth(req).userId, shopOf(req))));
   });
 
   router.post("/templates", requireShop(identity, "integrations.manage"), limits.shop, limits.settings, async (req, res) => {

@@ -15,3 +15,5 @@ export * from "./inbox/form.js";
 export * from "./realtime/index.js";
 export * from "./whatsapp/window.js";
 export * from "./whatsapp/template.js";
+export * from "./whatsapp/failure.js";
+export * from "./whatsapp/picker.js";
