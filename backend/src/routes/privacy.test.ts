@@ -6,7 +6,7 @@ import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
 import { createLogger } from "../logger.js";
-import { createPrivacyService, privacyHandlers } from "../modules/privacy/index.js";
+import { PrivacyHandlerRegistry, consentHandler, createPrivacyService, webhookEventsHandler } from "../modules/privacy/index.js";
 import { DEFAULT_POLICIES } from "../ratelimit/policy.js";
 import { FakeIdentityStore } from "../test-support/fake-identity-store.js";
 import { FakePrivacyEnv } from "../test-support/fake-privacy.js";
@@ -25,11 +25,16 @@ let ids: FakeIdentityStore;
 let env: FakePrivacyEnv;
 let app: ReturnType<typeof createApp>;
 
+// The route tests use the consent and provider-event handlers only: the other handlers run SQL that this fake database does not know (their own tests cover them).
+const routeHandlers = new PrivacyHandlerRegistry();
+routeHandlers.register(consentHandler);
+routeHandlers.register(webhookEventsHandler);
+
 function build(requestLimit = 100) {
   return createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: verifier,
     identityStore: ids,
-    privacyService: createPrivacyService({ tx: env.tx, repo: env.repo, handlers: privacyHandlers, customers: env.directory }),
+    privacyService: createPrivacyService({ tx: env.tx, repo: env.repo, handlers: routeHandlers, customers: env.directory }),
     rateLimitPolicies: { ...DEFAULT_POLICIES, privacyRequest: { name: "privacy_request", limit: requestLimit, windowMs: 60_000 } },
   });
 }
@@ -97,7 +102,7 @@ describe("settings", () => {
   });
 
   it("refuses values outside the lists, missing values, and any shop id from the client (422)", async () => {
-    for (const body of [{ ...GOOD, retention_chat_days: 30 }, { ...GOOD, retention_media_days: 45 }, { retention_chat_days: 90 }, { ...GOOD, shop_id: OTHER }, "text"]) {
+    for (const body of [{ ...GOOD, retention_chat_days: 30 }, { ...GOOD, retention_media_days: 45 }, { retention_chat_days: 90 }, { ...GOOD, shop_id: OTHER }, []]) {
       const res = await as(OWNER, "put", "/settings", body);
       expect(res.status).toBe(422);
       expect(problemSchema.parse(res.body).code).toBe("validation_error");

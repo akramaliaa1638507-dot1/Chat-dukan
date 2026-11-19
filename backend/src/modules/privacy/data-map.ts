@@ -252,6 +252,14 @@ export const DATA_MAP: readonly DataMapEntry[] = [
     note: "Import history: counts, a capped list of problems (row, column, code, message; never cell values) and the file name for display. Rows themselves are not stored.",
   },
   {
+    table: "public.whatsapp_templates",
+    subject: "none",
+    personal: [],
+    erase: "shop_cascade",
+    retention: { kind: "while_shop_exists" },
+    note: "Message texts the shop had Meta approve: name, language, category, body with {{n}} placeholders and status. Shop content, not customer data; a customer's values are filled in only when a message is sent and live in that message.",
+  },
+  {
     table: "private.request_keys",
     subject: "user",
     personal: ["user_id"],

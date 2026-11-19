@@ -25,3 +25,8 @@ export function syncWhatsAppTemplates(client: ApiClient, shopId: string): Promis
 export function sendWhatsAppTemplate(client: ApiClient, shopId: string, conversationId: string, body: SendWhatsAppTemplateRequest): Promise<SendMessageResult> {
   return client.post(`${base(shopId)}/conversations/${encodeURIComponent(conversationId)}/template`, body, sendMessageResultSchema);
 }
+
+/** Staff: the APPROVED templates only, for the picker in the inbox (phase 22E). Needs messages.send, not integrations.manage. */
+export function listApprovedWhatsAppTemplates(client: ApiClient, shopId: string): Promise<WhatsAppTemplates> {
+  return client.get(`${base(shopId)}/templates/approved`, whatsAppTemplatesSchema);
+}

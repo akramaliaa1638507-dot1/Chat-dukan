@@ -19,7 +19,7 @@ import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
 import { SkuTakenError } from "./repo.js";
-import { createCatalogValidators, fail } from "./validators.js";
+import { checkQuantityRules, createCatalogValidators, fail } from "./validators.js";
 export { checkQuantityRules } from "./validators.js";
 import type { CatalogRegistryRepo, CatalogRepo, ProductRow, VariantRow } from "./repo.js";
 

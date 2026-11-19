@@ -94,12 +94,13 @@ select pg_temp.expect_error($q$update public.consent_records set granted = false
 select pg_temp.expect_error($q$truncate public.consent_records$q$, 'CD030');
 
 -- the job role may add a customer's own opt-in, and cannot read the table
+-- (a merchant-recorded row from the job role is stopped by the row policy first: 42501, before the check constraint 23514)
 set local role app_worker;
 select set_config('app.user_id', '', true);
 select set_config('app.shop_id', current_setting('test.shop_a'), true);
 insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, channel, text_version, source)
 values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'messaging_opt_in', true, 'whatsapp', 'optin-2026-11', 'customer_action');
-select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source) values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'marketing', true, 'v1', 'merchant_recorded')$q$, '23514');
+select pg_temp.expect_error($q$insert into public.consent_records (shop_id, subject_type, customer_id, purpose, granted, text_version, source) values (current_setting('test.shop_a')::uuid, 'customer', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'marketing', true, 'v1', 'merchant_recorded')$q$, '42501');
 select pg_temp.expect_error($q$select 1 from public.consent_records$q$, '42501');
 reset role;
 
@@ -136,9 +137,10 @@ select pg_temp.expect_error($q$update public.data_requests set status = 'failed'
 select pg_temp.expect_error($q$update public.data_requests set customer_id = gen_random_uuid() where type = 'delete_customer'$q$, '42501');
 select pg_temp.expect_error($q$delete from public.data_requests$q$, '42501');
 -- result is counts only: size capped, must be an object
+-- (the status moves to completed in the same statement: the guard trigger refuses a processing to processing update with CD031 before the check runs)
 update public.data_requests set status = 'processing' where type = 'delete_customer';
-select pg_temp.expect_error($q$update public.data_requests set result = '[]'::jsonb where type = 'delete_customer'$q$, '23514');
-select pg_temp.expect_error($q$update public.data_requests set result = jsonb_build_object('x', repeat('a', 9000)) where type = 'delete_customer'$q$, '23514');
+select pg_temp.expect_error($q$update public.data_requests set status = 'completed', result = '[]'::jsonb where type = 'delete_customer'$q$, '23514');
+select pg_temp.expect_error($q$update public.data_requests set status = 'completed', result = jsonb_build_object('x', repeat('a', 9000)) where type = 'delete_customer'$q$, '23514');
 -- an AI actor, or an unknown actor, can never request or run an export or deletion
 select set_config('app.actor_type', 'ai', true);
 select pg_temp.expect_error($q$update public.data_requests set status = 'failed' where type = 'delete_customer'$q$, 'CD020');

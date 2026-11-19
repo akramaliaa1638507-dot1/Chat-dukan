@@ -181,6 +181,7 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "web-chat.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/web-chat", scope: "shop", permission: "integrations.manage" },
   { file: "web-chat.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/web-chat", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-templates.ts", method: "GET", path: "/templates", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
+  { file: "whatsapp-templates.ts", method: "GET", path: "/templates/approved", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "messages.send" },
   { file: "whatsapp-templates.ts", method: "POST", path: "/templates", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-templates.ts", method: "POST", path: "/templates/sync", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-templates.ts", method: "POST", path: "/conversations/:conversationId/template", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "messages.send" },

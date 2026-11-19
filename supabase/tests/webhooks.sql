@@ -131,7 +131,7 @@ select set_config('app.user_id', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', true);
 select set_config('app.shop_id', current_setting('test.shop_b'), true);
 do $$ begin
   if (select count(*) from private.webhook_events) <> 1 then raise exception 'shop B must see exactly one event'; end if;
-  update private.webhook_events set payload = '{}'::jsonb, payload_purged_at = now() where dedupe_key = 'evt-1';
+  update private.webhook_events set payload = '{}'::jsonb, payload_purged_at = now() where dedupe_key = 'evt-2';
   if (select count(*) from private.webhook_events where payload_purged_at is not null) <> 1 then raise exception 'shop B blanked its own event only (A had been blanked before)'; end if;
 end $$;
 select set_config('app.shop_id', '', true);
@@ -190,10 +190,10 @@ do $$
 declare s text;
 begin
   if (select count(*) from private.claim_webhook_events(10, 60, 3)) <> 1 then raise exception 'the due retry must be claimed'; end if;
-  s := private.fail_webhook_event(current_setting('test.evt_b')::uuid, 'again', 0);
+  s := private.fail_webhook_event(current_setting('test.evt_b')::uuid, 'again', 0, false, 3);
   if s <> 'failed' then raise exception 'second failure still retries, got %', s; end if;
   if (select count(*) from private.claim_webhook_events(10, 60, 3)) <> 1 then raise exception 'zero delay: claimable at once'; end if;
-  s := private.fail_webhook_event(current_setting('test.evt_b')::uuid, 'again', 0);
+  s := private.fail_webhook_event(current_setting('test.evt_b')::uuid, 'again', 0, false, 3);
   if s <> 'dead' then raise exception 'the third failure with a maximum of 3 attempts must be dead, got %', s; end if;
   if (select count(*) from private.claim_webhook_events(10, 60, 3)) <> 0 then raise exception 'a dead event is never claimed'; end if;
 end $$;
@@ -215,9 +215,10 @@ end $$;
 
 -- a permanent failure is dead at once
 update private.webhook_events set status = 'processing', attempts = 1, locked_until = now() + interval '1 minute' where dedupe_key = 'stuck-1';
+select set_config('test.stuck_1', (select id::text from private.webhook_events where dedupe_key = 'stuck-1'), true); -- read as owner: the worker role only sees rows of its own shop context
 set local role app_worker;
 do $$ begin
-  if private.fail_webhook_event((select id from private.webhook_events where dedupe_key = 'stuck-1'), 'cannot parse', 0, true) <> 'dead' then raise exception 'permanent must be dead'; end if;
+  if private.fail_webhook_event(current_setting('test.stuck_1')::uuid, 'cannot parse', 0, true) <> 'dead' then raise exception 'permanent must be dead'; end if;
 end $$;
 reset role;
 

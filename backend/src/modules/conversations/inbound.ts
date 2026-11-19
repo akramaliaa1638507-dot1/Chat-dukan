@@ -106,7 +106,7 @@ const isRace = (err: unknown): boolean =>
  * Limits come first and cost no database work: over the hard limit nothing is stored; over the soft limit the message is stored
  * but `aiAllowed` is false. Two requests that race for the same new identity or message make one of them fail on a unique
  * index: the transaction is repeated, the second run finds the rows the first one wrote.
- * It does NOT enqueue an AI run: no agent handler exists before phase 33A. The caller does that with enqueueAgentRun when `aiAllowed`.
+ * It does NOT start an AI run: no agent handler exists before phase 33A. The caller starts one when `aiAllowed`.
  */
 export function createInboundService(deps: {
   tx: TxRunner;

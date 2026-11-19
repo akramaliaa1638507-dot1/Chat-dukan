@@ -13,6 +13,8 @@ import type { TemplateRow, TemplatesRepo } from "./repo.js";
 
 export interface WhatsAppTemplatesService {
   list(userId: string, shop: { id: string }): Promise<WhatsAppTemplates>;
+  /** Phase 22E: only the approved templates, for the picker in the inbox (needs messages.send, not integrations.manage). */
+  listApproved(userId: string, shop: { id: string }): Promise<WhatsAppTemplates>;
   create(userId: string, shop: { id: string }, body: CreateWhatsAppTemplateRequest, requestId?: string): Promise<WhatsAppTemplates>;
   sync(userId: string, shop: { id: string }): Promise<WhatsAppTemplates>;
 }
@@ -78,6 +80,11 @@ export function createWhatsAppTemplatesService(deps: {
 
   return {
     list: (userId, shop) => list(userId, shop.id),
+
+    async listApproved(userId, shop) {
+      const all = await list(userId, shop.id);
+      return { templates: all.templates.filter((t) => t.status === "approved") };
+    },
 
     async create(userId, shop, body, requestId) {
       if (!graph || !credentials) throw new HttpError(503, "whatsapp_not_configured", "WhatsApp is not set up on this server");

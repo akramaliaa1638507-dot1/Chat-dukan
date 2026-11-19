@@ -58,7 +58,8 @@ insert into public.catalog_attribute_defs (category_key, key, level, value_type,
 values ('sofas', 'seats', 'variant', 'integer', '{"en": "Seats"}', true, '{"min": 1, "max": 12}');
 select pg_temp.expect_error($q$insert into public.catalog_categories (key, labels) values ('Bad Key', '{"en": "x"}')$q$, '23514');
 select pg_temp.expect_error($q$insert into public.catalog_categories (key, labels) values ('nolabel', '{"ur": "x"}')$q$, '23514');
-select pg_temp.expect_error($q$insert into public.catalog_categories (key, parent_key, labels) values ('selfparent', 'selfparent', '{"en": "x"}')$q$, '23503');
+select pg_temp.expect_error($q$insert into public.catalog_categories (key, parent_key, labels) values ('selfparent', 'selfparent', '{"en": "x"}')$q$, '23514'); -- its own parent: the check constraint stops it (23514) before the foreign key is looked at
+select pg_temp.expect_error($q$insert into public.catalog_categories (key, parent_key, labels) values ('orphan', 'no_such_parent', '{"en": "x"}')$q$, '23503'); -- a parent that does not exist: the foreign key
 select pg_temp.expect_error($q$update public.couriers set status = 'available' where key = 'own_riders'$q$, '23514');
 insert into public.couriers (key, name, kind, countries, capabilities, adapter_key, status)
 values ('test_provider', 'Test provider', 'api', array['PK'], '{"quote": true}', 'test_provider', 'available');

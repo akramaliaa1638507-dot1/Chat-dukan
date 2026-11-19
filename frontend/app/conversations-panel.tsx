@@ -1,8 +1,8 @@
 "use client";
 
-import { CONVERSATION_STATUSES, AI_MODES, conversationTitle, newIdempotencyKey, replyToRequest } from "@chatdukan/shared";
-import type { AiMode, ConversationStatus, ConversationSummary, Message, ShopMembership } from "@chatdukan/shared";
-import { useActiveShop, useConversation, useConversationMessages, useConversations, useMarkRead, useSendMessage, useUpdateConversation } from "@chatdukan/shared/hooks";
+import { CONVERSATION_STATUSES, AI_MODES, conversationTitle, failedReasonText, needsTemplate, newIdempotencyKey, renderTemplate, replyToRequest, templateToRequest } from "@chatdukan/shared";
+import type { AiMode, ConversationStatus, ConversationSummary, Message, ShopMembership, WhatsAppTemplate } from "@chatdukan/shared";
+import { useActiveShop, useApprovedWhatsAppTemplates, useConversation, useConversationMessages, useConversations, useMarkRead, useSendMessage, useSendWhatsAppTemplate, useUpdateConversation } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -250,7 +250,12 @@ function Thread({ shop, conversationId, canReply, onBack }: { shop: ShopMembersh
         <MessageChunk shop={shop} conversationId={conversationId} before={undefined} />
       </div>
 
-      {canReply && <Composer shop={shop} conversationId={conversationId} />}
+      {canReply &&
+        (needsTemplate(c.channel_key, c.last_inbound_at) ? (
+          <TemplatePicker shop={shop} conversationId={conversationId} />
+        ) : (
+          <Composer shop={shop} conversationId={conversationId} />
+        ))}
     </section>
   );
 }
@@ -292,6 +297,7 @@ function MessageChunk({ shop, conversationId, before }: { shop: ShopMembership; 
 function Bubble({ m }: { m: Message }) {
   const { t } = useTranslation();
   const mine = m.direction === "out";
+  const failed = mine && m.delivery_status === "failed" ? failedReasonText(m.failed_reason) : null;
   return (
     <div className={`flex max-w-[85%] flex-col gap-1 rounded border p-2 ${mine ? "self-end border-slate-300 bg-slate-100" : "self-start border-slate-200"}`}>
       <span className="text-xs text-slate-500">{t(`conversations.sender.${m.sender_type}`)}</span>
@@ -307,6 +313,7 @@ function Bubble({ m }: { m: Message }) {
         {new Date(m.created_at).toLocaleString()}
         {mine ? ` · ${t(`conversations.delivery.${m.delivery_status}`)}` : ""}
       </span>
+      {failed && <span className="text-xs text-red-700">{t(failed.key, failed.values)}</span>}
       {m.throttled && <span className="text-xs text-amber-700">{t("conversations.throttled")}</span>}
     </div>
   );
@@ -365,6 +372,117 @@ function Composer({ shop, conversationId }: { shop: ShopMembership; conversation
       {done && <p role="status">{t(done === "saved" ? "conversations.sent" : "conversations.repeated")}</p>}
       <button type="submit" disabled={send.isPending} className={button}>
         {send.isPending ? t("conversations.sending") : t("conversations.send")}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Shown instead of the text box when a WhatsApp conversation is outside the 24 hour window (phase 22E): only an approved template may be
+ * sent then. The list is the approved templates of the shop (needs messages.send, not integrations.manage). One idempotency key per
+ * press, kept on failure and renewed on success, like the text reply.
+ */
+function TemplatePicker({ shop, conversationId }: { shop: ShopMembership; conversationId: string }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const templates = useApprovedWhatsAppTemplates(shop.id, true);
+  const send = useSendWhatsAppTemplate(shop.id, conversationId);
+  const [chosenId, setChosenId] = useState("");
+  const [values, setValues] = useState<string[]>([]);
+  const [key, setKey] = useState<string>(() => newIdempotencyKey());
+  const [badField, setBadField] = useState<string | null>(null);
+  const [done, setDone] = useState<"saved" | "repeated" | null>(null);
+  const list: WhatsAppTemplate[] = templates.data?.templates ?? [];
+  const chosen = list.find((x) => x.id === chosenId) ?? null;
+
+  function choose(id: string) {
+    setChosenId(id);
+    setValues([]);
+    setBadField(null);
+    setDone(null);
+    setKey(newIdempotencyKey());
+  }
+
+  function submit() {
+    setDone(null);
+    const r = templateToRequest(chosen, values, key);
+    if (!r.ok) {
+      setBadField(r.field);
+      return;
+    }
+    setBadField(null);
+    send.mutate(r.value, {
+      onSuccess: (res) => {
+        setDone(res.replayed ? "repeated" : "saved");
+        setValues([]);
+        setChosenId("");
+        setKey(newIdempotencyKey());
+      },
+    });
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-2 rounded border border-amber-300 p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <p className="font-semibold">{t("conversations.template.title")}</p>
+      <p className="text-xs text-slate-600">{t("conversations.template.windowClosed")}</p>
+      {templates.isPending && <p>{t("conversations.template.loading")}</p>}
+      {templates.isError && (
+        <p role="alert" className="text-red-700">
+          {errorMessage(templates.error)}
+        </p>
+      )}
+      {templates.data && list.length === 0 && <p className="text-slate-600">{t("conversations.template.none")}</p>}
+      {list.length > 0 && (
+        <label className="flex flex-col gap-1">
+          {t("conversations.template.choose")}
+          <select value={chosenId} onChange={(e) => choose(e.target.value)} aria-invalid={badField === "template"} className={input}>
+            <option value="" />
+            {list.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name} ({x.language_code})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {chosen &&
+        Array.from({ length: chosen.variables }, (_, i) => (
+          <label key={i} className="flex flex-col gap-1">
+            {t("conversations.template.value", { n: i + 1 })}
+            <input
+              value={values[i] ?? ""}
+              maxLength={200}
+              onChange={(e) => setValues((prev) => Object.assign([...prev], { [i]: e.target.value }))}
+              aria-invalid={badField === `param_${i}`}
+              className={input}
+            />
+          </label>
+        ))}
+      {chosen && (
+        <>
+          <p className="text-xs text-slate-500">{t("conversations.template.preview")}</p>
+          <p className="whitespace-pre-wrap break-words rounded bg-slate-50 p-2">{renderTemplate(chosen.body, values)}</p>
+        </>
+      )}
+      {badField && (
+        <p role="alert" className="text-red-700">
+          {t("errors.validation_error")}
+        </p>
+      )}
+      {send.isError && (
+        <p role="alert" className="text-red-700">
+          {errorMessage(send.error)}
+        </p>
+      )}
+      {done && <p role="status">{t(done === "saved" ? "conversations.template.saved" : "conversations.template.repeated")}</p>}
+      <button type="submit" disabled={send.isPending || !chosen} className={button}>
+        {send.isPending ? t("conversations.template.sending") : t("conversations.template.send")}
       </button>
     </form>
   );
