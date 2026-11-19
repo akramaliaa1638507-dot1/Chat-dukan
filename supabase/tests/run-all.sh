@@ -1,12 +1,25 @@
 #!/usr/bin/env bash
 # Runs every SQL check against a LOCAL Supabase database, in order. Usage:
 #   supabase/tests/run-all.sh "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
-# Each file runs in its own transaction and rolls back. Stops at the first failure.
-set -euo pipefail
+# Each file runs in its own transaction and rolls back. A failed statement does NOT stop the file or the run: psql rolls back just
+# that statement (ON_ERROR_ROLLBACK) and goes on, so ONE run lists every error of every file. The query result tables are thrown
+# away (stdout); errors and notices (stderr) stay in the log. At the end the files with errors are listed and the exit code is 1.
+# Note: an early failure can cause later ones (for example a row that was never inserted), so fix from the top of the list.
+set -uo pipefail
 url="${1:?usage: run-all.sh <connection string of a LOCAL database>}"
 dir="$(cd "$(dirname "$0")" && pwd)"
+failed=()
 for f in isolation.sql account_security.sql audit_and_secrets.sql ai_governance.sql privacy.sql onboarding.sql settings.sql catalog.sql catalog_import.sql inventory.sql public_catalog.sql webhooks.sql job_queue.sql logistics.sql customers.sql realtime.sql web_chat.sql whatsapp_connection.sql whatsapp_send.sql whatsapp_templates.sql isolation_suite.sql; do
   echo "== $f"
-  psql "$url" -v ON_ERROR_STOP=1 -q -f "$dir/$f"
+  err="$(mktemp)"
+  rc=0
+  psql "$url" -v ON_ERROR_STOP=0 -v ON_ERROR_ROLLBACK=on -q -f "$dir/$f" >/dev/null 2>"$err" || rc=$?
+  cat "$err"
+  if [ "$rc" -ne 0 ] || grep -q "ERROR:" "$err"; then failed+=("$f"); fi
+  rm -f "$err"
 done
+if [ "${#failed[@]}" -ne 0 ]; then
+  echo "SQL checks FAILED in: ${failed[*]}"
+  exit 1
+fi
 echo "all SQL checks passed"

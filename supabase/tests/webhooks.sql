@@ -131,7 +131,7 @@ select set_config('app.user_id', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', true);
 select set_config('app.shop_id', current_setting('test.shop_b'), true);
 do $$ begin
   if (select count(*) from private.webhook_events) <> 1 then raise exception 'shop B must see exactly one event'; end if;
-  update private.webhook_events set payload = '{}'::jsonb, payload_purged_at = now() where dedupe_key = 'evt-1';
+  update private.webhook_events set payload = '{}'::jsonb, payload_purged_at = now() where dedupe_key = 'evt-2';
   if (select count(*) from private.webhook_events where payload_purged_at is not null) <> 1 then raise exception 'shop B blanked its own event only (A had been blanked before)'; end if;
 end $$;
 select set_config('app.shop_id', '', true);
