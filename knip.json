@@ -3,6 +3,7 @@
   "ignore": [
     "**/public/**",
     "backend/src/logistics/index.ts",
+    "backend/src/modules/ai/shadow/index.ts",
     "mobile/babel.config.js",
     "mobile/metro.config.js"
   ],

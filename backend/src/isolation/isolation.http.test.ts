@@ -27,8 +27,14 @@ import { FakeWhatsAppAccounts } from "../test-support/fake-whatsapp-connection.j
 import { createWhatsAppConnectionService } from "../modules/whatsapp-connection/service.js";
 import { createWhatsAppTemplatesService } from "../modules/whatsapp-templates/service.js";
 import { FakeTemplates } from "../test-support/fake-whatsapp-templates.js";
+import { createNotificationsService } from "../modules/notifications/service.js";
+import { FakeNotifications } from "../test-support/fake-notifications.js";
 import { createWebChatPageService } from "../modules/web-chat/service.js";
 import { createCatalogPageService, createPublicCatalogService } from "../modules/public-catalog/service.js";
+import { createAssistantService } from "../modules/ai/assistant/service.js";
+import { createMemoryService } from "../modules/ai/memory/service.js";
+import { FakeMemoryRepo } from "../test-support/fake-memory.js";
+import { FakeAssistantRepo } from "../test-support/fake-assistant.js";
 import { ROUTES } from "./registry.js";
 import type { RouteEntry } from "./registry.js";
 
@@ -46,6 +52,7 @@ const UNKNOWN = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const PRODUCT_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff"; // the same product id exists in shop A and in shop B
 const VARIANT_ID = "99999999-9999-4999-8999-999999999999"; // the same variant id exists in shop A and in shop B (inventory)
 const CUSTOMER_ID = "88888888-8888-4888-8888-888888888888"; // the same customer id exists in shop A and in shop B (phase 19)
+const THREAD_ID = "66666666-6666-4666-8666-666666666666"; // the same assistant thread id exists in shop A and in shop B, for the same person (phase 33B-2)
 const CONVERSATION_ID = "77777777-7777-4777-8777-777777777777"; // the same conversation id exists in shop A and in shop B (phase 19)
 
 let app: ReturnType<typeof createApp>;
@@ -56,7 +63,7 @@ let publishing: FakeCatalogPublishing;
 const REQUEST_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 let sign: (sub: string) => Promise<string>;
 
-const urlOf = (r: RouteEntry, shopId: string) => `${r.mount}${r.path === "/" ? "" : r.path}`.replace(":shopId", shopId).replace(":requestId", REQUEST_ID).replace(":productId", PRODUCT_ID).replace(":variantId", VARIANT_ID).replace(":customerId", CUSTOMER_ID).replace(":conversationId", CONVERSATION_ID).replace(":categoryKey", "clothing");
+const urlOf = (r: RouteEntry, shopId: string) => `${r.mount}${r.path === "/" ? "" : r.path}`.replace(":shopId", shopId).replace(":requestId", REQUEST_ID).replace(":productId", PRODUCT_ID).replace(":variantId", VARIANT_ID).replace(":customerId", CUSTOMER_ID).replace(":conversationId", CONVERSATION_ID).replace(":categoryKey", "clothing").replace(":threadId", THREAD_ID);
 const call = async (user: string | null, url: string) => {
   const req = request(app).get(url);
   return user ? req.set("Authorization", `Bearer ${await sign(user)}`) : req;
@@ -103,10 +110,23 @@ beforeAll(async () => {
   webChat.seedShop(SHOP_A, "alpha-store", { name: "Alpha", enabled: true });
   webChat.seedShop(SHOP_B, "bravo-store", { name: "Bravo", enabled: true });
   webChat.seedShop(SHOP_C, "charlie-store", { name: "Charlie", enabled: false });
+  // Assistant threads (phase 33B-2): one thread per shop with the SAME id, both owned by OWNER_AB.
+  const assistantRepo = new FakeAssistantRepo();
+  for (const shop of [SHOP_A, SHOP_B]) {
+    assistantRepo.setAgent(shop, "active");
+    assistantRepo.threads.push({ id: THREAD_ID, shopId: shop, userId: OWNER_AB, title: null, status: "open", createdAt: "2026-12-01T10:00:00.000Z" });
+    assistantRepo.seedMessage(shop, THREAD_ID, "user", `${shop === SHOP_A ? "Alpha" : "Bravo"} private question`);
+  }
+  // Assistant memory (phase 33B-3c): one item per shop, with different text.
+  const memoryRepo = new FakeMemoryRepo();
+  memoryRepo.seed(SHOP_A, "business_fact", "Alpha closing rule");
+  memoryRepo.seed(SHOP_B, "business_fact", "Bravo closing rule");
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: createJwksVerifier({ getKey: createLocalJWKSet({ keys: [jwk] }), issuer: ISSUER }),
     identityStore: ids,
     auditStore: audit,
+    memoryService: createMemoryService({ tx: privacyEnv.tx, repo: memoryRepo }),
+    assistantService: createAssistantService({ tx: privacyEnv.tx, repo: assistantRepo, outbox: { enqueue: () => Promise.resolve({ id: "e", inserted: true }) } }),
     onboardingService: createOnboardingService({ tx: privacyEnv.tx, repo: new FakeOnboardingRepo(privacyEnv), privacyRepo: privacyEnv.repo, settingsRepo: new FakeSettingsRepo(privacyEnv) }),
     catalogService: createCatalogService({ tx: privacyEnv.tx, repo: catalogRepo, registry: catalogRegistry }),
     catalogRegistryService: createCatalogRegistryService({ tx: privacyEnv.tx, registry: catalogRegistry }),
@@ -116,6 +136,7 @@ beforeAll(async () => {
     publicCatalogService: createPublicCatalogService({ tx: privacyEnv.tx, repo: publishing }),
     catalogPageService: createCatalogPageService({ tx: privacyEnv.tx, repo: publishing }),
     webChatPageService: createWebChatPageService({ tx: privacyEnv.tx, repo: webChat }),
+    notificationsService: createNotificationsService({ tx: privacyEnv.tx, repo: new FakeNotifications(privacyEnv) }),
     whatsappTemplatesService: createWhatsAppTemplatesService({ tx: privacyEnv.tx, repo: new FakeTemplates(privacyEnv), accounts: new FakeWhatsAppAccounts(privacyEnv), graph: null, credentials: null }),
     whatsappConnectionService: createWhatsAppConnectionService({ tx: privacyEnv.tx, repo: new FakeWhatsAppAccounts(privacyEnv), graph: null, credentials: null, signup: null }),
     settingsService: createSettingsService({ tx: privacyEnv.tx, repo: new FakeSettingsRepo(privacyEnv) }),

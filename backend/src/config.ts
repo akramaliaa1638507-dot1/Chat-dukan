@@ -73,6 +73,23 @@ const envSchema = z
      */
     WHATSAPP_VERIFY_TOKEN: emptyToUndefined(z.string().min(16).optional()),
     /**
+     * Keys of the AI providers (phase 24A). SECRETS: only in the deployment environment of the process that makes AI calls (the worker), never in
+     * git, never in the browser or the mobile app. A provider without a key is not registered: a route that names it uses its fallback. With no
+     * key at all no AI call is made and the worker says so once at start.
+     */
+    OPENAI_API_KEY: emptyToUndefined(z.string().min(20).optional()),
+    ANTHROPIC_API_KEY: emptyToUndefined(z.string().min(20).optional()),
+    GEMINI_API_KEY: emptyToUndefined(z.string().min(20).optional()),
+    /**
+     * Notifications outside the app (phase 23-3). SENDGRID_API_KEY and EMAIL_FROM (an address SendGrid has verified as a sender) must BOTH
+     * be set for email to be sent; without them no email is sent and the worker says so once at start. SECRETS: only in the deployment
+     * environment of the worker. EXPO_ACCESS_TOKEN is optional (Expo's push service also works without it); set it when Expo's
+     * enhanced push security is on.
+     */
+    SENDGRID_API_KEY: emptyToUndefined(z.string().min(20).optional()),
+    EMAIL_FROM: emptyToUndefined(z.string().email().optional()),
+    EXPO_ACCESS_TOKEN: emptyToUndefined(z.string().min(20).optional()),
+    /**
      * Connecting a shop's WhatsApp number with Meta's Embedded Signup (phase 22B). All three are needed, together with the app secret
      * WEBHOOK_SECRET_WHATSAPP and the secrets keys; without any of them the connect screen says "not set up". The App ID and the
      * configuration ID are public (they are in the page); the Graph version is written out on purpose (for example v23.0), never guessed.
@@ -80,6 +97,13 @@ const envSchema = z
     META_APP_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
     META_EMBEDDED_SIGNUP_CONFIG_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
     META_GRAPH_VERSION: emptyToUndefined(z.string().regex(/^v[0-9]{1,2}\.[0-9]$/).optional()),
+    /**
+     * The service-role key of the Supabase project (phase 22F-2). It opens the PRIVATE bucket `customer-media` (customers' files): the
+     * worker stores and deletes files with it, the API makes short links with it. A SECRET: set it only in the deployment environment
+     * (API and worker), never in git, never in the browser or the mobile app. Without it (or without SUPABASE_URL) no file is downloaded,
+     * no link is made, and the worker says so once at start.
+     */
+    SUPABASE_SERVICE_ROLE_KEY: emptyToUndefined(z.string().min(20).optional()),
     /**
      * How many reverse proxies sit in front of the API (Railway: usually 1, verify). Express then reads the
      * client address from X-Forwarded-For correctly. A wrong number breaks the per-IP limits: too low and
@@ -100,6 +124,11 @@ const envSchema = z
       .string()
       .default("")
       .transform((v) => v.split(",").map((x) => x.trim().toLowerCase()).filter((x) => x.length > 0)),
+    /** Phase 33-2B-1: the most AI calls one shop may make in a minute, and one conversation in an hour. The gateway refuses the next call. */
+    AI_SHOP_CALLS_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(120),
+    AI_CONVERSATION_CALLS_PER_HOUR: z.coerce.number().int().min(1).max(100_000).default(40),
+    /** Phase 33-2B-2: how many call refusals by the rate limit in 10 minutes make the AI of that agent kind pause by itself. 0 turns the automatic pause off. */
+    AI_AUTO_PAUSE_REFUSALS: z.coerce.number().int().min(0).max(100_000).default(50),
     ENABLED_COUNTRIES: z
       .string()
       .default("PK")

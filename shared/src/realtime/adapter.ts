@@ -34,3 +34,15 @@ export function targetsOf(payload: unknown): SignalTarget[] {
   if (!parsed.success) return ["conversations", "customers"];
   return parsed.data.kind === "customer" ? ["customers", "conversations"] : ["conversations"];
 }
+
+/**
+ * Live signals for action proposals (phase 86, migration 38). Channel `shop:<shop id>:proposals`, same rules as the inbox: a kind and an id,
+ * never the content; a signal is a hint and the screen asks the API again. Used by the approval inbox on web (phase 87) and phone (phase 88).
+ */
+export const proposalsTopic = (shopId: string): string => `shop:${shopId}:proposals`;
+
+export const ProposalSignalSchema = z.object({ kind: z.literal("proposal"), id: z.string().uuid() });
+export type ProposalSignal = z.infer<typeof ProposalSignalSchema>;
+
+/** True when the signal is a well-formed proposal signal. A malformed one is not trusted: the screen then asks for the list again anyway. */
+export const isProposalSignal = (payload: unknown): payload is ProposalSignal => ProposalSignalSchema.safeParse(payload).success;

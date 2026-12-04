@@ -9,7 +9,7 @@ set -uo pipefail
 url="${1:?usage: run-all.sh <connection string of a LOCAL database>}"
 dir="$(cd "$(dirname "$0")" && pwd)"
 failed=()
-for f in isolation.sql account_security.sql audit_and_secrets.sql ai_governance.sql privacy.sql onboarding.sql settings.sql catalog.sql catalog_import.sql inventory.sql public_catalog.sql webhooks.sql job_queue.sql logistics.sql customers.sql realtime.sql web_chat.sql whatsapp_connection.sql whatsapp_send.sql whatsapp_templates.sql isolation_suite.sql; do
+for f in isolation.sql account_security.sql audit_and_secrets.sql ai_governance.sql privacy.sql onboarding.sql settings.sql catalog.sql catalog_import.sql inventory.sql public_catalog.sql webhooks.sql job_queue.sql logistics.sql customers.sql realtime.sql web_chat.sql whatsapp_connection.sql whatsapp_send.sql whatsapp_templates.sql media_storage.sql notifications.sql notification_delivery.sql ai_gateway.sql ai_agent_runs.sql ai_assistant_threads.sql ai_shop_context.sql ai_memory_items.sql ai_action_proposals.sql ai_proposal_sweep.sql ai_proposal_signals.sql platform_reports_costs.sql platform_ops_views.sql ai_audio.sql ai_run_conversation.sql image_analysis.sql prompt_versions.sql product_aliases.sql isolation_suite.sql; do
   echo "== $f"
   err="$(mktemp)"
   rc=0

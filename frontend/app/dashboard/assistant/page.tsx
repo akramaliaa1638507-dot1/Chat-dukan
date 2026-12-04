@@ -1,0 +1,18 @@
+"use client";
+
+import { useTranslation } from "@chatdukan/shared/i18n";
+import { AssistantPanel } from "../../assistant-panel";
+import { MemoryPanel } from "../../memory-panel";
+import { ProposalsPanel } from "../../proposals-panel";
+
+export default function AssistantPage() {
+  const { t } = useTranslation();
+  return (
+    <div className="max-w-2xl">
+      <h1 className="text-2xl font-semibold">{t("aiAssistant.title")}</h1>
+      <ProposalsPanel />
+      <AssistantPanel />
+      <MemoryPanel />
+    </div>
+  );
+}

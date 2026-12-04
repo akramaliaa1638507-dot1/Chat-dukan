@@ -33,6 +33,9 @@ import { inventoryRouter } from "./routes/inventory.js";
 import { unavailableInventoryService } from "./modules/inventory/service.js";
 import { customersRouter } from "./routes/customers.js";
 import { conversationsRouter } from "./routes/conversations.js";
+import { messageMediaRouter } from "./routes/message-media.js";
+import { unavailableMediaLinkService } from "./modules/media/link.js";
+import type { MediaLinkService } from "./modules/media/link.js";
 import { unavailableCustomersService } from "./modules/customers/service.js";
 import type { CustomersService } from "./modules/customers/service.js";
 import { unavailableConversationsService } from "./modules/conversations/service.js";
@@ -48,6 +51,24 @@ import { publicWebChatRouter } from "./routes/public-web-chat.js";
 import { webChatRouter } from "./routes/web-chat.js";
 import { whatsAppConnectionRouter } from "./routes/whatsapp-connection.js";
 import { whatsAppTemplatesRouter } from "./routes/whatsapp-templates.js";
+import { notificationsRouter } from "./routes/notifications.js";
+import { aiPromptsRouter } from "./routes/ai-prompts.js";
+import { unavailablePromptsService } from "./modules/ai/prompts/service.js";
+import type { PromptsService } from "./modules/ai/prompts/service.js";
+import { aiLimitsRouter } from "./routes/ai-limits.js";
+import { aiAssistantRouter } from "./routes/ai-assistant.js";
+import { aiMemoryRouter } from "./routes/ai-memory.js";
+import { aiProposalsRouter } from "./routes/ai-proposals.js";
+import { unavailableProposalsService } from "./modules/ai/proposals/api-service.js";
+import type { ProposalsService } from "./modules/ai/proposals/api-service.js";
+import { unavailableMemoryService } from "./modules/ai/memory/service.js";
+import type { MemoryService } from "./modules/ai/memory/service.js";
+import { unavailableLimitsService } from "./modules/ai/limits/service.js";
+import type { LimitsService } from "./modules/ai/limits/service.js";
+import { unavailableAssistantService } from "./modules/ai/assistant/service.js";
+import type { AssistantService } from "./modules/ai/assistant/service.js";
+import { unavailableNotificationsService } from "./modules/notifications/service.js";
+import type { NotificationsService } from "./modules/notifications/service.js";
 import { unavailableWhatsAppTemplatesService } from "./modules/whatsapp-templates/service.js";
 import type { WhatsAppTemplatesService } from "./modules/whatsapp-templates/service.js";
 import { unavailableWhatsAppConnectionService } from "./modules/whatsapp-connection/service.js";
@@ -88,6 +109,8 @@ export interface AppDeps {
   inventoryService?: InventoryService;
   customersService?: CustomersService;
   conversationsService?: ConversationsService;
+  /** Short links to customers' files (phase 22F-2). Default: answers 503 until the storage key is set (see server.ts). */
+  mediaLinkService?: MediaLinkService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   publicCatalogService?: PublicCatalogService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
@@ -97,6 +120,13 @@ export interface AppDeps {
   webChatPageService?: WebChatPageService;
   whatsappConnectionService?: WhatsAppConnectionService;
   whatsappTemplatesService?: WhatsAppTemplatesService;
+  notificationsService?: NotificationsService;
+  promptsService?: PromptsService;
+  limitsService?: LimitsService;
+  /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  assistantService?: AssistantService;
+  memoryService?: MemoryService;
+  proposalsService?: ProposalsService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   webhookIngestService?: WebhookIngestService;
   /** Replaceable in tests. Default: counters in this process's memory (see ratelimit/store.ts). */
@@ -183,9 +213,16 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
     "/shops/:shopId/whatsapp",
     whatsAppTemplatesRouter(store, deps.whatsappTemplatesService ?? unavailableWhatsAppTemplatesService, deps.conversationsService ?? unavailableConversationsService, limits),
   );
+  api.use("/shops/:shopId/notifications", notificationsRouter(store, deps.notificationsService ?? unavailableNotificationsService, limits));
+  api.use("/shops/:shopId/ai/prompts", aiPromptsRouter(store, deps.promptsService ?? unavailablePromptsService, limits));
+  api.use("/shops/:shopId/ai/limits", aiLimitsRouter(store, deps.limitsService ?? unavailableLimitsService, limits));
+  api.use("/shops/:shopId/ai/assistant", aiAssistantRouter(store, deps.assistantService ?? unavailableAssistantService, limits));
+  api.use("/shops/:shopId/ai/memory", aiMemoryRouter(store, deps.memoryService ?? unavailableMemoryService, limits));
+  api.use("/shops/:shopId/ai/proposals", aiProposalsRouter(store, deps.proposalsService ?? unavailableProposalsService, limits));
   api.use("/shops/:shopId/inventory", inventoryRouter(store, deps.inventoryService ?? unavailableInventoryService, limits));
   api.use("/shops/:shopId/customers", customersRouter(store, deps.customersService ?? unavailableCustomersService, limits));
   api.use("/shops/:shopId/conversations", conversationsRouter(store, deps.conversationsService ?? unavailableConversationsService, limits));
+  api.use("/shops/:shopId/conversations", messageMediaRouter(store, deps.mediaLinkService ?? unavailableMediaLinkService, limits));
   api.use("/shops/:shopId/settings", settingsRouter(store, deps.settingsService ?? unavailableSettingsService, limits));
   api.use("/shops/:shopId/onboarding", onboardingRouter(store, deps.onboardingService ?? unavailableOnboardingService, limits));
   api.use("/shops/:shopId/privacy", privacyRouter(store, deps.privacyService ?? unavailablePrivacyService, limits));

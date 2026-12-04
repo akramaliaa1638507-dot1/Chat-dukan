@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { INBOX_LIVE_SAFETY_MS, INBOX_REFRESH_MS, SIGNAL_DELAY_MS, createSignalBatcher, inboxRefreshMs, inboxTopic, isLive, liveKey, setLive, targetsOf } from "./index.js";
+import { isProposalSignal, proposalsTopic, INBOX_LIVE_SAFETY_MS, INBOX_REFRESH_MS, SIGNAL_DELAY_MS, createSignalBatcher, inboxRefreshMs, inboxTopic, isLive, liveKey, setLive, targetsOf } from "./index.js";
 
 const id = "a0000000-0000-4000-8000-0000000000d1";
 /** The sorted targets of one call of a mocked flush function. */
@@ -105,5 +105,17 @@ describe("live status and polling", () => {
   it("polls fast when the person or the shop is not known yet", () => {
     expect(inboxRefreshMs(null, "shop-1")).toBe(INBOX_REFRESH_MS);
     expect(inboxRefreshMs("user-1", null)).toBe(INBOX_REFRESH_MS);
+  });
+});
+
+describe("proposal signals (phase 86)", () => {
+  it("the topic is shop:<id>:proposals, the exact shape the database policy accepts", () => {
+    const shop = "11111111-2222-4333-8444-555555555555";
+    expect(proposalsTopic(shop)).toBe(`shop:${shop}:proposals`);
+    expect(proposalsTopic(shop)).toMatch(/^shop:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:proposals$/);
+  });
+  it("accepts only a kind and a uuid", () => {
+    expect(isProposalSignal({ kind: "proposal", id })).toBe(true);
+    for (const bad of [null, undefined, "x", 5, {}, { kind: "message", id }, { kind: "proposal" }, { kind: "proposal", id: "no" }]) expect(isProposalSignal(bad), JSON.stringify(bad)).toBe(false);
   });
 });

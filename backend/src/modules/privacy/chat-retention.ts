@@ -48,7 +48,7 @@ export const chatMessagesTarget: RetentionTarget = {
 };
 
 /**
- * Media older than retention_media_days: the transcript is blanked and the row is marked pending_delete. The file itself is removed
+ * Media older than retention_media_days: the transcript and the image analysis are blanked and the row is marked pending_delete. The file itself is removed
  * by the storage job of a later phase, which then deletes the row (brief item 154, open). The count is rows marked.
  */
 export const chatMediaTarget: RetentionTarget = {
@@ -58,7 +58,7 @@ export const chatMediaTarget: RetentionTarget = {
     return loop(async () => {
       const res = await q.query(
         `update public.message_media
-            set transcript = null, file_state = 'pending_delete', delete_requested_at = $3
+            set transcript = null, file_state = 'pending_delete', delete_requested_at = $3, analysis = null
           where id in (select id from public.message_media where shop_id = $1 and file_state = 'stored' and created_at < $2 order by created_at limit ${BATCH})`,
         [ctx.shopId, ctx.cutoff, ctx.now],
       );

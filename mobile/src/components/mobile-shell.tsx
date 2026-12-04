@@ -1,6 +1,6 @@
 import { visibleNavItems } from "@chatdukan/shared";
 import type { NavKey } from "@chatdukan/shared";
-import { useActiveShop, useAuth, useInboxRealtime } from "@chatdukan/shared/hooks";
+import { useActiveShop, useAuth, useInboxRealtime, useNotifications } from "@chatdukan/shared/hooks";
 import { PRODUCT_NAME } from "@chatdukan/shared";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
@@ -11,10 +11,16 @@ import { CustomersPanel } from "./customers-panel";
 import { LanguageSwitcher } from "./language-switcher";
 import { InventoryPanel } from "./inventory-panel";
 import { MfaPanel } from "./mfa-panel";
+import { NotificationsPanel } from "./notifications-panel";
 import { OnboardingGate } from "./onboarding-wizard";
 import { ProductsPanel } from "./product-panel";
 import { SettingsPanel } from "./settings-panel";
 import { ShopPanel } from "./shop-panel";
+import { AiLimitsPanel } from "./ai-limits-panel";
+import { AssistantPanel } from "./assistant-panel";
+import { MemoryPanel } from "./memory-panel";
+import { ProposalsPanel } from "./proposals-panel";
+import { InstructionsPanel } from "./instructions-panel";
 import { WhatsAppPanel } from "./whatsapp-panel";
 
 /**
@@ -31,6 +37,8 @@ export function MobileShell() {
   const { activeShop } = useActiveShop();
   // Live signals for the inbox and customers (phase 20), only for a ready shop and a person who may read conversations.
   useInboxRealtime(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read"));
+  // The unread number in the bar (phase 23-2); asked again every 30 seconds.
+  const unread = useNotifications(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read")).data?.unread_count ?? 0;
   const [chosen, setChosen] = useState<NavKey>("home");
   const [link, setLink] = useState<{ key: NavKey; id: string } | null>(null);
   const go = (key: NavKey, id: string) => {
@@ -47,10 +55,14 @@ export function MobileShell() {
   if (settingUp && current !== "account") content = <OnboardingGate />;
   else if (current === "settings") content = <SettingsPanel />;
   else if (current === "conversations") content = <ConversationsPanel initialId={link?.key === "conversations" ? link.id : null} onOpenCustomer={(id) => go("customers", id)} />;
+  else if (current === "notifications") content = <NotificationsPanel onOpenConversation={(id) => go("conversations", id)} />;
   else if (current === "customers") content = <CustomersPanel initialId={link?.key === "customers" ? link.id : null} onOpenConversation={(id) => go("conversations", id)} />;
   else if (current === "products") content = <ProductsPanel />;
   else if (current === "inventory") content = <InventoryPanel />;
   else if (current === "whatsapp") content = <WhatsAppPanel />;
+  else if (current === "instructions") content = <InstructionsPanel />;
+  else if (current === "assistant") content = <><ProposalsPanel /><AssistantPanel /><MemoryPanel /></>;
+  else if (current === "ai_limits") content = <AiLimitsPanel />;
   else if (current === "account") {
     content = (
       <>
@@ -90,7 +102,7 @@ export function MobileShell() {
               }}
               className={`items-center py-3 ${items.length > 5 ? "min-w-[25%] flex-grow" : "flex-1"} ${selected ? "bg-slate-900" : ""}`}
             >
-              <Text numberOfLines={1} className={`text-sm ${selected ? "text-white" : "text-slate-900"}`}>{t(item.labelKey)}</Text>
+              <Text numberOfLines={1} className={`text-sm ${selected ? "text-white" : "text-slate-900"}`}>{item.key === "notifications" && unread > 0 ? `${t(item.labelKey)} (${unread > 99 ? "99+" : unread})` : t(item.labelKey)}</Text>
             </Pressable>
           );
         })}

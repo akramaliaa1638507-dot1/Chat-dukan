@@ -125,8 +125,11 @@ describe("routes", () => {
 });
 
 describe("jobs and files", () => {
-  it("no storage bucket exists yet (the guard fires when the first one is added)", () => {
-    expect(STORAGE_BUCKETS).toHaveLength(0);
+  it("the one storage bucket is customer-media: private, no policy for browsers, and every file path starts with the shop id (migration 23, phase 22F)", () => {
+    expect([...STORAGE_BUCKETS]).toEqual(["customer-media"]);
+    expect(sql).toContain("values ('customer-media', 'customer-media', false)");
+    expect(sql).not.toMatch(/create policy[^;]*storage\.objects/i);
+    expect(sql).toMatch(/storage_path like shop_id::text \|\| '\/%'/);
   });
   it("job types are registered (phase 18): the catalog test checks the list equals the queues, jobs.guard.test.ts checks how they run", () => {
     expect(JOB_TYPES.length).toBeGreaterThan(0);

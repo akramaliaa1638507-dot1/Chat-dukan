@@ -52,12 +52,13 @@ import type {
   UpdateAddressRequest,
   UpdateCustomerRequest,
 } from "../schemas/customers.js";
-import { conversationPageSchema, conversationSummarySchema, messagePageSchema, sendMessageResultSchema } from "../schemas/conversations.js";
+import { conversationPageSchema, conversationSummarySchema, mediaLinkSchema, messagePageSchema, sendMessageResultSchema } from "../schemas/conversations.js";
 import type {
   ConversationPage,
   ConversationSummary,
   ListConversationsQuery,
   ListMessagesQuery,
+  MediaLink,
   MessagePage,
   SendMessageRequest,
   SendMessageResult,
@@ -329,6 +330,11 @@ export function getConversation(client: ApiClient, shopId: string, conversationI
 /** Messages of one conversation, newest first. `before` is the id the previous page ended with. */
 export function listConversationMessages(client: ApiClient, shopId: string, conversationId: string, query: Partial<ListMessagesQuery> = {}): Promise<MessagePage> {
   return client.get(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages${queryText([["before", query.before], ["limit", query.limit]])}`, messagePageSchema);
+}
+
+/** A short-lived link to the file of one message (needs conversations.read). Every call makes a new link, valid for 5 minutes (phase 22F). */
+export function createMessageMediaLink(client: ApiClient, shopId: string, conversationId: string, messageId: string): Promise<MediaLink> {
+  return client.post(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/media-link`, {}, mediaLinkSchema);
 }
 
 /** A member's reply (needs messages.send). The same idempotency_key sent again answers `replayed: true` and stores nothing twice. */

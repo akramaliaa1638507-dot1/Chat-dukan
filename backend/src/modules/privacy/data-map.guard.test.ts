@@ -55,7 +55,7 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
 
   it("covers what docs/05 section 19 asks of phase 9: AI memory, notes and agent runs", () => {
     const names = PLANNED.map((p) => p.table);
-    for (const t of ["public.ai_memory_items", "public.ai_notes", "public.ai_agent_runs", "public.ai_tool_calls", "public.ai_runs", "public.orders"]) {
+    for (const t of ["public.ai_notes", "public.orders"]) {
       expect(names, t).toContain(t);
     }
   });
@@ -70,8 +70,19 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
     }
   });
 
-  it("AI memory follows the merchant's AI memory setting", () => {
-    const m = PLANNED.find((p) => p.table === "public.ai_memory_items");
-    expect(m?.retention).toEqual({ kind: "setting", key: "ai_memory_days" });
+  it("the agent run, tool call and assistant thread tables exist, so they are in DATA_MAP and no longer PLANNED", () => {
+    const planned = new Set(PLANNED.map((p) => p.table));
+    for (const t of ["public.ai_agent_runs", "public.ai_tool_calls", "public.ai_assistant_threads", "public.ai_assistant_messages", "public.ai_memory_items"]) {
+      expect(planned.has(t), t).toBe(false);
+      expect(DATA_MAP.some((e) => e.table === t), t).toBe(true);
+    }
+  });
+
+  it("AI memory (phase 33B-3c) holds no personal column, goes with the shop and is not planned any more", () => {
+    expect(PLANNED.some((p) => p.table === "public.ai_memory_items")).toBe(false);
+    const m = DATA_MAP.find((e) => e.table === "public.ai_memory_items");
+    expect(m?.subject).toBe("shop");
+    expect(m?.personal).toEqual([]);
+    expect(m?.erase).toBe("shop_cascade");
   });
 });

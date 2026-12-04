@@ -5,7 +5,7 @@ const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v);
 
 /**
  * Voice notes, images and documents that came with the customer's messages. A database transaction cannot delete a file, so erase
- * does the part it can: the transcript is blanked and the row is marked pending_delete. The FILE stays in storage until the storage
+ * does the part it can: the transcript and the image analysis (phase 32B) are blanked and the row is marked pending_delete. The FILE stays in storage until the storage
  * job of a later phase removes it and the row (brief item 154, open). This handler is registered BEFORE the conversations handler
  * because it finds the media through the messages that are about to be deleted.
  */
@@ -15,7 +15,7 @@ export const mediaHandler: PrivacyHandler = {
 
   async export(q: Queryable, ctx: PrivacyContext) {
     const { rows } = await q.query<Record<string, unknown>>(
-      `select md.kind, md.mime, md.size_bytes, md.transcript, md.file_state, md.created_at
+      `select md.kind, md.mime, md.size_bytes, md.transcript, md.analysis, md.file_state, md.created_at
          from public.message_media md
         where md.shop_id = $1 and md.id in (
           select m.media_id from public.messages m join public.conversations c on c.shop_id = m.shop_id and c.id = m.conversation_id
@@ -31,8 +31,9 @@ export const mediaHandler: PrivacyHandler = {
       `update public.message_media
           set transcript = null,
               file_state = 'pending_delete',
-              delete_requested_at = coalesce(delete_requested_at, $3)
-        where shop_id = $1 and (transcript is not null or file_state = 'stored') and id in (
+              delete_requested_at = coalesce(delete_requested_at, $3),
+              analysis = null
+        where shop_id = $1 and (transcript is not null or analysis is not null or file_state = 'stored') and id in (
           select m.media_id from public.messages m join public.conversations c on c.shop_id = m.shop_id and c.id = m.conversation_id
            where m.shop_id = $1 and c.customer_id = $2 and m.media_id is not null)`,
       [ctx.shopId, ctx.customerId, ctx.now],

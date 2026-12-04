@@ -1,6 +1,10 @@
 import type { Logger } from "pino";
 import type { Queryable, TxRunner } from "../db/pool.js";
 import type { StockOps } from "../modules/inventory/stock.js";
+import { runMediaDeleteSweep } from "../modules/media/delete-sweep.js";
+import type { MediaDeleteDeps } from "../modules/media/delete-sweep.js";
+import { SWEEP_BATCH, SWEEP_ROUNDS_PER_SHOP, SWEEP_SHOPS_PER_RUN, sweepShopBatch } from "../modules/ai/proposals/sweep.js";
+import type { SweepPort } from "../modules/ai/proposals/sweep.js";
 import { runRetentionSweep } from "../modules/privacy/retention.js";
 import type { RetentionTargets } from "../modules/privacy/retention.js";
 import type { PrivacyRepo } from "../modules/privacy/repo.js";
@@ -63,6 +67,10 @@ export interface MaintenanceDeps {
   keyRing: KeyRing | null;
   /** The privacy repo and the registered retention targets. Left out in tests that do not need expiry: the task then does nothing. */
   retention?: { repo: PrivacyRepo; targets: RetentionTargets };
+  /** The repo and the bucket for deleting customers' files (phase 22F-2). Left out when no storage key is set: the task then does nothing. */
+  media?: Omit<MediaDeleteDeps, "tx">;
+  /** The two database sides of the proposal sweep (phase 33C-3b-2). Left out in tests that do not need it: the task then does nothing. */
+  proposals?: { shopsWithStale(q: Queryable, limit: number): Promise<string[]>; portFor(q: Queryable): SweepPort };
   now?: () => Date;
 }
 
@@ -180,7 +188,44 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     return { shops, deleted, failed };
   };
 
+  /** Deletes the files that erasure or expiry marked for deletion (phase 22F-2). Every 10 minutes. */
+  const mediaDelete: MaintenanceRun = async (ctx): Promise<MaintenanceSummary> => {
+    if (!deps.media) return { skipped: 1 };
+    return runMediaDeleteSweep({ tx, ...deps.media }, ctx);
+  };
+
+  /**
+   * Closes action proposals nobody closed (phase 33C-3b-2): undecided or approved ones past their time become `expired`, one left `executing`
+   * for over 15 minutes becomes `failed` (`execution_lost`). Shop by shop, each in its own transaction; one failing shop does not stop the others.
+   * Counts only in the summary. Every 5 minutes.
+   */
+  const proposalSweep: MaintenanceRun = async ({ signal, logger }): Promise<MaintenanceSummary> => {
+    const sweep = deps.proposals;
+    if (!sweep) return { skipped: 1 };
+    const shops = await tx.inJobTx(null, (q) => sweep.shopsWithStale(q, SWEEP_SHOPS_PER_RUN));
+    let expired = 0;
+    let lost = 0;
+    let failedShops = 0;
+    for (const shopId of shops) {
+      if (signal.aborted) break;
+      try {
+        for (let round = 0; round < SWEEP_ROUNDS_PER_SHOP; round += 1) {
+          const batch = await tx.inJobTx(shopId, (q) => sweepShopBatch(sweep.portFor(q), shopId, SWEEP_BATCH));
+          expired += batch.expired;
+          lost += batch.lost;
+          if (batch.lost > 0) logger.warn({ shopId, lost: batch.lost }, "action proposals were left executing and are now failed (execution_lost)");
+          if (!batch.full) break;
+        }
+      } catch (err) {
+        failedShops += 1;
+        logger.error({ shopId, err: safeErrorMessage(err) }, "proposal sweep failed for one shop; the others go on");
+      }
+    }
+    return { shops: shops.length, expired, lost, failedShops };
+  };
+
   return {
+    [QUEUE.proposalSweep]: proposalSweep,
     [QUEUE.stockExpire]: stockExpire,
     [QUEUE.stockDrift]: stockDrift,
     [QUEUE.purgePayloads]: purgePayloads,
@@ -189,5 +234,6 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     [QUEUE.rewrapCredentials]: rewrapCredentials,
     [QUEUE.queueStats]: queueStats,
     [QUEUE.retention]: retention,
+    [QUEUE.mediaDelete]: mediaDelete,
   };
 }

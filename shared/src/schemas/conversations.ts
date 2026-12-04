@@ -87,7 +87,7 @@ export const messageSchema = z.object({
   sender_type: z.enum(MESSAGE_SENDERS),
   content_type: z.enum(MESSAGE_CONTENT_TYPES),
   text: z.string().nullable(),
-  media: z.object({ id: z.string().uuid(), kind: z.string(), mime: z.string(), size_bytes: z.number().int(), transcript: z.string().nullable() }).nullable(),
+  media: z.object({ id: z.string().uuid(), kind: z.string(), mime: z.string(), size_bytes: z.number().int(), transcript: z.string().nullable(), analysis: z.object({ kind: z.enum(["product_photo", "payment_screenshot", "document", "other", "unreadable"]), summary: z.string(), needs_merchant: z.boolean() }).nullable() }).nullable(),
   delivery_status: z.enum(DELIVERY_STATUSES),
   failed_reason: z.string().nullable(),
   throttled: z.boolean(),
@@ -110,6 +110,16 @@ export const messagePageSchema = z.object({
   next_before: z.string().uuid().nullable(),
 });
 export type MessagePage = z.infer<typeof messagePageSchema>;
+
+/** A short-lived link to the file of one message (phase 22F). Every request makes a new link; it stops working after `expires_in_seconds`. */
+export const mediaLinkSchema = z.object({
+  url: z.string().url(),
+  expires_in_seconds: z.number().int().positive(),
+  kind: z.enum(["image", "audio", "video", "document", "sticker"]),
+  mime: z.string().min(3).max(100),
+  size_bytes: z.number().int().nonnegative(),
+});
+export type MediaLink = z.infer<typeof mediaLinkSchema>;
 
 /**
  * A member's reply. It is stored as `queued`. Sending it out belongs to the channel adapters (phases 21 and 22): until one is

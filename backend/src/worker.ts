@@ -14,15 +14,34 @@ import {
 } from "./jobs/index.js";
 import { createPgBossQueue } from "./jobs/pg-boss-queue.js";
 import { createStockOps, pgInventoryRepo } from "./modules/inventory/index.js";
+import { pgAssistantStore } from "./modules/ai/runtime/assistant-store.js";
 import { pgConversationsRepo } from "./modules/conversations/index.js";
 import { createInboundService } from "./modules/conversations/inbound.js";
+import { DELIVER_NOTIFICATION_EVENT, NOTIFY_MESSAGE_EVENT, createDeliverHandler, createExpoSender, createNotifyMessageHandler, createSendGridSender, notifyOnStoredMessage, pgDeliveryRepo, pgNotificationsRepo } from "./modules/notifications/index.js";
 import { pgCustomersRepo } from "./modules/customers/index.js";
 import { WHATSAPP_PROVIDER_KEY, WHATSAPP_SEND_EVENT, createWhatsAppHandler, createWhatsAppSendHandler, pgSendRepo } from "./modules/whatsapp/index.js";
 import { DEFAULT_POLICIES, MemoryRateLimitStore, RateLimiter } from "./ratelimit/index.js";
 import { pgPrivacyRepo, retentionTargets } from "./modules/privacy/index.js";
 import { keyRingFromConfig, pgCredentialStore } from "./secrets/index.js";
 import { metaFromConfig } from "./modules/whatsapp-connection/index.js";
+import { createGraphMedia, createMediaDownloader, createMediaStorage, pgMediaRepo } from "./modules/media/index.js";
 import { createWebhookInbox, pgWebhookInboxRepo } from "./webhooks/index.js";
+import { adaptersFromConfig, createAdapterRegistry, createCircuitBreaker } from "./modules/ai/provider/index.js";
+import { AGENT_RUN_EVENT_TYPE, QUEUE } from "./jobs/catalog.js";
+import { createAiGateway, pgGatewayPorts } from "./modules/ai/gateway/index.js";
+import { AGENT_RUN_MAX_ATTEMPTS, pgAgentRunHandler } from "./modules/ai/runtime/index.js";
+import { createPgToolExecutor } from "./modules/ai/tools/store.js";
+import { createMemoryContextProvider, createShopContextProvider, pgMemoryContextReads, pgShopContextReads } from "./modules/ai/context/index.js";
+import { PROPOSAL_APPROVED_EVENT } from "./modules/ai/proposals/events.js";
+import { createProposalExecuteHandler } from "./modules/ai/proposals/handler.js";
+import { pgShopsWithStaleProposals, pgSweepPort } from "./modules/ai/proposals/sweep-repo.js";
+import { ASSISTANT_MESSAGE_EVENT, ASSISTANT_START_RETRY, createAssistantStartHandler, pgAssistantStartReads } from "./modules/ai/assistant/index.js";
+import { createPromptEvalHandler, evalTaskFor, pgEvalPorts, pgPromptsRepo, PROMPT_EVAL_EVENT } from "./modules/ai/prompts/index.js";
+import { createMatchingService, pgMatchRepo } from "./modules/ai/matching/index.js";
+import { createOrderContextService, pgContextRepo } from "./modules/ai/validation/index.js";
+import { CUSTOMER_TURN_EVENT, aiTurnOnStoredMessage, composeAfterStore, createCustomerTurnHandler, imageTurnEvent, pgTurnReads, voiceTurnEvent } from "./modules/ai/pipeline/index.js";
+import { IMAGE_ANALYZE_EVENT, IMAGE_MAX_ATTEMPTS, createAnalyzeHandler, imageAnalyzeEvent, pgImageReads } from "./modules/ai/images/index.js";
+import { VOICE_MAX_ATTEMPTS, VOICE_TRANSCRIBE_EVENT, createTranscribeHandler, pgVoiceReads, voiceTranscribeEvent } from "./modules/ai/voice/index.js";
 
 /**
  * The worker: the second service of the same code (docs/03 section 11). It runs the dispatcher, the job queue workers and the cron
@@ -53,19 +72,72 @@ const inbound = createInboundService({
   customers: pgCustomersRepo,
   limiter: new RateLimiter(new MemoryRateLimitStore(), { onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed") }),
   policies: { soft: DEFAULT_POLICIES.customerInbound, hard: DEFAULT_POLICIES.customerInboundHard },
+  // Phase 23-1: a stored customer message also writes its notification event, in the same transaction.
+  // Phase 28B-2: and, when the AI may answer, the event that asks for its reply (also in the same transaction).
+  afterStore: composeAfterStore(notifyOnStoredMessage(outbox), aiTurnOnStoredMessage(outbox)),
 });
+// Customers' files (phase 22F-2): the storage key, the Supabase URL, the secrets keys and the Graph version must all be set. Without any of
+// them no file is downloaded (messages keep their text marker) and no file is deleted; files marked for deletion wait.
+const mediaStorage = config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY ? createMediaStorage({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY }) : null;
+if (mediaStorage) {
+  await mediaStorage.ensureBucket().catch(() => logger.warn("the bucket customer-media could not be checked at start; it is created on the first upload"));
+} else {
+  logger.warn("SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set: customers' files are not downloaded or deleted");
+}
+const mediaIntake =
+  mediaStorage && keyRing && config.META_GRAPH_VERSION
+    ? createMediaDownloader({ tx, repo: pgMediaRepo, graph: createGraphMedia({ version: config.META_GRAPH_VERSION }), storage: mediaStorage, credentials: pgCredentialStore(tx, keyRing) })
+    : null;
+if (mediaStorage && !mediaIntake) logger.warn("customers' files are not downloaded: the secrets keys or META_GRAPH_VERSION are missing");
+
 // Same keys as the provider registry of the API (modules/whatsapp, brief item 201 and following): a provider and its handler come together.
-const webhookHandlers = createWebhookHandlerRegistry([{ providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound, statuses: pgSendRepo }) }]);
+const webhookHandlers = createWebhookHandlerRegistry([
+  { providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound, statuses: pgSendRepo, voice: voiceTranscribeEvent, image: imageAnalyzeEvent, ...(mediaIntake ? { media: mediaIntake } : {}) }) },
+]);
 
 // Sending replies on WhatsApp (phase 22C) needs the Meta app settings AND the secrets keys. Without them no sender is registered: queued
 // replies stay pending in the outbox (they are not lost) and the worker says so once at start.
 const meta = metaFromConfig(config, process.env);
 if (!meta || !keyRing) logger.warn("WhatsApp sending is off: Meta app settings or secrets keys are missing; queued WhatsApp replies wait");
-const outboxHandlers = createOutboxHandlerRegistry(
-  meta && keyRing
+// Notifications outside the app (phase 23-3). Email needs the SendGrid key AND a verified sender address; phone push goes through Expo (no key needed).
+const emailSender = config.SENDGRID_API_KEY && config.EMAIL_FROM ? createSendGridSender({ apiKey: config.SENDGRID_API_KEY, from: config.EMAIL_FROM }) : null;
+if (!emailSender) logger.warn("SENDGRID_API_KEY or EMAIL_FROM is not set: notification emails are not sent");
+const pushSender = createExpoSender(config.EXPO_ACCESS_TOKEN ? { accessToken: config.EXPO_ACCESS_TOKEN } : {});
+// Phase 24B: the AI gateway, the only caller of a provider. A provider without a key is simply not registered. Its first user is the
+// evaluation of prompt versions (phase 25C, below); the agent runtime (phase 33A) comes later and receives it from here too.
+const aiAdapters = adaptersFromConfig(config);
+const aiGateway = createAiGateway(pgGatewayPorts({ tx, disabledScopes: config.AI_DISABLED_SCOPES, rates: { shopPerMinute: config.AI_SHOP_CALLS_PER_MINUTE, conversationPerHour: config.AI_CONVERSATION_CALLS_PER_HOUR, pauseAfterRefusals: config.AI_AUTO_PAUSE_REFUSALS } }), {
+  adapters: createAdapterRegistry(aiAdapters),
+  breaker: createCircuitBreaker(),
+});
+logger.info({ aiProviders: aiAdapters.map((a) => a.key) }, "AI gateway ready");
+
+const outboxHandlers = createOutboxHandlerRegistry([
+  ...(meta && keyRing
     ? [{ eventType: WHATSAPP_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createWhatsAppSendHandler({ repo: pgSendRepo, graph: meta.graph, credentials: pgCredentialStore(tx, keyRing) }) }]
-    : [],
-);
+    : []),
+  // Phase 23-1: the in app notification of a stored customer message. It needs no outside service, so it is always registered.
+  { eventType: NOTIFY_MESSAGE_EVENT, handler: createNotifyMessageHandler({ repo: pgNotificationsRepo }) },
+  { eventType: DELIVER_NOTIFICATION_EVENT, retry: { maxAttempts: 5, baseSeconds: 30, capSeconds: 900 }, handler: createDeliverHandler({ repo: pgDeliveryRepo, email: emailSender, push: pushSender }) },
+  // Phase 25C: the evaluation of a prompt version. It calls the AI gateway, so the emergency AI switch holds these rows back (ai: true).
+  { eventType: PROMPT_EVAL_EVENT, ai: true, retry: { maxAttempts: 3, baseSeconds: 60, capSeconds: 600 }, handler: createPromptEvalHandler({ repo: pgPromptsRepo, ports: pgEvalPorts(tx), gateway: aiGateway, tasks: evalTaskFor }) },
+  // Phase 28B-2: the AI reply to one stored customer message (extraction, matching, address check, reply). Calls the AI gateway, so ai: true.
+  { eventType: CUSTOMER_TURN_EVENT, ai: true, retry: { maxAttempts: 3, baseSeconds: 30, capSeconds: 300 }, handler: createCustomerTurnHandler({ turn: { gateway: aiGateway, matching: createMatchingService({ tx, repo: pgMatchRepo }), context: createOrderContextService({ tx, repo: pgContextRepo }) }, reads: pgTurnReads, conversations: pgConversationsRepo, customers: pgCustomersRepo, agents: pgPromptsRepo, notifications: pgNotificationsRepo }) },
+  // Phase 31B: the transcript of one stored voice note, then the follow-up event of the reply turn. Calls the AI gateway, so ai: true.
+  { eventType: VOICE_TRANSCRIBE_EVENT, ai: true, retry: { maxAttempts: VOICE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createTranscribeHandler({ reads: pgVoiceReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: voiceTurnEvent }) },
+  // Phase 32B: the analysis of one stored customer picture, then the follow-up event of the reply turn. Calls the AI gateway, so ai: true.
+  { eventType: IMAGE_ANALYZE_EVENT, ai: true, retry: { maxAttempts: IMAGE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createAnalyzeHandler({ reads: pgImageReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: imageTurnEvent }) },
+  // Phase 33A-3b-1: one run of an AI agent (bounded loop, tool executor). Phase 33A-3b-2: the model is the AI gateway (task agent_step). The
+  // message building is NOT wired yet (prepare returns null), so every run still closes as blocked before any model call; nothing creates an
+  // agent.run event yet (33A-3c). Own queue, marked ai: the emergency AI switch holds these rows.
+  // Phase 33B-2: one stored user message of an assistant thread becomes one agent run (run row and agent.run event, one transaction). It calls no AI
+  // itself, but it starts paid work, so the emergency AI switch holds these rows too (ai: true). A thread that is still busy is tried again later.
+  { eventType: ASSISTANT_MESSAGE_EVENT, ai: true, retry: ASSISTANT_START_RETRY, handler: createAssistantStartHandler({ assistant: pgAssistantStore, reads: pgAssistantStartReads }) },
+  // Phase 33C-3b-1: the execution of one APPROVED action proposal (re-validation, then the tool once). It calls no model, but it is paid AI work
+  // a person asked for, so the emergency AI switch holds these rows too (ai: true): an approved action then waits, it is not lost.
+  { eventType: PROPOSAL_APPROVED_EVENT, ai: true, retry: { maxAttempts: 3, baseSeconds: 30, capSeconds: 300 }, handler: createProposalExecuteHandler({ tx, disabledScopes: config.AI_DISABLED_SCOPES }) },
+  { eventType: AGENT_RUN_EVENT_TYPE, queue: QUEUE.agentRun, ai: true, retry: { maxAttempts: AGENT_RUN_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: pgAgentRunHandler({ executor: createPgToolExecutor({ tx, disabledScopes: config.AI_DISABLED_SCOPES }), disabledScopes: config.AI_DISABLED_SCOPES, gateway: aiGateway, customerChat: { reads: pgTurnReads, conversations: pgConversationsRepo, notifications: pgNotificationsRepo }, merchantAssistant: { store: pgAssistantStore, context: createShopContextProvider({ reads: pgShopContextReads }), memory: createMemoryContextProvider({ reads: pgMemoryContextReads }) } }) },
+]);
 
 const aiBlocked = (): boolean => config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("shops");
 
@@ -76,7 +148,7 @@ const runtime = createJobRuntime({
   inbox,
   outboxHandlers,
   webhookHandlers,
-  maintenance: createMaintenance({ tx, repo: pgMaintenanceRepo, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets } }),
+  maintenance: createMaintenance({ tx, repo: pgMaintenanceRepo, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets }, proposals: { shopsWithStale: pgShopsWithStaleProposals, portFor: pgSweepPort }, ...(mediaStorage ? { media: { repo: pgMediaRepo, storage: mediaStorage } } : {}) }),
   logger,
   aiBlocked,
   dispatcher: { idleMs: config.WORKER_DISPATCH_INTERVAL_MS },

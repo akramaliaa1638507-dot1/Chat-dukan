@@ -4,6 +4,7 @@ import { useActiveShop, useApprovedWhatsAppTemplates, useConversation, useConver
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { MessageMedia } from "./message-media";
 import { Btn, Check, Choice, ErrorText, inputClass } from "./ui";
 
 const PAGE = 30;
@@ -218,13 +219,13 @@ function MessageChunk({ shop, conversationId, before }: { shop: ShopMembership; 
       {next && showOlder && <MessageChunk shop={shop} conversationId={conversationId} before={next} />}
       {before === undefined && ordered.length === 0 && <Text className="text-sm text-slate-600">{t("conversations.noMessages")}</Text>}
       {ordered.map((m) => (
-        <Bubble key={m.id} m={m} />
+        <Bubble key={m.id} m={m} shopId={shop.id} conversationId={conversationId} />
       ))}
     </>
   );
 }
 
-function Bubble({ m }: { m: Message }) {
+function Bubble({ m, shopId, conversationId }: { m: Message; shopId: string; conversationId: string }) {
   const { t } = useTranslation();
   const mine = m.direction === "out";
   const failed = mine && m.delivery_status === "failed" ? failedReasonText(m.failed_reason) : null;
@@ -232,12 +233,23 @@ function Bubble({ m }: { m: Message }) {
     <View className={`gap-1 rounded border p-2 ${mine ? "self-end border-slate-300 bg-slate-100" : "self-start border-slate-200"}`} style={{ maxWidth: "85%" }}>
       <Text className="text-xs text-slate-500">{t(`conversations.sender.${m.sender_type}`)}</Text>
       {m.text !== null && <Text className="text-sm text-slate-900">{m.text}</Text>}
-      {m.media && (
-        <Text className="text-sm text-slate-700">
-          {t(`conversations.media.${m.media.kind}`)}
-          {m.media.transcript ? ` · ${t("conversations.transcript")}: ${m.media.transcript}` : ""}
-        </Text>
+      {m.media && <Text className="text-sm text-slate-700">{t(`conversations.media.${m.media.kind}`)}</Text>}
+      {m.media?.kind === "audio" &&
+        (m.media.transcript ? (
+          <Text className="text-sm text-slate-700">
+            {t("conversations.transcript")}: {m.media.transcript}
+          </Text>
+        ) : (
+          <Text className="text-xs text-slate-500">{t("conversations.transcriptNone")}</Text>
+        ))}
+      {m.media?.kind === "image" && m.media.analysis && (
+        <View className="gap-1 rounded border border-slate-200 p-1">
+          <Text className="text-xs text-slate-700">{t(`conversations.pictureHint.${m.media.analysis.kind}`)}</Text>
+          {m.media.analysis.summary !== "" && <Text className="text-xs text-slate-700">{m.media.analysis.summary}</Text>}
+          {m.media.analysis.needs_merchant && <Text className="text-xs text-slate-500">{t("conversations.pictureHint.needsYou")}</Text>}
+        </View>
       )}
+      {m.media && <MessageMedia shopId={shopId} conversationId={conversationId} message={m} />}
       {m.text === null && !m.media && <Text className="text-sm text-slate-500">{t("conversations.noText")}</Text>}
       <Text className="text-xs text-slate-500">
         {new Date(m.created_at).toLocaleString()}
