@@ -69,8 +69,25 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.ai_assistant_messages", kind: "tenant", clientRead: false },
   // Phase 33B-3c: the memory of the merchant assistant (shop scope, written by a person with ai.manage).
   { name: "public.ai_memory_items", kind: "tenant", clientRead: false },
+  { name: "public.orders", kind: "tenant", clientRead: false },
+  { name: "public.order_items", kind: "tenant", clientRead: false },
+  { name: "public.order_events", kind: "tenant", clientRead: false },
+  // Phase 104: payments (tenant tables, backend only; the history is written by a trigger).
+  { name: "public.payments", kind: "tenant", clientRead: false },
+  { name: "public.payment_events", kind: "tenant", clientRead: false },
+  // Phase 111: refunds and returns (tenant tables, backend only; the histories are written by triggers).
+  { name: "public.refunds", kind: "tenant", clientRead: false },
+  { name: "public.refund_events", kind: "tenant", clientRead: false },
+  { name: "public.returns", kind: "tenant", clientRead: false },
+  { name: "public.return_items", kind: "tenant", clientRead: false },
+  { name: "public.return_events", kind: "tenant", clientRead: false },
+  // Phase 116: deliveries (tenant tables, backend only; the history is written by a trigger).
+  { name: "public.deliveries", kind: "tenant", clientRead: false },
+  { name: "public.delivery_events", kind: "tenant", clientRead: false },
   // Phase 33C-1: action proposals (a sensitive tool call waits here for a person with ai.approve).
   { name: "public.ai_action_proposals", kind: "tenant", clientRead: false },
+  // Phase 123 (migration 51): refund recommendations of the merchant AI. Read by a person through RLS (routes: phase 124, screen: phase 126), written only by a database function; a person with refunds.approve may dismiss or convert one (migration 52).
+  { name: "public.ai_recommendations", kind: "tenant", clientRead: false },
   // Phase 25A: prompt versions (shop rows of one shop; the shared platform rows have no shop_id and no backend policy) and their evaluation runs.
   { name: "public.prompt_versions", kind: "tenant", clientRead: false },
   { name: "public.prompt_eval_runs", kind: "tenant", clientRead: false },
@@ -123,6 +140,8 @@ export const TABLES: readonly TableEntry[] = [
   // Phase 89 (old 33D-1): hand-entered platform costs and the stored Company AI reports. Closed to every backend role; the report job writes through three worker-only functions.
   { name: "public.platform_cost_entries", kind: "platform", clientRead: false },
   { name: "public.platform_reports", kind: "platform", clientRead: false },
+  // Phase 92 (old 33D part 4a): the AI calls of the platform Company AI (no shop). Closed to every backend role; written by one worker-only function.
+  { name: "public.platform_ai_runs", kind: "platform", clientRead: false },
 ];
 
 export type RouteScope =
@@ -249,6 +268,45 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/approve", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
   { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/reject", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
   { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/cancel", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
+  { file: "ai-assistant-setup.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
+  { file: "ai-assistant-setup.ts", method: "PUT", path: "/agent", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
+  { file: "ai-assistant-setup.ts", method: "PUT", path: "/tools/:toolKey", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
+  { file: "ai-recommendations.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "payments.read" },
+  { file: "ai-recommendations.ts", method: "GET", path: "/:recommendationId", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "payments.read" },
+  { file: "ai-recommendations.ts", method: "POST", path: "/:recommendationId/dismiss", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "refunds.approve" },
+  { file: "ai-recommendations.ts", method: "POST", path: "/:recommendationId/convert", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "refunds.approve" },
+  // Phase 125: the routes of orders, payments, refunds, returns (phases 99 to 114) and of the company AI admin (phase 97) were never listed; the route guard needs every declared route here.
+  { file: "orders.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.create" },
+  { file: "orders.ts", method: "GET", path: "/:orderId", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.read" },
+  { file: "orders.ts", method: "POST", path: "/:orderId/submit", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.create" },
+  { file: "orders.ts", method: "POST", path: "/:orderId/approve", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.approve" },
+  { file: "orders.ts", method: "POST", path: "/:orderId/cancel", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.cancel" },
+  { file: "payments.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "payments.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.read" },
+  { file: "payments.ts", method: "GET", path: "/:paymentId", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.read" },
+  { file: "payments.ts", method: "POST", path: "/:paymentId/review", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "payments.ts", method: "POST", path: "/:paymentId/cancel", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "payments.ts", method: "POST", path: "/:paymentId/link", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "refunds.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "refunds.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "payments.read" },
+  { file: "refunds.ts", method: "GET", path: "/:refundId", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "payments.read" },
+  { file: "refunds.ts", method: "POST", path: "/:refundId/approve", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "refunds.ts", method: "POST", path: "/:refundId/reject", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "refunds.ts", method: "POST", path: "/:refundId/complete", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "refunds.ts", method: "POST", path: "/:refundId/fail", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "orders.read" },
+  { file: "returns.ts", method: "GET", path: "/:returnId", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "orders.read" },
+  { file: "returns.ts", method: "POST", path: "/:returnId/approve", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "POST", path: "/:returnId/reject", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "POST", path: "/:returnId/receive", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "POST", path: "/:returnId/close", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "admin-company-ai.ts", method: "GET", path: "/me", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "GET", path: "/reports", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "GET", path: "/reports/:id", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "GET", path: "/costs", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "POST", path: "/costs", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "POST", path: "/costs/:id/correct", mount: "/v1/admin/company-ai", scope: "user" },
   // Phase 33-1: AI limits of a shop (budgets, the shop kill switch, usage), all ai.manage.
   { file: "ai-limits.ts", method: "GET", path: "/usage", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
   { file: "ai-limits.ts", method: "GET", path: "/budgets", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
@@ -277,7 +335,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/webhooks", "/v1/catalog"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/shops/:shopId/ai/assistant-setup"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = ["customer-media"];
@@ -301,6 +359,21 @@ export const JOB_TYPES: readonly string[] = [
   "maintenance.retention",
   "maintenance.media_delete",
   "maintenance.proposal_sweep",
+  "maintenance.platform_reports",
+  // Phase 118: the delivery routes (one permission each).
+  { file: "deliveries.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
+  { file: "deliveries.ts", method: "GET", path: "/:deliveryId", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
+  { file: "deliveries.ts", method: "GET", path: "/:deliveryId/history", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/assign", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/pick-up", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/start-transit", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/record-cash", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/deliver", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/fail", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/return", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/cancel", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/settle", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
 ];
 
 /** Admin surfaces (phase 51 and 52): none exist. Mounting /admin before they are registered fails the guard. */

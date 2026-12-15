@@ -8,6 +8,10 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { AccountPanel } from "./account-panel";
 import { ConversationsPanel } from "./conversations-panel";
 import { CustomersPanel } from "./customers-panel";
+import { AssistantSetupPanel } from "./assistant-setup-panel";
+import { DeliveriesPanel } from "./deliveries-panel";
+import { RefundAdvicePanel } from "./refund-advice-panel";
+import { RefundsPanel } from "./refunds-panel";
 import { LanguageSwitcher } from "./language-switcher";
 import { InventoryPanel } from "./inventory-panel";
 import { MfaPanel } from "./mfa-panel";
@@ -57,11 +61,14 @@ export function MobileShell() {
   else if (current === "conversations") content = <ConversationsPanel initialId={link?.key === "conversations" ? link.id : null} onOpenCustomer={(id) => go("customers", id)} />;
   else if (current === "notifications") content = <NotificationsPanel onOpenConversation={(id) => go("conversations", id)} />;
   else if (current === "customers") content = <CustomersPanel initialId={link?.key === "customers" ? link.id : null} onOpenConversation={(id) => go("conversations", id)} />;
+  else if (current === "deliveries") content = <DeliveriesPanel />;
+  else if (current === "refund_advice") content = <RefundAdvicePanel />;
+  else if (current === "refunds") content = <RefundsPanel />;
   else if (current === "products") content = <ProductsPanel />;
   else if (current === "inventory") content = <InventoryPanel />;
   else if (current === "whatsapp") content = <WhatsAppPanel />;
   else if (current === "instructions") content = <InstructionsPanel />;
-  else if (current === "assistant") content = <><ProposalsPanel /><AssistantPanel /><MemoryPanel /></>;
+  else if (current === "assistant") content = <><AssistantSetupPanel /><ProposalsPanel /><AssistantPanel /><MemoryPanel /></>;
   else if (current === "ai_limits") content = <AiLimitsPanel />;
   else if (current === "account") {
     content = (

@@ -29,6 +29,8 @@ const bigNum = z.union([z.number(), z.string()]).nullable().transform((v) => (v 
 const limitsRow = z.object({ max_run: bigNum, remaining: bigNum });
 const countRow = z.object({ shop_calls: bigNum, conversation_calls: bigNum, recent_refusals: bigNum });
 const budgetAnswer = z.object({ allowed: z.boolean(), currency: z.string().length(3).nullable() });
+/** Phase 93: the answer of `private.ai_platform_limits`. The whole answer is null when the agent is not the platform Company AI. */
+const platformLimitsAnswer = z.object({ max_run: bigNum, remaining: bigNum });
 
 /** Phase 33-2B-1: the default limits on how often AI calls may be made (see `config.ts`). */
 export interface CallRates { shopPerMinute: number; conversationPerHour: number; pauseAfterRefusals: number }
@@ -44,6 +46,20 @@ export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly st
       tx.inJobTx(ctx.shopId, (q) => isAiBlocked(q, deps.disabledScopes, { scope: ctx.scope, shopId: ctx.shopId, agentKind: ctx.agentKind })),
 
     async budget(ctx): Promise<BudgetAnswer> {
+      if (ctx.scope === "platform") {
+        // Phase 93. One short transaction, no shop. Allowed only when the platform budget check allows it AND the agent id is the platform
+        // Company AI (`ai_platform_limits` answers null for any other id, so a call that could not be written to `platform_ai_runs` is never made).
+        try {
+          const { rows } = await tx.inJobTx(null, (q) =>
+            q.query<{ b: unknown; l: unknown }>("select private.ai_platform_budget_check($1) as b, private.ai_platform_limits($2) as l", [ctx.agentKind, ctx.agentId]),
+          );
+          const b = budgetAnswer.safeParse(rows[0]?.b);
+          if (!b.success || !b.data.allowed || rows[0]?.l === null || rows[0]?.l === undefined) return { allowed: false, currency: null };
+          return b.data;
+        } catch {
+          return { allowed: false, currency: null };
+        }
+      }
       if (ctx.scope !== "shop" || !ctx.shopId) return { allowed: false, currency: null };
       try {
         const shopId = ctx.shopId;
@@ -84,6 +100,15 @@ export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly st
     },
 
     async limits(ctx): Promise<RunLimits> {
+      if (ctx.scope === "platform") {
+        // Phase 93. The platform budget rows are read through one definer function (no grant on the table). Null means the agent is not the platform
+        // Company AI: that throws, and a throw refuses the call (fail closed), as for a shop.
+        const { rows } = await tx.inJobTx(null, (q) => q.query<{ l: unknown }>("select private.ai_platform_limits($1) as l", [ctx.agentId]));
+        const raw = rows[0]?.l;
+        if (raw === null || raw === undefined) throw new Error("platform limits refused");
+        const p = platformLimitsAnswer.parse(raw);
+        return { maxRunMicros: p.max_run, remainingMicros: p.remaining };
+      }
       // Phase 33-2A. Reads the budget rows of this shop and agent kind and what this period already spent (same periods as `private.ai_budget_check`).
       // Any doubt throws: the gateway then refuses the call.
       if (ctx.scope !== "shop" || !ctx.shopId) throw new Error("limits need a shop");
@@ -158,7 +183,20 @@ export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly st
     },
 
     async recordRun(r: RunRecord): Promise<void> {
-      // Shop scope only in 24B (a platform call is refused before it reaches the log). Codes and numbers only: no prompt, no answer, no provider text.
+      // Codes and numbers only: no prompt, no answer, no provider text.
+      if (r.scope === "platform") {
+        // Phase 93: a platform call goes to its own closed table through the one worker-only function (migrations 41 and 42). It has no shop,
+        // no conversation, no prompt version columns and no audio. The database refuses any agent that is not the platform Company AI.
+        if (r.shopId !== null) throw new Error("platform run with a shop");
+        await tx.inJobTx(null, (q) =>
+          q.query(
+            "select private.record_platform_ai_run($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+            [r.correlationId.slice(0, 100), r.agentId, r.route.slice(0, 64), r.status, r.provider, r.model, r.routeUsed, r.attempts,
+             r.inputTokens, r.outputTokens, r.costMicro, r.currency, r.durationMs, r.errorReason === null ? null : r.errorReason.slice(0, 64)],
+          ),
+        );
+        return;
+      }
       if (!r.shopId) throw new Error("ai run without a shop");
       const shopId = r.shopId;
       await tx.inJobTx(shopId, (q) =>

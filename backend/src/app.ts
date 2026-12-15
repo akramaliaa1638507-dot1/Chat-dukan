@@ -56,8 +56,32 @@ import { aiPromptsRouter } from "./routes/ai-prompts.js";
 import { unavailablePromptsService } from "./modules/ai/prompts/service.js";
 import type { PromptsService } from "./modules/ai/prompts/service.js";
 import { aiLimitsRouter } from "./routes/ai-limits.js";
+import { adminCompanyAiRouter } from "./routes/admin-company-ai.js";
+import { unavailablePlatformAdminService } from "./modules/platform-admin/index.js";
+import type { PlatformAdminService } from "./modules/platform-admin/index.js";
 import { aiAssistantRouter } from "./routes/ai-assistant.js";
 import { aiMemoryRouter } from "./routes/ai-memory.js";
+import { ordersRouter } from "./routes/orders.js";
+import { unavailableOrderAcceptanceService, unavailableOrdersService } from "./modules/orders/index.js";
+import type { OrderAcceptanceService, OrdersService } from "./modules/orders/index.js";
+import { paymentsRouter } from "./routes/payments.js";
+import { deliveriesRouter } from "./routes/deliveries.js";
+import { refundsRouter } from "./routes/refunds.js";
+import { aiRecommendationsRouter } from "./routes/ai-recommendations.js";
+import { aiAssistantSetupRouter } from "./routes/ai-assistant-setup.js";
+import { returnsRouter } from "./routes/returns.js";
+import { unavailablePaymentGatewayService, unavailablePaymentsService } from "./modules/payments/index.js";
+import type { PaymentGatewayService, PaymentsService } from "./modules/payments/index.js";
+import { unavailableDeliveriesService } from "./modules/deliveries/index.js";
+import type { DeliveriesService } from "./modules/deliveries/index.js";
+import { unavailableRefundsService } from "./modules/refunds/index.js";
+import { unavailableRecommendationsService } from "./modules/ai/recommendations/index.js";
+import type { RecommendationsService } from "./modules/ai/recommendations/index.js";
+import { unavailableSetupService } from "./modules/ai/setup/index.js";
+import type { SetupService } from "./modules/ai/setup/index.js";
+import type { RefundsService } from "./modules/refunds/index.js";
+import { unavailableReturnsService } from "./modules/returns/index.js";
+import type { ReturnsService } from "./modules/returns/index.js";
 import { aiProposalsRouter } from "./routes/ai-proposals.js";
 import { unavailableProposalsService } from "./modules/ai/proposals/api-service.js";
 import type { ProposalsService } from "./modules/ai/proposals/api-service.js";
@@ -126,7 +150,24 @@ export interface AppDeps {
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   assistantService?: AssistantService;
   memoryService?: MemoryService;
+  /** Orders of a shop (phase 102): the merchant path. Default: answers 503 until DATABASE_URL is set. */
+  ordersService?: OrdersService;
+  orderAcceptanceService?: OrderAcceptanceService;
+  /** Payments of a shop (phase 106): the merchant path. Default: answers 503 until DATABASE_URL is set. */
+  paymentsService?: PaymentsService;
+  refundsService?: RefundsService;
+  /** Phase 124: the refund recommendations of the merchant AI, for the people who decide on them. */
+  recommendationsService?: RecommendationsService;
+  /** Phase 125: the shop's set-up of its merchant assistant (switch on or off, autonomy level, tool grants). */
+  assistantSetupService?: SetupService;
+  /** Deliveries of a shop (phase 118): the merchant path and the rider path. Default: answers 503 until DATABASE_URL is set. */
+  deliveriesService?: DeliveriesService;
+  returnsService?: ReturnsService;
+  /** Checkout links from the merchant's own gateway (phase 107). Default: answers 503 until DATABASE_URL is set. */
+  paymentGatewayService?: PaymentGatewayService;
   proposalsService?: ProposalsService;
+  /** The admin API of the Company AI reports and costs (phase 97). Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  platformAdminService?: PlatformAdminService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   webhookIngestService?: WebhookIngestService;
   /** Replaceable in tests. Default: counters in this process's memory (see ratelimit/store.ts). */
@@ -203,6 +244,8 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use(enforceSecurity(config.REQUIRE_VERIFIED_EMAIL));
   api.use(meShopsRouter(store));
   // Before /shops so the longer path is matched by its own router (permission audit.read).
+  // Phase 97: staff only, no shop. The database decides who may do what; before /shops so the longer path is matched first.
+  api.use("/admin/company-ai", adminCompanyAiRouter(deps.platformAdminService ?? unavailablePlatformAdminService, limits));
   api.use("/shops/:shopId/audit", auditRouter(store, deps.auditStore ?? unavailableAuditStore, limits));
   api.use("/catalog", catalogRouter(deps.catalogRegistryService ?? unavailableCatalogRegistryService, limits));
   api.use("/shops/:shopId/products", productsRouter(store, deps.catalogService ?? unavailableCatalogService, deps.catalogImportService ?? unavailableCatalogImportService, limits));
@@ -218,6 +261,13 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/ai/limits", aiLimitsRouter(store, deps.limitsService ?? unavailableLimitsService, limits));
   api.use("/shops/:shopId/ai/assistant", aiAssistantRouter(store, deps.assistantService ?? unavailableAssistantService, limits));
   api.use("/shops/:shopId/ai/memory", aiMemoryRouter(store, deps.memoryService ?? unavailableMemoryService, limits));
+  api.use("/shops/:shopId/orders", ordersRouter(store, deps.ordersService ?? unavailableOrdersService, deps.orderAcceptanceService ?? unavailableOrderAcceptanceService, limits));
+  api.use("/shops/:shopId/payments", paymentsRouter(store, deps.paymentsService ?? unavailablePaymentsService, deps.paymentGatewayService ?? unavailablePaymentGatewayService, limits));
+  api.use("/shops/:shopId/refunds", refundsRouter(store, deps.refundsService ?? unavailableRefundsService, limits));
+  api.use("/shops/:shopId/deliveries", deliveriesRouter(store, deps.deliveriesService ?? unavailableDeliveriesService, limits));
+  api.use("/shops/:shopId/returns", returnsRouter(store, deps.returnsService ?? unavailableReturnsService, limits));
+  api.use("/shops/:shopId/ai/assistant-setup", aiAssistantSetupRouter(store, deps.assistantSetupService ?? unavailableSetupService, limits));
+  api.use("/shops/:shopId/ai/recommendations", aiRecommendationsRouter(store, deps.recommendationsService ?? unavailableRecommendationsService, limits));
   api.use("/shops/:shopId/ai/proposals", aiProposalsRouter(store, deps.proposalsService ?? unavailableProposalsService, limits));
   api.use("/shops/:shopId/inventory", inventoryRouter(store, deps.inventoryService ?? unavailableInventoryService, limits));
   api.use("/shops/:shopId/customers", customersRouter(store, deps.customersService ?? unavailableCustomersService, limits));

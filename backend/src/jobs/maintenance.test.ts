@@ -195,3 +195,31 @@ describe("proposal sweep (33C-3b-2)", () => {
     expect(QUEUES.find((q) => q.name === "maintenance.proposal_sweep")).toMatchObject({ scope: "platform", source: "schedule", cron: "*/5 * * * *" });
   });
 });
+
+// Phase 95: the nightly platform reports are one more scheduled task. The job itself is tested in modules/ai/platform-job; here only the wiring.
+describe("maintenance.platform_reports", () => {
+  const build = (withDeps: boolean) => {
+    const t = makeJobEnv();
+    const repo: MaintenanceRepo = { shopsWithDueReservations: () => Promise.resolve([]), listShopIds: () => Promise.resolve([]), purgeRequestKeys: () => Promise.resolve(0) };
+    const deadLetters = createDeadLetterService({ tx: t.env.tx, repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo) });
+    const calls: string[] = [];
+    const platformReports = {
+      repo: { agentId: () => { calls.push("agent"); return Promise.resolve(null); }, toDeliver: () => Promise.resolve([]), markDelivered: () => Promise.resolve(), purge: () => { calls.push("purge"); return Promise.resolve({ reports: 0, runs: 0 }); } },
+      source: {} as never, store: {} as never, narrator: {} as never, email: null, ownerEmail: null, aiDisabled: false,
+    };
+    const tasks = createMaintenance({ tx: t.env.tx, repo, stock: {} as unknown as StockOps, inbox: t.inbox, outbox: t.outbox, deadLetters, keyRing: null, now: () => new Date("2026-12-08T05:30:00Z"), ...(withDeps ? { platformReports } : {}) });
+    return { tasks, calls };
+  };
+  it("does nothing, and says so, when it is not wired", async () => {
+    expect(await build(false).tasks["maintenance.platform_reports"]!({ signal: live(), logger })).toEqual({ skipped: 1 });
+  });
+  it("runs the job when wired (here: no active agent, so nothing is made, and the purge still runs)", async () => {
+    const { tasks, calls } = build(true);
+    expect(await tasks["maintenance.platform_reports"]!({ signal: live(), logger })).toMatchObject({ planned: 0, blocked: 1, purgedReports: 0 });
+    expect(calls).toEqual(["agent", "purge"]);
+  });
+  it("is a scheduled queue of the catalog, every day at 05:30 UTC, with room for eight model calls", async () => {
+    const { QUEUES } = await import("./catalog.js");
+    expect(QUEUES.find((q) => q.name === "maintenance.platform_reports")).toMatchObject({ scope: "platform", source: "schedule", cron: "30 5 * * *", concurrency: 1, timeoutSeconds: 1200 });
+  });
+});

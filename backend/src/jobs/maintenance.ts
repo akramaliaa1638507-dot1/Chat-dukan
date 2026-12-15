@@ -1,6 +1,8 @@
 import type { Logger } from "pino";
 import type { Queryable, TxRunner } from "../db/pool.js";
 import type { StockOps } from "../modules/inventory/stock.js";
+import { runPlatformReports } from "../modules/ai/platform-job/index.js";
+import type { PlatformJobDeps } from "../modules/ai/platform-job/index.js";
 import { runMediaDeleteSweep } from "../modules/media/delete-sweep.js";
 import type { MediaDeleteDeps } from "../modules/media/delete-sweep.js";
 import { SWEEP_BATCH, SWEEP_ROUNDS_PER_SHOP, SWEEP_SHOPS_PER_RUN, sweepShopBatch } from "../modules/ai/proposals/sweep.js";
@@ -71,6 +73,8 @@ export interface MaintenanceDeps {
   media?: Omit<MediaDeleteDeps, "tx">;
   /** The two database sides of the proposal sweep (phase 33C-3b-2). Left out in tests that do not need it: the task then does nothing. */
   proposals?: { shopsWithStale(q: Queryable, limit: number): Promise<string[]>; portFor(q: Queryable): SweepPort };
+  /** The nightly platform reports (phase 95): the repo, the source, the store, the narrator, the email sender and the owner address. Left out in tests: the task then does nothing. */
+  platformReports?: Omit<PlatformJobDeps, "now">;
   now?: () => Date;
 }
 
@@ -224,7 +228,14 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     return { shops: shops.length, expired, lost, failedShops };
   };
 
+  /** The nightly platform reports (phase 95): make, email, purge, alert. Counts only in the summary. Every day at 05:30 UTC. */
+  const platformReports: MaintenanceRun = async (ctx): Promise<MaintenanceSummary> => {
+    if (!deps.platformReports) return { skipped: 1 };
+    return runPlatformReports({ ...deps.platformReports, ...(deps.now ? { now: deps.now } : {}) }, ctx);
+  };
+
   return {
+    [QUEUE.platformReports]: platformReports,
     [QUEUE.proposalSweep]: proposalSweep,
     [QUEUE.stockExpire]: stockExpire,
     [QUEUE.stockDrift]: stockDrift,

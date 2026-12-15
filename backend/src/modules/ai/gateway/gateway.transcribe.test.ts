@@ -80,7 +80,7 @@ describe("AiGateway.transcribe", () => {
     const { gw, runs, input } = setup();
     expect(await gw.transcribe({ ...input, ctx: { ...input.ctx, agentId: "a1" } })).toMatchObject({ ok: false, reason: "missing_identity" });
     expect(await gw.transcribe({ ...input, ctx: { ...input.ctx, shopId: null } })).toMatchObject({ ok: false, reason: "scope_shape" });
-    expect(await gw.transcribe({ ...input, ctx: { ...input.ctx, scope: "platform", agentKind: "company_assistant", shopId: null } })).toMatchObject({ ok: false, reason: "platform_not_ready" });
+    expect(await gw.transcribe({ ...input, ctx: { ...input.ctx, scope: "platform", agentKind: "company_assistant", shopId: null } })).toMatchObject({ ok: false, reason: "platform_no_audio" });
     expect(runs).toHaveLength(0);
   });
 

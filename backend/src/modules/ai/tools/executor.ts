@@ -227,7 +227,7 @@ export function createToolExecutor(deps: ToolExecutorDeps): ToolExecutor {
   };
 }
 
-class ToolFailure extends Error {
+export class ToolFailure extends Error {
   constructor(readonly reason: string) {
     super(reason);
   }

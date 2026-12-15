@@ -21,6 +21,9 @@ export interface AiGateway {
   transcribe(input: TranscribeCallInput): Promise<TranscribeOutcome>;
 }
 
+/** Phase 93: the currency of the platform budget (decision of phase 92, item 413). A platform call whose model price is in another currency is refused before any money is spent. */
+const PLATFORM_CURRENCY = "USD";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Spec<T> {
@@ -43,6 +46,8 @@ export function createAiGateway(ports: GatewayPorts, route: RouteCallDeps): AiGa
    */
   async function rateRefusal(ctx: AiCallContext): Promise<string | null> {
     if (!ports.rate) return null;
+    // Phase 93: the call rate is per shop and per conversation. A platform call has neither; its bound is the platform budget and the job that makes it.
+    if (ctx.scope === "platform") return null;
     try {
       const a = await ports.rate(ctx);
       if (a.allowed) return null;
@@ -89,8 +94,9 @@ export function createAiGateway(ports: GatewayPorts, route: RouteCallDeps): AiGa
     // 1. Identity and scope shape. Data minimization (docs/05 3.1 item 5): a shop call carries exactly one shop, a platform call none.
     if (!ctx.correlationId || !UUID.test(ctx.agentId ?? "")) return { ok: false, status: "scope_denied", reason: "missing_identity" };
     if (ctx.scope === "shop" ? !ctx.shopId || !UUID.test(ctx.shopId) : ctx.shopId !== null) return { ok: false, status: "scope_denied", reason: "scope_shape" };
-    // The platform runtime (its budget, its run table policy) is a later phase: until then a platform call is refused, never guessed.
-    if (ctx.scope === "platform") return { ok: false, status: "scope_denied", reason: "platform_not_ready" };
+    // Phase 93: the platform path. Only the platform Company AI is platform scope, and it is never shop scope (a forged kind is refused here, before any lookup).
+    // The same checks as a shop call then run in the same order; the ports answer for the platform (kill switch, platform budget, platform run table, USD only).
+    if ((ctx.scope === "platform") !== (ctx.agentKind === "company_assistant")) return { ok: false, status: "scope_denied", reason: "scope_shape" };
     if (input.kind === "image" ? !input.image : Boolean(input.image)) return refuse("no_route", "image_mismatch");
 
     // 2. Kill switch. Any error means blocked.
@@ -102,6 +108,7 @@ export function createAiGateway(ports: GatewayPorts, route: RouteCallDeps): AiGa
     let budget: { allowed: boolean; currency: string | null } = { allowed: false, currency: null };
     try { budget = await ports.budget(ctx); } catch { budget = { allowed: false, currency: null }; }
     if (!budget.allowed || !budget.currency) return refuse("over_budget", "budget");
+    if (ctx.scope === "platform" && budget.currency !== PLATFORM_CURRENCY) return refuse("over_budget", "platform_currency");
 
     // 3a. The call rate (phase 33-2B-1): per shop and per conversation.
     const rateStop = await rateRefusal(ctx);
@@ -194,7 +201,9 @@ export function createAiGateway(ports: GatewayPorts, route: RouteCallDeps): AiGa
     // 1. Identity and scope shape (same rules as `run`).
     if (!ctx.correlationId || !UUID.test(ctx.agentId ?? "")) return { ok: false, status: "scope_denied", reason: "missing_identity" };
     if (ctx.scope === "shop" ? !ctx.shopId || !UUID.test(ctx.shopId) : ctx.shopId !== null) return { ok: false, status: "scope_denied", reason: "scope_shape" };
-    if (ctx.scope === "platform") return { ok: false, status: "scope_denied", reason: "platform_not_ready" };
+    // Phase 93: the platform Company AI has no voice notes to read. Speech to text stays a shop call; a forged kind is refused as a bad shape.
+    if ((ctx.scope === "platform") !== (ctx.agentKind === "company_assistant")) return { ok: false, status: "scope_denied", reason: "scope_shape" };
+    if (ctx.scope === "platform") return { ok: false, status: "scope_denied", reason: "platform_no_audio" };
 
     // 2. Kill switch, 3. budget: any error means refused.
     let blocked = true;

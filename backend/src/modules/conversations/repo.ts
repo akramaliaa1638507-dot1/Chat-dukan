@@ -1,4 +1,4 @@
-import type { AiMode, ConversationStatus, DeliveryStatus, MessageContentType, MessageDirection, MessageSender } from "@chatdukan/shared";
+import type { AiMode, ConversationStatus, MessageContentType, MessageDeliveryStatus, MessageDirection, MessageSender } from "@chatdukan/shared";
 import type { Queryable } from "../../db/pool.js";
 import { likePattern } from "../catalog/repo.js";
 
@@ -68,7 +68,7 @@ export interface MessageRow {
   content_type: MessageContentType;
   text: string | null;
   media: { id: string; kind: string; mime: string; size_bytes: number; transcript: string | null; analysis: PictureHint | null } | null;
-  delivery_status: DeliveryStatus;
+  delivery_status: MessageDeliveryStatus;
   failed_reason: string | null;
   throttled: boolean;
   created_at: string;
@@ -99,7 +99,7 @@ export interface NewMessage {
   text: string | null;
   mediaId: string | null;
   languageCode: string | null;
-  deliveryStatus: DeliveryStatus;
+  deliveryStatus: MessageDeliveryStatus;
   throttled: boolean;
   /** Phase 22D: a message sent from a WhatsApp template. Both or neither. */
   templateId?: string | null;
@@ -214,7 +214,7 @@ const toConversation = (r: ConversationDb): ConversationRow => ({
 
 interface MessageDb {
   id: string; conversation_id: string; direction: MessageDirection; sender_type: MessageSender; content_type: MessageContentType; text: string | null;
-  delivery_status: DeliveryStatus; failed_reason: string | null; throttled: boolean; created_at: Date | string;
+  delivery_status: MessageDeliveryStatus; failed_reason: string | null; throttled: boolean; created_at: Date | string;
   media_id: string | null; media_kind: string | null; media_mime: string | null; media_size: string | number | null; media_transcript: string | null; media_analysis: unknown;
 }
 

@@ -13,7 +13,7 @@ import type { ActivePrompts, ActivePromptQuery } from "../prompts/types.js";
 export type AiCallKind = "structured" | "image";
 
 export interface AiCallContext {
-  /** `shop` needs a shopId. `platform` is refused in 24B (the platform runtime and its budget come later, items 33D and 53B). */
+  /** `shop` needs a shopId. `platform` (phase 93) is the platform Company AI only: no shop, agent kind `company_assistant`, platform budget in USD, platform run table. */
   scope: AgentScope;
   agentKind: AgentKind;
   /** The id of the row in ai_agents. */

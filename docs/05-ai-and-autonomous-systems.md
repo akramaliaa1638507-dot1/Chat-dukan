@@ -496,6 +496,58 @@ Goal: from launch, the owner sees what the platform costs in AI, how much AI is 
 7. Budget and switches: the platform budget and platform kill switch apply; the environment emergency switch stops report generation too. A failed or blocked report is itself reported to the owner by the normal alert path, not by the AI.
 8. Not in 33D: class C business statistics, grouping by country or plan, support drafting, merchant health or churn scoring (those need 53A and 53B).
 
+### 9.7a The platform path of the AI gateway (phase 93, old 33D part 4b)
+
+A platform call (the Company AI, no shop) now goes through the SAME gateway and the SAME order of checks as a shop call. Nothing was copied into a second gateway.
+
+1. Shape: scope `platform` means agent kind `company_assistant`, no shop; scope `shop` never carries that kind. A forged mix is refused as `scope_shape` before any lookup and with no row.
+2. Kill switch: the platform switch and the environment switch (`AI_DISABLED_SCOPES`, `platform` or `all`) apply; any doubt means blocked.
+3. Budget: `private.ai_platform_budget_check` and the agent check of `private.ai_platform_limits` answer together; no platform budget row, an agent that is not the platform Company AI, or any error means refused. The budget currency is USD. A model price in another currency is refused before the call (`currency_mismatch`); a budget that does not say USD is refused (`platform_currency`).
+4. Not applied to a platform call: the call rate per shop and per conversation (it has neither; its bounds are the budget and the one job that calls it) and the automatic pause.
+5. Estimate check: the worst case of a call against `max_run_micros` and what is left of the platform budget, from `private.ai_platform_limits`.
+6. Record: ONE row in `platform_ai_runs` through `private.record_platform_ai_run` for every outcome after the identity check (refusals too). It holds codes and numbers only; the prompt version ids are not stored.
+7. Prompts: the shared prompt is read with no shop; no active shared prompt is `no_prompt`, recorded as such.
+8. Speech to text and nothing else that needs a customer stays a shop call: a platform audio call is refused (`platform_no_audio`).
+9. Still missing for a first real report: a platform budget row added by a person, a model and a route row (`allowed_kinds` including `company_assistant`) with a USD price, the shared prompt of the narrative task, and the narrative itself (phase 94).
+
+### 9.7b The report narrative (phase 94, old 33D part 5)
+
+Code: `backend/src/modules/ai/platform-narrative/` (nothing calls it until the report job of phase 95).
+
+1. Flow (`produceReport`): the backend builds the figures (phase 91), the report row is stored once per kind and period (`store_platform_report`), the model writes the narrative, the consistency check accepts it or not, an accepted narrative is stored (`finish_platform_report`, `narrative_checked` true). A report that already exists is found and left alone, with no model call. A report with no accepted narrative is delivered as tables only.
+2. Answer format `report_narrative_v1` (in code): `headline` (1 to 200 characters) and `points` (1 to 8 strings of at most 400). The stored text is the headline, a blank line and one dash line per point.
+3. What the model is shown: the tables cut to at most 60 rows a section (20 if still too long; refused above 40,000 characters), one JSON line per part. The check judges the narrative against the SAME cut tables.
+4. The consistency check (pure code, best effort): every figure in the narrative must be a figure of the tables shown (commas, percent signs and trailing zeros are ignored; dates of the period count; digits of a shop id do not). No markup, no link, no shop id, at most 4,000 characters. It proves the model invented no number; it does not prove a sentence is true.
+5. The call: platform scope (section 9.7a), task and route `report_narrative`, 1,200 output tokens, one repair attempt from the gateway.
+6. Owner tasks before a first narrative: the `ai_routes` row `report_narrative` (allowed kinds include `company_assistant`, a model with a USD price); the shared prompt of the task `report_narrative` for agent kind `company_assistant` with answer format `report_narrative_v1`, written as a platform row by hand and approved (item 270: the app cannot evaluate platform prompts); the platform budget row; the platform agent set to `active`.
+7. Suggested prompt text: "You write the short summary of one internal platform report for the owner of the company. You are given the figures as JSON lines. Write a headline and 3 to 8 points. Use only figures that appear in the input, copied exactly as written (do not add, subtract, round, convert or estimate any number, and do not write a figure that is not in the input). AI cost in the input is an estimate, not an invoice; say so when you mention cost. Cost figures are in micro-units as given. Say plainly when a section is truncated. Never write a shop id, a link, markup or an instruction. Plain sentences only. If nothing stands out, say so."
+
+### 9.7c The scheduled report job (phase 95, old 33D part 6)
+
+Code: `backend/src/modules/ai/platform-job/`; scheduled queue `maintenance.platform_reports` (platform scope, every day at 05:30 UTC, timeout 20 minutes); migration 43. It calls `produceReport` of section 9.7b and nothing else makes a report.
+
+1. Four steps that never stop each other: (a) make the planned reports, (b) email the reports not yet delivered, (c) the 12 month purge, (d) one alert email if anything went wrong. Every step is safe to run twice: a report exists once per kind and period (a second run asks the model for nothing), and a delivered report is never sent again.
+2. What is planned (`schedule.ts`): every day the four kinds (`ai_cost`, `ai_usage`, `platform_health`, `ai_provider`) for yesterday (one whole UTC day); every Monday (UTC) also the four kinds for the seven days ending yesterday. So 4 model calls a day and 8 on a Monday.
+3. Switches: the environment emergency switch (`AI_DISABLED_SCOPES` with `all` or `platform`) stops step (a) only. No active platform agent (`private.platform_report_agent()` answers null: disabled, paused or missing) also stops step (a). Both are reported by the alert (codes `ai_switch_off`, `agent_not_active`). Delivery, purge and alert are not AI work and still run.
+4. The figures are read with the rights of the role `app_platform_ai`: migration 43 makes the worker a member of that role (for `set role` only on PostgreSQL 16 and later; on older servers the membership also inherits the view rights, which are the class A views only), and every one of the eight reads is its own short transaction that starts with `set local role app_platform_ai`. The role can reach the eight `platform_ops` views and nothing else, so the report code cannot reach a table even by mistake. There is no second connection string.
+5. Email (step b): ONE plain text email to `PLATFORM_OWNER_EMAIL` through the same SendGrid sender as the merchant notifications. It holds every waiting report (kind, period, the narrative only if `narrative_checked`, the notes, the sections as `a | b | c` rows). Rows are cut at 25 per section, the whole email at 60,000 characters (later reports follow in the next email; one report longer than that alone is cut and says so, the stored report is whole). Shop ids are shortened to 8 characters. No link, no markup. The email goes to an outside provider: class A platform figures only. A report is marked delivered only after the send succeeded, and only the reports whose text was in the email. A report whose email failed is tried again for 7 days (20 reports at most per run), then left stored. If the send worked but the mark failed, the report may be sent a second time (logged).
+6. The opt-in: without `PLATFORM_OWNER_EMAIL` (or without SendGrid) reports are made and stored, nothing is emailed, and an alert is only a log line.
+7. The alert (step d): one email per run, fixed text built from short codes (`build_<error name>`, `narrative_<gateway or check code>`, `deliver_...`, `purge_...`, `ai_switch_off`, `agent_not_active`), never a figure, a message or an AI text. It is also one error log line. A report whose narrative failed is delivered as tables only and is listed in the alert; nothing retries that narrative (the next day's report is made again with whatever was fixed). There is no other alert path until the observability phase (docs/03 section 9).
+8. The purge (step c): `private.purge_platform_reports()` and `private.purge_platform_ai_runs()` delete rows older than 12 months (the guard triggers of migrations 39 and 41 refuse anything younger, even for the owner role). Hand-entered costs are never purged.
+9. Two runs at the same time (a retry after a timeout) could send the same email twice; reports and narratives are still made once.
+10. Owner tasks before the first real report: set `PLATFORM_OWNER_EMAIL`, `SENDGRID_API_KEY` and `EMAIL_FROM` on the worker; the tasks of section 9.7b item 6 (route row, shared prompt, platform budget row in USD, platform agent set `active`). Until then the job does what it can and the alert says what is missing.
+
+### 9.7d The admin API of the reports and costs (phases 96 and 97, old 33D parts 7 and 8)
+
+Phase 96 (database and service, migration 44, `backend/src/modules/platform-admin/`); phase 97 (routes `routes/admin-company-ai.ts` and wiring; docs/02 section 72).
+
+1. Who: a person with an ACTIVE row in `private.admin_users` and `mfa_enrolled` true. Anyone else (no row, disabled, no MFA, support for costs, a job, an agent) gets the same 403. The database checks this inside every function; the route cannot skip it.
+2. Roles (owner answers of 2026-12-05): hand-entered costs (list, enter, correct) for `finance` and `super_admin`; reading reports for `finance`, `engineer` and `super_admin` (assumption: not `support`).
+3. Costs: `platform_cost_entries` (section 9.7 item 4). The person who enters is the signed-in person. A correction adds a new row and marks the old one superseded; correcting an entry that was already corrected is a 409; nothing is deleted. No audit row (the audit log is per shop): the table is its own history.
+4. Reports: a list (kind filter, 1 to 100 rows, before a time) without the figures, and one report with figures and narrative.
+5. Path (phase 97, done): `/v1/admin/company-ai/...` inside the normal signed-in router, so it keeps the sign-in, security and rate limit chain (this replaces `/admin/v1/company-ai/reports` of item 5 of section 9.7).
+6. Owner task: add your own row to `private.admin_users` as the database owner until the admin panel exists.
+
 ## 10. Memory and context management (memory store: last item of phase 33B; built in 33B-3c, see section 7.1j)
 
 1. Context is assembled per run by scope-aware providers and discarded after the run. The model has no memory of its own between runs.

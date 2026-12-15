@@ -14,6 +14,7 @@ import {
 } from "./jobs/index.js";
 import { createPgBossQueue } from "./jobs/pg-boss-queue.js";
 import { createStockOps, pgInventoryRepo } from "./modules/inventory/index.js";
+import { createFulfilmentService, orderEventAckHandlers, pgOrderPaid, pgOrdersRepo } from "./modules/orders/index.js";
 import { pgAssistantStore } from "./modules/ai/runtime/assistant-store.js";
 import { pgConversationsRepo } from "./modules/conversations/index.js";
 import { createInboundService } from "./modules/conversations/inbound.js";
@@ -26,15 +27,24 @@ import { keyRingFromConfig, pgCredentialStore } from "./secrets/index.js";
 import { metaFromConfig } from "./modules/whatsapp-connection/index.js";
 import { createGraphMedia, createMediaDownloader, createMediaStorage, pgMediaRepo } from "./modules/media/index.js";
 import { createWebhookInbox, pgWebhookInboxRepo } from "./webhooks/index.js";
+import { ORDER_CANCELLED_EVENT } from "./modules/payments/index.js";
+import { deliveryEventAckHandlers, deliveryEventHandlers } from "./modules/deliveries/index.js";
+import { combineOutboxHandlers, createOrderCancelledRefundHandler, createRefundsService, pgRefundsRepo } from "./modules/refunds/index.js";
+import { createPaymentGatewayService, createPaymentsService, credentialStoreGatewayCredentials, gatewayWebhookEntries, paymentEventHandlers, paymentGateways, paymentProofEvent, pgPaymentsRepo } from "./modules/payments/index.js";
 import { adaptersFromConfig, createAdapterRegistry, createCircuitBreaker } from "./modules/ai/provider/index.js";
 import { AGENT_RUN_EVENT_TYPE, QUEUE } from "./jobs/catalog.js";
 import { createAiGateway, pgGatewayPorts } from "./modules/ai/gateway/index.js";
+import { createNarrator, createReportStore } from "./modules/ai/platform-narrative/index.js";
+import { createPlatformJobRepo, createRoleScopedSource } from "./modules/ai/platform-job/index.js";
 import { AGENT_RUN_MAX_ATTEMPTS, pgAgentRunHandler } from "./modules/ai/runtime/index.js";
 import { createPgToolExecutor } from "./modules/ai/tools/store.js";
 import { createMemoryContextProvider, createShopContextProvider, pgMemoryContextReads, pgShopContextReads } from "./modules/ai/context/index.js";
 import { PROPOSAL_APPROVED_EVENT } from "./modules/ai/proposals/events.js";
 import { createProposalExecuteHandler } from "./modules/ai/proposals/handler.js";
 import { pgShopsWithStaleProposals, pgSweepPort } from "./modules/ai/proposals/sweep-repo.js";
+import { registerInsightTools } from "./modules/ai/tools/insights.js";
+import { registerRefundRecommendationTools } from "./modules/ai/tools/refund-recommendations.js";
+import { toolRegistry } from "./modules/ai/tools/registry.js";
 import { ASSISTANT_MESSAGE_EVENT, ASSISTANT_START_RETRY, createAssistantStartHandler, pgAssistantStartReads } from "./modules/ai/assistant/index.js";
 import { createPromptEvalHandler, evalTaskFor, pgEvalPorts, pgPromptsRepo, PROMPT_EVAL_EVENT } from "./modules/ai/prompts/index.js";
 import { createMatchingService, pgMatchRepo } from "./modules/ai/matching/index.js";
@@ -91,7 +101,15 @@ const mediaIntake =
 if (mediaStorage && !mediaIntake) logger.warn("customers' files are not downloaded: the secrets keys or META_GRAPH_VERSION are missing");
 
 // Same keys as the provider registry of the API (modules/whatsapp, brief item 201 and following): a provider and its handler come together.
+// Payments (phase 109): the worker side of the payment service (cancel the payments of a cancelled order, take a customer's payment screenshot as a proof).
+const paymentsService = createPaymentsService({ tx, repo: pgPaymentsRepo });
+// Payment gateways (phase 108): a webhook of a gateway is only a pointer; the service asks the provider itself. No gateway is registered yet.
+const paymentGatewayService = createPaymentGatewayService({
+  tx, repo: pgPaymentsRepo, registry: paymentGateways,
+  credentials: keyRing ? credentialStoreGatewayCredentials({ tx, store: pgCredentialStore(tx, keyRing) }) : { load: async () => null },
+});
 const webhookHandlers = createWebhookHandlerRegistry([
+  ...gatewayWebhookEntries(paymentGateways, paymentGatewayService),
   { providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound, statuses: pgSendRepo, voice: voiceTranscribeEvent, image: imageAnalyzeEvent, ...(mediaIntake ? { media: mediaIntake } : {}) }) },
 ]);
 
@@ -113,6 +131,13 @@ const aiGateway = createAiGateway(pgGatewayPorts({ tx, disabledScopes: config.AI
 logger.info({ aiProviders: aiAdapters.map((a) => a.key) }, "AI gateway ready");
 
 const outboxHandlers = createOutboxHandlerRegistry([
+  // Phase 102: the order events that have no listener yet are acknowledged so they do not retry and die (modules/orders/events.ts); `order.cancelled` has one since phase 109 (payments).
+  ...orderEventAckHandlers,
+  // Phase 118 and 119: `delivery.requested` and `delivery.failed` are acknowledged; the other four make the order move (fulfilling, stock sold, completed) and confirm the cash on delivery payment.
+  ...deliveryEventAckHandlers,
+  ...deliveryEventHandlers({ fulfilment: createFulfilmentService({ tx, repo: pgOrdersRepo, stock: createStockOps(pgInventoryRepo), paid: pgOrderPaid }), payments: paymentsService }),
+  // Phase 114: `order.cancelled` first cancels the waiting payments (phase 109), then opens refund requests for the money already paid. One handler per event type, so both run here.
+  ...paymentEventHandlers(paymentsService).map((e) => (e.eventType === ORDER_CANCELLED_EVENT ? { ...e, handler: combineOutboxHandlers(e.handler, createOrderCancelledRefundHandler(createRefundsService({ tx, repo: pgRefundsRepo }))) } : e)),
   ...(meta && keyRing
     ? [{ eventType: WHATSAPP_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createWhatsAppSendHandler({ repo: pgSendRepo, graph: meta.graph, credentials: pgCredentialStore(tx, keyRing) }) }]
     : []),
@@ -126,7 +151,7 @@ const outboxHandlers = createOutboxHandlerRegistry([
   // Phase 31B: the transcript of one stored voice note, then the follow-up event of the reply turn. Calls the AI gateway, so ai: true.
   { eventType: VOICE_TRANSCRIBE_EVENT, ai: true, retry: { maxAttempts: VOICE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createTranscribeHandler({ reads: pgVoiceReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: voiceTurnEvent }) },
   // Phase 32B: the analysis of one stored customer picture, then the follow-up event of the reply turn. Calls the AI gateway, so ai: true.
-  { eventType: IMAGE_ANALYZE_EVENT, ai: true, retry: { maxAttempts: IMAGE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createAnalyzeHandler({ reads: pgImageReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: imageTurnEvent }) },
+  { eventType: IMAGE_ANALYZE_EVENT, ai: true, retry: { maxAttempts: IMAGE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createAnalyzeHandler({ reads: pgImageReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: imageTurnEvent, paymentProof: paymentProofEvent }) },
   // Phase 33A-3b-1: one run of an AI agent (bounded loop, tool executor). Phase 33A-3b-2: the model is the AI gateway (task agent_step). The
   // message building is NOT wired yet (prepare returns null), so every run still closes as blocked before any model call; nothing creates an
   // agent.run event yet (33A-3c). Own queue, marked ai: the emergency AI switch holds these rows.
@@ -141,6 +166,11 @@ const outboxHandlers = createOutboxHandlerRegistry([
 
 const aiBlocked = (): boolean => config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("shops");
 
+// Phase 122: the read-only insight tools of the merchant assistant (sales, payments, cash on delivery, refunds, deliveries). A shop still grants each one to its assistant.
+registerInsightTools(toolRegistry);
+// Phase 123: the refund candidates (read) and the refund recommendation (draft): the assistant prepares a case, a person decides. Nothing is refunded or sent.
+registerRefundRecommendationTools(toolRegistry);
+
 const runtime = createJobRuntime({
   tx,
   queue: createPgBossQueue({ connectionString: config.WORKER_DATABASE_URL, logger }),
@@ -148,7 +178,7 @@ const runtime = createJobRuntime({
   inbox,
   outboxHandlers,
   webhookHandlers,
-  maintenance: createMaintenance({ tx, repo: pgMaintenanceRepo, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets }, proposals: { shopsWithStale: pgShopsWithStaleProposals, portFor: pgSweepPort }, ...(mediaStorage ? { media: { repo: pgMediaRepo, storage: mediaStorage } } : {}) }),
+  maintenance: createMaintenance({ tx, repo: pgMaintenanceRepo, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets }, proposals: { shopsWithStale: pgShopsWithStaleProposals, portFor: pgSweepPort }, platformReports: { repo: createPlatformJobRepo(tx), source: createRoleScopedSource(tx), store: createReportStore(tx), narrator: createNarrator({ gateway: aiGateway }), email: emailSender, ownerEmail: config.PLATFORM_OWNER_EMAIL ?? null, aiDisabled: config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("platform") }, ...(mediaStorage ? { media: { repo: pgMediaRepo, storage: mediaStorage } } : {}) }),
   logger,
   aiBlocked,
   dispatcher: { idleMs: config.WORKER_DISPATCH_INTERVAL_MS },

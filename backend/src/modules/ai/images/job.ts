@@ -25,6 +25,8 @@ export interface AnalyzeDeps {
   storage: MediaReader | null;
   /** The follow-up event: the reply turn on the stored analysis. `unreadable` true asks for the fixed text and a hand-over instead. Built by the pipeline module (worker.ts passes it in). */
   turnEvent(shopId: string, conversationId: string, messageId: string, unreadable: boolean): OutboxEventInput;
+  /** Phase 109: when the picture was read as a payment screenshot, this event hands it to the payment service (ids only). Without it nothing is handed over. */
+  paymentProof?: (shopId: string, conversationId: string, messageId: string, mediaId: string) => OutboxEventInput;
 }
 
 type Plan =
@@ -107,6 +109,8 @@ export function createAnalyzeHandler(deps: AnalyzeDeps): OutboxHandler {
 
     await ctx.inTx(async (q) => {
       if (result !== null && plan.kind === "analyze") await deps.reads.saveAnalysis(q, shopId, plan.mediaId, result);
+      // A payment screenshot also goes to the payment service, as a proof for a manual payment that waits for one. It never confirms; the reply turn below is unchanged.
+      if (result !== null && plan.kind === "analyze" && result.kind === "payment_screenshot" && deps.paymentProof) await ctx.outbox.enqueue(q, deps.paymentProof(shopId, conversationId, messageId, plan.mediaId));
       await ctx.outbox.enqueue(q, deps.turnEvent(shopId, conversationId, messageId, unreadable));
     });
   };

@@ -62,12 +62,11 @@ describe("AiGateway: identity and scope shape", () => {
     expect(runs).toHaveLength(0);
     expect(calls.route).toBe(0);
   });
-  it("a shop call needs one shop, a platform call none, and a platform call is refused for now", async () => {
+  it("a shop call needs one shop and a platform call none (the platform path itself is in gateway.platform.test.ts)", async () => {
     const { gw, input } = setup();
     expect(await gw.call({ ...input, ctx: { ...input.ctx, shopId: null } })).toMatchObject({ ok: false, reason: "scope_shape" });
     expect(await gw.call({ ...input, ctx: { ...input.ctx, shopId: "not-a-uuid" } })).toMatchObject({ ok: false, reason: "scope_shape" });
     expect(await gw.call({ ...input, ctx: { ...input.ctx, scope: "platform", agentKind: "company_assistant", shopId: SHOP } })).toMatchObject({ ok: false, reason: "scope_shape" });
-    expect(await gw.call({ ...input, ctx: { ...input.ctx, scope: "platform", agentKind: "company_assistant", shopId: null } })).toMatchObject({ ok: false, reason: "platform_not_ready" });
   });
   it("kind image needs an image, and a structured call must not carry one", async () => {
     const { gw, runs, input } = setup();

@@ -55,9 +55,47 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
 
   it("covers what docs/05 section 19 asks of phase 9: AI memory, notes and agent runs", () => {
     const names = PLANNED.map((p) => p.table);
-    for (const t of ["public.ai_notes", "public.orders"]) {
+    for (const t of ["public.ai_notes"]) {
       expect(names, t).toContain(t);
     }
+  });
+
+  it("the order tables of phase 99 moved from PLANNED to DATA_MAP, and the orders handler covers the customer rows", () => {
+    expect(PLANNED.some((p) => p.table === "public.orders")).toBe(false);
+    const orders = DATA_MAP.find((x) => x.table === "public.orders");
+    expect(orders?.erase).toBe("handler");
+    expect(orders?.handlerId).toBe("orders");
+    expect(orders?.retention).toMatchObject({ kind: "years", years: 7 });
+    for (const t of ["public.order_items", "public.order_events"]) expect(DATA_MAP.find((x) => x.table === t)?.erase, t).toBe("shop_cascade");
+  });
+
+  it("the payment tables of phase 104 moved from PLANNED to DATA_MAP: payments are kept as proof and exported by a handler, the history goes with the shop", () => {
+    expect(PLANNED.some((p) => p.table === "public.payments")).toBe(false);
+    const pay = DATA_MAP.find((x) => x.table === "public.payments");
+    expect(pay?.erase).toBe("kept_as_proof");
+    expect(pay?.handlerId).toBe("payments");
+    expect(pay?.retention).toMatchObject({ kind: "years", years: 7 });
+    expect(DATA_MAP.find((x) => x.table === "public.payment_events")?.erase).toBe("shop_cascade");
+  });
+
+  it("the refund and return tables of phase 111: refunds and returns are kept as proof and exported by one handler, the rest goes with the shop", () => {
+    for (const t of ["public.refunds", "public.returns"]) {
+      const e = DATA_MAP.find((x) => x.table === t);
+      expect(e?.erase, t).toBe("kept_as_proof");
+      expect(e?.handlerId, t).toBe("refunds");
+      expect(e?.retention, t).toMatchObject({ kind: "years", years: 7 });
+      expect(e?.personal, t).toEqual([]);
+    }
+    for (const t of ["public.refund_events", "public.return_items", "public.return_events"]) expect(DATA_MAP.find((x) => x.table === t)?.erase, t).toBe("shop_cascade");
+  });
+
+  it("the delivery tables of phase 116: deliveries are kept as proof and exported by one handler, the history goes with the shop", () => {
+    const d = DATA_MAP.find((x) => x.table === "public.deliveries");
+    expect(d?.erase).toBe("kept_as_proof");
+    expect(d?.handlerId).toBe("deliveries");
+    expect(d?.retention).toMatchObject({ kind: "years", years: 7 });
+    expect(d?.personal).toEqual([]);
+    expect(DATA_MAP.find((x) => x.table === "public.delivery_events")?.erase).toBe("shop_cascade");
   });
 
   it("the tables of phase 19 moved from PLANNED to DATA_MAP with a handler each", () => {

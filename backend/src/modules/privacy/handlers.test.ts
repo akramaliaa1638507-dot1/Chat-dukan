@@ -39,7 +39,7 @@ describe("PrivacyHandlerRegistry", () => {
 describe("the real registry", () => {
   it("has the consent export (erases nothing), the webhook events handler (blanks payloads) and, from phase 19, media, conversations and customers in that order", () => {
     // Order matters: media is found through the messages, the messages go before the customer is anonymized.
-    expect(privacyHandlers.list().map((h) => h.id)).toEqual(["consent", "webhook_events", "message_media", "conversations", "customers"]);
+    expect(privacyHandlers.list().map((h) => h.id)).toEqual(["consent", "webhook_events", "message_media", "conversations", "orders", "payments", "refunds", "deliveries", "customers"]);
     expect(consentHandler.erase).toBeUndefined();
     expect(typeof webhookEventsHandler.erase).toBe("function");
   });

@@ -6,12 +6,21 @@ import { pgIdentityStore } from "./identity/store.js";
 import { createLogger } from "./logger.js";
 import { createPrivacyService, pgCustomerDirectory, pgPrivacyRepo, privacyHandlers } from "./modules/privacy/index.js";
 import { createOnboardingService, pgOnboardingRepo } from "./modules/onboarding/index.js";
-import { createInventoryService, pgInventoryRepo } from "./modules/inventory/index.js";
+import { createInventoryService, createStockOps, pgInventoryRepo } from "./modules/inventory/index.js";
 import { createCustomersService, pgCustomersRepo } from "./modules/customers/index.js";
 import { createOutbox, pgOutboxRepo } from "./jobs/outbox.js";
 import { createPromptsService, evalTaskFor, pgPromptsRepo } from "./modules/ai/prompts/index.js";
 import { aiTurnOnStoredMessage, composeAfterStore } from "./modules/ai/pipeline/index.js";
 import { createLimitsService, pgLimitsRepo } from "./modules/ai/limits/index.js";
+import { createPlatformAdminRepo, createPlatformAdminService } from "./modules/platform-admin/index.js";
+import { createOrderAcceptanceService, createOrdersService, pgOrdersRepo } from "./modules/orders/index.js";
+import { courierRegistry } from "./couriers/registry.js";
+import { createDeliveriesService, pgDeliveriesRepo } from "./modules/deliveries/index.js";
+import { createRefundsService, pgRefundsRepo } from "./modules/refunds/index.js";
+import { createRecommendationsService, pgRecommendationsRepo } from "./modules/ai/recommendations/index.js";
+import { createSetupService, pgSetupRepo } from "./modules/ai/setup/index.js";
+import { createReturnsService, pgReturnsRepo } from "./modules/returns/index.js";
+import { createPaymentGatewayService, createPaymentsService, credentialStoreGatewayCredentials, gatewayWebhookSecrets, paymentGateways, pgPaymentsRepo, registerGatewayWebhooks } from "./modules/payments/index.js";
 import { createAssistantService, pgAssistantApiRepo } from "./modules/ai/assistant/index.js";
 import { createMemoryService, pgMemoryRepo } from "./modules/ai/memory/index.js";
 import { createProposalsService } from "./modules/ai/proposals/api-service.js";
@@ -55,6 +64,8 @@ const serviceLimiter = new RateLimiter(rateLimitStore, { onStoreError: (err, pol
 // WhatsApp (phase 22A): the provider joins the webhook registry here, with the verify token of this deployment.
 webhookProviders.register(createWhatsAppProvider({ verifyToken: config.WHATSAPP_VERIFY_TOKEN }));
 if (!process.env["WEBHOOK_SECRET_WHATSAPP"]) logger.warn("WEBHOOK_SECRET_WHATSAPP is not set: every WhatsApp event is refused");
+// Payment gateways (phase 108): the webhook provider of every registered gateway joins the same registry. No gateway is registered yet (the first adapter adds itself to `paymentGateways`).
+registerGatewayWebhooks(paymentGateways, webhookProviders);
 if (!config.WHATSAPP_VERIFY_TOKEN) logger.warn("WHATSAPP_VERIFY_TOKEN is not set: Meta cannot verify the WhatsApp webhook address");
 if (!config.WEB_CHAT_TOKEN_SECRET) logger.warn("WEB_CHAT_TOKEN_SECRET is not set: the website chat widget answers 503");
 
@@ -74,6 +85,7 @@ const app = createApp(
   pool
     ? (() => {
         const tx = createTxRunner(pool);
+        const gatewayCredentials = keyRing ? credentialStoreGatewayCredentials({ tx, store: pgCredentialStore(tx, keyRing) }) : null;
         const inboundOutbox = createOutbox({ tx, repo: pgOutboxRepo });
         const inbound = createInboundService({
           tx,
@@ -107,9 +119,28 @@ const app = createApp(
           promptsService: createPromptsService({ tx, repo: pgPromptsRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }), hasEvalSet: (task) => evalTaskFor(task) !== undefined }),
           // Phase 33-1: budgets, the shop kill switch and AI usage of a shop.
           limitsService: createLimitsService({ tx, repo: pgLimitsRepo }),
+          // Phase 97: reports and hand-entered costs of the Company AI for staff (database checks the admin role).
+          platformAdminService: createPlatformAdminService({ repo: createPlatformAdminRepo(tx) }),
           // Phase 33B-2: the threads of the merchant assistant. Sending a message writes the event that starts a run in the same transaction.
           assistantService: createAssistantService({ tx, repo: pgAssistantApiRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }) }),
           memoryService: createMemoryService({ tx, repo: pgMemoryRepo }),
+          // Phase 102: the merchant path of orders. Acceptance holds stock and writes the order events in the same transaction.
+          ordersService: createOrdersService({ tx, repo: pgOrdersRepo }),
+          orderAcceptanceService: createOrderAcceptanceService({ tx, repo: pgOrdersRepo, stock: createStockOps(pgInventoryRepo), outbox: inboundOutbox }),
+          // Phase 106: the merchant path of payments (open, read, confirm or reject a proof, cancel). Customer proofs come through the worker later.
+          paymentsService: createPaymentsService({ tx, repo: pgPaymentsRepo }),
+          // Phase 114: the merchant path of refunds and returns. The AI opens requests through the backend only, never through these routes.
+          refundsService: createRefundsService({ tx, repo: pgRefundsRepo }),
+          // Phase 124: a person dismisses a refund recommendation of the AI or turns it into a refund request (made by the refund service, in the person's name).
+          // Phase 125: a person with ai.manage switches the merchant assistant on or off and grants it tools from a fixed catalog.
+          assistantSetupService: createSetupService({ tx, repo: pgSetupRepo }),
+          recommendationsService: createRecommendationsService({ tx, repo: pgRecommendationsRepo, refunds: createRefundsService({ tx, repo: pgRefundsRepo }) }),
+          returnsService: createReturnsService({ tx, repo: pgReturnsRepo }),
+          // Phase 118: the merchant and rider path of deliveries. A courier may be named only when its adapter is registered (none is yet, so only own rider deliveries open).
+          deliveriesService: createDeliveriesService({ tx, repo: pgDeliveriesRepo, outbox: inboundOutbox, courierKnown: (key) => courierRegistry.get(key) !== undefined }),
+          // (the credentials of the merchant's own gateway accounts, read by the server only)
+          // Phase 107 and 108: the gateway framework. The merchant's own credentials come from the encrypted credential store; without the secrets keys nothing is connected.
+          paymentGatewayService: createPaymentGatewayService({ tx, repo: pgPaymentsRepo, registry: paymentGateways, credentials: gatewayCredentials ?? { load: async () => null } }),
           // Phase 33C-3a: the actions the AI asked for and a person approves, rejects or cancels. Running an approved one is 33C-3b.
           proposalsService: createProposalsService({ tx, repo: pgProposalApiRepo, registry: toolRegistry, outbox: createOutbox({ tx, repo: pgOutboxRepo }) }),
           auditStore: pgAuditStore(tx),
@@ -139,7 +170,7 @@ const app = createApp(
             credentials: keyRing ? pgCredentialStore(tx, keyRing) : null,
             signup: whatsappSignup,
           }),
-          webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: envWebhookSecrets(process.env), logger }),
+          webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: gatewayWebhookSecrets(envWebhookSecrets(process.env), paymentGateways, gatewayCredentials), logger }),
           privacyService: createPrivacyService({ tx, repo: pgPrivacyRepo, handlers: privacyHandlers, customers: pgCustomerDirectory }),
         };
       })()

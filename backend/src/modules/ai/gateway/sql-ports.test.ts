@@ -47,6 +47,7 @@ describe("pgGatewayPorts", () => {
     for (const answer of [() => new Error("db"), () => ({ b: null }), () => ({ b: { allowed: "yes", currency: "PKR" } }), () => undefined]) {
       expect(await pgGatewayPorts({ tx: fakeTx(answer).tx, disabledScopes: [] }).budget(ctx)).toEqual({ allowed: false, currency: null });
     }
+    // A platform context never reaches the shop function (the platform path is tested in sql-ports.platform.test.ts); an answer without the agent check is refused.
     expect(await pgGatewayPorts({ tx: good.tx, disabledScopes: [] }).budget({ ...ctx, scope: "platform", shopId: null })).toEqual({ allowed: false, currency: null });
   });
 

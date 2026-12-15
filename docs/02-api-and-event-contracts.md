@@ -168,6 +168,7 @@ Statuses: `draft`, `awaiting_confirmation`, `awaiting_approval`, `accepted`, `co
 | `draft` | `cancelled` | customer abandons, draft expires | none |
 | `awaiting_confirmation` | `awaiting_approval` | customer clearly confirms AND (shop mode is `approval` OR total above auto limit) | notify merchant |
 | `awaiting_confirmation` | `accepted` | customer confirms AND mode is `auto` AND total within limit | ONE transaction: re-validate, create order rows, reserve stock, write `order_events`, write outbox |
+| `awaiting_confirmation` | `cancelled` | customer declines, or the confirmation request expires (added in phase 99, owner delegated the decision on 2026-12-05) | none; a reason is required |
 | `awaiting_approval` | `accepted` | merchant approves | same transaction as above (re-validated: stock may have changed) |
 | `awaiting_approval` | `cancelled` | merchant rejects or approval times out | notify customer |
 | `accepted` | `confirmed` | COD: merchant or system confirmation rule met; prepaid: payment `confirmed` | stock reservation becomes committed on dispatch (see section 10) |
@@ -179,6 +180,10 @@ Statuses: `draft`, `awaiting_confirmation`, `awaiting_approval`, `accepted`, `co
 
 Every other transition is invalid: rejected by the service and by a database trigger. Each transition writes `order_events` with actor and reason. The API returns `409 invalid_transition` with the allowed next states. All transitions use `version` for optimistic concurrency.
 
+Code (phase 98): `shared/src/orders/states.ts` holds this table as code (`ORDER_TRANSITIONS`, `checkTransition`); `states.contract.test.ts` fails when the two differ. The AI appears only in the first row. The move `awaiting_confirmation` to `cancelled` was added in phase 99.
+
+Order creation in three phases (phase 100 done, 101 and 102 next). Phase 100 (`shared/src/orders/pricing.ts`, `backend/src/modules/orders/`): the draft is priced from the catalog only (`priceOrder`), the line quantity follows the variant's minimum and step, the address is copied into the order, a repeated idempotency key returns the same order, and `submitForConfirmation` re-reads the prices (the answer says `priceChanged` and `confirmationPath`). Phase 101 (`backend/src/modules/orders/acceptance.ts`): `confirm`, `approve` and `cancel` each run in one transaction: prices re-checked (a changed price is a 409 `price_changed`), stock held for 24 hours only when the order becomes `accepted` (409 `out_of_stock` otherwise), status changed, outbox event `order.accepted`, `order.awaiting_approval` or `order.cancelled` written, audit row written. No handler consumes these events yet. The routes are phase 102.
+
 ## 9. Payment state machine
 
 Statuses: `pending`, `awaiting_review`, `authorized`, `confirmed`, `failed`, `cancelled`, `partially_refunded`, `refunded`. Verification levels: `none`, `screenshot_checked`, `provider_confirmed`, `merchant_confirmed`.
@@ -189,6 +194,30 @@ Statuses: `pending`, `awaiting_review`, `authorized`, `confirmed`, `failed`, `ca
 | Gateway link (merchant's own account) | AI sends link. Provider webhook with verified signature, then our API call to the provider to read the real status, then `confirmed` (`provider_confirmed`). Expired or failed link: `failed`, reservation released. |
 | Manual wallet (EasyPaisa, bank transfer without API) | Customer sends screenshot or reference. AI extracts fields, backend checks amount, duplicate transaction id across the shop, time window, sender if known: result `awaiting_review` with `screenshot_checked`. Only the merchant (or a provider/bank signal) moves it to `confirmed`. A customer reference or screenshot is NEVER proof by itself. |
 | Refund | `confirmed` to `partially_refunded` or `refunded` only through an approved refund record; sum of refunds never exceeds the payment. |
+
+Moves (code: `shared/src/payments/states.ts`, contract test `states.contract.test.ts`). Only the merchant (a person) and the system change a payment; the AI and the customer never do. A payment becomes `confirmed` only with verification `provider_confirmed` or `merchant_confirmed`.
+
+| From | To | Methods | Actors | Guard |
+|---|---|---|---|---|
+| (none) | `pending` | `cod`, `gateway_link`, `manual_wallet` | `system` | opened at order acceptance |
+| `pending` | `awaiting_review` | `manual_wallet` | `system` | proof received; level `screenshot_checked` when all layered checks pass, else `none` (flagged) |
+| `pending` | `authorized` | `gateway_link` | `system` | our own read of the provider says authorized |
+| `pending` | `confirmed` | `cod`, `gateway_link` | `merchant`, `system` | COD: delivered AND cash recorded (`merchant_confirmed`); link: system only, after our own read of the provider (`provider_confirmed`) |
+| `pending` | `failed` | `gateway_link`, `manual_wallet` | `system` | link expired or failed; a reason is required |
+| `pending` | `cancelled` | `cod`, `gateway_link`, `manual_wallet` | `merchant`, `system` | order cancelled; a reason is required |
+| `awaiting_review` | `confirmed` | `manual_wallet` | `merchant`, `system` | merchant (`merchant_confirmed`), or the system on a real provider or bank signal (`provider_confirmed`) |
+| `awaiting_review` | `failed` | `manual_wallet` | `merchant`, `system` | rejected or expired; a reason is required |
+| `awaiting_review` | `cancelled` | `manual_wallet` | `merchant`, `system` | order cancelled; a reason is required |
+| `authorized` | `confirmed` | `gateway_link` | `system` | captured (`provider_confirmed`) |
+| `authorized` | `failed` | `gateway_link` | `system` | authorization failed; a reason is required |
+| `authorized` | `cancelled` | `gateway_link` | `system` | authorization voided; a reason is required |
+| `confirmed` | `partially_refunded` | `cod`, `gateway_link`, `manual_wallet` | `system` | an approved refund record; refunds add up to less than the payment |
+| `confirmed` | `refunded` | `cod`, `gateway_link`, `manual_wallet` | `system` | an approved refund record; refunds add up to the payment |
+| `partially_refunded` | `refunded` | `cod`, `gateway_link`, `manual_wallet` | `system` | the rest is refunded |
+
+Database side (phase 104, migration 46, written, not run). The trigger `private.payments_guard` repeats the table above: the same 14 moves with the same methods and actors (a test compares them with the code), plus: a finished payment (`failed`, `cancelled`, `refunded`) never changes; the AI and an unknown actor never change a payment; a merchant move needs `payments.review` (`orders.cancel` may cancel); the verification level must be the one the move allows (a proof under review is `none` or `screenshot_checked`; `authorized` is `provider_confirmed`; a cash confirmation or a merchant confirmation of a proof is `merchant_confirmed`; every other confirmation is `provider_confirmed`); a table check says `confirmed` needs one of the two proof levels; a link payment is confirmed by the system only; the trigger writes who confirmed and when. A payment is opened for an accepted order, in its currency, for its full total, as `pending` with no proof; one live payment per order. The refund moves are in the table but the trigger REFUSES them (SQLSTATE CD100) until the refunds table exists (phase 111; the rules of the refund moves are in section 75). The trigger cannot see the facts of the guards (cash really collected, the provider's own answer, the layered proof checks): the service of phase 105 checks them and only then writes. Error codes CD091 to CD101.
+
+Layered checks of a manual proof (`screenshotChecks`): the AI only extracts the fields; the backend compares the amount (exact), the currency, the transaction id (missing, or seen anywhere in the shop), the time window, the known sender and the extraction confidence. A failed check does not reject and does not confirm: the proof still goes to the merchant, flagged, with level `none`.
 
 Authorization versus capture exists only for providers that support it; others skip `authorized`. Reconciliation: a daily job compares provider records with `payments` and writes `reconciliation_items`; mismatches alert the merchant and admin.
 
@@ -516,7 +545,7 @@ Backend only. No provider is registered: every provider fact (header names, id f
 4. **Errors.** `PermanentJobError`: dead at once. `RetryLaterError(message, seconds)`: retry after that wait. Anything else: transient, retried with the policy of the event type (default 8 attempts, 15 s doubling up to 1 hour; a policy may use up to 10 attempts). Error text is scrubbed (e-mail addresses, long digit runs) and capped before it is stored or logged.
 5. **Per scope concurrency and ordering.** At most 3 rows of one shop in flight (dispatcher option, SQL cap), round robin across shops. Rows with the same thread key of one shop never run together. Each queue also has a local worker count (outbox 8, webhook 8, `agent.run` 4). Backpressure: no new rows are leased while 200 or more jobs wait. Limits are per worker process for the local counts; the shop and thread rules are enforced by the database and hold across any number of workers.
 6. **`agent.run`.** An outbox event type with its own queue (AI work has its own concurrency). `enqueueAgentRun` writes it inside the transaction that creates the run record: key `agent_run:<runId>`, thread key `agent:<thread>`, payload `agentId`, `runId`, `trigger`. The handler arrives with phase 33A. The emergency switch (`AI_DISABLED_SCOPES` containing `all` or `shops`) leaves these rows pending. Platform agents (no shop) are not supported by the outbox and get their own path in phase 33D.
-7. **Scheduled jobs** (cron in UTC, kept once by pg-boss): `maintenance.stock_expire` every minute (gives back holds whose timer ran out, shop by shop), `stock_drift` 02:30 (reports drift, changes nothing), `purge_webhook_payloads` 03:15 (90 days), `purge_outbox` 03:20 (30 days), `purge_request_keys` 03:25 (7 days), `rewrap_credentials` 03:40 (old master key versions), `maintenance.proposal_sweep` every 5 minutes (phase 33C-3b-2, docs/05 section 7.2d: closes undecided or approved proposals past their time as `expired` and a proposal left `executing` for 15 minutes as `failed`, shop by shop), `queue_stats` every 5 minutes (one log line; an error line when any dead letter exists, the hook for the alert of docs/03 section 9). A scheduled job has no retry of its own: the next tick tries again.
+7. **Scheduled jobs** (cron in UTC, kept once by pg-boss): `maintenance.stock_expire` every minute (gives back holds whose timer ran out, shop by shop), `stock_drift` 02:30 (reports drift, changes nothing), `purge_webhook_payloads` 03:15 (90 days), `purge_outbox` 03:20 (30 days), `purge_request_keys` 03:25 (7 days), `rewrap_credentials` 03:40 (old master key versions), `maintenance.proposal_sweep` every 5 minutes (phase 33C-3b-2, docs/05 section 7.2d: closes undecided or approved proposals past their time as `expired` and a proposal left `executing` for 15 minutes as `failed`, shop by shop), `maintenance.platform_reports` 05:30 (phase 95, docs/05 section 9.7c: the daily and Monday reports of the Company AI, one digest email to the owner, one alert email if a step failed, the 12 month purge of reports and platform AI runs), `queue_stats` every 5 minutes (one log line; an error line when any dead letter exists, the hook for the alert of docs/03 section 9). A scheduled job has no retry of its own: the next tick tries again.
 8. **Dead letters.** `DeadLetterService` lists, replays and gives statistics across shops. No HTTP route exists. The admin phases (51, 52) put it behind staff sign-in with a second factor and MUST audit every replay.
 9. **Shutdown.** On SIGTERM the dispatcher stops, running jobs get 25 seconds, unfinished rows keep their lease and run again. A job aborted by shutdown fails its row with a 5 second wait.
 
@@ -910,4 +939,330 @@ Sending a message stores the user message and writes the outbox event in ONE tra
 The job `ai.assistant_message` (worker, `ai: true`, 10 attempts, 15 s doubling to 120 s): reads the thread and message, then `startAgentRun` with trigger `merchant_message`, trigger ref = message id, thread key `assistant:<threadId>`, principal = the OWNER OF THE THREAD read from the thread (never from the event). A gone or archived thread, or a message that is not a user message of the thread: ends quietly. An agent that is not `active`: permanent failure (dead letter list), no run. `busy` (the previous message of the thread still runs): retry later. The permissions of the person are read again when the run works (`prepare`), not here.
 
 The job `ai.proposal_approved` (phase 33C-3b-1, worker, `ai: true`, 3 attempts, 30 s to 300 s): payload `{ proposalId }`. Written by the approval in the same transaction. It re-validates the approved proposal and runs its tool once under the key `proposal:<id>` (docs/05 section 7.2c). A repeat finds a state other than `approved` and does nothing.
+
+## 72. Admin API of the Company AI reports and costs (phases 96 and 97, written, not run)
+
+Base `/v1/admin/company-ai`, inside the signed-in router (sign-in, profile, security check, per-user rate limit `settings`). No shop. Staff only: the database decides (an active `private.admin_users` row with MFA; reports for finance, engineer, super_admin; costs for finance and super_admin); every refusal is one 403 `forbidden`. Requests are strict: an unknown key is a 422. Answers are never cached. Schemas: `shared/src/admin-company-ai.ts`.
+
+| Route | Does | Answer |
+| --- | --- | --- |
+| `GET /me` | the caller's admin role | `{ role }` (null when not an admin) |
+| `GET /reports?kind&limit&before` | list, newest first, no figures | `{ reports: [...] }` |
+| `GET /reports/:id` | one report with figures and narrative | report (404 if gone) |
+| `GET /costs?month&include_old` | hand-entered costs, current ones unless `include_old=true` | `{ costs: [...] }` |
+| `POST /costs` | enter a cost: `month` (YYYY-MM-01), `category`, `vendor`, `amount_minor`, `currency`, `note` | 201 `{ id }` |
+| `POST /costs/:id/correct` | same body; adds a new entry and marks the old one superseded | 201 `{ id }`; 409 `already_corrected`; 404 |
+
+## 73. Order API of a shop (phases 100 to 102, written, not run)
+
+Base `/v1/shops/:shopId/orders`, inside the signed-in router (sign-in, profile, security check, shop rate limit). The shop and the person come from the membership. Requests are strict: a price, total, status, person or shop in a body is a 422. Schemas: `shared/src/orders/api.ts`.
+
+| Route | Permission | Does | Answer |
+| --- | --- | --- | --- |
+| `POST /` | `orders.create` | new draft from customer, lines (variant and quantity), optional saved address or pickup, discount, delivery fee, a unique key | 201 `{ order, created: true }`; 200 with `created: false` for a repeated key |
+| `GET /:orderId` | `orders.read` | one order with its items | order |
+| `POST /:orderId/submit` | `orders.create` | prices re-read, draft to `awaiting_confirmation`; body `{ expected_version }` | `{ order, price_changed, confirmation_path }` |
+| `POST /:orderId/approve` | `orders.approve` | `awaiting_approval` to `accepted`, stock held; body `{ expected_version }` | `{ order, held_lines }` |
+| `POST /:orderId/cancel` | `orders.cancel` | to `cancelled`, stock given back; body `{ expected_version, reason }` | `{ order, held_lines }` |
+
+Errors: 404 `order_not_found`; 409 `invalid_transition`, `version_conflict`, `price_changed`, `not_sellable`, `out_of_stock`, `idempotency_conflict`; 422 `order_not_valid` (lists each variant and reason), `customer_not_found`, `address_not_found`, `delivery_details_missing`. The customer's own confirmation is not here: it comes from the channel through the worker (later). There is no list route yet. The events `order.accepted`, `order.awaiting_approval`, `order.cancelled` are acknowledged by a do-nothing handler until a later phase handles them.
+
+## 74. Payment API of a shop (phases 104 to 106, written, not run)
+
+Base `/v1/shops/:shopId/payments`, inside the signed-in router. The shop and the person come from the membership. Requests are strict: a status, a verification level, an amount, a currency, a shop or a person in a body is a 422 (the amount and the currency come from the order, the level from the rules in section 9). Schemas: `shared/src/payments/api.ts`. A customer's proof, the expiry and refunds are NOT routes here: the proof comes from the channel through the worker (later), the AI never changes a payment.
+
+| Route | Permission | Does | Answer |
+| --- | --- | --- | --- |
+| `POST /` | `payments.review` | open the one live payment of an accepted order, for its full total: `{ order_id, method_key, idempotency_key, provider_key?, integration_account_id? }` | 201 `{ payment, created: true }`; 200 with `created: false` for a repeated key |
+| `GET /?order_id=` | `payments.read` | the payments of one order | `{ payments }` |
+| `GET /:paymentId` | `payments.read` | one payment | payment |
+| `POST /:paymentId/review` | `payments.review` | the merchant looks at a proof: `{ decision: "confirm", expected_version, acknowledge_flags? }` (a flagged proof needs `acknowledge_flags: true`) gives `confirmed` with level `merchant_confirmed`; `{ decision: "reject", expected_version, reason }` gives `failed` | payment |
+| `POST /:paymentId/cancel` | `payments.review` | to `cancelled`; body `{ expected_version, reason }` | payment |
+| `POST /:paymentId/link` | `payments.review` | (phase 107) asks the merchant's own gateway for the checkout link of a pending link payment; body `{ expected_version? }`; a payment that has its link answers with it | payment with `payment_link_url` |
+
+The payment holds: id, order id, method, provider, amount and currency, the checkout link (`payment_link_url`, link payments only), status, verification level, the reference the customer quoted, the amount and time claimed, the proof flags, whether a picture exists (`has_proof_picture`; never its id), the reason, the refunded sum, when it was confirmed, its clock, version. Errors: 404 `payment_not_found`, `order_not_found`; 409 `invalid_transition`, `version_conflict`, `flags_not_acknowledged`, `order_not_payable`, `payment_exists`, `idempotency_conflict`, `payment_conflict`, `payment_not_allowed`, `payment_frozen`, `verification_level`, `reason_required`, `refunds_not_available`, `nothing_to_pay`, `not_manual_payment`, `not_link_payment`, `gateway_not_connected`, `gateway_unavailable`; 502 `gateway_error`; 403 `forbidden`; 422 `validation_error`, `proof_not_readable`, `not_a_payment_picture`. Cash on delivery is not confirmable yet (it needs the delivery) and a link payment waits for the gateway phase.
+
+### 74.1 Gateway events (phase 107, the framework; no real provider yet)
+
+A verified webhook of a gateway is only a pointer to one payment (`providerKey`, `externalPaymentId`). The service then asks the provider itself (`fetchPayment`) and compares the provider's amount, currency, reference (our payment id) and id with OUR payment; only then the system moves the payment: `paid` gives `confirmed` (also from `authorized`) with level `provider_confirmed`, `authorized` gives `authorized`, `failed` or `expired` gives `failed` with reason `gateway_failed` or `gateway_expired`, `pending` changes nothing. A mismatch (`payment.gateway_mismatch`) and money on a payment that already failed or was cancelled (`payment.late_payment`) change nothing and are written to the audit log. A provider that cannot be asked is a 502 so the inbox retries the event with backoff; a payment that changed meanwhile is a 409 and the retry decides again. The job that takes the pointer from a stored event and calls the service is built (phase 108: provider neutral, retries 502 and 409, a gateway we do not have is permanent). A gateway's webhook is verified by the webhook framework with the merchant's own `webhook_secret` (one per account, from the encrypted credential store). No gateway is registered yet: the first real adapter and the merchant's connection screen are phase 109.
+
+### 74.2 Payment events (phase 109)
+
+| Event | Written by | Handled by | Effect |
+| --- | --- | --- | --- |
+| `order.cancelled` | the order acceptance service | the payments module | the payments of that order that wait (pending, under review, authorized) become `cancelled` with the reason `order_cancelled`, as the system. A confirmed or partly refunded payment is left alone and written to the audit log as `payment.paid_order_cancelled` (a refund is a person's decision) |
+| `payment.proof_picture` | the picture analysis job, only for a picture read as a payment screenshot | the payments module | the picture becomes the proof of the ONE manual payment of that customer that waits for a proof (it goes through the layered checks and moves the payment to `awaiting_review`); with none or several waiting payments nothing is guessed. It never confirms. Payload: `messageId`, `conversationId`, `mediaId` (ids only) |
+
+A version conflict is retried later by the outbox. The expiry sweep (`expireDue`) has no scheduler yet.
+
+## 75. Refund and return rules (phase 110, pure code, written, not run)
+
+Code: `shared/src/refunds/states.ts` and `shared/src/returns/states.ts`; contract test `shared/src/refunds/states.contract.test.ts`. Old phase 38 is FOUR phases: 110 these rules, 111 the tables, triggers and privacy handling (migration 47), 112 the service, 113 the routes. Nothing here touches a database. The rules that matter most: only a merchant (a person) approves or rejects; the AI may open a request and nothing else; ChatDukan never moves money by itself (a manual refund is RECORDED by the merchant); the refunds of a payment never add up to more than the payment, counting every refund that is approved, in progress or completed; a rejected, completed or failed refund is final, a new try is a new record.
+
+Refund statuses: `requested`, `approved`, `rejected`, `processing`, `completed`, `failed`. Refund requesters: `merchant`, `ai`, `system`. Refund modes: `manual`, `gateway`. Return statuses: `requested`, `approved`, `rejected`, `received`, `closed`. Return outcomes: `refund_requested`, `replacement_sent`, `no_remedy`, `item_never_sent`. Refund reasons: `customer_returned_item`, `item_damaged`, `wrong_item`, `item_not_delivered`, `order_cancelled_after_payment`, `paid_twice`, `overpaid`, `price_dispute`, `goodwill`, `other`.
+
+### 75.1 Refund moves
+
+| From | To | Modes | Actors | Guard |
+|---|---|---|---|---|
+| (none) | `requested` | `manual`, `gateway` | `merchant`, `system`, `ai` | the record names the actor that opened it; the amount fits; the reason is a code |
+| `requested` | `approved` | `manual`, `gateway` | `merchant` | the amount still fits, with the refunds as they are now |
+| `requested` | `rejected` | `manual`, `gateway` | `merchant` | a reason is required |
+| `approved` | `completed` | `manual` | `merchant` | the merchant states that the money was given back outside ChatDukan |
+| `approved` | `processing` | `gateway` | `system` | sent to the provider |
+| `approved` | `failed` | `manual`, `gateway` | `merchant`, `system` | the refund could not be made; a reason is required |
+| `processing` | `completed` | `gateway` | `system` | our own read of the provider says the refund is done |
+| `processing` | `failed` | `gateway` | `system` | the provider refused or failed; a reason is required |
+
+Amount: the payment must be `confirmed` or `partially_refunded`; the amount is a whole number of minor units above zero; the amount plus the committed refunds (approved, processing, completed) is at most the payment. A `requested` refund promises nothing and is not counted, so an unanswered request cannot lock a payment; approval checks again. A payment link is refunded through the provider (`gateway`) only when its adapter can refund; cash on delivery, wallets and every other case are `manual`. Proposal, not owner confirmed (docs/05 D12): at most 10 requests of the AI per shop per day.
+
+### 75.2 Return moves
+
+| From | To | Actors | Guard |
+|---|---|---|---|
+| (none) | `requested` | `merchant`, `system`, `ai` | the order was delivered and the return window is open |
+| `requested` | `approved` | `merchant` | none |
+| `requested` | `rejected` | `merchant` | a reason is required |
+| `approved` | `received` | `merchant` | the item came back |
+| `approved` | `closed` | `merchant`, `system` | outcome `item_never_sent` |
+| `received` | `closed` | `merchant` | outcome `refund_requested`, `replacement_sent` or `no_remedy` |
+
+A return is about the goods. Closing a return moves no money and changes no stock by itself: a refund is its own record with its own approval, and the stock step belongs to the service (phase 112). The return window starts at the delivery and lasts the number of days of the merchant's setting (`returnWindowOpen`; zero or a bad value means closed).
+
+### 75.3 Database side (phase 111, migration 47, written, not run)
+
+Tables `refunds`, `returns`, `return_items`, `refund_events`, `return_events` (tenant tables, row security pinned to the shop, backend only). Triggers `private.refunds_guard` and `private.returns_guard` repeat the move tables above (7 refund moves and 5 return moves after the opening; a test compares them with the code): only those moves, with the modes and actors the table allows; a finished record never changes; the AI and an unknown actor never change anything (the AI may only open a record, in its own name, with codes and no free text); a merchant needs `refunds.approve` (opening a refund also accepts `payments.review`); the trigger writes who decided and when. The sum rule is held by the database as well: opening and approving lock the payment row and count the approved, in progress and completed refunds. A refund is for a payment that is `confirmed` or `partially_refunded`, of the same order and currency; a provider refund only for a link payment. A return is opened for an order that is `completed` (until the delivery phase exists), one open return per order; its items are rows of an order's own lines, never more than ordered, added while the return is only requested.
+
+When a refund becomes `completed`, the trigger `refunds_apply_to_payment` (definer) adds it to the payment: `refunded_minor` and the status `partially_refunded` or `refunded`. Migration 47 replaces `private.payments_guard` so that this is the ONLY way: the refund moves and `refunded_minor` change inside that trigger only (a session flag plus trigger depth), and the sum must equal the completed refunds. Histories are written by triggers; nobody can write or change them. Error codes: refunds CD102 to CD111, returns CD113 to CD122, the payment CD100.
+
+Not in the database, for the service of phase 112: the merchant's return window (the setting does not exist yet), the daily limit of AI requests, the facts of the guards (the merchant really gave the money back, the provider's own answer), the stock after a return, and the check that returned quantities of several returns of one order stay within the order.
+
+### 75.4 Services (phases 112 and 113, written, not run)
+
+`backend/src/modules/refunds/` (phase 112) and `backend/src/modules/returns/` (phase 113): schemas, repo, service, tests. No route yet (phase 114). Every call is one transaction: a shop transaction of the verified person, a job transaction for the system, an agent transaction for the AI. The AI may call `open` of either service and nothing else.
+
+Refund service: `open` (merchant, system, AI; payment locked, amount rule, the AI limit of 10 a day), `approve` (amount checked again), `reject` (reason), `complete` (the merchant states `moneyReturned: true`; the payment moves by the database trigger), `fail` (reason), reads. Every refund is `manual` until a provider adapter can refund.
+
+Return service: `open` (order `completed`, inside the shop's window `shop_settings.return_window_days`, default 7, 0 = no returns; lines of the order; no line comes back more often than ordered across the returns of the order that are not rejected and not closed as `item_never_sent`; one open return per order), `approve`, `reject` (reason), `receive`, `close` (outcome), `closeStale` (the system closes approved returns whose item did not come in 30 days, a proposal). Closing a return moves no money and no stock: the merchant opens a refund on its own and adjusts stock by hand.
+
+### 75.5 Routes (phase 114, written, not run)
+
+Mounted behind sign-in at `/v1/shops/:shopId/refunds` and `/v1/shops/:shopId/returns`. Snake case on the wire; requests are strict (an unknown key, a status, a mode, a currency, an order on a refund, an outcome on opening, a person or a shop is a 422). The shop and the person come from the verified membership. The AI and the system have no route; the AI opens requests through the backend.
+
+Refunds: `POST /` open (`payment_id`, `amount_minor`, `reason_code`, `idempotency_key`, optional `return_id`; 201, or 200 for a repeated key), `GET /?payment_id=` or `GET /?order_id=` or (phase 127) `GET /?status=requested,approved` with an optional `limit` (1 to 50, default 50; one status or up to six separated by commas; newest first; exactly one of the three kinds of filter), `GET /:refundId`, `POST /:refundId/approve` (`expected_version`), `/reject` and `/fail` (`expected_version`, `reason`), `/complete` (`expected_version`, `money_returned: true`; the answer holds the refund and the payment's new status and refunded sum). Reading needs `payments.read`; every change needs `refunds.approve`.
+
+Returns: `POST /` open (`order_id`, `reason_code`, `idempotency_key`, `items[{order_item_id, quantity}]`), `GET /?order_id=`, `GET /:returnId`, `POST /:returnId/approve`, `/reject` (reason), `/receive`, `/close` (`outcome`), each with `expected_version`. Reading needs `orders.read`; every change needs `refunds.approve`.
+
+Event: `order.cancelled` now also opens refund requests. The worker runs the payment handler (cancels the payments that still wait) and then `createOrderCancelledRefundHandler`: for every paid payment of the order a refund request for what is left, opened by the system with reason `order_cancelled_after_payment`, key `order-cancelled:<payment id>`, for the merchant to approve or reject. Nothing is approved by itself and no money moves.
+
+## 76. Delivery and cash on delivery rules (phase 115, pure code, written, not run)
+
+Code: `shared/src/deliveries/states.ts`; contract test `shared/src/deliveries/states.contract.test.ts`; compatibility test `backend/src/couriers/delivery-rules.compat.test.ts` (every pair below is exactly a pair of the courier status machine of phase 13). Old phase 39 is FOUR phases: 115 these rules, 116 the tables, triggers and privacy handling (migration 49), 117 the service and routes, 118 the screens (merchant on web and phone, rider on phone). Nothing here touches a database. The rules that matter most: a delivery is separate from its order and talks to it only through events; a delivery never moves backwards and `delivered`, `returned` and `cancelled` never change (`failed` can still become `returned`); an own rider moves his own delivery step by step, the merchant may move it for him; a courier delivery is moved by the system from the courier's reports and may skip steps forward; a delivery with cash on delivery is delivered only after the collected cash is recorded; the AI never moves a delivery.
+
+Delivery statuses: `requested`, `assigned`, `picked_up`, `in_transit`, `delivered`, `failed`, `returned`, `cancelled`. Delivery methods: `own_rider`, `courier`. Delivery actors: `merchant`, `rider`, `system`. Failure reasons: `customer_unreachable`, `customer_not_home`, `address_not_found`, `customer_refused`, `goods_damaged`, `payment_not_ready`, `other`.
+
+### 76.1 Delivery moves
+
+| From | To | Methods | Actors | Guard |
+|---|---|---|---|---|
+| (none) | `requested` | `own_rider`, `courier` | `merchant`, `system` | none |
+| `requested` | `assigned` | `own_rider` | `merchant` | the assignee is an active member with the rider role |
+| `assigned` | `picked_up` | `own_rider` | `rider`, `merchant` | a rider moves only his own delivery |
+| `picked_up` | `in_transit` | `own_rider` | `rider`, `merchant` | a rider moves only his own delivery |
+| `in_transit` | `delivered` | `own_rider` | `rider`, `merchant` | a rider moves only his own delivery; with cash on delivery the collected cash is recorded first |
+| `picked_up` | `failed` | `own_rider` | `rider`, `merchant` | a rider moves only his own delivery; a failure reason code is required |
+| `in_transit` | `failed` | `own_rider` | `rider`, `merchant` | a rider moves only his own delivery; a failure reason code is required |
+| `failed` | `returned` | `own_rider` | `merchant` | none |
+| `picked_up` | `returned` | `own_rider` | `merchant` | none |
+| `in_transit` | `returned` | `own_rider` | `merchant` | none |
+| `requested` | `assigned` | `courier` | `system` | none |
+| `requested` | `picked_up` | `courier` | `system` | none |
+| `requested` | `in_transit` | `courier` | `system` | none |
+| `requested` | `delivered` | `courier` | `system` | with cash on delivery the collected cash is recorded first |
+| `requested` | `failed` | `courier` | `system` | a failure reason code is required |
+| `assigned` | `picked_up` | `courier` | `system` | none |
+| `assigned` | `in_transit` | `courier` | `system` | none |
+| `assigned` | `delivered` | `courier` | `system` | with cash on delivery the collected cash is recorded first |
+| `assigned` | `failed` | `courier` | `system` | a failure reason code is required |
+| `picked_up` | `in_transit` | `courier` | `system` | none |
+| `picked_up` | `delivered` | `courier` | `system` | with cash on delivery the collected cash is recorded first |
+| `picked_up` | `failed` | `courier` | `system` | a failure reason code is required |
+| `picked_up` | `returned` | `courier` | `system` | none |
+| `in_transit` | `delivered` | `courier` | `system` | with cash on delivery the collected cash is recorded first |
+| `in_transit` | `failed` | `courier` | `system` | a failure reason code is required |
+| `in_transit` | `returned` | `courier` | `system` | none |
+| `failed` | `returned` | `courier` | `system` | none |
+| `requested` | `cancelled` | `own_rider`, `courier` | `merchant`, `system` | a reason is required |
+| `assigned` | `cancelled` | `own_rider`, `courier` | `merchant`, `system` | a reason is required |
+
+Deviation from docs/01 section 10: its status words (`pending`, `out_for_delivery`) are replaced by the words of the courier status machine (`requested`, `in_transit`, plus `cancelled`), as docs/02 section 31 point 5 already said; docs/01 is updated in phase 116 with the tables.
+
+### 76.2 Cash on delivery
+
+The cash a rider (or a courier report) says was collected is checked against the cash due (`checkCodCollection`): whole numbers of minor units, zero or more. A shortage or an excess is not refused (the rider is at the door); it is recorded with its size so the merchant sees it before the settlement. A delivery without cash on delivery has no cash to record. The rider hands the cash to the merchant (`cod_settled_at`) only for a delivered delivery with cash recorded, once (`canSettleCod`). The COD payment becomes `confirmed` (`merchant_confirmed`) by the merchant's or the settlement's step, never by the delivery move itself.
+
+### 76.3 Events
+
+`deliveryEventsFor(from, to, method)`: the opening writes `delivery.requested`; every move writes `delivery.status_changed`; a courier delivery that becomes `assigned` also `delivery.booked`; `failed` also `delivery.failed`; `delivered` also `delivery.delivered`. The order service reacts to these events and never reads a courier's own status.
+
+### 76.4 Database side (phase 116, migration 49, written, not run)
+
+Tables `deliveries` and `delivery_events` (tenant tables, row security pinned to the shop, backend only). Trigger `private.deliveries_guard` repeats the 28 moves after the opening (a test compares them with the code). The actor is known from the signed-in member: `delivery.assign` makes a merchant move, otherwise `delivery.update` makes a rider move, and a rider moves only a delivery assigned to him; the system moves courier deliveries; the AI and an unknown actor change nothing. A delivery is opened only for a `confirmed` or `fulfilling` order, in its currency, and its `cod_amount_minor` must be the amount of the order's cash on delivery payment (or none). The rider is chosen when the delivery is assigned and must be an active member with the rider role. The collected cash is recorded once while the goods are on the way (the trigger writes the time), or in the same update as a courier's `delivered`; a delivery with cash due is never delivered without it; the settlement (`cod_settled_at`) is the merchant's, once, for a delivered delivery with cash recorded. A failure needs a reason code and counts an attempt; a cancellation needs a reason. A rider sees only the deliveries assigned to him; a member with `delivery.assign` sees all of the shop. Histories are written by a trigger; nobody can write or change them. Error codes CD123 to CD134. Privacy: deliveries hold no name, address or phone; the handler `deliveries` exports them with the customer's data and the data map keeps them 7 years with the order.
+
+Not in the database, for the service of phase 117: the order's reaction to the events (the order moves to `fulfilling` and `completed`, stock commit), the courier's own report and booking (phase 40), the proof of delivery, the cash settlement's effect on the COD payment, and the checks that the rider is at the door.
+
+## 77. Delivery service (phase 117, backend only, written, not run)
+
+Module `backend/src/modules/deliveries/`. No route (phase 118), no migration, no screen (119). Every call is one transaction: a shop transaction of the verified person (merchant or rider) or a job transaction (system, for open and a courier's report). The AI has no call. A person is a merchant when the member holds `delivery.assign`, otherwise a rider when he holds `delivery.update`; anyone else is refused (403), the same rule as the trigger of section 76.4.
+
+| Call | Who | What |
+|------|-----|------|
+| `open` | merchant, system | confirmed or fulfilling order; currency and cash due from the order; one active delivery per order; idempotent by key |
+| `assign` | merchant | own rider delivery to an active rider |
+| `pickUp`, `startTransit` | rider (own), merchant | the steps of section 76.1 |
+| `recordCash` | rider (own), merchant | once, while `in_transit`; shortage and excess recorded with their size |
+| `deliver` | rider (own), merchant | refused with cash due until the cash is recorded |
+| `fail` | rider (own), merchant | reason code required; counts an attempt |
+| `returnBack`, `cancel`, `settle` | merchant | cancel needs a reason; settle once, after cash was recorded |
+| `courierReport` | system | a courier delivery only; a late, repeated or backward report is ignored (`applied: false`) |
+| `get`, `list`, `listForOrder`, `history` | member | row security: a rider sees his own deliveries, a merchant all |
+
+Events written in the same transaction as the move (section 76.3) plus `delivery.cod_settled` (ids and the two cash figures) when the merchant settles the cash. Idempotency key `<type>:<delivery id>:<status>`. The service writes no order and no payment: the order and payment reaction (order to `fulfilling` and `completed`, the COD payment confirmed after settlement) is phase 118. Errors: 403 `forbidden`, 404 `delivery_not_found`, 409 `version_conflict`, `invalid_transition`, `guard_failed`, `reason_required`, `cash_rule`, `cash_not_recordable`, `cash_already_recorded`, `no_cod_due`, `delivery_active_exists`, `order_not_ready`, `delivery_finished`, `delivery_frozen`, `idempotency_conflict`, 422 `validation_error`, `assignee_not_rider`, `courier_unknown`.
+
+## 78. Delivery routes (phase 118, written, not run)
+
+Mounted at `/v1/shops/:shopId/deliveries`, behind sign-in, each route with the shop rate limit. The shop and the person come from the verified membership only. Requests are strict snake case (`shared/src/deliveries/api.ts`): a status, a currency, a cash due, a person or a shop in a body is a 422. One route per move. The AI, a courier and the system have no route.
+
+| Route | Needs | Body |
+|-------|-------|------|
+| `POST /` | `delivery.assign` | `order_id`, `method`, `courier_key?`, `idempotency_key`; 201, or 200 for a repeated key |
+| `GET /` | `delivery.read` | query `order_id`, or `status` and `limit` (never both) |
+| `GET /:id` | `delivery.read` | |
+| `GET /:id/history` | `delivery.assign` | |
+| `POST /:id/assign` | `delivery.assign` | `expected_version`, `assignee_user_id` |
+| `POST /:id/pick-up`, `/start-transit`, `/deliver` | `delivery.update` | `expected_version` |
+| `POST /:id/record-cash` | `delivery.update` | `expected_version`, `collected_minor`; answers with the cash (due, collected, matches, short, over) |
+| `POST /:id/fail` | `delivery.update` | `expected_version`, `reason_code` |
+| `POST /:id/return`, `/settle` | `delivery.assign` | `expected_version` |
+| `POST /:id/cancel` | `delivery.assign` | `expected_version`, `reason` |
+
+A rider sees and moves only his own deliveries (row security and the service). The six `delivery.*` events are acknowledged by handlers that do nothing until phase 119 gives them real listeners.
+
+## 79. The order and the payment react to a delivery (phase 119, written, not run)
+
+The worker handles the delivery events of section 77. Each step is its own job transaction, safe to repeat, and silent when the order is not in the state it expects.
+
+| Event | Reaction |
+|-------|----------|
+| `delivery.booked`, `delivery.status_changed` with `picked_up` or `in_transit` | order `confirmed` to `fulfilling` |
+| `delivery.delivered` | order to `fulfilling` if still `confirmed`; the live stock holds become a sale; the order is completed when a payment is confirmed |
+| `delivery.cod_settled` | the pending COD payment is confirmed (level `merchant_confirmed`) when the collected cash is at least the total; then the order is completed when paid |
+| `delivery.requested`, `delivery.failed` | acknowledged only; a failed delivery leaves the order `fulfilling` (the merchant opens a new delivery or cancels the order) |
+
+A cash shortage leaves the payment pending and writes `payment.cod_short` to the audit log. Audit actions: `order.fulfilling`, `order.stock_committed`, `order.complete`, `payment.confirm_cod`, `payment.cod_short`. A version conflict is retried; a missing order ends the event. No order event is written yet.
+
+## 80. Delivery screens (phase 120, written, not run)
+
+Web: menu entry Deliveries (`/dashboard/deliveries`, permission `delivery.read`). Phone: the same entry in the bottom bar. One screen for both roles over the routes of section 78. The buttons are computed by `deliveryActions` from the rules of section 76, so a screen never offers a move the server refuses for the role; the server and the database check every move again.
+
+| Role | Sees | Can do |
+|------|------|--------|
+| Rider (`delivery.read`, `delivery.update`) | his own deliveries (server side), refreshed every 30 seconds | picked up, on the way, record cash, delivered, couldn't deliver (reason) |
+| Merchant (`delivery.assign`) | all deliveries of the shop, the history of each | open a delivery (order id pasted), assign a rider (rider user id pasted), cancel with a reason, goods back, settle the cash, and the rider's steps |
+
+Cash: recorded once while on the way; a shortage or an excess is shown, and with a shortage the payment stays pending. Opening a delivery uses one idempotency key made when the form opens. No list of riders or of orders exists yet. Texts: `nav.deliveries`, `deliveries.*`, and the error codes of section 77, in English and Urdu.
+
+## 81. AI reports (phase 121, migration 50, written, not run)
+
+Six read-only database functions in schema `private`, executable by `app_worker` only. They are the ONLY way the merchant AI reads orders, payments, deliveries, refunds and returns (the AI has no table rights). Each takes no shop (the shop of the AI run is used), refuses unless the actor of the transaction is `ai` (SQLSTATE 42501), and a period of 1 to 366 days (22023). They return grouped counts, sums, times and codes, never an id, a name, a contact or free text.
+
+| Function | Returns |
+|----------|---------|
+| `ai_report_sales(days)` | per currency and order status: orders, total (drafts excluded) |
+| `ai_report_payments(days)` | per method and status: payments, amount, oldest; payments still waiting are always included |
+| `ai_report_cod_cash()` | per currency: delivered cash not yet settled (count, amount, oldest), cash still on the road (count, due) |
+| `ai_report_refunds(days)` | per currency, status and reason: refunds, amount |
+| `ai_report_returns(days)` | per status and reason: returns |
+| `ai_report_deliveries(days)` | per method and status: deliveries, average hours to delivered, oldest open, failed attempts |
+
+The tools that call them are phase 122.
+
+## 82. Insight tools of the merchant AI (phase 122, written, not run)
+
+Five read tools, registered by the worker, all `riskClass: read`, scope shop, one input: `days` (1 to 366, default 30; the cash tool takes none). Each calls the reports of section 81 in the AI transaction of the shop, computes the figures in code, and returns a small summary (amounts in minor units with currency; counts; percents with one decimal; ages in days or hours; `null` when there is nothing to divide by).
+
+| Tool | Needs | Answers |
+|------|-------|---------|
+| `shop.sales_summary` | `orders.read` | per currency: completed, open and cancelled orders and totals, average completed order, cancelled percent |
+| `shop.payment_overview` | `payments.read` | per currency and method: confirmed, waiting (with the age of the oldest), review backlog, refunded, failed |
+| `shop.cod_cash_overview` | `delivery.read` | per currency: cash collected but not settled (and its age), cash still on the road |
+| `shop.refund_overview` | `payments.read` | refunds by state and top reasons, completed amount, refunds as a percent of completed orders; returns by state and top reasons |
+| `shop.delivery_overview` | `delivery.read` | per method: delivered, failed, returned, cancelled, open, average hours to deliver, age of the oldest open one |
+
+A shop must grant each tool to its assistant (`ai_tool_grants`); no route does that yet. No tool returns an id, a name, a contact or free text.
+
+## 83. Refund recommendations of the merchant AI (phase 123, migration 51, written, not run)
+
+Table `ai_recommendations` (docs/01 section 249): written ONLY by `private.ai_recommend_refund`, which an AI run of the shop calls (worker role); nobody can insert or update it by hand. A person reads it with `refunds.approve` or `payments.read` (routes: section 84, phase 124; screen: phase 126). The worker reads and deletes it only inside a privacy request (customer export and erasure).
+
+| Piece | What it does |
+|-------|--------------|
+| `shop.refund_candidates` (read tool, `payments.read`) | confirmed payments of the last days (default 30) with money left and a sign a refund may be due; payment and order ids, order number, states and amounts; at most 20 |
+| `refund.recommend` (draft tool, `payments.read`) | input: payment id, reason code, confidence (low, medium, high), advice text (1 to 500 characters); the database validates the payment (confirmed), computes the most that can still be refunded and suggests all of it; one open recommendation per payment (a repeat returns it) |
+
+Refusals as tool failure reasons: `payment_not_found`, `payment_not_confirmed`, `nothing_to_refund`, `agent_or_run_not_of_shop`, `invalid_recommendation`. No refund is made, no payment or order changes, nobody is notified. Audit: the tool call record of the executor.
+
+## 84. Refund recommendation routes and the two human moves (phase 124, migration 52, written, not run)
+
+Mounted at `/v1/shops/:shopId/ai/recommendations`. Strict snake case contract in `shared/src/ai-recommendations/api.ts`. The shop and the person come from the membership only; a recommendation of another shop is a plain 404. No route for the AI, none names a status, an amount ceiling, a currency or a payment, none moves money.
+
+| Route | Permission | What it does |
+|-------|------------|--------------|
+| `GET /` | `payments.read` | the list; `status` (default `open`), `order_id`, `payment_id`, `limit` (1 to 50, default 50), newest first |
+| `GET /:recommendationId` | `payments.read` | one recommendation: ids, currency, the most refundable and the suggested amount (both computed by the database), reason code, confidence, the assistant's advice text, state, version |
+| `POST /:recommendationId/dismiss` | `refunds.approve` | body `expected_version`, optional `reason_code` (`not_needed`, `already_handled`, `advice_wrong`, `other`); open to dismissed |
+| `POST /:recommendationId/convert` | `refunds.approve` | body `expected_version`, `idempotency_key`, optional `amount_minor` (default the suggested one, never above what the recommendation allowed) and `reason_code` (default the recommendation's); makes a refund REQUEST in the person's name through the refund service (docs/02 section 75), then marks the recommendation converted; 201 the first time, 200 on a repeat |
+
+Database (migration 52): the API may change only `status`, `status_reason`, `decided_by` and `converted_to_id`, only as a person with `refunds.approve` in the shop; a trigger allows only open to dismissed or converted, freezes every other column, requires that a converted recommendation points at a refund of the same payment that a merchant opened, sets the time of the decision and raises the version. Refusals: `CD138` frozen column, `CD139` move not allowed, `CD140` not a person with `refunds.approve`, `CD141` refund does not fit.
+
+Answers: 404 `recommendation_not_found`, 409 `version_conflict`, 409 `recommendation_closed` (already decided), 409 `recommendation_not_convertible`, 409 `refund_mismatch`, 422 `amount_too_high`, 403 `forbidden`; refund refusals come through unchanged (`payment_not_paid`, `exceeds_payment`, `idempotency_conflict`). A conversion is two transactions (the refund service owns its own): repeating the same call with the same key repairs a lost second step. Audit: `ai_recommendation.dismiss` and `ai_recommendation.convert` (entity `ai_recommendation`).
+
+## 85. Assistant set-up: switch on, autonomy level, tool grants (phase 125, no migration, written, not run)
+
+Mounted at `/v1/shops/:shopId/ai/assistant-setup` (its own path: `/ai/assistant` belongs to the chat threads). Every route needs `ai.manage` and both rate limits (`shop`, `settings`). Contract in `shared/src/ai-setup/api.ts`, strict snake case. The shop comes from the membership and the person from the token; the body never names an agent, a shop, a person or a limit.
+
+| Route | What it does |
+|-------|--------------|
+| `GET /` | the shop's merchant assistant (`null` until first set up: status, autonomy level, config version) and every tool of the catalog: key, risk class, required permission, the lowest autonomy it needs, `enabled` (granted) and `usable` (granted, assistant active, level high enough) |
+| `PUT /agent` | body `status` (`active`, `paused`, `disabled`) and `autonomy_level` (0 or 1 only for now); the first call creates the assistant row, a later one updates it and raises `config_version`; the same values again change and write nothing |
+| `PUT /tools/:toolKey` | body `enabled` (true or false); only tools of the catalog (else 404 `tool_not_found`), only after the assistant exists (else 409 `assistant_not_set_up`); a repeat writes nothing |
+
+Catalog (hand written in shared, compared with the worker's registered tools by `catalog.test.ts`): `shop.sales_summary` (orders.read), `shop.payment_overview`, `shop.refund_overview`, `shop.refund_candidates`, `refund.recommend` (draft) (payments.read), `shop.cod_cash_overview`, `shop.delivery_overview` (delivery.read). No limits are set (no catalog tool is bounded). Nothing is deleted: an assistant is switched off, a grant is disabled.
+
+The database already refuses anyone but a person (guard triggers of migration 6, `CD020`, `CD022`); no new migration. Audit: `ai_assistant.update` and `ai_tool_grant.set` (entity `ai_agent`). The customer chat agent and the platform agent are not touched by these routes.
+
+## 86. Web screens for refund advice and assistant set-up (phase 126, no server change, written, not run)
+
+Web only; the phone comes in phase 127. Menu entry `refund_advice` (`/dashboard/refund-advice`, needs `payments.read`, web only for now). The set-up is a section at the top of the assistant page (`/dashboard/assistant`), shown only to people with `ai.manage`.
+
+- Refund advice: filter (open, dismissed, made into a request), a card per advice with a short order code (there is no order screen yet, and the API sends no order number), the suggested amount, the reason, the confidence, and the assistant's own words under "The assistant says". With `refunds.approve` a card has an amount field (default the suggested amount, checked against the ceiling before asking), "Ask for refund" and "Dismiss" with an optional reason. Every decision sends the version of the card it was drawn from; a convert also sends one key made when the card opened. Nothing names a status, a currency or a payment.
+- Set-up: status (on, paused, off) and level (read only, or read and draft) are chosen and then saved together; each tool of the catalog is a checkbox that saves at once; a tool shows "Ready to use", or why it is not yet (assistant not on, or level too low). Before the assistant is saved the checkboxes are off and a line says to save first.
+- Shared: `shared/src/ai-recommendations/view.ts` (amount check, minor units to text, who may decide), hooks `useRecommendations`, `useDismissRecommendation`, `useConvertRecommendation`, `useAssistantSetup`, `useSetAssistant`, `useSetAssistantTool`, client functions in `api/endpoints.ts`, English and Urdu texts (`recommendations`, `assistantSetup`, 14 error codes, `nav.refund_advice`).
+- Renamed in phase 126 to remove a clash: the message statuses of `schemas/conversations.ts` are now `MESSAGE_DELIVERY_STATUSES` and `MessageDeliveryStatus`; `DELIVERY_STATUSES` and `DeliveryStatus` mean the courier delivery statuses only.
+
+## 87. Web screen: Refunds (phase 128, no server change, written, not run)
+
+Web only; the phone comes in phase 129. Menu entry `refunds` (`/dashboard/refunds`, needs `payments.read`). It uses the refund routes of section 75 and the list by status of phase 127.
+
+- Four filters: waiting (`requested`), approved (`approved`, `processing`), done (`completed`), rejected or failed. Each card: a short order code (no order screen yet), the amount, the reason code, who opened it (your team, the assistant, the system), the status, and the reason a person gave when it was rejected or failed.
+- Buttons exist only where a MERCHANT may make that move in the state machine (`refundActions` in `shared/src/refunds/view.ts`, built from `REFUND_TRANSITIONS`) and only with `refunds.approve`: a waiting refund can be approved or rejected; an approved manual refund can be recorded as returned ("Money returned") or failed; an approved gateway refund can only be failed (the provider completes it); nothing else has a button.
+- Reject and fail need a reason (1 to 500 characters, checked before asking). Every move sends the version of the card. "Money returned" sends `money_returned: true` and no reason, and only RECORDS that the merchant returned the money outside ChatDukan.
+- After any move the refund lists and the refund advice list are loaded again (a converted piece of advice then shows its refund).
+- Shared: `shared/src/refunds/view.ts` (filters, buttons, reason check), client functions `listRefunds`, `approveRefund`, `rejectRefund`, `completeRefund`, `failRefund`, hooks `useRefunds`, `useApproveRefund`, `useRejectRefund`, `useCompleteRefund`, `useFailRefund`, English and Urdu texts (`refunds`, `nav.refunds`, `errors.refund_not_found`, `errors.refund_frozen`). The reason texts are the ones of the refund advice screen (`recommendations.reasons`).
+
+## 88. Phone screens: refund advice, assistant set-up, refunds (phase 129, no server change, written, not run)
+
+The same three screens as sections 86 and 87, in the Expo app (`mobile/src/components/refund-advice-panel.tsx`, `assistant-setup-panel.tsx`, `refunds-panel.tsx`), with the same shared rules, hooks and texts. Menu entries `refund_advice` and `refunds` are now for the web and the phone (`platforms: ["web", "mobile"]`, `payments.read`); the set-up section is the first block of the assistant screen (`ai.manage` only).
+
+Phone differences: big buttons one under another instead of a row; a row of choices instead of a dropdown (filters, the reason for dismissing, status and level); a tool of the set-up is a tap box that saves at once; the amount and the reason are text fields with the numeric or normal keyboard. Nothing else differs: the same version in every move, the same one key per advice card, the same reason rule, the same permissions.
 

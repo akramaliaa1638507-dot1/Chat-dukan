@@ -30,7 +30,8 @@ describe("call rate check (phase 33-2B-1)", () => {
   });
   it("the migration adds one nullable column with no foreign key and no other change", () => {
     expect(migration).toMatch(/add column conversation_id uuid;/);
-    expect(migration).not.toMatch(/references|not null|drop |update public|delete from/i);
+    // The column line above is the nullable proof; the partial index of the migration says `where conversation_id is not null`, so the words are not banned as a whole.
+    expect(migration).not.toMatch(/references|drop |update public|delete from/i);
   });
   it("the three customer callers pass the conversation, and the worker passes the limits from the environment", () => {
     for (const [f, src] of callers) expect(src, f).toMatch(/correlationId: `\$\{ctx\.event\.eventType\}:\$\{messageId\}`, conversationId \}/);
