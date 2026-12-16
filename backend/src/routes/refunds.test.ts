@@ -53,6 +53,7 @@ beforeEach(() => {
     get: async (u, s, id) => { calls.push(`get ${u} ${s} ${id}`); return view(); },
     listForPayment: async (u, s, id) => { calls.push(`listP ${u} ${s} ${id}`); return [view()]; },
     listForOrder: async (u, s, id) => { calls.push(`listO ${u} ${s} ${id}`); return [view()]; },
+    openIn: async () => { throw new Error("not used by the routes"); },
     listByStatus: async (u, s, st, l) => { calls.push(`listS ${u} ${s} ${st.join("+")} ${l ?? "-"}`); return [view()]; },
     approve: async (u, s, id, b) => { calls.push(`approve ${u} ${s} ${id} ${JSON.stringify(b)}`); return view({ status: "approved", version: 2, decidedAt: "2026-12-11T01:00:00.000Z" }); },
     reject: async (u, s, id, b) => { calls.push(`reject ${u} ${s} ${id} ${JSON.stringify(b)}`); return view({ status: "rejected", statusReason: "no", version: 2 }); },

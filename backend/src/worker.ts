@@ -44,6 +44,7 @@ import { createProposalExecuteHandler } from "./modules/ai/proposals/handler.js"
 import { pgShopsWithStaleProposals, pgSweepPort } from "./modules/ai/proposals/sweep-repo.js";
 import { registerInsightTools } from "./modules/ai/tools/insights.js";
 import { registerRefundRecommendationTools } from "./modules/ai/tools/refund-recommendations.js";
+import { registerRefundRequestTools } from "./modules/ai/tools/refund-requests.js";
 import { toolRegistry } from "./modules/ai/tools/registry.js";
 import { ASSISTANT_MESSAGE_EVENT, ASSISTANT_START_RETRY, createAssistantStartHandler, pgAssistantStartReads } from "./modules/ai/assistant/index.js";
 import { createPromptEvalHandler, evalTaskFor, pgEvalPorts, pgPromptsRepo, PROMPT_EVAL_EVENT } from "./modules/ai/prompts/index.js";
@@ -170,6 +171,8 @@ const aiBlocked = (): boolean => config.AI_DISABLED_SCOPES.includes("all") || co
 registerInsightTools(toolRegistry);
 // Phase 123: the refund candidates (read) and the refund recommendation (draft): the assistant prepares a case, a person decides. Nothing is refunded or sent.
 registerRefundRecommendationTools(toolRegistry);
+// Phase 130: the refund REQUEST tool (bounded write, level 2). Registered but dormant: a shop cannot grant it until phase 131 (level 2 and limits in the set-up). A person still approves the request.
+registerRefundRequestTools(toolRegistry);
 
 const runtime = createJobRuntime({
   tx,

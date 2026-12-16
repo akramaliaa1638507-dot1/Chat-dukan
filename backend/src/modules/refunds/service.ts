@@ -29,6 +29,8 @@ export interface CompletedRefund { refund: RefundView; payment: { status: string
 export interface RefundsService {
   /** Opens a request for a paid payment. The merchant, the system and the AI may each open one, in their own name. A repeated key answers with the request that exists. */
   open(by: RefundActorRef, shopId: string, paymentId: string, body: unknown, requestId?: string): Promise<{ refund: RefundView; created: boolean }>;
+  /** The same as `open`, on the transaction `q` of the caller (phase 130: the AI tool `refund.request_create` writes through the one transaction of its call). Opens none of its own and maps no database error. */
+  openIn(q: Queryable, by: RefundActorRef, shopId: string, paymentId: string, body: unknown, requestId?: string): Promise<{ refund: RefundView; created: boolean }>;
   get(userId: string, shopId: string, refundId: string): Promise<RefundView>;
   listForPayment(userId: string, shopId: string, paymentId: string): Promise<RefundView[]>;
   listForOrder(userId: string, shopId: string, orderId: string): Promise<RefundView[]>;
@@ -155,38 +157,47 @@ export function createRefundsService(deps: {
   const audit = (q: Queryable, shopId: string, by: RefundActorRef, action: string, r: RefundRow, after: Record<string, unknown>, before: Record<string, unknown> | null, requestId?: string) =>
     writeAudit(q, { shopId, actor: auditActor(by), action, entityType: "refund", entityId: r.id, before, after, ...(requestId ? { requestId } : {}) });
 
+  /** The body of `open`, on the transaction `q` of the caller (phase 130: the AI's tool writes through the ONE transaction of its call). */
+  const openWith = async (q: Queryable, by: RefundActorRef, shopId: string, paymentId: string, input: ReturnType<typeof openRefundSchema.parse>, requestId?: string): Promise<{ refund: RefundView; created: boolean }> => {
+    const pid = paymentIdSchema.safeParse(paymentId);
+    if (!pid.success) throw new HttpError(404, "payment_not_found", "Payment not found");
+    const existing = await repo.findByKey(q, shopId, input.idempotencyKey);
+    if (existing) {
+      if (existing.paymentId !== pid.data || existing.amountMinor !== input.amountMinor || existing.reasonCode !== input.reasonCode) {
+        throw new HttpError(409, "idempotency_conflict", "This key was already used for a different refund");
+      }
+      return { refund: toRefundView(existing), created: false };
+    }
+    // The payment is locked from here to the end of the transaction: two requests, or a request and an approval, take turns.
+    const payment = await loadPayment(q, shopId, pid.data, true);
+    if (by.kind === "ai" && !aiRefundRequestAllowed(await repo.aiRequestsSince(q, shopId, new Date(now().getTime() - DAY_MS)))) {
+      throw new HttpError(429, "ai_refund_limit", "The AI has opened as many refund requests today as it may; a person must look at them first");
+    }
+    await amountOrThrow(q, shopId, payment, input.amountMinor);
+    const mode = refundModeFor(payment.methodKey, payment.methodKey === "gateway_link" && providerCanRefund(payment.providerKey));
+    verdictOrThrow(checkRefundTransition({
+      from: null, to: "requested", actor: actorOf(by), mode, requestedBy: actorOf(by), facts: { amountFits: true, reasonCodeValid: true },
+    }));
+    const refund = await repo.insert(q, shopId, {
+      paymentId: payment.id, orderId: payment.orderId, returnId: input.returnId, amountMinor: input.amountMinor, currency: payment.currency, mode,
+      reasonCode: input.reasonCode, requestedByType: actorOf(by), idempotencyKey: input.idempotencyKey,
+    });
+    await audit(q, shopId, by, "refund.open", refund, { payment_id: payment.id, order_id: payment.orderId, amount_minor: refund.amountMinor, currency: refund.currency, mode, reason_code: refund.reasonCode, requested_by: refund.requestedByType }, null, requestId);
+    return { refund: toRefundView(refund), created: true };
+  };
+
   const self: RefundsService = {
     open: (by, shopId, paymentId, body, requestId) => {
       const b = openRefundSchema.safeParse(body);
       if (!b.success) return Promise.reject(invalid(b.error.issues));
       const input = b.data;
-      return inTx(by, shopId, async (q) => {
-        const pid = paymentIdSchema.safeParse(paymentId);
-        if (!pid.success) throw new HttpError(404, "payment_not_found", "Payment not found");
-        const existing = await repo.findByKey(q, shopId, input.idempotencyKey);
-        if (existing) {
-          if (existing.paymentId !== pid.data || existing.amountMinor !== input.amountMinor || existing.reasonCode !== input.reasonCode) {
-            throw new HttpError(409, "idempotency_conflict", "This key was already used for a different refund");
-          }
-          return { refund: toRefundView(existing), created: false };
-        }
-        // The payment is locked from here to the end of the transaction: two requests, or a request and an approval, take turns.
-        const payment = await loadPayment(q, shopId, pid.data, true);
-        if (by.kind === "ai" && !aiRefundRequestAllowed(await repo.aiRequestsSince(q, shopId, new Date(now().getTime() - DAY_MS)))) {
-          throw new HttpError(429, "ai_refund_limit", "The AI has opened as many refund requests today as it may; a person must look at them first");
-        }
-        await amountOrThrow(q, shopId, payment, input.amountMinor);
-        const mode = refundModeFor(payment.methodKey, payment.methodKey === "gateway_link" && providerCanRefund(payment.providerKey));
-        verdictOrThrow(checkRefundTransition({
-          from: null, to: "requested", actor: actorOf(by), mode, requestedBy: actorOf(by), facts: { amountFits: true, reasonCodeValid: true },
-        }));
-        const refund = await repo.insert(q, shopId, {
-          paymentId: payment.id, orderId: payment.orderId, returnId: input.returnId, amountMinor: input.amountMinor, currency: payment.currency, mode,
-          reasonCode: input.reasonCode, requestedByType: actorOf(by), idempotencyKey: input.idempotencyKey,
-        });
-        await audit(q, shopId, by, "refund.open", refund, { payment_id: payment.id, order_id: payment.orderId, amount_minor: refund.amountMinor, currency: refund.currency, mode, reason_code: refund.reasonCode, requested_by: refund.requestedByType }, null, requestId);
-        return { refund: toRefundView(refund), created: true };
-      });
+      return inTx(by, shopId, (q) => openWith(q, by, shopId, paymentId, input, requestId));
+    },
+
+    openIn: (q, by, shopId, paymentId, body, requestId) => {
+      const b = openRefundSchema.safeParse(body);
+      if (!b.success) return Promise.reject(invalid(b.error.issues));
+      return openWith(q, by, shopId, paymentId, b.data, requestId);
     },
 
     get: (userId, shopId, refundId) =>

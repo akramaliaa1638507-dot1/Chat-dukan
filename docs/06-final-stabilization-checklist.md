@@ -120,6 +120,7 @@ Owner decision (revision 4, changed by revision 5 in the brief, section 3.15): t
 | 127 | real vitest for the refund list by status (service, route and contract tests); the query on a real database (index `refunds_by_status`); the `status = any($2::text[])` filter. |
 | 128 | compile and render the Refunds panel and page (never compiled: no React or Next types where they were written); real vitest for the new shared tests; click through approve, reject, money returned and failed with a real shop; check the buttons for a person with and without `refunds.approve`; check that a version conflict (two people on one refund) shows a clear message. |
 | 129 | build the Expo app and open the three phone screens on a real phone (never compiled or run: no React Native types or device where they were written); check the numeric keyboard for the amount, long Urdu texts in the cards, and the buttons for a person with and without `refunds.approve` and `ai.manage`. |
+| 130 | run migration 53 and `supabase/tests/refund_ai_request_unique.sql` (never run); the refund seeds of three SQL tests were corrected (a merchant refund needs `requested_by`; a decided one needs `decided_by`): run `ai_recommendations.sql` and `ai_recommendation_decisions.sql` too; real vitest for `refund-requests.test.ts`, the refund service tests after the `openIn` split, and `catalog.test.ts`; a real run of the tool through the executor once phase 131 allows level 2. |
 | later phases | add a row when a phase is written |
 
 ## D. Facts that must be checked outside the code

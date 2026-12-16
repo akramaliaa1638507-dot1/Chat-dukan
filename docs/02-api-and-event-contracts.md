@@ -1266,3 +1266,13 @@ The same three screens as sections 86 and 87, in the Expo app (`mobile/src/compo
 
 Phone differences: big buttons one under another instead of a row; a row of choices instead of a dropdown (filters, the reason for dismissing, status and level); a tool of the set-up is a tap box that saves at once; the amount and the reason are text fields with the numeric or normal keyboard. Nothing else differs: the same version in every move, the same one key per advice card, the same reason rule, the same permissions.
 
+## 89. The refund request tool of the assistant (phase 130, migration 53, written, not run)
+
+Tool `refund.request_create` (bounded write, shop scope, needs `refunds.approve`, limit `max_amount_minor`), docs/05 section 8.5 and decision D12. Input: only `recommendation_id`. The tool reads the stored recommendation (migration 51) and asks the refund service (`openIn`, on the one transaction of the call) to open a refund REQUEST in the AI's name (`requested_by_type = ai`) with the recommendation's suggested amount, its reason code and the key `refund_req:<payment id>`. It moves no money, does not touch the payment, does not tell the customer and does not mark the recommendation (only a person decides on it).
+
+Refusals (short reasons in the tool call record): `limit_not_set` (the grant carries no valid `max_amount_minor`), `over_limit` (the suggested amount is above it), `recommendation_not_found`, `recommendation_not_open`, `daily_limit` (the refund service caps AI requests per day), `payment_not_found`, `payment_not_confirmed`, `nothing_to_refund`, `different_request_exists`, `invalid_request`. A retried or double fired run returns the request that exists (`created: false`). Migration 53 adds the partial unique index `refunds_one_open_ai_request_per_payment` (one open AI request per payment; a person may still open more).
+
+The refund service gained `openIn(q, by, shopId, paymentId, body)`: the same body as `open`, on a transaction given by the caller. `open` now calls it; nothing else changed.
+
+Dormant: the worker registers the tool, but a shop cannot grant it yet (it is not in the grantable catalog and the set-up allows only autonomy levels 0 and 1 and no limits). Phase 131 opens it.
+

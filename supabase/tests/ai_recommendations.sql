@@ -114,8 +114,8 @@ select pg_temp.expect_error($q$select * from private.ai_recommend_refund('a00000
 reset role;
 set local session_replication_role = replica;
 update public.ai_recommendations set status = 'dismissed';
-insert into public.refunds (id, shop_id, payment_id, order_id, amount_minor, currency, status, mode, reason_code, requested_by_type, idempotency_key) values
-  ('a0000000-0000-4000-8000-000000123e01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000123f02', 'a0000000-0000-4000-8000-000000123a02', 4000, 'PKR', 'requested', 'manual', 'item_damaged', 'merchant', 'ref-idem-12301');
+insert into public.refunds (id, shop_id, payment_id, order_id, amount_minor, currency, status, mode, reason_code, requested_by_type, requested_by, idempotency_key) values
+  ('a0000000-0000-4000-8000-000000123e01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000123f02', 'a0000000-0000-4000-8000-000000123a02', 4000, 'PKR', 'requested', 'manual', 'item_damaged', 'merchant', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0123', 'ref-idem-12301');
 set local session_replication_role = origin;
 set local role app_worker;
 select set_config('app.shop_id', current_setting('test.shop_a'), true);
