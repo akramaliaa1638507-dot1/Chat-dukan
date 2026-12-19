@@ -25,14 +25,23 @@ describe("assistant set-up routes", () => {
     expect(route).not.toMatch(/req\.query|req\.params\["shop|req\.body\.(shop|agent|user)/);
     const requests = [...contract.matchAll(/export const (setAssistant|setToolGrant)\w*Schema = z\.object\(\{([\s\S]*?)\}\)\.strict\(\)/g)].map((m) => m[2] ?? "");
     expect(requests).toHaveLength(2);
-    for (const r of requests) expect(r).not.toMatch(/agent_id|shop_id|user_id|granted_by|limits|kind|scope|config_version/);
+    for (const r of requests) expect(r).not.toMatch(/agent_id|shop_id|user_id|granted_by|kind|scope|config_version/);
+    expect(contract).toContain("export const grantLimitsSchema = z.union([");
+    expect(contract).toContain("z.object({ max_amount_minor:");
+    expect(contract).toContain("z.object({ max_notes_per_day:");
+    expect(contract).toContain("z.object({ max_handoffs_per_day:");
+    expect(contract).toContain("z.object({ max_units_per_correction:");
+    expect(contract).toContain("z.object({ max_followups_per_day:");
   });
   it("the route never reaches the database or the AI runtime", () => {
     expect(route).not.toMatch(/\.query\(|inShopTx|inJobTx|inAgentTx|\bpool\b|outbox|gateway|executor/i);
   });
-  it("autonomy above 1 cannot be set and the catalog holds no write tool", () => {
-    expect(contract).toContain("autonomy_level: z.union([z.literal(0), z.literal(1)])");
-    expect(contract).not.toMatch(/risk_class: "(bounded_write|sensitive|forbidden)"/);
+  it("autonomy above 3 cannot be set and the catalog holds no forbidden tool and exactly one sensitive tool (phase 145: the price change)", () => {
+    expect(contract).toContain("autonomy_level: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])");
+    expect(contract).not.toMatch(/risk_class: "forbidden"/);
+    expect([...contract.matchAll(/risk_class: "sensitive"/g)]).toHaveLength(1);
+    expect(contract).toContain('{ key: "catalog.price_change", risk_class: "sensitive", required_permission: "catalog.write" }');
+    expect([...contract.matchAll(/risk_class: "bounded_write"/g)]).toHaveLength(5);
   });
   it("it is mounted on its own path, not on the thread routes, with the real service wired in the server", () => {
     expect(app).toContain('api.use("/shops/:shopId/ai/assistant-setup", aiAssistantSetupRouter(store, deps.assistantSetupService ?? unavailableSetupService, limits));');

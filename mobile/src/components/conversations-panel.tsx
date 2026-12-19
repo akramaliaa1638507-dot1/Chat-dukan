@@ -1,6 +1,6 @@
 import { AI_MODES, CONVERSATION_STATUSES, conversationTitle, failedReasonText, needsTemplate, newIdempotencyKey, renderTemplate, replyToRequest, templateToRequest } from "@chatdukan/shared";
 import type { AiMode, ConversationStatus, ConversationSummary, Message, ShopMembership, WhatsAppTemplate } from "@chatdukan/shared";
-import { useActiveShop, useApprovedWhatsAppTemplates, useConversation, useConversationMessages, useConversations, useMarkRead, useSendMessage, useSendWhatsAppTemplate, useUpdateConversation } from "@chatdukan/shared/hooks";
+import { useActiveShop, useApprovedWhatsAppTemplates, useConversation, useConversationMessages, useAiNotes, useConversations, useFollowups, useMarkFollowupDone, useMarkRead, useSendMessage, useSendWhatsAppTemplate, useUpdateConversation } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
@@ -100,6 +100,9 @@ function Inbox({ shop, canReply, initialId, onOpenCustomer }: { shop: ShopMember
             <Text className="text-sm text-slate-600" numberOfLines={1}>
               {previewText(c, t)}
             </Text>
+            {c.status === "pending_merchant" && c.ai_mode === "human" && (
+              <Text className="self-start rounded-full bg-amber-100 px-2 text-xs text-amber-900">{t("conversations.status.pending_merchant")}</Text>
+            )}
             <Text className="text-xs text-slate-500">
               {channelName(c.channel_key, t)} · {t(`conversations.status.${c.status}`)}
               {c.last_message_at ? ` · ${new Date(c.last_message_at).toLocaleString()}` : ""}
@@ -157,6 +160,10 @@ function Thread({ shop, conversationId, canReply, onOpenCustomer, onBack }: { sh
         )}
       </View>
 
+      {c.status === "pending_merchant" && c.ai_mode === "human" && (
+        <HandoffBanner shop={shop} conversationId={conversationId} canReply={canReply} busy={update.isPending} onResume={() => update.mutate({ status: "open", ai_mode: "on" })} />
+      )}
+
       {canReply && (
         <View className="gap-3 rounded border border-slate-200 p-3">
           <Choice
@@ -190,6 +197,10 @@ function Thread({ shop, conversationId, canReply, onOpenCustomer, onBack }: { sh
       <View className="gap-2">
         <MessageChunk shop={shop} conversationId={conversationId} before={undefined} />
       </View>
+
+      <FollowupTasks shop={shop} conversationId={conversationId} canAct={canReply} />
+
+      <AssistantNotes shop={shop} conversationId={conversationId} />
 
       {canReply &&
         (needsTemplate(c.channel_key, c.last_inbound_at) ? (
@@ -392,6 +403,72 @@ function TemplatePicker({ shop, conversationId }: { shop: ShopMembership; conver
       {send.isError && <ErrorText>{errorMessage(send.error)}</ErrorText>}
       {done && <Text className="text-sm text-slate-900">{t(done === "saved" ? "conversations.template.saved" : "conversations.template.repeated")}</Text>}
       <Btn primary busy={send.isPending || !chosen} label={send.isPending ? t("conversations.template.sending") : t("conversations.template.send")} onPress={submit} />
+    </View>
+  );
+}
+
+/** The notes the merchant assistant left on this conversation (phase 136). Read only; plain Text only (a note is written by the model and may echo a customer). */
+function AssistantNotes({ shop, conversationId }: { shop: ShopMembership; conversationId: string }) {
+  const { t } = useTranslation();
+  const notes = useAiNotes(shop.id, conversationId);
+  const list = notes.data?.notes ?? [];
+  return (
+    <View className="gap-1">
+      <Text className="text-sm font-semibold">{t("conversations.aiNotes.title")}{notes.data ? ` (${list.length})` : ""}</Text>
+      <Text className="text-xs text-slate-600">{t("conversations.aiNotes.hint")}</Text>
+      {notes.isError && <ErrorText>{t("conversations.aiNotes.failed")}</ErrorText>}
+      {notes.data && list.length === 0 && <Text className="text-sm text-slate-600">{t("conversations.aiNotes.empty")}</Text>}
+      {list.map((n) => (
+        <View key={n.id} className="border-t border-slate-200 py-2">
+          <Text className="text-sm">{n.text}</Text>
+          <Text className="text-xs text-slate-600">{t("conversations.aiNotes.by")} · {new Date(n.created_at).toLocaleString()}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The banner when the assistant asked for a person (phase 137): shown while the conversation waits for a person and the assistant is stopped, with the reason the assistant gave. A person turns the assistant back on. Plain Text only. */
+function HandoffBanner({ shop, conversationId, canReply, onResume, busy }: { shop: ShopMembership; conversationId: string; canReply: boolean; onResume: () => void; busy: boolean }) {
+  const { t } = useTranslation();
+  const notes = useAiNotes(shop.id, conversationId);
+  const handoff = notes.data?.notes.find((n) => n.kind === "handoff");
+  if (!handoff) return null;
+  return (
+    <View className="gap-1 rounded border border-amber-300 bg-amber-50 p-3">
+      <Text className="font-semibold">{t("conversations.handoff.title")}</Text>
+      <Text>{handoff.text}</Text>
+      <Text className="text-xs text-slate-600">{new Date(handoff.created_at).toLocaleString()} · {t("conversations.handoff.stopped")}</Text>
+      {canReply && <Btn busy={busy} label={t("conversations.handoff.resume")} onPress={onResume} />}
+    </View>
+  );
+}
+
+/** The follow-up tasks the merchant assistant set on this conversation (phase 143). Open ones first, each with a "Mark done" button for a person who may act on the conversation; done ones struck through. Plain Text only. */
+function FollowupTasks({ shop, conversationId, canAct }: { shop: ShopMembership; conversationId: string; canAct: boolean }) {
+  const { t } = useTranslation();
+  const tasks = useFollowups(shop.id, conversationId);
+  const done = useMarkFollowupDone(shop.id);
+  const list = tasks.data?.tasks ?? [];
+  const openCount = list.filter((x) => x.status === "open").length;
+  return (
+    <View className="gap-1">
+      <Text className="text-sm font-semibold">{t("conversations.followups.title")}{tasks.data ? ` (${openCount} ${t("conversations.followups.open")})` : ""}</Text>
+      <Text className="text-xs text-slate-600">{t("conversations.followups.hint")}</Text>
+      {tasks.isError && <ErrorText>{t("conversations.followups.failed")}</ErrorText>}
+      {done.isError && <ErrorText>{t("conversations.followups.doneFailed")}</ErrorText>}
+      {tasks.data && openCount === 0 && <Text className="text-sm text-slate-600">{t("conversations.followups.empty")}</Text>}
+      {list.map((x) => (
+        <View key={x.id} className="gap-1 border-t border-slate-200 py-2">
+          <Text className={x.status === "done" ? "text-sm text-slate-500 line-through" : "text-sm"}>{x.title}</Text>
+          <Text className="text-xs text-slate-600">
+            {x.status === "done" && x.done_at !== null
+              ? `${t("conversations.followups.doneAt")} · ${new Date(x.done_at).toLocaleString()}`
+              : `${x.due_at !== null ? `${t("conversations.followups.due")} ${new Date(x.due_at).toLocaleString()}` : t("conversations.followups.noDue")} · ${t("conversations.followups.by")}`}
+          </Text>
+          {x.status === "open" && canAct && <Btn busy={done.isPending} label={t("conversations.followups.markDone")} onPress={() => done.mutate(x.id)} />}
+        </View>
+      ))}
     </View>
   );
 }

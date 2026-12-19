@@ -33,9 +33,9 @@ describe.each([["web refund advice", advice], ["web assistant set-up", setup], [
       "recommendations.status": ["open", "dismissed", "converted", "expired"],
       "recommendations.dismissReasons": RECOMMENDATION_DISMISS_REASONS,
       "assistantSetup.statusName": ["active", "paused", "disabled"],
-      "assistantSetup.levelName": ["0", "1"],
+      "assistantSetup.levelName": ["0", "1", "2", "3"],
       "assistantSetup.tool": ASSISTANT_TOOL_CATALOG.map((t) => t.key.replace(".", "_")),
-      "assistantSetup.risk": ["read", "draft"],
+      "assistantSetup.risk": ["read", "draft", "bounded_write", "sensitive"],
     };
     for (const m of src.matchAll(/\bt\(`([a-zA-Z_.]+)\.\$\{/g)) {
       const prefix = m[1] as string;
@@ -76,11 +76,34 @@ describe.each([["web", setup], ["phone", setupM]])("assistant set-up screen (%s)
     expect(setup).toContain("canManageAssistant(activeShop.permissions)");
     expect(setup).toContain("save.mutate({ status, autonomy_level: level })");
     expect(setup).toMatch(/tool\.mutate\(\{ toolKey: c\.key, enabled: (e\.target\.checked|v) \}\)/);
-    expect(setup).not.toMatch(/limits|agent_id|granted_by|shop_id/);
+    expect(setup).not.toMatch(/agent_id|granted_by|shop_id/);
   });
-  it("offers only the levels the server accepts and the tools of the shared catalog", () => {
-    expect(setup).toContain("const LEVELS = [0, 1] as const;");
+  it("offers the tools of the shared catalog", () => {
     expect(setup).toContain("ASSISTANT_TOOL_CATALOG.map(");
+  });
+});
+
+// Phases 132 and 133: the web and the phone set-up screens have level 2 and the refund limit, with the same behaviour.
+describe.each([["web", setup], ["phone", setupM]])("assistant set-up screen: level 2 and limits (%s)", (_p, src) => {
+  it("offers levels 0, 1, 2 and 3", () => {
+    expect(src).toContain("const LEVELS = [0, 1, 2, 3] as const;");
+  });
+  it("a limit is typed in currency units, made into minor units by the shared helper, and sent only with enabled true; turning off sends no limit", () => {
+    expect(src).toContain("parseCashText(text, p.currency)");
+    expect(src).toContain("tool.mutate({ toolKey: c.key, enabled: true, limits: { [limitNamesOf(c.key)[0] ?? \"\"]: value } })");
+    expect(src).toContain("parseCountText(text, limitCeilingOf(p.limitName))");
+    expect(src).toContain("tool.mutate({ toolKey: c.key, enabled: false })");
+    expect(src).not.toMatch(/Number\(text|parseInt|parseFloat/);
+  });
+  it("the limit texts exist in both languages", () => {
+    for (const k of ["levelName.2", "levelName.3", "needsLevel3", "limitLabel", "limitLabelNotes", "limitLabelHandoffs", "limitLabelUnits", "limitLabelFollowups", "limitHint", "limitHintNotes", "limitHintHandoffs", "limitHintUnits", "limitHintFollowups", "limitSave", "limitBad", "limitNoCurrency", "needsLevel2", "needsLimit", "tool.refund_request_create", "tool.conversation_note_add", "tool.conversation_request_human", "tool.inventory_count_correct", "tool.followup_create", "tool.catalog_price_change", "risk.bounded_write", "risk.sensitive"]) {
+      expect(typeof get(en, `assistantSetup.${k}`), `en ${k}`).toBe("string");
+      expect(typeof get(ur, `assistantSetup.${k}`), `ur ${k}`).toBe("string");
+    }
+    for (const code of ["limit_required", "limit_invalid", "limits_not_allowed"]) {
+      expect(typeof get(en, `errors.${code}`), `en ${code}`).toBe("string");
+      expect(typeof get(ur, `errors.${code}`), `ur ${code}`).toBe("string");
+    }
   });
 });
 

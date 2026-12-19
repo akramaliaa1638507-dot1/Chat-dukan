@@ -9,6 +9,19 @@ export const PROPOSAL_STATUSES = ["proposed", "approved", "rejected", "expired",
 export const proposalStatusSchema = z.enum(PROPOSAL_STATUSES);
 export type ProposalStatus = z.infer<typeof proposalStatusSchema>;
 
+/**
+ * Phase 145: for a price change proposal the backend adds what a person needs to read, looked up by id when the inbox is read (the proposal itself still holds ids and numbers only): the product and variant names, the price now
+ * (`old_price_minor`, only while the change has not happened) and the new price, in minor units of the shop currency. A name is shop data written by the shop; a screen shows it as plain text.
+ */
+export const proposalPriceChangeSchema = z.object({
+  product_name: z.string(),
+  variant_name: z.string(),
+  old_price_minor: z.number().nullable(),
+  new_price_minor: z.number(),
+  currency: z.string().nullable(),
+});
+export type ProposalPriceChange = z.infer<typeof proposalPriceChangeSchema>;
+
 export const proposalItemSchema = z.object({
   id: z.string().uuid(),
   tool_key: z.string(),
@@ -29,6 +42,8 @@ export const proposalItemSchema = z.object({
   expires_at: z.string(),
   /** True while still `proposed` but past its time: it can no longer be decided. */
   expired: z.boolean(),
+  /** Only for `catalog.price_change` (phase 145); absent or null for every other tool. */
+  price_change: proposalPriceChangeSchema.nullish(),
 });
 export type ProposalItem = z.infer<typeof proposalItemSchema>;
 

@@ -81,6 +81,12 @@ const envSchema = z
     ANTHROPIC_API_KEY: emptyToUndefined(z.string().min(20).optional()),
     GEMINI_API_KEY: emptyToUndefined(z.string().min(20).optional()),
     /**
+     * STAGING ONLY, for the load test of docs/03 item 8 scenario (c) (phase 152). When set, every call to OpenAI, Anthropic and Gemini goes to this address
+     * (keeping its path and query) instead of the real provider, so a slow or failing provider can be simulated by loadtests/mock-provider. Refused in production.
+     * Example: http://127.0.0.1:8089. Use dummy API keys of 20 or more characters with it.
+     */
+    AI_PROVIDER_BASE_URL_OVERRIDE: emptyToUndefined(z.string().url().optional()),
+    /**
      * Notifications outside the app (phase 23-3). SENDGRID_API_KEY and EMAIL_FROM (an address SendGrid has verified as a sender) must BOTH
      * be set for email to be sent; without them no email is sent and the worker says so once at start. SECRETS: only in the deployment
      * environment of the worker. EXPO_ACCESS_TOKEN is optional (Expo's push service also works without it); set it when Expo's
@@ -158,6 +164,10 @@ const envSchema = z
   .refine((c) => c.AI_DISABLED_SCOPES.every((x) => ["all", "shops", "platform"].includes(x)), {
     message: "AI_DISABLED_SCOPES may only contain: all, shops, platform",
     path: ["AI_DISABLED_SCOPES"],
+  })
+  .refine((c) => c.NODE_ENV !== "production" || c.AI_PROVIDER_BASE_URL_OVERRIDE === undefined, {
+    message: "AI_PROVIDER_BASE_URL_OVERRIDE cannot be set in production",
+    path: ["AI_PROVIDER_BASE_URL_OVERRIDE"],
   })
   .refine((c) => c.NODE_ENV !== "production" || c.RATE_LIMIT_ENABLED, {
     message: "RATE_LIMIT_ENABLED cannot be false in production",

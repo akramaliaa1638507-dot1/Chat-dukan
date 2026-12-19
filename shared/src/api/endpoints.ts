@@ -39,6 +39,8 @@ import type { SettingsResponse, UpdateSettingsRequest } from "../schemas/setting
 import { completeRefundResponseSchema, listRefundsResponseSchema, refundSchema } from "../refunds/api.js";
 import { convertRecommendationResponseSchema, listRecommendationsResponseSchema, recommendationSchema } from "../ai-recommendations/api.js";
 import type { ConvertRecommendationRequest, RecommendationResponse } from "../ai-recommendations/api.js";
+import { followupDoneResponseSchema, listFollowupsResponseSchema } from "../ai-followups/api.js";
+import { listAiNotesResponseSchema } from "../ai-notes/api.js";
 import { assistantSetupSchema } from "../ai-setup/api.js";
 import type { AssistantSetupResponse, SetAssistantRequest } from "../ai-setup/api.js";
 import { deliveryHistoryResponseSchema, deliverySchema, listDeliveriesResponseSchema, openDeliveryResponseSchema, recordCashResponseSchema } from "../deliveries/api.js";
@@ -410,6 +412,18 @@ export function convertRecommendation(client: ApiClient, shopId: string, id: str
   return client.post(`${recommendationPath(shopId, id)}/convert`, body, convertRecommendationResponseSchema);
 }
 
+/** The internal notes of the merchant assistant on one conversation (phase 136). Needs conversations.read. Newest first. */
+export function listAiNotes(client: ApiClient, shopId: string, conversationId: string, limit?: number) {
+  return client.get(`/v1/shops/${encodeURIComponent(shopId)}/ai/notes${queryText([["conversation_id", conversationId], ["limit", limit]])}`, listAiNotesResponseSchema);
+}
+/** The follow-up tasks the merchant assistant set on one conversation (phase 143). Needs conversations.read. */
+export function listFollowups(client: ApiClient, shopId: string, conversationId: string, limit?: number) {
+  return client.get(`/v1/shops/${encodeURIComponent(shopId)}/ai/followups${queryText([["conversation_id", conversationId], ["limit", limit]])}`, listFollowupsResponseSchema);
+}
+/** Finish an open follow-up task (phase 143). Needs messages.send. No body; the answer is the task. */
+export function markFollowupDone(client: ApiClient, shopId: string, taskId: string) {
+  return client.post(`/v1/shops/${encodeURIComponent(shopId)}/ai/followups/${encodeURIComponent(taskId)}/done`, {}, followupDoneResponseSchema);
+}
 const assistantSetupBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/ai/assistant-setup`;
 /** The shop's assistant (or null) and the tools it may be given. Needs ai.manage. */
 export function getAssistantSetup(client: ApiClient, shopId: string): Promise<AssistantSetupResponse> {
@@ -418,8 +432,8 @@ export function getAssistantSetup(client: ApiClient, shopId: string): Promise<As
 export function setAssistant(client: ApiClient, shopId: string, body: SetAssistantRequest): Promise<AssistantSetupResponse> {
   return client.put(`${assistantSetupBase(shopId)}/agent`, body, assistantSetupSchema);
 }
-export function setAssistantTool(client: ApiClient, shopId: string, toolKey: string, enabled: boolean): Promise<AssistantSetupResponse> {
-  return client.put(`${assistantSetupBase(shopId)}/tools/${encodeURIComponent(toolKey)}`, { enabled }, assistantSetupSchema);
+export function setAssistantTool(client: ApiClient, shopId: string, toolKey: string, enabled: boolean, limits?: Readonly<Record<string, number>>): Promise<AssistantSetupResponse> {
+  return client.put(`${assistantSetupBase(shopId)}/tools/${encodeURIComponent(toolKey)}`, limits ? { enabled, limits } : { enabled }, assistantSetupSchema);
 }
 
 // ---------------------------------------------------------------- refunds (phase 128)

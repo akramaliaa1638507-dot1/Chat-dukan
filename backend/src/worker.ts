@@ -1,3 +1,4 @@
+import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { loadConfig } from "./config.js";
 import { assertRlsEnforced, createPool, createTxRunner } from "./db/pool.js";
 import { createLogger } from "./logger.js";
@@ -45,6 +46,11 @@ import { pgShopsWithStaleProposals, pgSweepPort } from "./modules/ai/proposals/s
 import { registerInsightTools } from "./modules/ai/tools/insights.js";
 import { registerRefundRecommendationTools } from "./modules/ai/tools/refund-recommendations.js";
 import { registerRefundRequestTools } from "./modules/ai/tools/refund-requests.js";
+import { registerCatalogPriceTools } from "./modules/ai/tools/catalog-prices.js";
+import { registerFollowupTools } from "./modules/ai/tools/followup-tasks.js";
+import { registerInventoryCorrectionTools } from "./modules/ai/tools/inventory-corrections.js";
+import { registerConversationHandoffTools } from "./modules/ai/tools/conversation-handoffs.js";
+import { registerConversationNoteTools } from "./modules/ai/tools/conversation-notes.js";
 import { toolRegistry } from "./modules/ai/tools/registry.js";
 import { ASSISTANT_MESSAGE_EVENT, ASSISTANT_START_RETRY, createAssistantStartHandler, pgAssistantStartReads } from "./modules/ai/assistant/index.js";
 import { createPromptEvalHandler, evalTaskFor, pgEvalPorts, pgPromptsRepo, PROMPT_EVAL_EVENT } from "./modules/ai/prompts/index.js";
@@ -125,7 +131,7 @@ const pushSender = createExpoSender(config.EXPO_ACCESS_TOKEN ? { accessToken: co
 // Phase 24B: the AI gateway, the only caller of a provider. A provider without a key is simply not registered. Its first user is the
 // evaluation of prompt versions (phase 25C, below); the agent runtime (phase 33A) comes later and receives it from here too.
 const aiAdapters = adaptersFromConfig(config);
-const aiGateway = createAiGateway(pgGatewayPorts({ tx, disabledScopes: config.AI_DISABLED_SCOPES, rates: { shopPerMinute: config.AI_SHOP_CALLS_PER_MINUTE, conversationPerHour: config.AI_CONVERSATION_CALLS_PER_HOUR, pauseAfterRefusals: config.AI_AUTO_PAUSE_REFUSALS } }), {
+const aiGateway = createAiGateway(pgGatewayPorts({ tx, flags: createFeatureFlagsService({ tx }), disabledScopes: config.AI_DISABLED_SCOPES, rates: { shopPerMinute: config.AI_SHOP_CALLS_PER_MINUTE, conversationPerHour: config.AI_CONVERSATION_CALLS_PER_HOUR, pauseAfterRefusals: config.AI_AUTO_PAUSE_REFUSALS } }), {
   adapters: createAdapterRegistry(aiAdapters),
   breaker: createCircuitBreaker(),
 });
@@ -173,6 +179,16 @@ registerInsightTools(toolRegistry);
 registerRefundRecommendationTools(toolRegistry);
 // Phase 130: the refund REQUEST tool (bounded write, level 2). Registered but dormant: a shop cannot grant it until phase 131 (level 2 and limits in the set-up). A person still approves the request.
 registerRefundRequestTools(toolRegistry);
+// Phase 134: the internal note tool (bounded write, level 2). Registered but dormant: not in the catalog of grantable tools yet (the set-up has no count limit). Never sent to the customer.
+registerConversationNoteTools(toolRegistry);
+// Phase 137: the ask-for-a-person tool (bounded write, level 2). The conversation waits for a team member and the assistant stops replying in it; only a person turns the assistant back on.
+registerConversationHandoffTools(toolRegistry);
+// Phase 138: the stock count correction tool (bounded write, level 2, a limit of units per correction). Registered but dormant: not in the catalog of grantable tools yet. Writes one ledger row; touches no reservation, order or price.
+registerInventoryCorrectionTools(toolRegistry);
+// Phase 141: the follow-up task tool (bounded write, level 2). Registered but dormant: not in the catalog of grantable tools yet. It only creates; a person finishes a task.
+registerFollowupTools(toolRegistry);
+// Phase 144: the price change tool (sensitive, level 3). It only PROPOSES; a person approves; the database function reads the price from the approved proposal. Registered but dormant: not in the catalog of grantable tools and level 3 cannot be set yet (phase 145).
+registerCatalogPriceTools(toolRegistry);
 
 const runtime = createJobRuntime({
   tx,

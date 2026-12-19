@@ -35,5 +35,5 @@ export function useSetAssistant(shopId: string | null) {
   return useSetupMutation(shopId, (c, s, body: SetAssistantRequest) => setAssistant(c, s, body));
 }
 export function useSetAssistantTool(shopId: string | null) {
-  return useSetupMutation(shopId, (c, s, v: { toolKey: string; enabled: boolean }) => setAssistantTool(c, s, v.toolKey, v.enabled));
+  return useSetupMutation(shopId, (c, s, v: { toolKey: string; enabled: boolean; limits?: Readonly<Record<string, number>> }) => setAssistantTool(c, s, v.toolKey, v.enabled, v.limits));
 }

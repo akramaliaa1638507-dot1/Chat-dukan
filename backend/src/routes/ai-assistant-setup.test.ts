@@ -42,10 +42,11 @@ beforeEach(() => {
   const setup: SetupService = {
     get: async (u, s) => { calls.push(`get ${u} ${s}`); return toSetup(null, []); },
     setAssistant: async (u, s, i) => { calls.push(`agent ${u} ${s} ${JSON.stringify(i)}`); return toSetup({ id: "a", status: i.status, autonomyLevel: i.autonomy_level, configVersion: 1 }, []); },
-    setToolGrant: async (u, s, k, e) => {
-      calls.push(`tool ${u} ${s} ${k} ${e}`);
+    setToolGrant: async (u, s, k, i) => {
+      const e = i.enabled;
+      calls.push(`tool ${u} ${s} ${k} ${e}${i.limits ? ` ${JSON.stringify(i.limits)}` : ""}`);
       if (k === "shop.secret_tool") throw new HttpError(404, "tool_not_found", "no");
-      return toSetup({ id: "a", status: "active", autonomyLevel: 1, configVersion: 1 }, [{ toolKey: k, enabled: e }]);
+      return toSetup({ id: "a", status: "active", autonomyLevel: 1, configVersion: 1 }, [{ toolKey: k, enabled: e, limits: i.limits ?? {} }]);
     },
   };
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), { tokenVerifier: verifier, identityStore: ids, assistantSetupService: setup });
@@ -81,7 +82,7 @@ describe("assistant set-up routes", () => {
     expect(calls).toEqual([`agent ${OWNER} ${SHOP} ${JSON.stringify({ status: "active", autonomy_level: 1 })}`]);
   });
   it("level 2 or 3, an unknown status, an agent id, a shop id or any extra key is a 422 and reaches no service", async () => {
-    for (const b of [{ status: "active", autonomy_level: 2 }, { status: "active", autonomy_level: 3 }, { status: "on", autonomy_level: 1 }, { status: "active", autonomy_level: 1, agent_id: "x" },
+    for (const b of [{ status: "active", autonomy_level: 2 }, { status: "active", autonomy_level: 4 }, { status: "on", autonomy_level: 1 }, { status: "active", autonomy_level: 1, agent_id: "x" },
       { status: "active", autonomy_level: 1, shop_id: OTHER_SHOP }, { status: "active", autonomy_level: 1, kind: "company_assistant" }, {}]) {
       expect((await as(OWNER, "put", "/agent", b)).status, JSON.stringify(b)).toBe(422);
     }

@@ -665,7 +665,7 @@ Existing phases that change (text only, scope grows a little):
 | 51, 52 Admin panel | platform AI screens: approval inbox, kill switches, budgets, run history; `admin_users` roles get `platform_ai.*` |
 | 53 Observability | metrics and alerts per scope and agent kind (docs/03 section 9) |
 | 54 Feature flags | `ai.merchant_assistant.enabled` (per shop), `ai.company_assistant.enabled` (global) |
-| 55 Load and security review | agent red-team checklist added |
+| 55 Load and security review | agent red-team checklist added (written as `docs/09-agent-red-team-checklist.md` in phase 153; every case not run) |
 | 56 Backups and runbooks | runbooks: AI runaway cost, suspected cross-scope leak by an agent, bad prompt activation rollback |
 
 New phases (eleven in total after revision 2; 33B, 33C and 33D come from the split and the early Company AI refinement):

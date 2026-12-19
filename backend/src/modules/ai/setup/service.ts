@@ -1,4 +1,4 @@
-import { ASSISTANT_TOOL_CATALOG, ASSISTANT_TOOL_KEYS, MIN_AUTONOMY } from "@chatdukan/shared";
+import { ASSISTANT_TOOL_CATALOG, ASSISTANT_TOOL_KEYS, MIN_AUTONOMY, grantLimitsSchema, limitNamesOf } from "@chatdukan/shared";
 import type { AgentStatus, AssistantSetupResponse, SetAssistantRequest } from "@chatdukan/shared";
 import { writeAudit } from "../../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../../db/pool.js";
@@ -8,18 +8,20 @@ import type { AgentRow, GrantRow, SetupRepo } from "./repo.js";
 /**
  * Phase 125 (old name 39A, part 4b): what a person with `ai.manage` can do to the merchant assistant of their shop.
  *   - read the set-up: the assistant (if any) and every tool of the catalog with whether it is granted and whether it is really usable now;
- *   - switch the assistant on, pause it or switch it off, with an autonomy level of 0 or 1 (the first call creates the assistant);
- *   - grant a catalog tool or take the grant away.
+ *   - switch the assistant on, pause it or switch it off, with an autonomy level of 0, 1 or 2 (the first call creates the assistant; level 2 added in phase 131);
+ *   - grant a catalog tool or take the grant away; a tool with limits (phase 131: `refund.request_create` and `max_amount_minor`) is granted only together with its limits.
  * Rules that matter:
  *   - only a person: every call runs in a shop transaction of the person (the triggers of migration 6 refuse any other actor);
- *   - only tools of the catalog can be granted, and only on the assistant of this shop; no limits are set (no tool of the catalog is bounded);
+ *   - only tools of the catalog can be granted, and only on the assistant of this shop;
+ *   - limits (phase 131): turning a bounded tool ON needs its limits in the same call (no default number, a person chooses); changing the limit of a granted tool is one call with the new
+ *     number; turning it OFF clears the limits, so turning it on again needs a number again; a tool without limits takes none; a limit is a whole number from 1 to 10^12 (minor units);
  *   - nothing is deleted; a change that changes nothing writes nothing (no version bump, no audit row);
  *   - the assistant never reaches this code: it has no tool for it and no route.
  */
 export interface SetupService {
   get(userId: string, shopId: string): Promise<AssistantSetupResponse>;
   setAssistant(userId: string, shopId: string, input: SetAssistantRequest, requestId?: string): Promise<AssistantSetupResponse>;
-  setToolGrant(userId: string, shopId: string, toolKey: string, enabled: boolean, requestId?: string): Promise<AssistantSetupResponse>;
+  setToolGrant(userId: string, shopId: string, toolKey: string, input: { enabled: boolean; limits?: Record<string, number> | undefined }, requestId?: string): Promise<AssistantSetupResponse>;
 }
 
 const unavailable = <T extends object>(): T =>
@@ -33,15 +35,21 @@ export function mapSetupDbError(err: unknown): unknown {
   return err;
 }
 
-export function toSetup(agent: AgentRow | null, grants: readonly GrantRow[]): AssistantSetupResponse {
-  const enabled = new Set(grants.filter((g) => g.enabled).map((g) => g.toolKey));
+export function toSetup(agent: AgentRow | null, grants: readonly GrantRow[], currency: string | null = null): AssistantSetupResponse {
+  const byKey = new Map(grants.map((g) => [g.toolKey, g]));
   const live = agent !== null && agent.status === "active";
   return {
+    currency,
     assistant: agent ? { status: agent.status, autonomy_level: agent.autonomyLevel, config_version: agent.configVersion } : null,
     tools: ASSISTANT_TOOL_CATALOG.map((t) => {
       const min = MIN_AUTONOMY[t.risk_class] ?? 99;
-      const on = enabled.has(t.key);
-      return { key: t.key, risk_class: t.risk_class, required_permission: t.required_permission, min_autonomy: min, enabled: on, usable: on && live && agent.autonomyLevel >= min };
+      const grant = byKey.get(t.key);
+      const on = grant?.enabled === true;
+      const names = limitNamesOf(t.key);
+      const limits: Record<string, number> = {};
+      for (const n of names) { const v = grant?.limits[n]; if (typeof v === "number") limits[n] = v; }
+      const limitsSet = names.every((n) => typeof limits[n] === "number" && limits[n] >= 1);
+      return { key: t.key, risk_class: t.risk_class, required_permission: t.required_permission, min_autonomy: min, limit_names: [...names], limits, enabled: on, usable: on && limitsSet && live && agent.autonomyLevel >= min };
     }),
   };
 }
@@ -55,7 +63,7 @@ export function createSetupService(deps: { tx: TxRunner; repo: SetupRepo }): Set
       throw mapSetupDbError(err);
     }
   };
-  const view = async (q: Queryable, shopId: string, agent: AgentRow | null): Promise<AssistantSetupResponse> => toSetup(agent, agent ? await repo.grants(q, shopId, agent.id) : []);
+  const view = async (q: Queryable, shopId: string, agent: AgentRow | null): Promise<AssistantSetupResponse> => toSetup(agent, agent ? await repo.grants(q, shopId, agent.id) : [], await repo.currency(q, shopId));
 
   return {
     get: (userId, shopId) =>
@@ -83,17 +91,32 @@ export function createSetupService(deps: { tx: TxRunner; repo: SetupRepo }): Set
         return view(q, shopId, after);
       }),
 
-    setToolGrant: (userId, shopId, toolKey, enabled, requestId) =>
+    setToolGrant: (userId, shopId, toolKey, input, requestId) =>
       inShop(userId, shopId, async (q) => {
         if (!ASSISTANT_TOOL_KEYS.includes(toolKey)) throw new HttpError(404, "tool_not_found", "This tool cannot be granted");
+        const names = limitNamesOf(toolKey);
+        if (input.limits !== undefined && names.length === 0) throw new HttpError(422, "limits_not_allowed", "This tool has no limits");
+        if (input.limits !== undefined) {
+          const checked = grantLimitsSchema.safeParse(input.limits);
+          if (!checked.success || Object.keys(input.limits).some((k) => !names.includes(k))) throw new HttpError(422, "limit_invalid", "A limit must be a whole number from 1 up");
+        }
         const agent = await repo.agent(q, shopId);
         if (!agent) throw new HttpError(409, "assistant_not_set_up", "Set up the assistant of this shop first");
         const current = (await repo.grants(q, shopId, agent.id)).find((g) => g.toolKey === toolKey);
-        if ((current?.enabled ?? false) !== enabled) {
-          await repo.setGrant(q, shopId, agent.id, toolKey, enabled, userId);
+        const wasOn = current?.enabled ?? false;
+        const before = { tool_key: toolKey, enabled: wasOn, limits: wasOn ? (current?.limits ?? {}) : {} };
+        let nextLimits: Record<string, number> = {};
+        if (input.enabled && names.length > 0) {
+          // On: the limits of this call, or the ones a granted tool already has. A tool that was off has none (turning off cleared them), so it needs a number now.
+          nextLimits = input.limits ?? (wasOn ? { ...(current?.limits ?? {}) } : {});
+          if (!names.every((n) => typeof nextLimits[n] === "number" && nextLimits[n] >= 1)) throw new HttpError(422, "limit_required", "Set the limit first: this tool needs one to be turned on");
+        }
+        const same = wasOn === input.enabled && JSON.stringify(before.limits) === JSON.stringify(nextLimits);
+        if (!same) {
+          await repo.setGrant(q, shopId, agent.id, toolKey, input.enabled, nextLimits, userId);
           await writeAudit(q, {
             shopId, actor: { type: "user", id: userId }, action: "ai_tool_grant.set", entityType: "ai_agent", entityId: agent.id,
-            before: { tool_key: toolKey, enabled: current?.enabled ?? false }, after: { tool_key: toolKey, enabled }, ...(requestId ? { requestId } : {}),
+            before, after: { tool_key: toolKey, enabled: input.enabled, limits: nextLimits }, ...(requestId ? { requestId } : {}),
           });
         }
         return view(q, shopId, agent);

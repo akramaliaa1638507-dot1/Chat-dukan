@@ -89,3 +89,17 @@ describe("approval inbox (phase 88, phone)", () => {
     expect(shell).toContain('current === "assistant"');
   });
 });
+
+// Phase 145: the approval card of a price change shows the product name and the price, as text, on both screens.
+describe("approval inbox: price change line (phase 145)", () => {
+  it("both screens show the line from the proposal's price_change as plain text, using the shared money helper", () => {
+    for (const src of [panel, mobile]) {
+      expect(src).toContain("<PriceChangeLine p={p} />");
+      expect(src).toContain("const c = p.price_change;");
+      expect(src).toContain("minorToText(m, c.currency)");
+      expect(src).not.toMatch(/dangerouslySetInnerHTML|innerHTML|Linking\.openURL/);
+    }
+    expect(panel).toContain("{c.product_name} · {c.variant_name}");
+    expect(mobile).toContain("{c.product_name} · {c.variant_name}");
+  });
+});

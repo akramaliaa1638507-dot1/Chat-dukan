@@ -19,3 +19,8 @@ supabase/.branches/
 # Playwright
 playwright-report/
 test-results/
+# Phase 150: k6 result files and the real shop list (the example file stays)
+loadtests-results-*.json
+loadtests/data/shops.json
+
+loadtests/data/realtime-tokens.json

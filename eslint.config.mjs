@@ -9,6 +9,8 @@ export default tseslint.config(
       "**/.next/**",
       "**/.expo/**",
       "**/coverage/**",
+      // Phase 150: k6 scripts run in k6, not in Node (globals such as __ENV, imports of k6/*).
+      "loadtests/**",
       "**/*.config.js",
       "**/*.config.mjs",
       "**/*.config.cjs",

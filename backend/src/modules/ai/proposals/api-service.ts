@@ -6,6 +6,8 @@ import type { Outbox } from "../../../jobs/outbox.js";
 import type { ToolRegistry } from "../tools/registry.js";
 import { proposalApprovedEvent } from "./events.js";
 import type { DecidedStatus, ProposalApiRepo, ProposalRow } from "./api-repo.js";
+import type { PriceContextPort } from "./price-context.js";
+import { priceChangeOf, priceVariantIdOf } from "./price-context.js";
 
 export interface ProposalsService {
   list(userId: string, shop: { id: string }, status?: ProposalStatus): Promise<ProposalList>;
@@ -66,21 +68,29 @@ const TARGET: Record<ProposalDecision, DecidedStatus> = { approve: "approved", r
  * never the input. An approval also writes the outbox event that makes the worker run it (33C-3b-1, `execute.ts`); nothing here runs a tool or calls
  * the AI.
  */
-export function createProposalsService(deps: { tx: TxRunner; repo: ProposalApiRepo; registry: Pick<ToolRegistry, "get">; outbox: Pick<Outbox, "enqueue"> }): ProposalsService {
-  const { tx, repo, registry, outbox } = deps;
+export function createProposalsService(deps: { tx: TxRunner; repo: ProposalApiRepo; registry: Pick<ToolRegistry, "get">; outbox: Pick<Outbox, "enqueue">; lookups?: PriceContextPort }): ProposalsService {
+  const { tx, repo, registry, outbox, lookups } = deps;
+  /** Phase 145: adds the product name and the price now to price change proposals, by id, in the same shop transaction. Everything else is returned as it is. */
+  const enrich = async (q: Parameters<ProposalApiRepo["list"]>[0], shopId: string, items: ProposalItem[]): Promise<ProposalItem[]> => {
+    if (!lookups) return items;
+    const ids = [...new Set(items.map(priceVariantIdOf).filter((v): v is string => v !== null))];
+    if (ids.length === 0) return items;
+    const found = await lookups.priceContext(q, shopId, ids);
+    return items.map((i) => (priceVariantIdOf(i) === null ? i : { ...i, price_change: priceChangeOf(i, found) }));
+  };
   const run = <T>(userId: string, shop: { id: string }, fn: (q: Parameters<ProposalApiRepo["list"]>[0]) => Promise<T>): Promise<T> =>
     tx.inShopTx(userId, shop.id, fn).catch((err: unknown) => {
       throw mapProposalDbError(err);
     });
 
   return {
-    list: (userId, shop, status) => run(userId, shop, async (q) => ({ items: (await repo.list(q, shop.id, status)).map(toProposalItem) })),
+    list: (userId, shop, status) => run(userId, shop, async (q) => ({ items: await enrich(q, shop.id, (await repo.list(q, shop.id, status)).map(toProposalItem)) })),
 
     get: (userId, shop, id) =>
       run(userId, shop, async (q) => {
         const r = await repo.get(q, shop.id, id);
         if (!r) throw notFound();
-        return toProposalItem(r);
+        return (await enrich(q, shop.id, [toProposalItem(r)]))[0] as ProposalItem;
       }),
 
     decide: (userId, shop, id, decision, requestId) =>
@@ -103,7 +113,7 @@ export function createProposalsService(deps: { tx: TxRunner; repo: ProposalApiRe
         });
         // Phase 33C-3b-1: an approval asks the worker to run it, in this same transaction (the event exists if and only if the approval does).
         if (decision === "approve") await outbox.enqueue(q, proposalApprovedEvent(shop.id, id));
-        return toProposalItem(after);
+        return (await enrich(q, shop.id, [toProposalItem(after)]))[0] as ProposalItem;
       }),
   };
 }

@@ -1,0 +1,8 @@
+-- Phase 151: one client of scenario (b). Placeholders are replaced by run.sh (this file is not run as it is).
+-- The statement is the one of reserveLevel in backend/src/modules/inventory/repo.ts (a guard test keeps them equal): take 1 unit only if one is free.
+\set one 1
+BEGIN;
+update public.inventory_levels set reserved = reserved + 1
+  where shop_id = '__SHOP_ID__' and variant_id = '__VARIANT_ID__' and on_hand - reserved >= 1
+  returning shop_id;
+COMMIT;

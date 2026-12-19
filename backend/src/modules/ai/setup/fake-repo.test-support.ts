@@ -16,6 +16,7 @@ export function makeFake() {
   };
   const gkey = (agent: string, tool: string): string => `${agent}:${tool}`;
   const repo: SetupRepo = {
+    currency: async () => "PKR",
     agent: async (_q, shopId) => state.agents.get(shopId) ?? null,
     createAgent: async (_q, shopId, status, autonomyLevel) => {
       state.writes.push("createAgent");
@@ -34,9 +35,9 @@ export function makeFake() {
       return row;
     },
     grants: async (_q, _shopId, agentId) => [...state.grants.entries()].filter(([k]) => k.startsWith(`${agentId}:`)).map(([, g]) => g),
-    setGrant: async (_q, _shopId, agentId, toolKey, enabled) => {
+    setGrant: async (_q, _shopId, agentId, toolKey, enabled, limits) => {
       state.writes.push("setGrant");
-      const row = { toolKey, enabled };
+      const row = { toolKey, enabled, limits };
       state.grants.set(gkey(agentId, toolKey), row);
       return row;
     },

@@ -4,6 +4,8 @@ import { customersHandler } from "./customers-handler.js";
 import { ordersHandler } from "./orders-handler.js";
 import { paymentsHandler } from "./payments-handler.js";
 import { refundsHandler } from "./refunds-handler.js";
+import { aiNotesHandler } from "./ai-notes-handler.js";
+import { followupTasksHandler } from "./followup-tasks-handler.js";
 import { aiRecommendationsHandler } from "./ai-recommendations-handler.js";
 import { deliveriesHandler } from "./deliveries-handler.js";
 import { conversationsHandler } from "./conversations-handler.js";
@@ -26,6 +28,8 @@ export { mediaHandler } from "./media-handler.js";
 export { ordersHandler } from "./orders-handler.js";
 export { paymentsHandler } from "./payments-handler.js";
 export { refundsHandler } from "./refunds-handler.js";
+export { aiNotesHandler } from "./ai-notes-handler.js";
+export { followupTasksHandler } from "./followup-tasks-handler.js";
 export { aiRecommendationsHandler } from "./ai-recommendations-handler.js";
 export { deliveriesHandler } from "./deliveries-handler.js";
 export { chatMediaTarget, chatMessagesTarget } from "./chat-retention.js";
@@ -51,6 +55,8 @@ privacyHandlers.register(refundsHandler);
 privacyHandlers.register(deliveriesHandler);
 // Phase 123: the refund recommendations of the AI about a customer are exported and deleted with the customer.
 privacyHandlers.register(aiRecommendationsHandler);
+privacyHandlers.register(aiNotesHandler);
+privacyHandlers.register(followupTasksHandler);
 privacyHandlers.register(customersHandler);
 
 // Phase 19: expiry by the merchant's retention choices. The daily job that calls the sweep is documented in the phase report.

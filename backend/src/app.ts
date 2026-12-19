@@ -57,6 +57,8 @@ import { unavailablePromptsService } from "./modules/ai/prompts/service.js";
 import type { PromptsService } from "./modules/ai/prompts/service.js";
 import { aiLimitsRouter } from "./routes/ai-limits.js";
 import { adminCompanyAiRouter } from "./routes/admin-company-ai.js";
+import { adminFeatureFlagsRouter } from "./routes/admin-feature-flags.js";
+import { unavailableFlagsAdminService, type FlagsAdminService } from "./modules/feature-flags/admin.js";
 import { unavailablePlatformAdminService } from "./modules/platform-admin/index.js";
 import type { PlatformAdminService } from "./modules/platform-admin/index.js";
 import { aiAssistantRouter } from "./routes/ai-assistant.js";
@@ -69,6 +71,12 @@ import { deliveriesRouter } from "./routes/deliveries.js";
 import { refundsRouter } from "./routes/refunds.js";
 import { aiRecommendationsRouter } from "./routes/ai-recommendations.js";
 import { aiAssistantSetupRouter } from "./routes/ai-assistant-setup.js";
+import { aiFollowupsRouter } from "./routes/ai-followups.js";
+import { unavailableFollowupsService } from "./modules/ai/followups/index.js";
+import type { FollowupsService } from "./modules/ai/followups/index.js";
+import { aiNotesRouter } from "./routes/ai-notes.js";
+import { unavailableNotesService } from "./modules/ai/notes/index.js";
+import type { NotesService } from "./modules/ai/notes/index.js";
 import { returnsRouter } from "./routes/returns.js";
 import { unavailablePaymentGatewayService, unavailablePaymentsService } from "./modules/payments/index.js";
 import type { PaymentGatewayService, PaymentsService } from "./modules/payments/index.js";
@@ -106,12 +114,15 @@ import { unavailableCatalogPageService, unavailablePublicCatalogService } from "
 import type { CatalogPageService, PublicCatalogService } from "./modules/public-catalog/service.js";
 import { onboardingRouter } from "./routes/onboarding.js";
 import { privacyRouter } from "./routes/privacy.js";
+import type { FeatureFlagsService } from "./modules/feature-flags/service.js";
 import { configRouter } from "./routes/config.js";
 import { healthRouter } from "./routes/health.js";
 import { meRouter, meShopsRouter } from "./routes/me.js";
 import { shopsRouter } from "./routes/shops.js";
 
 export interface AppDeps {
+  /** Phase 147: the feature flags (migration 59). Without it the country gate follows `ENABLED_COUNTRIES` alone. */
+  featureFlags?: FeatureFlagsService;
   /** Replaceable in tests. Default: verify against the Supabase project keys. */
   tokenVerifier?: TokenVerifier;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
@@ -160,6 +171,10 @@ export interface AppDeps {
   recommendationsService?: RecommendationsService;
   /** Phase 125: the shop's set-up of its merchant assistant (switch on or off, autonomy level, tool grants). */
   assistantSetupService?: SetupService;
+  /** Phase 136: a person reads the internal notes of the assistant on a conversation. */
+  notesService?: NotesService;
+  /** Phase 143: a person reads and finishes the follow-up tasks the assistant set on a conversation. */
+  followupsService?: FollowupsService;
   /** Deliveries of a shop (phase 118): the merchant path and the rider path. Default: answers 503 until DATABASE_URL is set. */
   deliveriesService?: DeliveriesService;
   returnsService?: ReturnsService;
@@ -168,6 +183,8 @@ export interface AppDeps {
   proposalsService?: ProposalsService;
   /** The admin API of the Company AI reports and costs (phase 97). Default: answers 503 until DATABASE_URL is set (see server.ts). */
   platformAdminService?: PlatformAdminService;
+  /** Phase 148: the admin API of the feature flags. Default: answers 503 until DATABASE_URL is set (see server.ts). */
+  flagsAdminService?: FlagsAdminService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   webhookIngestService?: WebhookIngestService;
   /** Replaceable in tests. Default: counters in this process's memory (see ratelimit/store.ts). */
@@ -225,7 +242,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   app.use("/v1/shops/:shopId/products/import", express.json({ limit: "1mb" }));
   app.use(express.json({ limit: "100kb" }));
 
-  app.use("/v1/config", configRouter(config));
+  app.use("/v1/config", configRouter(config, deps.featureFlags));
   // The public catalog page: no sign-in. Mounted BEFORE the signed-in router below, so nothing about a person is read here.
   app.use("/v1/public/catalog", publicCatalogRouter(deps.publicCatalogService ?? unavailablePublicCatalogService, limits));
   // The website chat widget (phase 21): no sign-in either. The visitor proves themselves with a signed token, never with a profile.
@@ -246,6 +263,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   // Before /shops so the longer path is matched by its own router (permission audit.read).
   // Phase 97: staff only, no shop. The database decides who may do what; before /shops so the longer path is matched first.
   api.use("/admin/company-ai", adminCompanyAiRouter(deps.platformAdminService ?? unavailablePlatformAdminService, limits));
+  api.use("/admin/feature-flags", adminFeatureFlagsRouter(deps.flagsAdminService ?? unavailableFlagsAdminService, limits));
   api.use("/shops/:shopId/audit", auditRouter(store, deps.auditStore ?? unavailableAuditStore, limits));
   api.use("/catalog", catalogRouter(deps.catalogRegistryService ?? unavailableCatalogRegistryService, limits));
   api.use("/shops/:shopId/products", productsRouter(store, deps.catalogService ?? unavailableCatalogService, deps.catalogImportService ?? unavailableCatalogImportService, limits));
@@ -267,6 +285,8 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/deliveries", deliveriesRouter(store, deps.deliveriesService ?? unavailableDeliveriesService, limits));
   api.use("/shops/:shopId/returns", returnsRouter(store, deps.returnsService ?? unavailableReturnsService, limits));
   api.use("/shops/:shopId/ai/assistant-setup", aiAssistantSetupRouter(store, deps.assistantSetupService ?? unavailableSetupService, limits));
+  api.use("/shops/:shopId/ai/notes", aiNotesRouter(store, deps.notesService ?? unavailableNotesService, limits));
+  api.use("/shops/:shopId/ai/followups", aiFollowupsRouter(store, deps.followupsService ?? unavailableFollowupsService, limits));
   api.use("/shops/:shopId/ai/recommendations", aiRecommendationsRouter(store, deps.recommendationsService ?? unavailableRecommendationsService, limits));
   api.use("/shops/:shopId/ai/proposals", aiProposalsRouter(store, deps.proposalsService ?? unavailableProposalsService, limits));
   api.use("/shops/:shopId/inventory", inventoryRouter(store, deps.inventoryService ?? unavailableInventoryService, limits));
@@ -276,7 +296,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/settings", settingsRouter(store, deps.settingsService ?? unavailableSettingsService, limits));
   api.use("/shops/:shopId/onboarding", onboardingRouter(store, deps.onboardingService ?? unavailableOnboardingService, limits));
   api.use("/shops/:shopId/privacy", privacyRouter(store, deps.privacyService ?? unavailablePrivacyService, limits));
-  api.use("/shops", shopsRouter(store, config, limits));
+  api.use("/shops", shopsRouter(store, config, limits, deps.featureFlags));
   app.use("/v1", api);
 
   app.use(notFound);

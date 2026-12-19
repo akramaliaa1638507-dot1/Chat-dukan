@@ -1,7 +1,7 @@
 "use client";
 
 import type { ProposalItem, ShopMembership } from "@chatdukan/shared";
-import { canDecideProposals, failureReasonKey, inputLines, splitProposals } from "@chatdukan/shared";
+import { canDecideProposals, failureReasonKey, inputLines, minorToText, splitProposals } from "@chatdukan/shared";
 import { useActiveShop, useDecideProposal, useProposals, useProposalsRealtime } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
@@ -69,6 +69,7 @@ function Proposals({ shop }: { shop: ShopMembership }) {
           {waiting.map((p) => (
             <li key={p.id} className="space-y-2 px-3 py-2">
               <p className="whitespace-pre-wrap break-words font-medium">{p.summary}</p>
+              <PriceChangeLine p={p} />
               {details(p)}
               <p className="text-slate-500">{t("aiProposals.asked", { date: date(p.created_at) })}</p>
               <p className="text-amber-700">{t("aiProposals.expires", { date: date(p.expires_at) })}</p>
@@ -112,5 +113,18 @@ function Proposals({ shop }: { shop: ShopMembership }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** Phase 145: for a price change, the product and variant names and the price (old, when it is still known, then new), as plain text. The names are written by the shop; they are never shown as markup. */
+function PriceChangeLine({ p }: { p: ProposalItem }) {
+  const c = p.price_change;
+  if (!c) return null;
+  const show = (m: number): string => (c.currency ? `${minorToText(m, c.currency)} ${c.currency}` : String(m));
+  return (
+    <p className="break-words">
+      {c.product_name} · {c.variant_name}: {c.old_price_minor !== null ? `${show(c.old_price_minor)} → ` : ""}
+      <span className="font-medium">{show(c.new_price_minor)}</span>
+    </p>
   );
 }

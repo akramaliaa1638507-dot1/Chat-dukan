@@ -88,6 +88,10 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.ai_action_proposals", kind: "tenant", clientRead: false },
   // Phase 123 (migration 51): refund recommendations of the merchant AI. Read by a person through RLS (routes: phase 124, screen: phase 126), written only by a database function; a person with refunds.approve may dismiss or convert one (migration 52).
   { name: "public.ai_recommendations", kind: "tenant", clientRead: false },
+  // Phase 134 (migration 54): internal notes of the merchant AI on a conversation. Read by the backend for a person; written only by a database function in an AI run.
+  { name: "public.ai_notes", kind: "tenant", clientRead: false },
+  // Phase 141 (migration 57): follow-up tasks of the merchant AI on a conversation. Read by the backend for a person, finished by a person once; created only by a database function in an AI run.
+  { name: "public.followup_tasks", kind: "tenant", clientRead: false },
   // Phase 25A: prompt versions (shop rows of one shop; the shared platform rows have no shop_id and no backend policy) and their evaluation runs.
   { name: "public.prompt_versions", kind: "tenant", clientRead: false },
   { name: "public.prompt_eval_runs", kind: "tenant", clientRead: false },
@@ -137,6 +141,10 @@ export const TABLES: readonly TableEntry[] = [
   { name: "private.outbox_events", kind: "tenant", clientRead: false },
   // Our staff. Closed to every backend role; the admin panel (phases 51, 52) gets its own role.
   { name: "private.admin_users", kind: "platform", clientRead: false },
+  // Phase 146 (old 54): feature flags. Closed to every role; the backend and the worker read all rows through one definer function; nobody writes until phase 148.
+  { name: "public.feature_flags", kind: "platform", clientRead: false },
+  // Phase 148: the append-only log of flag changes. Closed to every role; written only by the two admin write functions of migration 60.
+  { name: "public.feature_flag_changes", kind: "platform", clientRead: false },
   // Phase 89 (old 33D-1): hand-entered platform costs and the stored Company AI reports. Closed to every backend role; the report job writes through three worker-only functions.
   { name: "public.platform_cost_entries", kind: "platform", clientRead: false },
   { name: "public.platform_reports", kind: "platform", clientRead: false },
@@ -271,6 +279,9 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "ai-assistant-setup.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
   { file: "ai-assistant-setup.ts", method: "PUT", path: "/agent", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
   { file: "ai-assistant-setup.ts", method: "PUT", path: "/tools/:toolKey", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
+  { file: "ai-followups.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/followups", scope: "shop", permission: "conversations.read" },
+  { file: "ai-followups.ts", method: "POST", path: "/:taskId/done", mount: "/v1/shops/:shopId/ai/followups", scope: "shop", permission: "messages.send" },
+  { file: "ai-notes.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/notes", scope: "shop", permission: "conversations.read" },
   { file: "ai-recommendations.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "payments.read" },
   { file: "ai-recommendations.ts", method: "GET", path: "/:recommendationId", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "payments.read" },
   { file: "ai-recommendations.ts", method: "POST", path: "/:recommendationId/dismiss", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "refunds.approve" },
@@ -307,6 +318,10 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "admin-company-ai.ts", method: "GET", path: "/costs", mount: "/v1/admin/company-ai", scope: "user" },
   { file: "admin-company-ai.ts", method: "POST", path: "/costs", mount: "/v1/admin/company-ai", scope: "user" },
   { file: "admin-company-ai.ts", method: "POST", path: "/costs/:id/correct", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-feature-flags.ts", method: "GET", path: "/", mount: "/v1/admin/feature-flags", scope: "user" },
+  { file: "admin-feature-flags.ts", method: "GET", path: "/changes", mount: "/v1/admin/feature-flags", scope: "user" },
+  { file: "admin-feature-flags.ts", method: "POST", path: "/set", mount: "/v1/admin/feature-flags", scope: "user" },
+  { file: "admin-feature-flags.ts", method: "POST", path: "/clear", mount: "/v1/admin/feature-flags", scope: "user" },
   // Phase 33-1: AI limits of a shop (budgets, the shop kill switch, usage), all ai.manage.
   { file: "ai-limits.ts", method: "GET", path: "/usage", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
   { file: "ai-limits.ts", method: "GET", path: "/budgets", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },

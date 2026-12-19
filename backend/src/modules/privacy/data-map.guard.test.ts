@@ -53,11 +53,12 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
     }
   });
 
-  it("covers what docs/05 section 19 asks of phase 9: AI memory, notes and agent runs", () => {
-    const names = PLANNED.map((p) => p.table);
-    for (const t of ["public.ai_notes"]) {
-      expect(names, t).toContain(t);
-    }
+  it("the AI notes of phase 134 moved from PLANNED to DATA_MAP with a handler (docs/05 section 19)", () => {
+    expect(PLANNED.some((p) => p.table === "public.ai_notes")).toBe(false);
+    const notes = DATA_MAP.find((x) => x.table === "public.ai_notes");
+    expect(notes?.erase).toBe("handler");
+    expect(notes?.handlerId).toBe("ai_notes");
+    expect(notes?.subject).toBe("customer");
   });
 
   it("the order tables of phase 99 moved from PLANNED to DATA_MAP, and the orders handler covers the customer rows", () => {

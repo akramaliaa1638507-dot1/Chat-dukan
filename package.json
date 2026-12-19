@@ -11,6 +11,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "lint": "eslint .",
+    "security:scan": "node scripts/security-scan.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip"

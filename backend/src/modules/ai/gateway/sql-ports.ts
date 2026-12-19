@@ -1,3 +1,4 @@
+import type { FeatureFlagsService } from "../../feature-flags/service.js";
 import { z } from "zod";
 import { AGENT_KINDS } from "@chatdukan/shared";
 import type { TxRunner } from "../../../db/pool.js";
@@ -38,11 +39,27 @@ export const DEFAULT_CALL_RATES: CallRates = { shopPerMinute: 120, conversationP
 /** Phase 33-2B-2: the reason text of the automatic pause. The merchant sees it next to the switch (33-1 screens). */
 export const AUTO_PAUSE_REASON = "auto_pause: the AI call rate limit refused this agent many times in 10 minutes";
 
-export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly string[]; rates?: CallRates; now?: () => number }): GatewayPorts {
+/** The part of the flags service the gateway needs (a test can pass a tiny stand-in). */
+export type GatewayFlags = Pick<FeatureFlagsService, "isEnabled">;
+
+/**
+ * Phase 147: the AI feature flags, asked before the kill switches. Only the merchant assistant (flag `ai.merchant_assistant.enabled`, global or for the shop) and the
+ * company assistant (flag `ai.company_assistant.enabled`) are covered; the customer chat agent is not (its own switches are the kill switches and the agent status).
+ * Any error reading the flags means BLOCKED, like every other doubt in the gateway.
+ */
+async function blockedByFlag(flags: GatewayFlags | undefined, ctx: { agentKind: string; shopId: string | null }): Promise<boolean> {
+  if (!flags) return false;
+  if (ctx.agentKind === "company_assistant") return !(await flags.isEnabled("ai.company_assistant.enabled"));
+  if (ctx.agentKind === "merchant_assistant") return !(await flags.isEnabled("ai.merchant_assistant.enabled", { shopId: ctx.shopId }));
+  return false;
+}
+
+export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly string[]; rates?: CallRates; now?: () => number; flags?: GatewayFlags }): GatewayPorts {
   const { tx } = deps;
   const rates = deps.rates ?? DEFAULT_CALL_RATES;
   return {
-    isBlocked: (ctx) =>
+    isBlocked: async (ctx) =>
+      (await blockedByFlag(deps.flags, ctx)) ||
       tx.inJobTx(ctx.shopId, (q) => isAiBlocked(q, deps.disabledScopes, { scope: ctx.scope, shopId: ctx.shopId, agentKind: ctx.agentKind })),
 
     async budget(ctx): Promise<BudgetAnswer> {
