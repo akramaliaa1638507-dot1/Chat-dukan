@@ -3,6 +3,7 @@ import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { DeletionGate } from "./deletion-gate";
 import { MfaChallenge } from "./mfa-challenge";
 
 const centered = (node: ReactNode) => (
@@ -64,5 +65,5 @@ export function AccessGate({ children }: { children: ReactNode }) {
       </View>,
     );
   }
-  return <>{children}</>;
+  return <DeletionGate>{children}</DeletionGate>;
 }

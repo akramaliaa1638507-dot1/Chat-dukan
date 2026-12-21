@@ -23,6 +23,8 @@ import { DELIVER_NOTIFICATION_EVENT, NOTIFY_MESSAGE_EVENT, createDeliverHandler,
 import { pgCustomersRepo } from "./modules/customers/index.js";
 import { WHATSAPP_PROVIDER_KEY, WHATSAPP_SEND_EVENT, createWhatsAppHandler, createWhatsAppSendHandler, pgSendRepo } from "./modules/whatsapp/index.js";
 import { DEFAULT_POLICIES, MemoryRateLimitStore, RateLimiter } from "./ratelimit/index.js";
+import { pgShopRunning } from "./jobs/shop-running.js";
+import { createSupabaseAuthAdmin, pgAccountEraseRepo } from "./modules/account-deletion/index.js";
 import { pgPrivacyRepo, retentionTargets } from "./modules/privacy/index.js";
 import { keyRingFromConfig, pgCredentialStore } from "./secrets/index.js";
 import { metaFromConfig } from "./modules/whatsapp-connection/index.js";
@@ -197,9 +199,11 @@ const runtime = createJobRuntime({
   inbox,
   outboxHandlers,
   webhookHandlers,
-  maintenance: createMaintenance({ tx, repo: pgMaintenanceRepo, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets }, proposals: { shopsWithStale: pgShopsWithStaleProposals, portFor: pgSweepPort }, platformReports: { repo: createPlatformJobRepo(tx), source: createRoleScopedSource(tx), store: createReportStore(tx), narrator: createNarrator({ gateway: aiGateway }), email: emailSender, ownerEmail: config.PLATFORM_OWNER_EMAIL ?? null, aiDisabled: config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("platform") }, ...(mediaStorage ? { media: { repo: pgMediaRepo, storage: mediaStorage } } : {}) }),
+  maintenance: createMaintenance({ tx, repo: pgMaintenanceRepo, accountErase: { repo: pgAccountEraseRepo, authAdmin: config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY ? createSupabaseAuthAdmin({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY }) : null }, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets }, proposals: { shopsWithStale: pgShopsWithStaleProposals, portFor: pgSweepPort }, platformReports: { repo: createPlatformJobRepo(tx), source: createRoleScopedSource(tx), store: createReportStore(tx), narrator: createNarrator({ gateway: aiGateway }), email: emailSender, ownerEmail: config.PLATFORM_OWNER_EMAIL ?? null, aiDisabled: config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("platform") }, ...(mediaStorage ? { media: { repo: pgMediaRepo, storage: mediaStorage } } : {}) }),
   logger,
   aiBlocked,
+  // Phase 163: a closed or suspended shop runs no job (the AI, WhatsApp in and out, everything).
+  shopRunning: pgShopRunning(tx),
   dispatcher: { idleMs: config.WORKER_DISPATCH_INTERVAL_MS },
 });
 

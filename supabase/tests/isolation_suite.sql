@@ -45,6 +45,7 @@ insert into iso_registry (table_name, kind, client_read) values
   ('public.platform_ai_runs', 'platform', false),
   ('public.feature_flags', 'platform', false),
   ('public.feature_flag_changes', 'platform', false),
+  ('private.account_deletion_requests', 'platform', false),
   ('public.ai_runs', 'tenant', false),
   ('public.ai_agent_runs', 'tenant', false),
   ('public.ai_tool_calls', 'tenant', false),

@@ -60,6 +60,9 @@ import { adminCompanyAiRouter } from "./routes/admin-company-ai.js";
 import { adminFeatureFlagsRouter } from "./routes/admin-feature-flags.js";
 import { unavailableFlagsAdminService, type FlagsAdminService } from "./modules/feature-flags/admin.js";
 import { unavailablePlatformAdminService } from "./modules/platform-admin/index.js";
+import { accountDeletionRouter } from "./routes/account-deletion.js";
+import { createDeletionWaitGuard, unavailableAccountDeletionService } from "./modules/account-deletion/index.js";
+import type { AccountDeletionService } from "./modules/account-deletion/index.js";
 import type { PlatformAdminService } from "./modules/platform-admin/index.js";
 import { aiAssistantRouter } from "./routes/ai-assistant.js";
 import { aiMemoryRouter } from "./routes/ai-memory.js";
@@ -183,6 +186,8 @@ export interface AppDeps {
   proposalsService?: ProposalsService;
   /** The admin API of the Company AI reports and costs (phase 97). Default: answers 503 until DATABASE_URL is set (see server.ts). */
   platformAdminService?: PlatformAdminService;
+  /** Phase 160: account deletion of the signed-in person (503 until DATABASE_URL). */
+  accountDeletionService?: AccountDeletionService;
   /** Phase 148: the admin API of the feature flags. Default: answers 503 until DATABASE_URL is set (see server.ts). */
   flagsAdminService?: FlagsAdminService;
   /** Replaceable in tests. Default: answers 503 until DATABASE_URL is set (see server.ts). */
@@ -259,7 +264,12 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   // These two stay open to a password-only or unconfirmed session so the app can learn what is missing.
   api.use(meRouter(config.REQUIRE_VERIFIED_EMAIL));
   api.use(enforceSecurity(config.REQUIRE_VERIFIED_EMAIL));
+  // Phase 162: while a deletion request waits, only /me, /me/security and /me/delete answer. Installed only when the service exists (the server always has it).
+  const deletionGuard = deps.accountDeletionService ? createDeletionWaitGuard(deps.accountDeletionService) : null;
+  if (deletionGuard) api.use(deletionGuard.middleware);
   api.use(meShopsRouter(store));
+  // Phase 160: account deletion of the signed-in person (starting it needs the second factor). No shop.
+  api.use("/me/delete", accountDeletionRouter(deletionGuard && deps.accountDeletionService ? withInvalidation(deps.accountDeletionService, deletionGuard) : (deps.accountDeletionService ?? unavailableAccountDeletionService), limits));
   // Before /shops so the longer path is matched by its own router (permission audit.read).
   // Phase 97: staff only, no shop. The database decides who may do what; before /shops so the longer path is matched first.
   api.use("/admin/company-ai", adminCompanyAiRouter(deps.platformAdminService ?? unavailablePlatformAdminService, limits));
@@ -302,4 +312,25 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   app.use(notFound);
   app.use(errorHandler(logger));
   return app;
+}
+
+/** After a start or a cancel the wait guard forgets the person at once (phase 162). */
+function withInvalidation(service: AccountDeletionService, guard: { invalidate(userId: string): void }): AccountDeletionService {
+  return {
+    ...service,
+    request: async (userId, body) => {
+      try {
+        return await service.request(userId, body);
+      } finally {
+        guard.invalidate(userId);
+      }
+    },
+    cancel: async (userId) => {
+      try {
+        await service.cancel(userId);
+      } finally {
+        guard.invalidate(userId);
+      }
+    },
+  };
 }

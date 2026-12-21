@@ -5,6 +5,7 @@ import { PRODUCT_NAME } from "@chatdukan/shared";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { AccountDeletionPanel } from "./account-deletion-panel";
 import { AccountPanel } from "./account-panel";
 import { ConversationsPanel } from "./conversations-panel";
 import { CustomersPanel } from "./customers-panel";
@@ -76,6 +77,7 @@ export function MobileShell() {
         <AccountPanel />
         <MfaPanel />
         <LanguageSwitcher />
+        <AccountDeletionPanel />
       </>
     );
   } else content = <ShopPanel />;

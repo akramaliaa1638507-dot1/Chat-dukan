@@ -67,7 +67,7 @@ export const DATA_MAP: readonly DataMapEntry[] = [
     personal: ["display_name", "locale", "user_id"],
     erase: "user_account_flow",
     retention: { kind: "permanent" },
-    note: "The signed-in person's own profile. Deleted with the account (account closure flow, not built yet).",
+    note: "The signed-in person's own profile. Erased IN PLACE by the account deletion flow (name and language removed, account disabled, `erased_at` set; phases 159 to 161): the row stays so that orders, payments, refunds and deliveries keep a valid link and name nobody.",
   },
   {
     table: "public.shops",
@@ -154,6 +154,7 @@ export const DATA_MAP: readonly DataMapEntry[] = [
   { table: "public.prompt_eval_runs", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Result of testing a prompt version against the fixed evaluation set: counts and scores only." },
   { table: "public.feature_flags", subject: "user", personal: ["updated_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Feature flags set by platform staff (phase 146, migration 59): flag key, scope, on or off. Only the staff user id is personal. Not reachable by any shop." },
   { table: "public.feature_flag_changes", subject: "user", personal: ["changed_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Log of feature flag changes by platform staff (phase 148, migration 60): which flag, old and new value, the written reason. Kept as the record of who switched what; only the staff user id is personal. Not reachable by any shop." },
+  { table: "private.account_deletion_requests", subject: "user", personal: ["user_id"], erase: "kept_as_proof", retention: { kind: "permanent" }, note: "Proof that a person asked to delete their account, when, and what they chose for each shop they solely owned (phase 159, migration 61). After the erase the user id points at an empty profile and names nobody. Not reachable by any shop." },
   { table: "public.platform_cost_entries", subject: "user", personal: ["entered_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Costs of our own platform entered by hand by staff (phase 89, migration 39): month, category, vendor, amount. Kept as accounting record; only the staff user id is personal. Not reachable by any shop." },
   { table: "public.platform_reports", subject: "none", personal: [], erase: "not_personal", retention: { kind: "fixed_days", days: 365 }, note: "Stored Company AI reports (phase 89): backend-built figures and a checked narrative, from class A platform data only; no shop or customer content. Kept 12 months; the purge job comes with the report job." },
   { table: "public.platform_ai_runs", subject: "none", personal: [], erase: "not_personal", retention: { kind: "fixed_days", days: 365 }, note: "AI calls of the platform Company AI (phase 92): codes, counts, tokens, cost estimates and durations only; no prompt, no answer, no shop or customer content. Kept 12 months; the purge job comes with the report job." },

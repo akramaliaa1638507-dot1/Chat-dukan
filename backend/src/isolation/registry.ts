@@ -145,6 +145,8 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.feature_flags", kind: "platform", clientRead: false },
   // Phase 148: the append-only log of flag changes. Closed to every role; written only by the two admin write functions of migration 60.
   { name: "public.feature_flag_changes", kind: "platform", clientRead: false },
+  // Phase 159: account deletion requests (the person, the 14 day wait, the choices per shop). Closed to every role; only the four definer functions of migration 61 touch it.
+  { name: "private.account_deletion_requests", kind: "platform", clientRead: false },
   // Phase 89 (old 33D-1): hand-entered platform costs and the stored Company AI reports. Closed to every backend role; the report job writes through three worker-only functions.
   { name: "public.platform_cost_entries", kind: "platform", clientRead: false },
   { name: "public.platform_reports", kind: "platform", clientRead: false },
@@ -312,6 +314,10 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "returns.ts", method: "POST", path: "/:returnId/reject", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
   { file: "returns.ts", method: "POST", path: "/:returnId/receive", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
   { file: "returns.ts", method: "POST", path: "/:returnId/close", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "account-deletion.ts", method: "GET", path: "/", mount: "/v1/me/delete", scope: "user" },
+  { file: "account-deletion.ts", method: "GET", path: "/shops", mount: "/v1/me/delete", scope: "user" },
+  { file: "account-deletion.ts", method: "POST", path: "/", mount: "/v1/me/delete", scope: "user" },
+  { file: "account-deletion.ts", method: "POST", path: "/cancel", mount: "/v1/me/delete", scope: "user" },
   { file: "admin-company-ai.ts", method: "GET", path: "/me", mount: "/v1/admin/company-ai", scope: "user" },
   { file: "admin-company-ai.ts", method: "GET", path: "/reports", mount: "/v1/admin/company-ai", scope: "user" },
   { file: "admin-company-ai.ts", method: "GET", path: "/reports/:id", mount: "/v1/admin/company-ai", scope: "user" },
@@ -350,7 +356,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/shops/:shopId/ai/assistant-setup"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = ["customer-media"];
@@ -375,6 +381,7 @@ export const JOB_TYPES: readonly string[] = [
   "maintenance.media_delete",
   "maintenance.proposal_sweep",
   "maintenance.platform_reports",
+  "maintenance.account_erase",
   // Phase 118: the delivery routes (one permission each).
   { file: "deliveries.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
   { file: "deliveries.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },

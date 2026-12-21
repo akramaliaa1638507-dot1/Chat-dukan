@@ -3,6 +3,9 @@ import type { Queryable, TxRunner } from "../db/pool.js";
 import type { StockOps } from "../modules/inventory/stock.js";
 import { runPlatformReports } from "../modules/ai/platform-job/index.js";
 import type { PlatformJobDeps } from "../modules/ai/platform-job/index.js";
+import { runAccountErase } from "../modules/account-deletion/erase.js";
+import type { AccountEraseRepo } from "../modules/account-deletion/erase.js";
+import type { AuthAdmin } from "../modules/account-deletion/auth-admin.js";
 import { runMediaDeleteSweep } from "../modules/media/delete-sweep.js";
 import type { MediaDeleteDeps } from "../modules/media/delete-sweep.js";
 import { SWEEP_BATCH, SWEEP_ROUNDS_PER_SHOP, SWEEP_SHOPS_PER_RUN, sweepShopBatch } from "../modules/ai/proposals/sweep.js";
@@ -75,6 +78,8 @@ export interface MaintenanceDeps {
   proposals?: { shopsWithStale(q: Queryable, limit: number): Promise<string[]>; portFor(q: Queryable): SweepPort };
   /** The nightly platform reports (phase 95): the repo, the source, the store, the narrator, the email sender and the owner address. Left out in tests: the task then does nothing. */
   platformReports?: Omit<PlatformJobDeps, "now">;
+  /** The erase of accounts whose wait is over (phase 161). Left out in tests that do not need it: the task then does nothing. */
+  accountErase?: { repo: AccountEraseRepo; authAdmin: AuthAdmin | null };
   now?: () => Date;
 }
 
@@ -234,7 +239,14 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     return runPlatformReports({ ...deps.platformReports, ...(deps.now ? { now: deps.now } : {}) }, ctx);
   };
 
+  /** Erases the accounts whose 14 day wait is over, one request at a time (phase 161). Counts only in the summary. Every 15 minutes. */
+  const accountErase: MaintenanceRun = async (ctx): Promise<MaintenanceSummary> => {
+    if (!deps.accountErase) return { skipped: 1 };
+    return runAccountErase({ tx, repo: deps.accountErase.repo, authAdmin: deps.accountErase.authAdmin }, ctx);
+  };
+
   return {
+    [QUEUE.accountErase]: accountErase,
     [QUEUE.platformReports]: platformReports,
     [QUEUE.proposalSweep]: proposalSweep,
     [QUEUE.stockExpire]: stockExpire,

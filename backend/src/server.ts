@@ -15,6 +15,7 @@ import { createPromptsService, evalTaskFor, pgPromptsRepo } from "./modules/ai/p
 import { aiTurnOnStoredMessage, composeAfterStore } from "./modules/ai/pipeline/index.js";
 import { createLimitsService, pgLimitsRepo } from "./modules/ai/limits/index.js";
 import { createPlatformAdminRepo, createPlatformAdminService } from "./modules/platform-admin/index.js";
+import { createAccountDeletionRepo, createAccountDeletionService } from "./modules/account-deletion/index.js";
 import { createOrderAcceptanceService, createOrdersService, pgOrdersRepo } from "./modules/orders/index.js";
 import { courierRegistry } from "./couriers/registry.js";
 import { createDeliveriesService, pgDeliveriesRepo } from "./modules/deliveries/index.js";
@@ -129,6 +130,8 @@ const app = createApp(
           limitsService: createLimitsService({ tx, repo: pgLimitsRepo }),
           // Phase 97: reports and hand-entered costs of the Company AI for staff (database checks the admin role).
           platformAdminService: createPlatformAdminService({ repo: createPlatformAdminRepo(tx) }),
+          // Phase 160: account deletion of the signed-in person (migration 61 functions).
+          accountDeletionService: createAccountDeletionService({ repo: createAccountDeletionRepo(tx) }),
           // Phase 33B-2: the threads of the merchant assistant. Sending a message writes the event that starts a run in the same transaction.
           assistantService: createAssistantService({ tx, repo: pgAssistantApiRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }) }),
           memoryService: createMemoryService({ tx, repo: pgMemoryRepo }),

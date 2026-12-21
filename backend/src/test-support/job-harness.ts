@@ -17,7 +17,7 @@ export const ACC_A = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1";
 export const HASH = "ab".repeat(32);
 
 /** Everything a job test needs, wired like the worker but with in-memory stand-ins. Nothing real is touched. */
-export function makeJobEnv(o: { outboxEntries?: OutboxHandlerEntry[]; webhookEntries?: WebhookHandlerEntry[]; aiBlocked?: boolean; maintenance?: Record<string, MaintenanceRun> } = {}) {
+export function makeJobEnv(o: { outboxEntries?: OutboxHandlerEntry[]; webhookEntries?: WebhookHandlerEntry[]; aiBlocked?: boolean; maintenance?: Record<string, MaintenanceRun>; shopRunning?: (shopId: string) => Promise<boolean> } = {}) {
   const env = new FakePrivacyEnv();
   const outboxRepo = new FakeOutbox(env);
   const inboxRepo = new FakeWebhookInbox(env, outboxRepo.clock);
@@ -30,7 +30,7 @@ export function makeJobEnv(o: { outboxEntries?: OutboxHandlerEntry[]; webhookEnt
   const webhookHandlers = createWebhookHandlerRegistry(o.webhookEntries ?? []);
   const maintenance: Record<string, MaintenanceRun> = {};
   for (const q of QUEUES.filter((x) => x.source === "schedule")) maintenance[q.name] = o.maintenance?.[q.name] ?? (() => Promise.resolve({}));
-  const dispatcher: Dispatcher = createDispatcher({ outbox, inbox, queue, handlers, logger, aiBlocked: () => o.aiBlocked === true });
+  const dispatcher: Dispatcher = createDispatcher({ outbox, inbox, queue, handlers, logger, aiBlocked: () => o.aiBlocked === true, ...(o.shopRunning ? { shopRunning: o.shopRunning } : {}) });
   const runtime: JobRuntime = createJobRuntime({ tx: env.tx, queue, outbox, inbox, outboxHandlers: handlers, webhookHandlers, maintenance, logger, aiBlocked: () => o.aiBlocked === true });
 
   /** Writes an outbox event for a shop the way business code does: inside a transaction of that shop. */
