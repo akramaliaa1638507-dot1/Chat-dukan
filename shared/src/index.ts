@@ -25,6 +25,7 @@ export * from "./ai-memory/rules.js";
 export * from "./ai-proposals/rules.js";
 export * from "./admin-company-ai.js";
 export * from "./account-deletion.js";
+export * from "./telegram.js";
 export * from "./orders/states.js";
 export * from "./orders/pricing.js";
 export * from "./orders/api.js";

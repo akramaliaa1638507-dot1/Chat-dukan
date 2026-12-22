@@ -11,3 +11,4 @@ export * from "./ai-memory-endpoints.js";
 export * from "./feature-flags-admin-endpoints.js";
 export * from "./ai-proposals-endpoints.js";
 export * from "./account-deletion-endpoints.js";
+export * from "./telegram-endpoints.js";

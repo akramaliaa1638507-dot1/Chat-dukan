@@ -50,6 +50,9 @@ import { publicCatalogRouter } from "./routes/public-catalog.js";
 import { publicWebChatRouter } from "./routes/public-web-chat.js";
 import { webChatRouter } from "./routes/web-chat.js";
 import { whatsAppConnectionRouter } from "./routes/whatsapp-connection.js";
+import { telegramConnectionRouter } from "./routes/telegram-connection.js";
+import { unavailableTelegramConnectionService } from "./modules/telegram/connection.js";
+import type { TelegramConnectionService } from "./modules/telegram/connection.js";
 import { whatsAppTemplatesRouter } from "./routes/whatsapp-templates.js";
 import { notificationsRouter } from "./routes/notifications.js";
 import { aiPromptsRouter } from "./routes/ai-prompts.js";
@@ -157,6 +160,8 @@ export interface AppDeps {
   publicWebChatService?: PublicWebChatService;
   webChatPageService?: WebChatPageService;
   whatsappConnectionService?: WhatsAppConnectionService;
+  /** Phase 167: a shop's own Telegram bot (503 until DATABASE_URL). */
+  telegramConnectionService?: TelegramConnectionService;
   whatsappTemplatesService?: WhatsAppTemplatesService;
   notificationsService?: NotificationsService;
   promptsService?: PromptsService;
@@ -280,6 +285,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/catalog-page", catalogPageRouter(store, deps.catalogPageService ?? unavailableCatalogPageService, limits));
   api.use("/shops/:shopId/web-chat", webChatRouter(store, deps.webChatPageService ?? unavailableWebChatPageService, limits));
   api.use("/shops/:shopId/whatsapp", whatsAppConnectionRouter(store, deps.whatsappConnectionService ?? unavailableWhatsAppConnectionService, limits));
+  api.use("/shops/:shopId/telegram", telegramConnectionRouter(store, deps.telegramConnectionService ?? unavailableTelegramConnectionService, limits));
   api.use(
     "/shops/:shopId/whatsapp",
     whatsAppTemplatesRouter(store, deps.whatsappTemplatesService ?? unavailableWhatsAppTemplatesService, deps.conversationsService ?? unavailableConversationsService, limits),

@@ -44,6 +44,7 @@ import { createCatalogImportService, createCatalogRegistryService, createCatalog
 import { createSettingsService, pgSettingsRepo } from "./modules/settings/index.js";
 import { keyRingFromConfig, pgCredentialStore } from "./secrets/index.js";
 import { createWhatsAppProvider } from "./modules/whatsapp/index.js";
+import { createTelegramClient, createTelegramConnectionService, createTelegramProvider, pgTelegramConnectionRepo, telegramWebhookSecrets } from "./modules/telegram/index.js";
 import { createWhatsAppConnectionService, metaFromConfig, pgConnectionRepo } from "./modules/whatsapp-connection/index.js";
 import { createMediaLinkService, createMediaStorage, pgMediaRepo } from "./modules/media/index.js";
 
@@ -69,6 +70,8 @@ const rateLimitStore = new MemoryRateLimitStore();
 const serviceLimiter = new RateLimiter(rateLimitStore, { onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed") });
 // WhatsApp (phase 22A): the provider joins the webhook registry here, with the verify token of this deployment.
 webhookProviders.register(createWhatsAppProvider({ verifyToken: config.WHATSAPP_VERIFY_TOKEN }));
+// Phase 167: Telegram (a shop's own bot). Its requests are refused unless a connected account has stored credentials.
+webhookProviders.register(createTelegramProvider());
 if (!process.env["WEBHOOK_SECRET_WHATSAPP"]) logger.warn("WEBHOOK_SECRET_WHATSAPP is not set: every WhatsApp event is refused");
 // Payment gateways (phase 108): the webhook provider of every registered gateway joins the same registry. No gateway is registered yet (the first adapter adds itself to `paymentGateways`).
 registerGatewayWebhooks(paymentGateways, webhookProviders);
@@ -178,6 +181,8 @@ const app = createApp(
             graph: whatsappGraph,
             credentials: keyRing ? pgCredentialStore(tx, keyRing) : null,
           }),
+          // Phase 167: connect, look at and disconnect a shop's own Telegram bot.
+          telegramConnectionService: createTelegramConnectionService({ tx, repo: pgTelegramConnectionRepo, client: createTelegramClient(), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, publicApiUrl: config.PUBLIC_API_URL ?? null }),
           whatsappConnectionService: createWhatsAppConnectionService({
             tx,
             repo: pgConnectionRepo,
@@ -185,7 +190,7 @@ const app = createApp(
             credentials: keyRing ? pgCredentialStore(tx, keyRing) : null,
             signup: whatsappSignup,
           }),
-          webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: gatewayWebhookSecrets(envWebhookSecrets(process.env), paymentGateways, gatewayCredentials), logger }),
+          webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: telegramWebhookSecrets(gatewayWebhookSecrets(envWebhookSecrets(process.env), paymentGateways, gatewayCredentials), keyRing ? pgCredentialStore(tx, keyRing) : null), logger }),
           privacyService: createPrivacyService({ tx, repo: pgPrivacyRepo, handlers: privacyHandlers, customers: pgCustomerDirectory }),
         };
       })()

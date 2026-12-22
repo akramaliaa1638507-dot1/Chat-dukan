@@ -7,6 +7,7 @@ import type { ConversationsRepo } from "../../conversations/repo.js";
 import type { CustomersRepo } from "../../customers/repo.js";
 import { writeHandoverNotification } from "../../notifications/handler.js";
 import type { NotificationsRepo } from "../../notifications/repo.js";
+import { TELEGRAM_SEND_EVENT } from "../../telegram/events.js";
 import { WHATSAPP_SEND_EVENT } from "../../whatsapp/events.js";
 import type { PromptsRepo } from "../prompts/repo.js";
 import type { AddressDraft } from "../validation/index.js";
@@ -167,6 +168,10 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
       }
       if (conv.channel_key === "whatsapp") {
         await ctx.outbox.enqueue(q, { shopId, eventType: WHATSAPP_SEND_EVENT, idempotencyKey: `whatsapp.send:${stored.id}`, aggregateType: "message", aggregateId: stored.id, threadKey: `conv:${conversationId}`, payload: { messageId: stored.id } });
+      }
+      // Phase 168: an AI reply on a Telegram conversation.
+      if (conv.channel_key === "telegram") {
+        await ctx.outbox.enqueue(q, { shopId, eventType: TELEGRAM_SEND_EVENT, idempotencyKey: `telegram.send:${stored.id}`, aggregateType: "message", aggregateId: stored.id, threadKey: `conv:${conversationId}`, payload: { messageId: stored.id } });
       }
     });
   };

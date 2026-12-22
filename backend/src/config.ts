@@ -71,6 +71,8 @@ const envSchema = z
      * and type the same value into the Meta app's webhook settings. Without it the check answers 404. The app SECRET that signs every
      * event is NOT here: it is the variable WEBHOOK_SECRET_WHATSAPP (webhooks/secrets.ts).
      */
+    /** Phase 167: the public HTTPS address of this API (for example https://api.example.com). Telegram calls `<it>/v1/webhooks/telegram`. Without it a shop cannot connect a Telegram bot. */
+    PUBLIC_API_URL: emptyToUndefined(z.string().url().refine((u) => u.startsWith("https://"), { message: "PUBLIC_API_URL must be https" }).optional()),
     WHATSAPP_VERIFY_TOKEN: emptyToUndefined(z.string().min(16).optional()),
     /**
      * Keys of the AI providers (phase 24A). SECRETS: only in the deployment environment of the process that makes AI calls (the worker), never in

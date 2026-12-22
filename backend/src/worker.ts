@@ -23,6 +23,7 @@ import { DELIVER_NOTIFICATION_EVENT, NOTIFY_MESSAGE_EVENT, createDeliverHandler,
 import { pgCustomersRepo } from "./modules/customers/index.js";
 import { WHATSAPP_PROVIDER_KEY, WHATSAPP_SEND_EVENT, createWhatsAppHandler, createWhatsAppSendHandler, pgSendRepo } from "./modules/whatsapp/index.js";
 import { DEFAULT_POLICIES, MemoryRateLimitStore, RateLimiter } from "./ratelimit/index.js";
+import { TELEGRAM_PROVIDER_KEY, TELEGRAM_SEND_EVENT, createTelegramClient, createTelegramHandler, createTelegramSendHandler } from "./modules/telegram/index.js";
 import { pgShopRunning } from "./jobs/shop-running.js";
 import { createSupabaseAuthAdmin, pgAccountEraseRepo } from "./modules/account-deletion/index.js";
 import { pgPrivacyRepo, retentionTargets } from "./modules/privacy/index.js";
@@ -118,6 +119,8 @@ const paymentGatewayService = createPaymentGatewayService({
   credentials: keyRing ? credentialStoreGatewayCredentials({ tx, store: pgCredentialStore(tx, keyRing) }) : { load: async () => null },
 });
 const webhookHandlers = createWebhookHandlerRegistry([
+  // Phase 166: customer messages of a shop's own Telegram bot (the webhook route and the registration of the provider come in phase 167).
+  { providerKey: TELEGRAM_PROVIDER_KEY, handler: createTelegramHandler({ inbound }) },
   ...gatewayWebhookEntries(paymentGateways, paymentGatewayService),
   { providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound, statuses: pgSendRepo, voice: voiceTranscribeEvent, image: imageAnalyzeEvent, ...(mediaIntake ? { media: mediaIntake } : {}) }) },
 ]);
@@ -149,6 +152,10 @@ const outboxHandlers = createOutboxHandlerRegistry([
   ...paymentEventHandlers(paymentsService).map((e) => (e.eventType === ORDER_CANCELLED_EVENT ? { ...e, handler: combineOutboxHandlers(e.handler, createOrderCancelledRefundHandler(createRefundsService({ tx, repo: pgRefundsRepo }))) } : e)),
   ...(meta && keyRing
     ? [{ eventType: WHATSAPP_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createWhatsAppSendHandler({ repo: pgSendRepo, graph: meta.graph, credentials: pgCredentialStore(tx, keyRing) }) }]
+    : []),
+  // Phase 168: replies on a shop's own Telegram bot. Needs the credential key (the bot token is stored encrypted); without it replies stay queued.
+  ...(keyRing
+    ? [{ eventType: TELEGRAM_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createTelegramSendHandler({ repo: pgSendRepo, client: createTelegramClient(), credentials: pgCredentialStore(tx, keyRing) }) }]
     : []),
   // Phase 23-1: the in app notification of a stored customer message. It needs no outside service, so it is always registered.
   { eventType: NOTIFY_MESSAGE_EVENT, handler: createNotifyMessageHandler({ repo: pgNotificationsRepo }) },

@@ -37,4 +37,10 @@ describe("sentences exist in both languages", () => {
       expect(typeof get(ur, key), `ur ${key}`).toBe("string");
     }
   });
+  it("knows the Telegram reasons and does not mix them with the WhatsApp ones", () => {
+    for (const r of ["bot_blocked", "chat_not_found", "bad_token", "telegram_not_connected", "telegram_no_credential", "telegram_rejected"]) {
+      expect(failedReasonText(r)).toEqual({ key: `conversations.failed.${r}`, values: {} });
+      expect(suggestsTemplate(r)).toBe(false);
+    }
+  });
 });

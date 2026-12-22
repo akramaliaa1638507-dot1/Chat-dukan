@@ -35,3 +35,4 @@ export * from "./use-ai-memory.js";
 export * from "./use-feature-flags-admin.js";
 export * from "./use-ai-proposals.js";
 export * from "./use-account-deletion.js";
+export * from "./use-telegram.js";

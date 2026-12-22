@@ -84,6 +84,10 @@ export const TABLES: readonly TableEntry[] = [
   // Phase 116: deliveries (tenant tables, backend only; the history is written by a trigger).
   { name: "public.deliveries", kind: "tenant", clientRead: false },
   { name: "public.delivery_events", kind: "tenant", clientRead: false },
+  // Phase 170: courier booking (tenant tables, backend only; the worker writes, the API reads).
+  { name: "public.delivery_jobs", kind: "tenant", clientRead: false },
+  { name: "public.booking_attempts", kind: "tenant", clientRead: false },
+  { name: "public.tracking_events", kind: "tenant", clientRead: false },
   // Phase 33C-1: action proposals (a sensitive tool call waits here for a person with ai.approve).
   { name: "public.ai_action_proposals", kind: "tenant", clientRead: false },
   // Phase 123 (migration 51): refund recommendations of the merchant AI. Read by a person through RLS (routes: phase 124, screen: phase 126), written only by a database function; a person with refunds.approve may dismiss or convert one (migration 52).
@@ -336,6 +340,9 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "ai-limits.ts", method: "PUT", path: "/kill-switches", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
   { file: "whatsapp-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-connection.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
+  { file: "telegram-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
+  { file: "telegram-connection.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
+  { file: "telegram-connection.ts", method: "POST", path: "/disconnect", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
   { file: "inventory.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
   { file: "inventory.ts", method: "POST", path: "/adjustments", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.adjust" },
   { file: "inventory.ts", method: "GET", path: "/:variantId/movements", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
