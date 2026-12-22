@@ -20,6 +20,7 @@ export const NAV_KEYS = [
   "catalog",
   "web_chat",
   "whatsapp",
+  "telegram",
   "customers",
   "payments",
   "team",

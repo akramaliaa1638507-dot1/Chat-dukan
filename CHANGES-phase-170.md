@@ -2,3 +2,5 @@
 New: supabase/migrations/20261228120000_courier_booking.sql; supabase/tests/courier_booking.sql; backend/src/modules/courier-booking-migration.guard.test.ts; docs/15-courier-booking.md
 Changed: supabase/tests/{run-all.sh,isolation_suite.sql}, backend/src/isolation/registry.ts, backend/src/modules/privacy/data-map.ts, PROJECT-BRIEF.md, this file.
 First real run: the SQL test may need small fixes (docs/15 open item 1).
+
+Fix 1 (after CI run #155): removed duplicate keys telegram and shop_not_active and added nav.telegram in shared/src/i18n/resources/{en,ur}.ts; added "telegram" to NAV_KEYS in shared/src/navigation/nav.ts. Full test run not done.
