@@ -95,6 +95,8 @@ begin
 end
 $$;
 revoke all on function private.courier_booking_system_only() from public;
+-- The guard triggers below run with the caller's rights, so both backend roles must be allowed to call it (it only raises CD161 for a non-system actor).
+grant execute on function private.courier_booking_system_only() to app_api, app_worker;
 
 -- delivery_jobs: opening, frozen identity, the move table, the reason and booking id rules, the version.
 create function private.delivery_jobs_guard() returns trigger
