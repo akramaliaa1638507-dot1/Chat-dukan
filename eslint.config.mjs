@@ -32,6 +32,11 @@ export default tseslint.config(
     },
   },
   {
+    // Node scripts run by hand or in CI: they use the Node globals.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { globals: { process: "readonly", console: "readonly" } },
+  },
+  {
     // The website chat widget is plain browser JavaScript (not TypeScript), so it needs the browser globals.
     files: ["frontend/public/widget.js"],
     languageOptions: {

@@ -38,6 +38,7 @@ function AiLimits({ shop }: { shop: ShopMembership }) {
   if (usage.isPending || budgets.isPending || switches.isPending) return <p className="mt-6 text-sm">{t("aiLimits.loading")}</p>;
   const failed = usage.error ?? budgets.error ?? switches.error;
   if (failed) return <p role="alert" className="mt-6 text-sm text-red-700">{errorMessage(failed)}</p>;
+  if (!usage.data || !budgets.data || !switches.data) return null;
 
   const currency = budgets.data.currency ?? usage.data.currency;
   const money = (micro: number) => formatMicro(micro, currency);

@@ -1127,3 +1127,4 @@ Notes:
 490. Phase 170 (old 40 part 1), Claude, 2026-12-22. Owner said "Phase 170 shuru kro". Correction of an earlier answer of Claude: 55, 56, 57, 54, 58 are done (phases 146 to 158), so about 62 of the 85 old phases are done in code and 23 are left; estimated 55 (brief method) to 65 to 80 (Claude's guess, the brief's estimates run low) phases for them. Decisions to confirm: see docs/15 (only the worker writes; no address stored; jobs are never deleted directly). Nothing run except python checks of the SQL text.
 
 2026-12-22: CI run #155 failed. Phase 170 fix 1 done (shared duplicate keys, telegram menu key). Open: lint (41 errors), database job log. Not yet run in CI.
+2026-12-22: phase 170 fix 2 done (mobile typecheck, lint). Not yet run in CI. Web/backend typecheck and database job still open.

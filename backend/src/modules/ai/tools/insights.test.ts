@@ -42,6 +42,7 @@ const run = async (key: string, input: unknown, repo = fake()) => {
   if (!tool?.execute) throw new Error("no tool " + key);
   const parsed = tool.inputSchema.parse(input);
   const raw = await tool.execute(ctx, parsed);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { out: tool.outputSchema.parse(raw) as Record<string, any>, repo };
 };
 
@@ -87,8 +88,10 @@ describe("what each tool answers", () => {
   });
   it("payments: a waiting payment is kept apart from confirmed money, with the age of the oldest", async () => {
     const { out } = await run("shop.payment_overview", { days: 14 });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const cod = (out["methods"] as any[]).find((m) => m.method_key === "cod");
     expect(cod).toMatchObject({ confirmed_count: 3, confirmed_minor: 30000, waiting_count: 1, waiting_minor: 5000, oldest_waiting_days: 1.5 });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const wallet = (out["methods"] as any[]).find((m) => m.method_key === "manual_wallet");
     expect(wallet).toMatchObject({ confirmed_count: 0, waiting_count: 2, awaiting_review_count: 2, failed_or_cancelled_count: 1, oldest_waiting_days: 10 });
   });

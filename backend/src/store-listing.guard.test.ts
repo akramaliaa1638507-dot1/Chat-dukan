@@ -33,6 +33,7 @@ function tree(listing: unknown, files: Record<string, Buffer> = {}): string {
   for (const [p, c] of Object.entries(files)) put(`docs/store/assets/${p}`, c);
   return dir;
 }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const clone = () => JSON.parse(JSON.stringify(realListing())) as Record<string, any>;
 const finished = () => {
   const l = clone();

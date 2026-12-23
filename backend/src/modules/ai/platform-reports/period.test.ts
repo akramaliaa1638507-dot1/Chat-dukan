@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_REPORT_DAYS, ReportPeriodError, lastSevenDaysPeriod, monthStart, parsePeriod, utcToday, yesterdayPeriod } from "./period.js";
+import { MAX_REPORT_DAYS, lastSevenDaysPeriod, monthStart, parsePeriod, utcToday, yesterdayPeriod } from "./period.js";
+import type { ReportPeriodError } from "./period.js";
 
 const now = new Date("2026-12-05T10:30:00Z");
 const code = (f: () => unknown): string | undefined => { try { f(); } catch (e) { return (e as ReportPeriodError).code; } return undefined; };

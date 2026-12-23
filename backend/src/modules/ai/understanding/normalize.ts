@@ -19,7 +19,7 @@ export interface NormalizedText {
 // Invisible controls and direction marks people paste by accident (and use to hide text): zero width, bidi controls, BOM.
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 // Tatweel and Arabic marks (harakat): spelling does not depend on them in chat text.
-const MARKS = /[\u0640\u064B-\u065F\u0670]/g;
+const MARKS = /\u0640|[\u064B-\u065F]|\u0670/g;
 
 const DIGITS: Readonly<Record<string, string>> = {
   "\u0660": "0", "\u0661": "1", "\u0662": "2", "\u0663": "3", "\u0664": "4", "\u0665": "5", "\u0666": "6", "\u0667": "7", "\u0668": "8", "\u0669": "9",

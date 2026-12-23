@@ -7,7 +7,6 @@ import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
 import { createLogger } from "../logger.js";
 import type { ReturnView, ReturnsService } from "../modules/returns/index.js";
-import { HttpError } from "../problem.js";
 import { FakeIdentityStore } from "../test-support/fake-identity-store.js";
 
 // Phase 114: the return routes with a fake service. Permissions per route, the shop and the person from the membership only, strict bodies, answers in snake case.
@@ -19,7 +18,6 @@ const OUTSIDER = "44444444-4444-4444-8444-444444444444"; // member of another sh
 const SHOP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_SHOP = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const ORDER = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const PAYMENT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const ITEM = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 

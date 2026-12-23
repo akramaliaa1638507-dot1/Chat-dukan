@@ -20,7 +20,6 @@ const SHOP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_SHOP = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const ORDER = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const PAYMENT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const ITEM = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
 let sign: (sub: string) => Promise<string>;

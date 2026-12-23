@@ -1,6 +1,7 @@
 import { FORBIDDEN_TOOL_KEYS, MIN_AUTONOMY, PERMISSIONS, PLATFORM_PERMISSIONS, RISK_CLASSES } from "@chatdukan/shared";
 import type { AgentScope, RiskClass } from "@chatdukan/shared";
 import { z } from "zod";
+import type { Queryable } from "../../../db/pool.js";
 import { proposableToolProblem, proposalInputShapeProblem } from "../proposals/rules.js";
 
 /**
@@ -19,7 +20,7 @@ export const TOOL_KEY = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
  * never a repo or an outside service directly. `limits` are the numbers of the grant for a bounded_write tool.
  */
 export interface ToolContext {
-  q: import("../../../db/pool.js").Queryable;
+  q: Queryable;
   shopId: string;
   agentId: string;
   runId: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Queryable, TxRunner } from "../../../db/pool.js";
-import { HttpError } from "../../../problem.js";
+import type { HttpError } from "../../../problem.js";
 import type { NotesRepo } from "./repo.js";
 import { createNotesService } from "./service.js";
 

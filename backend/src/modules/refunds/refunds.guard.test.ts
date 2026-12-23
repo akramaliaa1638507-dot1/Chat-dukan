@@ -9,7 +9,7 @@ const repo = strip(readFileSync(new URL("./repo.ts", import.meta.url), "utf8"));
 const method = (name: string): string => {
   const start = service.indexOf(`    ${name}: (`);
   expect(start, name).toBeGreaterThan(-1);
-  const next = service.slice(start + 10).search(/\n    [a-zA-Z]+: \(/);
+  const next = service.slice(start + 10).search(/\n {4}[a-zA-Z]+: \(/);
   return service.slice(start, next === -1 ? undefined : start + 10 + next);
 };
 

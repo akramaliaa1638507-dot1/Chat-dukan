@@ -3,7 +3,7 @@ import type { ToolCallRequest, ToolExecutor, ToolOutcome } from "../tools/execut
 import { resolveBounds } from "./bounds.js";
 import { runAgentLoop } from "./loop.js";
 import { END_REASONS } from "./types.js";
-import type { AgentMessage, ModelResult, ModelTurn, RunCounters, RunInput } from "./types.js";
+import type { AgentMessage, ModelResult, RunCounters, RunInput } from "./types.js";
 
 // Phase 33A-3a: the bounded loop with a scripted model and a scripted executor. No database, no gateway.
 const SHOP = "11111111-1111-4111-8111-111111111111";
@@ -150,8 +150,7 @@ describe("runAgentLoop: bounds", () => {
     const early = setup([final()], [], { clock: { now: () => n++ }, bounds: resolveBounds({ maxCostMicros: 1e9, maxWallMs: 1 }) });
     expect(await early.run()).toMatchObject({ status: "stopped", endReason: "max_wall_time", steps: 0 });
 
-    let t2: ReturnType<typeof setup>;
-    t2 = setup([tools([{ toolKey: "a.b" }, { toolKey: "a.c" }]), final()], [() => { t2.tick(2000); return executed(1); }, executed(2)], { bounds: resolveBounds({ maxCostMicros: 1e9, maxWallMs: 1000 }) });
+    const t2: ReturnType<typeof setup> = setup([tools([{ toolKey: "a.b" }, { toolKey: "a.c" }]), final()], [() => { t2.tick(2000); return executed(1); }, executed(2)], { bounds: resolveBounds({ maxCostMicros: 1e9, maxWallMs: 1000 }) });
     expect(await t2.run()).toMatchObject({ status: "stopped", endReason: "max_wall_time", toolAttempts: 1 });
     expect(t2.requests).toHaveLength(1);
   });
