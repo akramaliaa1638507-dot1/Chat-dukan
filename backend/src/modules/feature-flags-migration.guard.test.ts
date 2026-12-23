@@ -28,8 +28,8 @@ describe("migration 59: feature flags", () => {
     expect(body).toContain("create unique index feature_flags_one_row on public.feature_flags (flag_key, scope, coalesce(scope_value, ''));");
   });
   it("the table is registered for isolation (platform) and privacy (only the staff id is personal)", () => {
-    expect(read("./isolation/registry.ts")).toContain('{ name: "public.feature_flags", kind: "platform", clientRead: false },');
-    expect(read("./modules/privacy/data-map.ts")).toContain('table: "public.feature_flags"');
+    expect(read("../isolation/registry.ts")).toContain('{ name: "public.feature_flags", kind: "platform", clientRead: false },');
+    expect(read("./privacy/data-map.ts")).toContain('table: "public.feature_flags"');
     expect(read("../../../supabase/tests/isolation_suite.sql")).toContain("('public.feature_flags', 'platform', false),");
   });
 });

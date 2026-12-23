@@ -67,6 +67,6 @@ describe("assistant set-up service and storage", () => {
     expect([...new Set(tables)].sort()).toEqual(["ai_agents", "ai_tool_grants"]);
     expect(repo).toContain("'merchant_assistant'");
     expect(repo).not.toMatch(/customer_chat|company_assistant|scope_type = 'platform'/);
-    expect(repo).not.toMatch(/limits\s*=/);
+    expect(repo).not.toMatch(/limits\s*=\s*'/); // limits are never fixed text: they come from the request the service checked
   });
 });

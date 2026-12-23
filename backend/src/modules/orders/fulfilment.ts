@@ -23,10 +23,7 @@ export interface FulfilmentService {
 
 /** Has a payment of this order been confirmed (and not fully given back)? The order has one live payment for its full total. */
 export type OrderPaidCheck = (q: Queryable, shopId: string, orderId: string) => Promise<boolean>;
-export const pgOrderPaid: OrderPaidCheck = async (q, shopId, orderId) => {
-  const { rows } = await q.query<{ ok: boolean }>("select exists (select 1 from public.payments where shop_id = $1 and order_id = $2 and status in ('confirmed', 'partially_refunded')) as ok", [shopId, orderId]);
-  return rows[0]?.ok === true;
-};
+export { pgOrderPaid } from "./repo.js";
 
 export function createFulfilmentService(deps: { tx: TxRunner; repo: OrdersRepo; stock: StockOps; paid: OrderPaidCheck }): FulfilmentService {
   const { tx, repo, stock, paid } = deps;

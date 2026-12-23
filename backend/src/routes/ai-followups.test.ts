@@ -62,7 +62,7 @@ describe("follow-up tasks routes", () => {
   });
   it("listing is refused without conversations.read, for another shop's person and without sign-in; the query takes only the conversation and a page size", async () => {
     expect((await get(NO_CHAT, SHOP, `?conversation_id=${CONV}`)).status).toBe(403);
-    expect((await get(OUTSIDER, SHOP, `?conversation_id=${CONV}`)).status).toBe(403);
+    expect((await get(OUTSIDER, SHOP, `?conversation_id=${CONV}`)).status).toBe(404);
     expect((await request(app).get(`${base(SHOP)}?conversation_id=${CONV}`)).status).toBe(401);
     expect((await get(OWNER, SHOP, "")).status).toBe(422);
     expect((await get(OWNER, SHOP, `?conversation_id=${CONV}&shop_id=${OTHER_SHOP}`)).status).toBe(422);
@@ -77,7 +77,7 @@ describe("follow-up tasks routes", () => {
   it("finishing is refused for a reader without messages.send, for another shop's person and without sign-in; a body with fields is refused; nothing is changed", async () => {
     expect((await post(READER, SHOP, `/${TASK}/done`)).status).toBe(403);
     expect((await post(NO_CHAT, SHOP, `/${TASK}/done`)).status).toBe(403);
-    expect((await post(OUTSIDER, SHOP, `/${TASK}/done`)).status).toBe(403);
+    expect((await post(OUTSIDER, SHOP, `/${TASK}/done`)).status).toBe(404);
     expect((await request(app).post(`${base(SHOP)}/${TASK}/done`).send({})).status).toBe(401);
     expect((await post(OWNER, SHOP, `/${TASK}/done`, { status: "open" })).status).toBe(422);
     expect(calls).toHaveLength(0);

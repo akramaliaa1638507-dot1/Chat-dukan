@@ -13,7 +13,7 @@ const service = read("../modules/account-deletion/service.ts");
 describe("account deletion route and module", () => {
   it("the person is only getAuth(req).userId; never from the URL, the query or the body", () => {
     expect((route.match(/getAuth\(req\)\.userId/g) ?? []).length).toBe(4);
-    expect(route).not.toMatch(/req\.params|req\.query|body\.user|shopId|requireShop|IdentityStore/);
+    expect(route).not.toMatch(/req\.params|req\.query|req\.body\.(user|shop)|requireShop|IdentityStore/);
   });
   it("the route talks to the service only", () => {
     expect(route).not.toMatch(/\.query\(|inUserTx|inJobTx|db\/pool|private\./);

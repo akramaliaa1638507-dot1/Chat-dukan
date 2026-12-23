@@ -29,10 +29,10 @@ describe("starting a run (phase 33A-3c-1)", () => {
 });
 
 describe("the customer chat finisher and prepare (phase 33A-3c-1)", () => {
-  it("the finisher writes only a message, a notification and the WhatsApp send event, under the shared reply key", () => {
+  it("the finisher writes only a message, a notification and the channel send event, under the shared reply key", () => {
     expect(finish).toContain("replyClientKey(messageId)");
     expect(finish).toContain("WHATSAPP_SEND_EVENT");
-    expect([...finish.matchAll(/eventType: ([A-Z_]+)/g)].map((m) => m[1])).toEqual(["WHATSAPP_SEND_EVENT"]);
+    expect([...finish.matchAll(/eventType: ([A-Z_]+)/g)].map((m) => m[1])).toEqual(["WHATSAPP_SEND_EVENT", "TELEGRAM_SEND_EVENT"]);
     expect(finish).not.toMatch(/\.query\(|fetch\(|process\.env/);
   });
   it("a fixed text and a hand-over follow every end that is not a checked answer", () => {

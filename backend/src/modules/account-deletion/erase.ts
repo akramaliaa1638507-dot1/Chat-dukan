@@ -76,6 +76,6 @@ export async function runAccountErase(
     }
   }
   if (shopsClosed > 0) ctx.logger.warn({ shopsClosed }, "shops were closed because their last other owner left before this erase");
-  if (waitingForAuth > 0) ctx.logger.warn({ waitingForAuth }, "accounts were erased but their sign-ins were not deleted: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set; the requests stay waiting");
+  if (waitingForAuth > 0) ctx.logger.warn({ waitingForAuth }, "accounts were erased but their sign-ins were not deleted: the Supabase URL or service key is not set; the requests stay waiting");
   return { due: due.length, erased, completed, failed, shopsClosed, waitingForAuth };
 }

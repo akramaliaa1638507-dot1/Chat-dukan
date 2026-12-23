@@ -9,7 +9,7 @@ const events = read("./events.ts");
 const service = read("./service.ts");
 const job = read("../ai/images/job.ts");
 const worker = read("../../worker.ts");
-const cancelPart = service.slice(service.indexOf("cancelForOrder: (shopId"), service.indexOf("recordProofForPicture: async"));
+const cancelPart = service.slice(service.indexOf("cancelForOrder: (shopId"), service.indexOf("confirmCodForDelivery: ("));
 const picturePart = service.slice(service.indexOf("recordProofForPicture: async"));
 
 describe("payment wiring guards", () => {
@@ -36,7 +36,7 @@ describe("payment wiring guards", () => {
     expect(job).toContain('result.kind === "payment_screenshot" && deps.paymentProof');
     expect(job.indexOf("saveAnalysis(q, shopId, plan.mediaId, result)")).toBeLessThan(job.indexOf("deps.paymentProof(shopId"));
     expect(worker).toContain("paymentProof: paymentProofEvent");
-    expect(worker).toContain("...paymentEventHandlers(paymentsService),");
+    expect(worker).toContain("...paymentEventHandlers(paymentsService)");
     expect(worker).toContain("...orderEventAckHandlers,");
   });
 });

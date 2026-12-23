@@ -67,7 +67,9 @@ describe("migration 61: account deletion", () => {
   it("the error codes of this migration (CD150 to CD156) are used by no other migration", () => {
     const dir = resolve(root, "supabase/migrations");
     for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql") && x !== "20261224120000_account_deletion.sql")) {
-      const text = readFileSync(resolve(dir, f), "utf8").replace(/^--.*$/gm, "");
+      let text = readFileSync(resolve(dir, f), "utf8").replace(/^--.*$/gm, "");
+      // The erase migration (62) reuses CD152 with the same meaning: this person is platform staff.
+      if (f === "20261225120000_account_erase.sql") text = text.replace(/CD152/g, "");
       expect(text, f).not.toMatch(/CD15[0-6]/);
     }
     for (const c of ["CD150", "CD151", "CD152", "CD153", "CD154", "CD155", "CD156"]) expect(sql, c).toContain(c);

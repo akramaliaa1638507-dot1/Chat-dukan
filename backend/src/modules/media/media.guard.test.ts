@@ -48,7 +48,7 @@ describe("customer files: guards", () => {
   });
 
   it("only the listed types are stored, and a document is always a download", () => {
-    expect(read("./rules.ts")).not.toMatch(/svg|text\/html|javascript/);
+    expect(read("./rules.ts").replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/svg|text\/html|javascript/);
     expect(read("./link.ts")).toContain('row.kind === "document" ? "file" : undefined');
   });
 

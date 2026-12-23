@@ -59,7 +59,7 @@ describe("assistant notes route", () => {
   });
   it("is refused without conversations.read, for a person of another shop, and without sign-in; nothing is read", async () => {
     expect((await get(NO_CHAT, SHOP, `?conversation_id=${CONV}`)).status).toBe(403);
-    expect((await get(OUTSIDER, SHOP, `?conversation_id=${CONV}`)).status).toBe(403);
+    expect((await get(OUTSIDER, SHOP, `?conversation_id=${CONV}`)).status).toBe(404);
     expect((await request(app).get(`/v1/shops/${SHOP}/ai/notes?conversation_id=${CONV}`)).status).toBe(401);
     expect(calls).toHaveLength(0);
   });

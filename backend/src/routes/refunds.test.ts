@@ -147,8 +147,8 @@ describe("refund routes: decisions", () => {
       expect((await as(OWNER, "post", `/${ID}/${p}`, { expected_version: 1, reason: "  " })).status, p).toBe(422);
       expect((await as(OWNER, "post", `/${ID}/${p}`, { expected_version: 1, reason: "no" })).status, p).toBe(200);
     }
-    expect(calls[1]).toBe(`reject ${OWNER} ${SHOP} ${ID} {"expectedVersion":1,"reason":"no"}`);
-    expect(calls[2]).toBe(`fail {"kind":"merchant","userId":"${OWNER}"} ${SHOP} ${ID} {"expectedVersion":1,"reason":"no"}`);
+    expect(calls[0]).toBe(`reject ${OWNER} ${SHOP} ${ID} {"expectedVersion":1,"reason":"no"}`);
+    expect(calls[1]).toBe(`fail {"kind":"merchant","userId":"${OWNER}"} ${SHOP} ${ID} {"expectedVersion":1,"reason":"no"}`);
   });
   it("complete needs the merchant's statement `true`, and answers with the refund and the payment's new state", async () => {
     for (const b of [{ expected_version: 2 }, { expected_version: 2, money_returned: false }, { expected_version: 2, money_returned: "yes" }]) expect((await as(OWNER, "post", `/${ID}/complete`, b)).status, JSON.stringify(b)).toBe(422);

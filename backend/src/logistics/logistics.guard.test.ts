@@ -67,7 +67,7 @@ describe("contract and routes", () => {
     expect(COURIER_CAPABILITIES).toContain("booking_lookup");
     expect(COURIER_CAPABILITIES).toContain("idempotent_booking");
   });
-  it("no logistics route exists yet (routes arrive with the orders and delivery phases)", () => {
-    expect(ROUTES.filter((r) => /courier|delivery|logistics/.test(r.mount + r.path))).toHaveLength(0);
+  it("no courier or logistics route exists yet (delivery routes came in phase 118)", () => {
+    expect(ROUTES.filter((r) => /courier|logistics/.test(r.mount + r.path))).toHaveLength(0);
   });
 });

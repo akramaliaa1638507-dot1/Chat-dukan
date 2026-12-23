@@ -72,7 +72,7 @@ describe("assistant set-up routes", () => {
     expect(r.status).toBe(200);
     const body = assistantSetupSchema.parse(r.body);
     expect(body.assistant).toBeNull();
-    expect(body.tools).toHaveLength(7);
+    expect(body.tools).toHaveLength(13);
     expect(calls).toEqual([`get ${OWNER} ${SHOP}`]);
   });
   it("sets the assistant; the shop and the person come from the membership only", async () => {
@@ -81,8 +81,8 @@ describe("assistant set-up routes", () => {
     expect(r.body.assistant).toEqual({ status: "active", autonomy_level: 1, config_version: 1 });
     expect(calls).toEqual([`agent ${OWNER} ${SHOP} ${JSON.stringify({ status: "active", autonomy_level: 1 })}`]);
   });
-  it("level 2 or 3, an unknown status, an agent id, a shop id or any extra key is a 422 and reaches no service", async () => {
-    for (const b of [{ status: "active", autonomy_level: 2 }, { status: "active", autonomy_level: 4 }, { status: "on", autonomy_level: 1 }, { status: "active", autonomy_level: 1, agent_id: "x" },
+  it("level 4, an unknown status, an agent id, a shop id or any extra key is a 422 and reaches no service", async () => {
+    for (const b of [{ status: "active", autonomy_level: 4 }, { status: "on", autonomy_level: 1 }, { status: "active", autonomy_level: 1, agent_id: "x" },
       { status: "active", autonomy_level: 1, shop_id: OTHER_SHOP }, { status: "active", autonomy_level: 1, kind: "company_assistant" }, {}]) {
       expect((await as(OWNER, "put", "/agent", b)).status, JSON.stringify(b)).toBe(422);
     }

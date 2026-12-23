@@ -33,7 +33,7 @@ describe("followupTasksHandler", () => {
     expect(await followupTasksHandler.erase?.(f.q, ctx)).toEqual({ followup_tasks: 3 });
     expect(f.calls[0]?.sql).toBe("select set_config('app.privacy_request', 'on', true)");
     expect(f.calls[1]?.sql).toMatch(/^\s*delete from public\.followup_tasks t/);
-    expect(f.calls[1]?.sql).toMatch(/n\.shop_id = \$1 and c\.shop_id = t\.shop_id and c\.id = t\.conversation_id and c\.customer_id = \$2/);
+    expect(f.calls[1]?.sql).toMatch(/t\.shop_id = \$1 and c\.shop_id = t\.shop_id and c\.id = t\.conversation_id and c\.customer_id = \$2/);
     expect(f.calls[1]?.values).toEqual([SHOP, CUSTOMER]);
   });
 });

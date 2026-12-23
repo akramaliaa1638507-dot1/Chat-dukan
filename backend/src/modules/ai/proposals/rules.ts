@@ -43,6 +43,14 @@ function walkSchema(node: unknown, path: string, depth: number): string | null {
     }
     return null;
   }
+  // zod can write a nullable as `type: ["string", "null"]`: check each type on its own.
+  if (Array.isArray(n["type"])) {
+    for (const type of n["type"] as unknown[]) {
+      const p = walkSchema({ ...n, type }, path, depth);
+      if (p) return p;
+    }
+    return null;
+  }
   if (Array.isArray(n["enum"])) return n["enum"].every((v) => (typeof v === "string" && ENUM_TOKEN.test(v)) || typeof v === "number" || typeof v === "boolean" || v === null) ? null : `${path}: enum values must be short lower case tokens`;
   if ("const" in n) return typeof n["const"] === "string" && !ENUM_TOKEN.test(n["const"]) ? `${path}: const must be a short lower case token` : null;
   switch (n["type"]) {

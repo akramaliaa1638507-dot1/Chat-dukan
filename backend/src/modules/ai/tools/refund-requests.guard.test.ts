@@ -50,9 +50,9 @@ describe("registration and reach", () => {
     expect(worker).toContain("registerRefundRequestTools(toolRegistry);");
     expect(server).not.toMatch(/registerRefundRequestTools|createRefundRequestTools|refund-requests/);
   });
-  it("a shop cannot grant it yet: it is not in the catalog of grantable tools and the set-up allows no level 2", () => {
-    expect(catalog).not.toContain("refund.request_create");
-    expect(catalog).toContain("autonomy_level: z.union([z.literal(0), z.literal(1)])");
+  it("a shop can grant it only as a bounded write with a limit (owner decision D12: level 2)", () => {
+    expect(catalog).toContain('{ key: "refund.request_create", risk_class: "bounded_write", required_permission: "refunds.approve" }');
+    expect(catalog).toContain('"refund.request_create": ["max_amount_minor"]');
   });
 });
 

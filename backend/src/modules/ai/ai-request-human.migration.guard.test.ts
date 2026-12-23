@@ -29,7 +29,8 @@ describe("migration 55: the assistant asks for a person", () => {
     expect(updates).toHaveLength(1);
     expect(updates[0]?.[1]).toBe("conversations");
     expect(updates[0]?.[2]).toContain("status = 'pending_merchant', ai_mode = 'human'");
-    expect(body).not.toMatch(/ai_mode = '(on|paused)'|status = '(open|closed)'|assigned_membership_id|closed_at/);
+    expect(updates[0]?.[2]).not.toMatch(/ai_mode = '(on|paused)'|status = '(open|closed)'/);
+    expect(body).not.toMatch(/assigned_membership_id|closed_at/);
     expect(body).not.toMatch(/\b(insert into|delete from)\s+public\.(messages|outbox|conversations)/i);
     expect(body).not.toMatch(/outbox|notify|pg_notify/i);
     expect(body).toContain("raise exception 'the conversation is closed' using errcode = 'CD139'");

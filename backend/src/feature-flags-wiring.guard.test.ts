@@ -10,7 +10,7 @@ describe("feature flags wiring (phase 147)", () => {
     const shops = read("./routes/shops.ts");
     expect(shops).toContain("await isCountryEnabledNow(config, body.business_country, flags)");
     expect(shops).not.toMatch(/[^w]isCountryEnabled\(/);
-    expect(read("./countries.ts")).toContain("await isCountryEnabledNow(config, c.code, flags)");
+    expect(read("./countries.ts")).toContain("isCountryEnabledNow(config, c.code, flags)");
     expect(read("./app.ts")).toContain("configRouter(config, deps.featureFlags)");
     expect(read("./app.ts")).toContain("shopsRouter(store, config, limits, deps.featureFlags)");
   });

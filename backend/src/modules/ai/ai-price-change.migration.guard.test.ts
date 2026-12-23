@@ -54,7 +54,7 @@ describe("migration 58: price change through an approved proposal", () => {
     expect(tool).toContain('riskClass: "sensitive"');
     expect(tool).toContain('requiredPermission: "catalog.write"');
     expect(tool).toContain("repo.apply(ctx.q, { effectKey: ctx.effectKey, agentId: ctx.agentId, runId: ctx.runId })");
-    expect(tool).not.toMatch(/new_price_minor\)|\.new_price_minor,/);
+    expect(tool).not.toMatch(/(input|\bi)\.new_price_minor[,)]/);
     expect(read("../../worker.ts")).toContain("registerCatalogPriceTools(toolRegistry);");
     expect(read("../../../../supabase/tests/run-all.sh")).toContain(" ai_price_change.sql ");
     expect(read("../../../../shared/src/ai-setup/api.ts")).toContain('{ key: "catalog.price_change", risk_class: "sensitive", required_permission: "catalog.write" }');

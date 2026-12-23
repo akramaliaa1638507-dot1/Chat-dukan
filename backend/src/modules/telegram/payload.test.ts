@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractTelegram } from "./payload.js";
 
-const msg = (over: Record<string, unknown> = {}, chat: Record<string, unknown> = { id: 555, type: "private" }, from: Record<string, unknown> | undefined = { id: 555, is_bot: false, first_name: "Ali", last_name: "Khan", username: "ali_k" }) => ({
+const msg = (over: Record<string, unknown> = {}, chat: Record<string, unknown> = { id: 555, type: "private" }, from: Record<string, unknown> | null = { id: 555, is_bot: false, first_name: "Ali", last_name: "Khan", username: "ali_k" }) => ({
   update_id: 900,
   message: { message_id: 7, date: 1_766_000_000, chat, ...(from ? { from } : {}), ...over },
 });
@@ -42,6 +42,6 @@ describe("extractTelegram", () => {
     expect(x).toMatchObject({ message: { username: null, sentAt: null } });
   });
   it("a missing sender is allowed (name null)", () => {
-    expect(extractTelegram(msg({ text: "hi" }, undefined, undefined))).toMatchObject({ kind: "message", message: { name: null, username: null } });
+    expect(extractTelegram(msg({ text: "hi" }, undefined, null))).toMatchObject({ kind: "message", message: { name: null, username: null } });
   });
 });

@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TABLES } from "../isolation/registry.js";
 import { COUNTRIES, CURRENCIES, LANGUAGES, PERMISSIONS, PLATFORM_PERMISSIONS } from "@chatdukan/shared";
 
 // The SQL seeds are written by hand from the TypeScript registries. These tests fail when they drift.
@@ -65,7 +66,9 @@ describe("migration guardrails (docs/03 section 5 item 8, first version)", () =>
   });
   it("every table created in public has at least one policy", () => {
     const created = [...sql.matchAll(/create table public\.(\w+)/g)].map((m) => m[1] as string);
-    for (const t of created) expect(sql, t).toMatch(new RegExp(`create policy \\w+ on public\\.${t} `));
+    // A platform table with row level security and no policy is closed to every backend role on purpose.
+    const closed = TABLES.filter((x) => x.kind === "platform").map((x) => x.name);
+    for (const t of created.filter((x) => !closed.includes(`public.${x}`))) expect(sql, t).toMatch(new RegExp(`create policy \\w+ on public\\.${t} `));
   });
   it("no policy for a backend role uses a client-supplied value", () => {
     expect(sql).not.toMatch(/current_setting\('request\./);

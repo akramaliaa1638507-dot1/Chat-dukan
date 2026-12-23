@@ -17,7 +17,7 @@ describe("telegram screens (phase 169)", () => {
       expect(src.indexOf('setToken("")'), name).toBeGreaterThan(-1);
       expect(src.indexOf('setToken("")'), name).toBeLessThan(src.indexOf("connect.mutateAsync"));
       expect(src, name).not.toMatch(/localStorage|sessionStorage|AsyncStorage|console\./);
-      expect(src, name).not.toMatch(/\{token\}|\{value\}|errorMessage\(token/);
+      expect(src, name).not.toMatch(/(?<!=)\{token\}|(?<!=)\{value\}|errorMessage\(token/);
     }
   });
   it("both panels need integrations.manage, show the five states, ask before disconnecting and say Telegram gives no read receipts", () => {

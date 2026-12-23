@@ -31,7 +31,7 @@ export function makeJobEnv(o: { outboxEntries?: OutboxHandlerEntry[]; webhookEnt
   const maintenance: Record<string, MaintenanceRun> = {};
   for (const q of QUEUES.filter((x) => x.source === "schedule")) maintenance[q.name] = o.maintenance?.[q.name] ?? (() => Promise.resolve({}));
   const dispatcher: Dispatcher = createDispatcher({ outbox, inbox, queue, handlers, logger, aiBlocked: () => o.aiBlocked === true, ...(o.shopRunning ? { shopRunning: o.shopRunning } : {}) });
-  const runtime: JobRuntime = createJobRuntime({ tx: env.tx, queue, outbox, inbox, outboxHandlers: handlers, webhookHandlers, maintenance, logger, aiBlocked: () => o.aiBlocked === true });
+  const runtime: JobRuntime = createJobRuntime({ tx: env.tx, queue, outbox, inbox, outboxHandlers: handlers, webhookHandlers, maintenance, logger, aiBlocked: () => o.aiBlocked === true, ...(o.shopRunning ? { shopRunning: o.shopRunning } : {}) });
 
   /** Writes an outbox event for a shop the way business code does: inside a transaction of that shop. */
   const write = (shopId: string, type: string, key: string, extra: { threadKey?: string; payload?: Record<string, string | number | boolean | null>; availableAt?: Date } = {}) =>

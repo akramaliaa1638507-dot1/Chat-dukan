@@ -7,6 +7,8 @@ const strip = (s: string): string => s.replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, "");
 const service = strip(readFileSync(new URL("./service.ts", import.meta.url), "utf8"));
 const repo = strip(readFileSync(new URL("./repo.ts", import.meta.url), "utf8"));
 const method = (name: string): string => {
+  // `open` hands its work to `openWith` (also used by `openIn`, the AI's path).
+  if (name === "open") return service.slice(service.indexOf("const openWith = "), service.indexOf("const self: RefundsService"));
   const start = service.indexOf(`    ${name}: (`);
   expect(start, name).toBeGreaterThan(-1);
   const next = service.slice(start + 10).search(/\n {4}[a-zA-Z]+: \(/);

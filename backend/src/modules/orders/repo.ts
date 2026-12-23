@@ -1,3 +1,4 @@
+import type { OrderPaidCheck } from "./fulfilment.js";
 import type { Queryable } from "../../db/pool.js";
 import type { OrderTotals, PricedLine, PricedVariant } from "@chatdukan/shared";
 
@@ -143,4 +144,10 @@ export const pgOrdersRepo: OrdersRepo = {
     );
     return rows[0] ? toOrder(rows[0]) : null;
   },
+};
+
+/** Phase 116: has this order been paid? Here because only this file of the module runs SQL. */
+export const pgOrderPaid: OrderPaidCheck = async (q, shopId, orderId) => {
+  const { rows } = await q.query<{ ok: boolean }>("select exists (select 1 from public.payments where shop_id = $1 and order_id = $2 and status in ('confirmed', 'partially_refunded')) as ok", [shopId, orderId]);
+  return rows[0]?.ok === true;
 };

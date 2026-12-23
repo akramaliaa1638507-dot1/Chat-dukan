@@ -76,7 +76,7 @@ export function makeFake(opts: { settings?: ShopOrderSettings | null; variants?:
   } };
   const tx: TxRunner = {
     inShopTx: (_u, _s, fn) => fn(q),
-    inUserTx: () => { throw new Error("not used"); }, inJobTx: () => { throw new Error("not used"); }, inAgentTx: () => { throw new Error("not used"); },
+    inUserTx: () => { throw new Error("not used"); }, inJobTx: (_s, fn) => fn(q), inAgentTx: () => { throw new Error("not used"); },
   };
   return { repo, tx, state };
 }
