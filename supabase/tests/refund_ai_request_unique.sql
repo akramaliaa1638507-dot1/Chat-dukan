@@ -34,12 +34,12 @@ select current_setting('test.shop_a')::uuid, 'cccccccc-cccc-4ccc-8ccc-cccccccc01
 
 -- Seed (superuser, triggers off). Shop A: payments p1 and p2 (confirmed, 5000 each), orders o1 and o2.
 set local session_replication_role = replica;
-insert into public.orders (id, shop_id, order_number, customer_id, status, cancel_reason, currency, subtotal_minor, total_minor, placed_by_type, idempotency_key) values
-  ('a0000000-0000-4000-8000-000000130a11', current_setting('test.shop_a')::uuid, 1, 'a0000000-0000-4000-8000-000000130c01', 'cancelled', 'fixture cancellation', 'PKR', 5000, 5000, 'merchant', 'idem-a-130-01'),
-  ('a0000000-0000-4000-8000-000000130a12', current_setting('test.shop_a')::uuid, 2, 'a0000000-0000-4000-8000-000000130c01', 'cancelled', 'fixture cancellation', 'PKR', 5000, 5000, 'merchant', 'idem-a-130-02');
-insert into public.payments (id, shop_id, order_id, method_key, amount_minor, currency, status, verification_level, refunded_minor, confirmed_at, idempotency_key) values
-  ('a0000000-0000-4000-8000-000000130f01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000130a11', 'cod', 5000, 'PKR', 'confirmed', 'merchant_confirmed', 0, now(), 'pay-idem-13001'),
-  ('a0000000-0000-4000-8000-000000130f02', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000130a12', 'cod', 5000, 'PKR', 'confirmed', 'merchant_confirmed', 0, now(), 'pay-idem-13002');
+insert into public.orders (id, shop_id, order_number, customer_id, status, currency, subtotal_minor, total_minor, placed_by_type, idempotency_key, cancel_reason) values
+('a0000000-0000-4000-8000-000000130a11', current_setting('test.shop_a')::uuid, 1, 'a0000000-0000-4000-8000-000000130c01', 'cancelled', 'PKR', 5000, 5000, 'merchant', 'idem-a-130-01', 'test reason'),
+  ('a0000000-0000-4000-8000-000000130a12', current_setting('test.shop_a')::uuid, 2, 'a0000000-0000-4000-8000-000000130c01', 'cancelled', 'PKR', 5000, 5000, 'merchant', 'idem-a-130-02', 'test reason');
+insert into public.payments (id, shop_id, order_id, method_key, amount_minor, currency, status, verification_level, refunded_minor, idempotency_key, confirmed_at) values
+('a0000000-0000-4000-8000-000000130f01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000130a11', 'cod', 5000, 'PKR', 'confirmed', 'merchant_confirmed', 0, 'pay-idem-13001', now()),
+  ('a0000000-0000-4000-8000-000000130f02', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000130a12', 'cod', 5000, 'PKR', 'confirmed', 'merchant_confirmed', 0, 'pay-idem-13002', now());
 
 -- 1. One open AI request for p1 is fine ------------------------------------------------------------------------------------------------------------------------
 insert into public.refunds (id, shop_id, payment_id, order_id, amount_minor, currency, status, mode, reason_code, requested_by_type, requested_by, idempotency_key) values

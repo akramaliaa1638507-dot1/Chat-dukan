@@ -106,22 +106,23 @@ select pg_temp.expect_error('select * from private.admin_get_platform_report(gen
 
 -- 4. Costs: enter, list, correct (new row, old marked), correct twice refused, bad values, nothing deleted ----------------------------------
 select private.admin_enter_platform_cost('2026-12-01', 'hosting', 'Railway', 2500, 'USD', 'first');
+-- this block reads the table itself to verify, which app_api may not do
+reset role;
 do $$
-declare v_old uuid; v_new uuid; v_entered_by uuid; v_superseded_by uuid; n int;
+declare v_old uuid; v_new uuid; n int;
 begin
   select entry_id into v_old from private.admin_list_platform_costs('2026-12-01', false);
-  select entered_by into v_entered_by from private.admin_list_platform_costs('2026-12-01', true) where entry_id = v_old;
-  if v_entered_by <> 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001' then raise exception 'entered_by must be the signed-in person'; end if;
+  if (select entered_by from public.platform_cost_entries where id = v_old) <> 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001' then raise exception 'entered_by must be the signed-in person'; end if;
   v_new := private.admin_correct_platform_cost(v_old, '2026-12-01', 'hosting', 'Railway', 3000, 'USD', 'fixed');
   select count(*) into n from private.admin_list_platform_costs('2026-12-01', false);
   if n <> 1 then raise exception 'only the current entry must be listed, got %', n; end if;
   select count(*) into n from private.admin_list_platform_costs('2026-12-01', true);
   if n <> 2 then raise exception 'with the old ones there must be 2, got %', n; end if;
-  select superseded_by into v_superseded_by from private.admin_list_platform_costs('2026-12-01', true) where entry_id = v_old;
-  if v_superseded_by is distinct from v_new then raise exception 'the old entry must point at the new one'; end if;
+  if (select superseded_by from public.platform_cost_entries where id = v_old) is distinct from v_new then raise exception 'the old entry must point at the new one'; end if;
   perform set_config('test.old', v_old::text, true);
   perform set_config('test.new', v_new::text, true);
 end $$;
+set local role app_api;
 select pg_temp.expect_error(format($q$select private.admin_correct_platform_cost(%L, '2026-12-01', 'hosting', 'Railway', 1, 'USD', null)$q$, current_setting('test.old')), 'CD072');
 select pg_temp.expect_error($q$select private.admin_correct_platform_cost(gen_random_uuid(), '2026-12-01', 'hosting', 'Railway', 1, 'USD', null)$q$, 'CD071');
 select pg_temp.expect_error($q$select private.admin_enter_platform_cost('2026-12-15', 'hosting', 'x', 1, 'USD', null)$q$, '23514');

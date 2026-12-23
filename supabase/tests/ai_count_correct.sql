@@ -38,6 +38,8 @@ insert into public.ai_agent_runs (id, agent_id, scope_type, shop_id, agent_kind,
   ('a0000000-0000-4000-8000-000000138b01', (select id from public.ai_agents where shop_id = current_setting('test.shop_a')::uuid and kind = 'merchant_assistant'), 'shop', current_setting('test.shop_a')::uuid, 'merchant_assistant', 'merchant_message', 'succeeded', 'done', now()),
   ('a0000000-0000-4000-8000-000000138b02', (select id from public.ai_agents where shop_id = current_setting('test.shop_a')::uuid and kind = 'merchant_assistant'), 'shop', current_setting('test.shop_a')::uuid, 'merchant_assistant', 'merchant_message', 'succeeded', 'done', now()),
   ('b0000000-0000-4000-8000-000000138b01', (select id from public.ai_agents where shop_id = current_setting('test.shop_b')::uuid and kind = 'merchant_assistant'), 'shop', current_setting('test.shop_b')::uuid, 'merchant_assistant', 'merchant_message', 'succeeded', 'done', now());
+set local session_replication_role = origin;
+select set_config('app.actor_type', 'user', true); -- only a person may create products
 insert into public.products (id, shop_id, name) values
   ('a0000000-0000-4000-8000-000000138f01', current_setting('test.shop_a')::uuid, 'Product A'),
   ('b0000000-0000-4000-8000-000000138f01', current_setting('test.shop_b')::uuid, 'Product B');
@@ -53,7 +55,6 @@ insert into public.inventory_levels (shop_id, variant_id, on_hand, reserved) val
   (current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000138002', 2.5, 0),
   (current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000138003', 4, 0),
   (current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000138004', 4, 0);
-set local session_replication_role = origin;
 
 -- 1. A correction within the limit: stock set, ONE ledger row (adjustment, source ai, note), nothing else changes ----------------------------------------------
 set local role app_worker;

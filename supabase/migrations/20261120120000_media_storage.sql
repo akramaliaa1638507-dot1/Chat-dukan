@@ -33,15 +33,15 @@ begin
      or new.created_at <> old.created_at then
     raise exception 'a message cannot be edited' using errcode = '23514';
   end if;
+  -- From migration 22C (kept when this function was replaced): the channel's id is set once, on an outgoing message.
+  if new.external_message_id is distinct from old.external_message_id
+     and (old.direction <> 'out' or old.external_message_id is not null or new.external_message_id is null) then
+    raise exception 'the external id of a message can only be set once, on an outgoing message' using errcode = '23514';
+  end if;
   -- The one exception: an incoming message may be pointed at its downloaded file, once.
   if new.media_id is distinct from old.media_id
      and not (old.media_id is null and new.media_id is not null and old.direction = 'in') then
     raise exception 'a message cannot be edited' using errcode = '23514';
-  end if;
-  -- Kept from the WhatsApp send migration: provider message ids are write-once, outgoing-only.
-  if new.external_message_id is distinct from old.external_message_id
-     and (old.direction <> 'out' or old.external_message_id is not null or new.external_message_id is null) then
-    raise exception 'the external id of a message can only be set once, on an outgoing message' using errcode = '23514';
   end if;
   if new.delivery_status <> old.delivery_status then
     if old.direction = 'in' then

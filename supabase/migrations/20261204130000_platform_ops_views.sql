@@ -113,13 +113,3 @@ grant select on
   platform_ops.ai_usage_daily, platform_ops.ai_cost_by_shop_daily, platform_ops.agent_runs_daily, platform_ops.ai_budgets_state,
   platform_ops.ai_kill_switches_state, platform_ops.job_queue_state, platform_ops.webhook_event_state, platform_ops.cost_entries_current
   to app_platform_ai;
-
--- Supabase may place pg_stat_statements metadata in the extensions schema. The platform AI
--- must not inherit read access to extension/system statistics through a PUBLIC ACL.
-do $$
-begin
-  if to_regclass('extensions.pg_stat_statements_info') is not null then
-    execute 'revoke all on table extensions.pg_stat_statements_info from public, anon, authenticated, app_api, app_worker, app_platform_ai';
-  end if;
-end
-$$;

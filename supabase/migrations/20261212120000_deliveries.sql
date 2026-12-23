@@ -158,6 +158,7 @@ declare
   v_user uuid;
   v_perms text[];
   v_row text;
+  v_parts text[];
   v_order record;
   v_settle boolean := false;
 begin
@@ -273,15 +274,12 @@ begin
   end if;
 
   -- 7. A move.
-  select m into v_row
-    from unnest(v_moves) as m
-   where split_part(m, '|', 1) = old.status || '>' || new.status
-     and old.method = any (string_to_array(split_part(m, '|', 2), ','))
-     and v_who = any (string_to_array(split_part(m, '|', 3), ','));
+  select m into v_row from unnest(v_moves) m where split_part(m, '|', 1) = old.status || '>' || new.status and old.method = any (string_to_array(split_part(m, '|', 2), ','));
   if v_row is null then
-    if not exists (select 1 from unnest(v_moves) as m where split_part(m, '|', 1) = old.status || '>' || new.status) then
-      raise exception 'invalid transition % to %', old.status, new.status using errcode = 'CD129';
-    end if;
+    raise exception 'invalid transition % to %', old.status, new.status using errcode = 'CD129';
+  end if;
+  v_parts := string_to_array(v_row, '|');
+  if not (old.method = any (string_to_array(v_parts[2], ','))) or not (v_who = any (string_to_array(v_parts[3], ','))) then
     raise exception 'the % move % to % is not allowed for this method or this actor', v_who, old.status, new.status using errcode = 'CD129';
   end if;
   -- The rider of an own rider delivery is chosen when it is assigned, never changed otherwise.
