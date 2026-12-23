@@ -59,6 +59,9 @@ create unique index returns_one_open_per_order on public.returns (shop_id, order
 create index returns_by_order on public.returns (shop_id, order_id);
 create index returns_by_status on public.returns (shop_id, status, created_at desc);
 
+-- return_items points at an order line together with its shop, so order_items needs this key (migration 41 did not add it).
+alter table public.order_items add constraint order_items_shop_id_id_key unique (shop_id, id);
+
 create table public.return_items (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops (id) on delete cascade,

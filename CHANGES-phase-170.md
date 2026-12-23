@@ -12,3 +12,5 @@ Tests: outdated expectations updated to later phases; harness fixes (job-harness
 OPEN GAP: isolation.http.test.ts has no fake service for 13 route groups (NOT_WIRED): owner-reads and shop-separation checks are not run for them.
 Full test run not done here.
 Fix 5 (after CI run #159): database job pulls Supabase images from ghcr.io and tries `supabase start` up to 3 times (.github/workflows/ci.yml). Not yet run.
+Fix 6 (after CI run #160): database job prints a short error (also as an annotation) for supabase start and SQL checks. The cause is not yet known.
+Fix 7 (after CI run #160): first real database error. order_items had no unique (shop_id, id), which return_items needs; added in migration 20261210120000. All other foreign keys checked by a script. Migrations not run here (no Postgres).

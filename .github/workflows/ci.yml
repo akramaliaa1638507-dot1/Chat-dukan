@@ -100,14 +100,22 @@ jobs:
       - name: Start local Supabase and apply all migrations
         run: |
           for attempt in 1 2 3; do
-            supabase start && exit 0
-            echo "supabase start failed (attempt $attempt); waiting before the next one"
-            supabase stop --no-backup || true
+            supabase start > /tmp/start.log 2>&1 && exit 0
+            echo "attempt $attempt failed"
+            supabase stop --no-backup > /dev/null 2>&1 || true
             sleep 30
           done
+          # Image download lines hide the real error, so they are left out.
+          grep -vE "Pulling|Download|Pull complete|Already exists|Waiting|Verifying" /tmp/start.log | tail -n 30 | tee /tmp/short.log
+          echo "::error title=supabase start::$(sed 's/%/%25/g' /tmp/short.log | awk '{printf "%s%%0A", $0}')"
           exit 1
       - name: SQL checks
-        run: bash supabase/tests/run-all.sh "$TEST_DATABASE_URL"
+        shell: bash
+        run: |
+          bash supabase/tests/run-all.sh "$TEST_DATABASE_URL" > /tmp/sql.log 2>&1 && { cat /tmp/sql.log; exit 0; }
+          tail -n 30 /tmp/sql.log
+          echo "::error title=SQL checks::$(tail -n 30 /tmp/sql.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          exit 1
       - name: Backend tests that need the database
         run: pnpm --filter @chatdukan/shared build && pnpm --filter @chatdukan/backend exec vitest run src/modules/inventory/stock.concurrency.test.ts
       - name: Supabase logs (on failure)
