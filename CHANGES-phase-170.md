@@ -11,3 +11,4 @@ Code: rules.ts handles zod's ["string","null"]; pgOrderPaid moved to orders/repo
 Tests: outdated expectations updated to later phases; harness fixes (job-harness shopRunning, orders fake inJobTx).
 OPEN GAP: isolation.http.test.ts has no fake service for 13 route groups (NOT_WIRED): owner-reads and shop-separation checks are not run for them.
 Full test run not done here.
+Fix 5 (after CI run #159): database job pulls Supabase images from ghcr.io and tries `supabase start` up to 3 times (.github/workflows/ci.yml). Not yet run.

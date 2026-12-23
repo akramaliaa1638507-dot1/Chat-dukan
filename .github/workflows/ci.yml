@@ -89,6 +89,8 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       REQUIRE_TEST_DATABASE: "1"
+      # The default image registry (public.ecr.aws) refused the runner with "Rate exceeded".
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -96,7 +98,14 @@ jobs:
         with:
           version: latest
       - name: Start local Supabase and apply all migrations
-        run: supabase start
+        run: |
+          for attempt in 1 2 3; do
+            supabase start && exit 0
+            echo "supabase start failed (attempt $attempt); waiting before the next one"
+            supabase stop --no-backup || true
+            sleep 30
+          done
+          exit 1
       - name: SQL checks
         run: bash supabase/tests/run-all.sh "$TEST_DATABASE_URL"
       - name: Backend tests that need the database

@@ -1130,3 +1130,4 @@ Notes:
 2026-12-22: phase 170 fix 2 done (mobile typecheck, lint). Not yet run in CI. Web/backend typecheck and database job still open.
 2026-12-23: phase 170 fix 3 done (backend typecheck, lint). Not yet run in CI. Backend tests and database job still open.
 2026-12-23: phase 170 fix 4 done (backend tests). Not yet run in CI. Open: HTTP isolation fakes for 13 route groups; database job (registry rate limit, re-run).
+2026-12-23: fix 5 (database job image registry). CI #159: all required jobs green except database (never reached the migrations).
