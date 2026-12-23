@@ -33,21 +33,21 @@ const boolRow = z.object({ ok: z.boolean() });
 export function createFlagsAdminRepo(tx: TxRunner): FlagsAdminRepo {
   return {
     async list(userId) {
-      const { rows } = await tx.inUserTx(userId, (c) => c.query<unknown>(`select flag_key, scope, scope_value, enabled, note, ${TS("updated_at")} as updated_at from private.admin_list_feature_flags()`));
+      const { rows } = await tx.inUserTx(userId, (c) => c.query(`select flag_key, scope, scope_value, enabled, note, ${TS("updated_at")} as updated_at from private.admin_list_feature_flags()`));
       return rows.map((r) => listRow.parse(r)).map((r) => ({ flagKey: r.flag_key, scope: r.scope, scopeValue: r.scope_value, enabled: r.enabled, note: r.note, updatedAt: r.updated_at }));
     },
     async changes(userId, q) {
       const { rows } = await tx.inUserTx(userId, (c) =>
-        c.query<unknown>(`select id, flag_key, scope, scope_value, old_enabled, new_enabled, reason, changed_by, ${TS("changed_at")} as changed_at from private.admin_list_feature_flag_changes($1::integer, $2::timestamptz)`, [q.limit, q.before]),
+        c.query(`select id, flag_key, scope, scope_value, old_enabled, new_enabled, reason, changed_by, ${TS("changed_at")} as changed_at from private.admin_list_feature_flag_changes($1::integer, $2::timestamptz)`, [q.limit, q.before]),
       );
       return rows.map((r) => changeRow.parse(r)).map((r) => ({ id: r.id, flagKey: r.flag_key, scope: r.scope, scopeValue: r.scope_value, oldEnabled: r.old_enabled, newEnabled: r.new_enabled, reason: r.reason, changedBy: r.changed_by, changedAt: r.changed_at }));
     },
     async set(userId, r) {
-      const { rows } = await tx.inUserTx(userId, (c) => c.query<unknown>("select private.admin_set_feature_flag($1, $2, $3, $4::boolean, $5) as ok", [r.flag_key, r.scope, r.scope_value, r.enabled, r.reason]));
+      const { rows } = await tx.inUserTx(userId, (c) => c.query("select private.admin_set_feature_flag($1, $2, $3, $4::boolean, $5) as ok", [r.flag_key, r.scope, r.scope_value, r.enabled, r.reason]));
       return boolRow.parse(rows[0]).ok;
     },
     async clear(userId, r) {
-      const { rows } = await tx.inUserTx(userId, (c) => c.query<unknown>("select private.admin_clear_feature_flag($1, $2, $3, $4) as ok", [r.flag_key, r.scope, r.scope_value, r.reason]));
+      const { rows } = await tx.inUserTx(userId, (c) => c.query("select private.admin_clear_feature_flag($1, $2, $3, $4) as ok", [r.flag_key, r.scope, r.scope_value, r.reason]));
       return boolRow.parse(rows[0]).ok;
     },
   };

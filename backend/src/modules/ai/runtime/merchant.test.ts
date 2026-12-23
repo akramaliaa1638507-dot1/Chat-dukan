@@ -104,7 +104,7 @@ describe("createMerchantFinisher", () => {
     await createMerchantFinisher({ assistant: en.s })({ query: async () => ({ rows: [] }) } as unknown as Queryable, run(), stopped(), ctx);
     expect(en.appended[0]!.text).toBe(MERCHANT_FAILED_TEXT.en);
     const ur = store({ message: msg({ text: "اس ہفتے کی سیل کیا رہی؟" }) });
-    await createMerchantFinisher({ assistant: ur.s })({ query: async () => ({ rows: [] }) } as unknown as Queryable, run(), { ...ok(), status: "failed", endReason: "model_failed", final: null }, ctx);
+    await createMerchantFinisher({ assistant: ur.s })({ query: async () => ({ rows: [] }) } as unknown as Queryable, run(), { ...ok(), status: "failed", endReason: "model_error", final: null }, ctx);
     expect(ur.appended[0]!.text).toBe(MERCHANT_FAILED_TEXT.ur_script);
   });
   it("an empty final text is a failure; a very long one is cut to what the table accepts", async () => {

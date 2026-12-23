@@ -13,22 +13,22 @@ export function pgProposalPort(q: Queryable): ProposalPort {
       await q.query("select pg_advisory_xact_lock(hashtextextended('ai_action_proposals:' || $1::text, 0))", [shopId]);
     },
     async countOpen(shopId) {
-      const { rows } = await q.query<unknown>("select count(*) as n from public.ai_action_proposals where shop_id = $1 and status = 'proposed' and expires_at > now()", [shopId]);
+      const { rows } = await q.query("select count(*) as n from public.ai_action_proposals where shop_id = $1 and status = 'proposed' and expires_at > now()", [shopId]);
       return countRow.parse(rows[0]).n;
     },
     async hasOpenTwin(shopId, toolKey, input) {
-      const { rows } = await q.query<unknown>(
+      const { rows } = await q.query(
         "select exists (select 1 from public.ai_action_proposals where shop_id = $1 and tool_key = $2 and input = $3::jsonb and status = 'proposed' and expires_at > now()) as found",
         [shopId, toolKey, JSON.stringify(input)],
       );
       return existsRow.parse(rows[0]).found;
     },
     async evidenceIds(runId, limit) {
-      const { rows } = await q.query<unknown>("select id from public.ai_tool_calls where run_id = $1 and risk_class = 'read' and outcome = 'executed' order by seq limit $2", [runId, limit]);
+      const { rows } = await q.query("select id from public.ai_tool_calls where run_id = $1 and risk_class = 'read' and outcome = 'executed' order by seq limit $2", [runId, limit]);
       return rows.map((r) => idRow.parse(r).id);
     },
     async insert(r: NewProposalRow) {
-      const { rows } = await q.query<unknown>(
+      const { rows } = await q.query(
         `insert into public.ai_action_proposals (shop_id, agent_id, run_id, tool_key, input, summary, evidence, expires_at)
          values ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, now() + make_interval(hours => $8))
          returning id`,

@@ -26,7 +26,7 @@ export async function pgShopsWithStaleProposals(q: Queryable, limit: number): Pr
 export function pgSweepPort(q: Queryable): SweepPort {
   return {
     async lockStale(shopId, limit) {
-      const { rows } = await q.query<unknown>(
+      const { rows } = await q.query(
         `select id, shop_id, agent_id, run_id, tool_key, status
            from public.ai_action_proposals
           where shop_id = $1
@@ -43,7 +43,7 @@ export function pgSweepPort(q: Queryable): SweepPort {
       });
     },
     async move(shopId, proposalId, from, to, reason) {
-      const { rows } = await q.query<unknown>(
+      const { rows } = await q.query(
         "update public.ai_action_proposals set status = $4, status_reason = $5 where shop_id = $1 and id = $2 and status = $3 returning id",
         [shopId, proposalId, from, to, reason],
       );

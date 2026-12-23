@@ -81,7 +81,7 @@ const merchantOnly: [string, unknown][] = [["assign", { expected_version: 1, ass
 
 describe("delivery routes: access", () => {
   it("every route needs a sign-in", async () => {
-    for (const [m, p] of [["post", ""], ["get", ""], ["get", `/${ID}`], ["get", `/${ID}/history`], ...[...moves, ...merchantOnly].map(([x]) => ["post", `/${ID}/${x}`])] as const) expect((await request(app)[m](base + p)).status, p).toBe(401);
+    for (const [m, p] of [["post", ""], ["get", ""], ["get", `/${ID}`], ["get", `/${ID}/history`], ...[...moves, ...merchantOnly].map(([x]) => ["post", `/${ID}/${x}`] as const)] as const) expect((await request(app)[m](base + p)).status, p).toBe(401);
   });
   it("a rider reads and takes the rider's steps, but opens, assigns, returns, cancels, settles and reads the history only as a merchant", async () => {
     expect((await as(RIDER, "get", "")).status).toBe(200);

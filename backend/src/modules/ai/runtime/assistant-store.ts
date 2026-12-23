@@ -41,28 +41,28 @@ const toMessage = (r: z.infer<typeof messageRow>): AssistantMessageRow => ({ id:
 
 export const pgAssistantStore: AssistantStore = {
   async thread(q, shopId, threadId) {
-    const { rows } = await q.query<unknown>(`select id, agent_id, user_id, status from public.ai_assistant_threads where id = $1 and shop_id = $2`, [threadId, shopId]);
+    const { rows } = await q.query(`select id, agent_id, user_id, status from public.ai_assistant_threads where id = $1 and shop_id = $2`, [threadId, shopId]);
     if (!rows[0]) return null;
     const r = threadRow.parse(rows[0]);
     return { id: r.id, agentId: r.agent_id, userId: r.user_id, status: r.status };
   },
   async message(q, shopId, messageId) {
-    const { rows } = await q.query<unknown>(`select id, thread_id, seq, role, text from public.ai_assistant_messages where id = $1 and shop_id = $2`, [messageId, shopId]);
+    const { rows } = await q.query(`select id, thread_id, seq, role, text from public.ai_assistant_messages where id = $1 and shop_id = $2`, [messageId, shopId]);
     return rows[0] ? toMessage(messageRow.parse(rows[0])) : null;
   },
   async earlier(q, shopId, threadId, beforeSeq, limit) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `select id, thread_id, seq, role, text from public.ai_assistant_messages where thread_id = $1 and shop_id = $2 and seq < $3 order by seq desc limit $4`,
       [threadId, shopId, beforeSeq, limit],
     );
     return rows.map((r) => toMessage(messageRow.parse(r)));
   },
   async permissions(q, shopId, userId) {
-    const { rows } = await q.query<unknown>(`select private.member_permissions($1, $2) as perms`, [shopId, userId]);
+    const { rows } = await q.query(`select private.member_permissions($1, $2) as perms`, [shopId, userId]);
     return rows[0] ? permsRow.parse(rows[0]).perms : null;
   },
   async answered(q, shopId, threadId, runId) {
-    const { rows } = await q.query<unknown>(`select 1 as one from public.ai_assistant_messages where thread_id = $1 and shop_id = $2 and run_id = $3 limit 1`, [threadId, shopId, runId]);
+    const { rows } = await q.query(`select 1 as one from public.ai_assistant_messages where thread_id = $1 and shop_id = $2 and run_id = $3 limit 1`, [threadId, shopId, runId]);
     return rows.length > 0;
   },
   async append(q, shopId, input) {

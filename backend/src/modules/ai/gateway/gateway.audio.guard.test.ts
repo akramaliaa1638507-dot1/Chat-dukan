@@ -28,7 +28,7 @@ describe("audio in the AI gateway (phase 31A)", () => {
     expect(code).not.toMatch(/\b(transcript|payload|prompt|answer)\b/i);
   });
   it("the transcribe path never writes the text or the audio to the run row", () => {
-    const body = /async function transcribe[\s\S]*?\n {2}\}\n\n  return \{/.exec(gateway)?.[0] ?? "";
+    const body = /async function transcribe[\s\S]*?\n {2}\}\n\n {2}return \{/.exec(gateway)?.[0] ?? "";
     expect(body.length).toBeGreaterThan(500);
     // The FIRST argument of every `finish(` is the run record: codes and numbers only. The text only appears in the returned outcome (second argument).
     const records = [...body.matchAll(/finish\((\{[^}]*\})/g)].map((m) => m[1] ?? "");
@@ -36,7 +36,7 @@ describe("audio in the AI gateway (phase 31A)", () => {
     for (const rec of records) expect(rec).not.toMatch(/r\.text|input\.audio|\btext\b/);
   });
   it("the price check comes before the provider call, and the size check before the route lookup", () => {
-    const body = /async function transcribe[\s\S]*?\n {2}\}\n\n  return \{/.exec(gateway)?.[0] ?? "";
+    const body = /async function transcribe[\s\S]*?\n {2}\}\n\n {2}return \{/.exec(gateway)?.[0] ?? "";
     expect(body.indexOf("audio_size")).toBeLessThan(body.indexOf("getAudioRoute"));
     expect(body.indexOf("no_audio_price")).toBeLessThan(body.indexOf("callWithFallback"));
     expect(body.indexOf("kill_switch")).toBeLessThan(body.indexOf("callWithFallback"));

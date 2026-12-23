@@ -54,7 +54,7 @@ export function createPlatformAdminRepo(tx: TxRunner): PlatformAdminRepo {
     },
     async listReports(userId, q) {
       const { rows } = await tx.inUserTx(userId, (c) =>
-        c.query<unknown>(
+        c.query(
           `select report_id, kind, ${D("period_start")} as period_start, ${D("period_end")} as period_end, has_narrative, narrative_checked, ${TS("delivered_at")} as delivered_at, ${TS("created_at")} as created_at from private.admin_list_platform_reports($1, $2, $3::timestamptz)`,
           [q.kind, q.limit, q.before],
         ),
@@ -66,7 +66,7 @@ export function createPlatformAdminRepo(tx: TxRunner): PlatformAdminRepo {
     },
     async getReport(userId, id) {
       const { rows } = await tx.inUserTx(userId, (c) =>
-        c.query<unknown>(
+        c.query(
           `select report_id, kind, ${D("period_start")} as period_start, ${D("period_end")} as period_end, tables, narrative, narrative_checked, ${TS("delivered_at")} as delivered_at, ${TS("created_at")} as created_at from private.admin_get_platform_report($1::uuid)`,
           [id],
         ),
@@ -76,7 +76,7 @@ export function createPlatformAdminRepo(tx: TxRunner): PlatformAdminRepo {
     },
     async listCosts(userId, q) {
       const { rows } = await tx.inUserTx(userId, (c) =>
-        c.query<unknown>(
+        c.query(
           `select entry_id, ${D("period_month")} as period_month, category, vendor, amount_minor::text as amount_minor, currency, note, entered_by, ${TS("entered_at")} as entered_at, superseded_by from private.admin_list_platform_costs($1::date, $2)`,
           [q.month, q.includeOld],
         ),
@@ -87,11 +87,11 @@ export function createPlatformAdminRepo(tx: TxRunner): PlatformAdminRepo {
       });
     },
     async enterCost(userId, input) {
-      const { rows } = await tx.inUserTx(userId, (c) => c.query<unknown>("select private.admin_enter_platform_cost($1::date, $2, $3, $4::bigint, $5, $6) as id", args(input)));
+      const { rows } = await tx.inUserTx(userId, (c) => c.query("select private.admin_enter_platform_cost($1::date, $2, $3, $4::bigint, $5, $6) as id", args(input)));
       return idRow.parse(rows[0]).id;
     },
     async correctCost(userId, oldId, input) {
-      const { rows } = await tx.inUserTx(userId, (c) => c.query<unknown>("select private.admin_correct_platform_cost($1::uuid, $2::date, $3, $4, $5::bigint, $6, $7) as id", [oldId, ...args(input)]));
+      const { rows } = await tx.inUserTx(userId, (c) => c.query("select private.admin_correct_platform_cost($1::uuid, $2::date, $3, $4, $5::bigint, $6, $7) as id", [oldId, ...args(input)]));
       return idRow.parse(rows[0]).id;
     },
   };

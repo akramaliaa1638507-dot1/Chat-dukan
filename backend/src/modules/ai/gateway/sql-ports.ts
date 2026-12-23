@@ -95,7 +95,7 @@ export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly st
       if (ctx.scope !== "shop" || !ctx.shopId) throw new Error("rate needs a shop");
       const shopId = ctx.shopId;
       const { rows } = await tx.inJobTx(shopId, (q) =>
-        q.query<unknown>(
+        q.query(
           `select (select count(*) from public.ai_runs r
                     where r.shop_id = $1 and r.created_at >= now() - interval '1 minute' and r.status in ('ok', 'provider_failed', 'bad_output')) as shop_calls,
                   case when $2::uuid is null then 0 else
@@ -131,7 +131,7 @@ export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly st
       if (ctx.scope !== "shop" || !ctx.shopId) throw new Error("limits need a shop");
       const shopId = ctx.shopId;
       const { rows } = await tx.inJobTx(shopId, (q) =>
-        q.query<unknown>(
+        q.query(
           `select min(b.max_run_micros) as max_run, min(b.limit_micros - sp.spent) as remaining
              from public.ai_budgets b
             cross join lateral (

@@ -26,7 +26,7 @@ export function createAccountDeletionRepo(tx: TxRunner): AccountDeletionRepo {
   return {
     async current(userId) {
       const { rows } = await tx.inUserTx(userId, (q) =>
-        q.query<unknown>(`select id, status, ${TS("requested_at")} as requested_at, ${TS("due_at")} as due_at from private.account_deletion_current()`),
+        q.query(`select id, status, ${TS("requested_at")} as requested_at, ${TS("due_at")} as due_at from private.account_deletion_current()`),
       );
       const r = rows[0];
       if (r === undefined) return null;
@@ -34,7 +34,7 @@ export function createAccountDeletionRepo(tx: TxRunner): AccountDeletionRepo {
       return { id: p.id, status: p.status, requestedAt: p.requested_at, dueAt: p.due_at };
     },
     async soleOwnerShops(userId) {
-      const { rows } = await tx.inUserTx(userId, (q) => q.query<unknown>("select shop_id, shop_name, candidate_user_id, candidate_name from private.account_deletion_sole_owner_shops()"));
+      const { rows } = await tx.inUserTx(userId, (q) => q.query("select shop_id, shop_name, candidate_user_id, candidate_name from private.account_deletion_sole_owner_shops()"));
       const byShop = new Map<string, SoleOwnerShop>();
       for (const raw of rows) {
         const r = shopRow.parse(raw);
@@ -46,13 +46,13 @@ export function createAccountDeletionRepo(tx: TxRunner): AccountDeletionRepo {
     },
     async request(userId, choices) {
       const { rows } = await tx.inUserTx(userId, (q) =>
-        q.query<unknown>(`select id, ${TS("due_at")} as due_at from private.request_account_deletion($1::jsonb)`, [JSON.stringify(choices)]),
+        q.query(`select id, ${TS("due_at")} as due_at from private.request_account_deletion($1::jsonb)`, [JSON.stringify(choices)]),
       );
       const p = requestedRow.parse(rows[0]);
       return { id: p.id, dueAt: p.due_at };
     },
     async cancel(userId) {
-      await tx.inUserTx(userId, (q) => q.query<unknown>("select private.cancel_account_deletion() as ok"));
+      await tx.inUserTx(userId, (q) => q.query("select private.cancel_account_deletion() as ok"));
     },
   };
 }

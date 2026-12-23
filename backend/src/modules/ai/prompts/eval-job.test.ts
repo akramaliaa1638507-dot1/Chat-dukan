@@ -61,7 +61,7 @@ describe("prompt evaluation job", () => {
   });
 
   it("an invalid answer fails one case; a refusal (kill switch, budget) ends the run as error", async () => {
-    const bad = setup({ answers: [{ ok: false, status: "bad_output", reason: "validation" }, { ok: true, data: { intent: "hello" } }] });
+    const bad = setup({ answers: [{ ok: false, status: "bad_output", reason: "validation" }, { ok: true, data: { intent: "hello" } } as GatewayOutcome<unknown>] });
     await bad.handler(bad.ctx());
     expect(bad.finished[0]).toMatchObject({ outcome: "passed", casesPassed: 1, casesTotal: 2 });
     const stop = setup({ answers: [{ ok: false, status: "over_budget", reason: "budget" }] });

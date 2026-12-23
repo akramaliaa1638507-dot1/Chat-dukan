@@ -19,7 +19,7 @@ export function createReportStore(tx: TxRunner): ReportStore {
   return {
     async storeReport(kind, period, tables, agentId) {
       const { rows } = await tx.inJobTx(null, (q) =>
-        q.query<unknown>("select report_id, created from private.store_platform_report($1, $2::date, $3::date, $4::jsonb, $5::uuid)", [kind, period.start, period.end, JSON.stringify(tables), agentId]),
+        q.query("select report_id, created from private.store_platform_report($1, $2::date, $3::date, $4::jsonb, $5::uuid)", [kind, period.start, period.end, JSON.stringify(tables), agentId]),
       );
       const p = storedRow.parse(rows[0]);
       return { reportId: p.report_id, created: p.created };

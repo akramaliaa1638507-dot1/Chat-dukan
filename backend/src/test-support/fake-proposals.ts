@@ -22,7 +22,7 @@ export class FakeProposalApiRepo implements ProposalApiRepo {
     const t = this.now();
     const expiresAt = new Date(t + (over.expiresInMs ?? 24 * HOUR)).toISOString();
     this.items.push({
-      id, shopId, tool_key: "shop.apply_discount", summary: "Give 10 percent off product 55555555-5555-4555-8555-555555555555", status: "proposed", status_reason: null,
+      id, tool_key: "shop.apply_discount", summary: "Give 10 percent off product 55555555-5555-4555-8555-555555555555", status: "proposed", status_reason: null,
       input: { product_id: "55555555-5555-4555-8555-555555555555", percent: 10 }, agent_id: uuid(), run_id: uuid(), evidence_count: 0, decided_by: null, decided_at: null,
       executed_at: null, created_at: new Date(t - 1000 * this.items.length).toISOString(), expires_at: expiresAt, expired: false, ...over, shopId,
     });

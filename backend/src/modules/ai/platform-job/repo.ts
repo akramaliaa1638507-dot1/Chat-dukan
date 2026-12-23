@@ -60,7 +60,7 @@ export function createPlatformJobRepo(tx: TxRunner): PlatformJobRepo {
     },
     async toDeliver() {
       const { rows } = await tx.inJobTx(null, (q) =>
-        q.query<unknown>(
+        q.query(
           "select report_id, kind, to_char(period_start, 'YYYY-MM-DD') as period_start, to_char(period_end, 'YYYY-MM-DD') as period_end, tables, narrative, narrative_checked, created_at::text as created_at from private.platform_reports_to_deliver($1, $2)",
           [DELIVER_DAYS, DELIVER_LIMIT],
         ),

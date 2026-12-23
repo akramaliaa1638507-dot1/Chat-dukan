@@ -44,11 +44,11 @@ const COLUMNS = `id, kind, content, source, created_at, expires_at, (expires_at 
 
 export const pgMemoryRepo: MemoryRepo = {
   async list(q, shopId) {
-    const { rows } = await q.query<unknown>(`select ${COLUMNS} from public.ai_memory_items where shop_id = $1 order by created_at desc, id limit 200`, [shopId]);
+    const { rows } = await q.query(`select ${COLUMNS} from public.ai_memory_items where shop_id = $1 order by created_at desc, id limit 200`, [shopId]);
     return rows.map((r) => memoryRow.parse(r));
   },
   async add(q, shopId, userId, item, months) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `insert into public.ai_memory_items (shop_id, kind, content, created_by, expires_at)
        values ($1, $2, $3, $4, now() + make_interval(months => $5::int))
        on conflict (shop_id, md5(content)) do nothing
@@ -58,7 +58,7 @@ export const pgMemoryRepo: MemoryRepo = {
     return rows[0] ? memoryRow.parse(rows[0]) : null;
   },
   async update(q, shopId, itemId, change) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `update public.ai_memory_items
           set kind = coalesce($3::text, kind),
               content = coalesce($4::text, content),

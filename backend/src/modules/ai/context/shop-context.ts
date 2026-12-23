@@ -152,16 +152,16 @@ const conversationRow = z.object({ open: count, waiting: count, unread: count })
 export const pgShopContextReads: ShopContextReads = {
   async profile(q) {
     // `private.ai_shop_profile()` answers for the shop of the transaction only (migration 34); it takes no shop id, so there is nothing to choose.
-    const { rows } = await q.query<unknown>(`select name, business_country, default_currency, timezone, status from private.ai_shop_profile()`);
+    const { rows } = await q.query(`select name, business_country, default_currency, timezone, status from private.ai_shop_profile()`);
     if (!rows[0]) return null;
     const r = profileRow.parse(rows[0]);
     return { name: r.name, country: r.business_country, currency: r.default_currency, timezone: r.timezone, status: r.status };
   },
   async settings(q, shopId) {
-    const { rows } = await q.query<unknown>(`select order_mode, auto_order_limit_minor, delivery_methods from public.shop_settings where shop_id = $1`, [shopId]);
+    const { rows } = await q.query(`select order_mode, auto_order_limit_minor, delivery_methods from public.shop_settings where shop_id = $1`, [shopId]);
     if (!rows[0]) return null;
     const s = settingsRow.parse(rows[0]);
-    const langs = await q.query<unknown>(`select language_code, role from public.shop_languages where shop_id = $1 order by role, language_code`, [shopId]);
+    const langs = await q.query(`select language_code, role from public.shop_languages where shop_id = $1 order by role, language_code`, [shopId]);
     return {
       orderMode: s.order_mode,
       autoOrderLimitMinor: s.auto_order_limit_minor,
@@ -170,7 +170,7 @@ export const pgShopContextReads: ShopContextReads = {
     };
   },
   async catalogCounts(q, shopId) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `select count(*) filter (where status = 'active') as active, count(*) filter (where status = 'draft') as draft, count(*) filter (where status = 'archived') as archived
          from public.products where shop_id = $1`,
       [shopId],
@@ -178,11 +178,12 @@ export const pgShopContextReads: ShopContextReads = {
     return catalogRow.parse(rows[0] ?? { active: 0, draft: 0, archived: 0 });
   },
   async conversationCounts(q, shopId) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `select count(*) filter (where status = 'open') as open, count(*) filter (where status = 'pending_merchant') as waiting, coalesce(sum(unread_count), 0)::bigint as unread
          from public.conversations where shop_id = $1`,
       [shopId],
     );
-    return conversationRow.parse(rows[0] ?? { open: 0, waiting: 0, unread: 0 });
+    const c = conversationRow.parse(rows[0] ?? { open: 0, waiting: 0, unread: 0 });
+    return { open: c.open, waitingForMerchant: c.waiting, unread: c.unread };
   },
 };

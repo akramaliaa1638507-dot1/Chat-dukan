@@ -61,18 +61,18 @@ const COLUMNS = `id, tool_key, summary, status, status_reason, input, agent_id, 
 
 export const pgProposalApiRepo: ProposalApiRepo = {
   async list(q, shopId, status) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `select ${COLUMNS} from public.ai_action_proposals where shop_id = $1 and ($2::text is null or status = $2) order by created_at desc, id limit 100`,
       [shopId, status ?? null],
     );
     return rows.map((r) => row.parse(r));
   },
   async get(q, shopId, id, lock = false) {
-    const { rows } = await q.query<unknown>(`select ${COLUMNS} from public.ai_action_proposals where shop_id = $1 and id = $2${lock ? " for update" : ""}`, [shopId, id]);
+    const { rows } = await q.query(`select ${COLUMNS} from public.ai_action_proposals where shop_id = $1 and id = $2${lock ? " for update" : ""}`, [shopId, id]);
     return rows[0] ? row.parse(rows[0]) : null;
   },
   async decide(q, shopId, id, status, userId) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `update public.ai_action_proposals set status = $3, decided_by = $4, decided_at = now()
        where shop_id = $1 and id = $2 and status = 'proposed'
        returning ${COLUMNS}`,

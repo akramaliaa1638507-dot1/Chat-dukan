@@ -70,11 +70,11 @@ const THREAD_SELECT = `select t.id, t.title, t.status, t.created_at,
 
 export const pgAssistantApiRepo: AssistantApiRepo = {
   async agent(q, shopId) {
-    const { rows } = await q.query<unknown>(`select id, status from public.ai_agents where shop_id = $1 and kind = 'merchant_assistant'`, [shopId]);
+    const { rows } = await q.query(`select id, status from public.ai_agents where shop_id = $1 and kind = 'merchant_assistant'`, [shopId]);
     return rows[0] ? agentRow.parse(rows[0]) : null;
   },
   async listThreads(q, shopId, userId, status, limit) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `${THREAD_SELECT} where t.shop_id = $1 and t.user_id = $2 and ($3::text is null or t.status = $3)
        order by coalesce((select max(m.created_at) from public.ai_assistant_messages m where m.thread_id = t.id and m.shop_id = t.shop_id), t.created_at) desc, t.id
        limit $4`,
@@ -83,7 +83,7 @@ export const pgAssistantApiRepo: AssistantApiRepo = {
     return rows.map((r) => threadRow.parse(r));
   },
   async getThread(q, shopId, userId, threadId) {
-    const { rows } = await q.query<unknown>(`${THREAD_SELECT} where t.id = $1 and t.shop_id = $2 and t.user_id = $3`, [threadId, shopId, userId]);
+    const { rows } = await q.query(`${THREAD_SELECT} where t.id = $1 and t.shop_id = $2 and t.user_id = $3`, [threadId, shopId, userId]);
     return rows[0] ? threadRow.parse(rows[0]) : null;
   },
   async createThread(q, shopId, userId, agentId, title) {
@@ -113,14 +113,14 @@ export const pgAssistantApiRepo: AssistantApiRepo = {
     return rows.length > 0;
   },
   async listMessages(q, shopId, threadId, afterSeq, limit) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `select id, thread_id, seq, role, text, created_at from public.ai_assistant_messages where thread_id = $1 and shop_id = $2 and seq > $3 order by seq asc limit $4`,
       [threadId, shopId, afterSeq, limit],
     );
     return rows.map((r) => messageRow.parse(r));
   },
   async messageByKey(q, shopId, threadId, clientKey) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `select id, thread_id, seq, role, text, created_at from public.ai_assistant_messages where thread_id = $1 and shop_id = $2 and client_key = $3`,
       [threadId, shopId, clientKey],
     );
@@ -128,7 +128,7 @@ export const pgAssistantApiRepo: AssistantApiRepo = {
   },
   async addUserMessage(q, shopId, threadId, text, clientKey) {
     // The number is taken inside the insert. The database checks it again (trigger) and refuses a clash with a message written at the same moment.
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `insert into public.ai_assistant_messages (thread_id, shop_id, seq, role, text, client_key)
        select $1, $2, coalesce(max(m.seq), 0) + 1, 'user', $3, $4 from public.ai_assistant_messages m where m.thread_id = $1 and m.shop_id = $2
        on conflict on constraint ai_assistant_messages_client_key do nothing

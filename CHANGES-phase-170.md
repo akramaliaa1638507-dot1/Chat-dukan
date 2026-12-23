@@ -5,3 +5,4 @@ First real run: the SQL test may need small fixes (docs/15 open item 1).
 
 Fix 1 (after CI run #155): removed duplicate keys telegram and shop_not_active and added nav.telegram in shared/src/i18n/resources/{en,ur}.ts; added "telegram" to NAV_KEYS in shared/src/navigation/nav.ts. Full test run not done.
 Fix 2 (after CI run #156): mobile ai-limits-panel data check; 41 lint errors addressed. Lint, typecheck and tests not run here.
+Fix 3 (after CI run #157): backend typecheck errors and 2 lint errors; delivery routes moved into ROUTES in isolation/registry.ts. Not run here.

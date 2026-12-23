@@ -1128,3 +1128,4 @@ Notes:
 
 2026-12-22: CI run #155 failed. Phase 170 fix 1 done (shared duplicate keys, telegram menu key). Open: lint (41 errors), database job log. Not yet run in CI.
 2026-12-22: phase 170 fix 2 done (mobile typecheck, lint). Not yet run in CI. Web/backend typecheck and database job still open.
+2026-12-23: phase 170 fix 3 done (backend typecheck, lint). Not yet run in CI. Backend tests and database job still open.

@@ -25,23 +25,23 @@ export function pgToolStore(q: Queryable, disabledScopes: readonly string[]): To
   return {
     q,
     async loadRun(runId): Promise<RunFacts | null> {
-      const { rows } = await q.query<unknown>("select agent_id, shop_id, scope_type, status from public.ai_agent_runs where id = $1", [runId]);
+      const { rows } = await q.query("select agent_id, shop_id, scope_type, status from public.ai_agent_runs where id = $1", [runId]);
       if (!rows[0]) return null;
       const r = runRow.parse(rows[0]);
       return { agentId: r.agent_id, shopId: r.shop_id, scope: r.scope_type, status: r.status };
     },
     async loadAgent(agentId): Promise<AgentState | null> {
-      const { rows } = await q.query<unknown>("select scope_type, shop_id, kind, status, autonomy_level from public.ai_agents where id = $1", [agentId]);
+      const { rows } = await q.query("select scope_type, shop_id, kind, status, autonomy_level from public.ai_agents where id = $1", [agentId]);
       if (!rows[0]) return null;
       const a = agentRow.parse(rows[0]);
       return { scope: a.scope_type, shopId: a.shop_id, kind: a.kind, status: a.status, autonomyLevel: a.autonomy_level as AgentState["autonomyLevel"] };
     },
     async loadGrant(agentId, toolKey) {
-      const { rows } = await q.query<unknown>("select enabled, limits from public.ai_tool_grants where agent_id = $1 and tool_key = $2", [agentId, toolKey]);
+      const { rows } = await q.query("select enabled, limits from public.ai_tool_grants where agent_id = $1 and tool_key = $2", [agentId, toolKey]);
       return rows[0] ? grantRow.parse(rows[0]) : null;
     },
     async findCall(agentId, idempotencyKey): Promise<RecordedCall | null> {
-      const { rows } = await q.query<unknown>("select seq, outcome, tool_key, input_hash from public.ai_tool_calls where agent_id = $1 and idempotency_key = $2", [agentId, idempotencyKey]);
+      const { rows } = await q.query("select seq, outcome, tool_key, input_hash from public.ai_tool_calls where agent_id = $1 and idempotency_key = $2", [agentId, idempotencyKey]);
       if (!rows[0]) return null;
       const c = callRow.parse(rows[0]);
       return { seq: c.seq, outcome: c.outcome, toolKey: c.tool_key, inputHash: c.input_hash };

@@ -55,7 +55,7 @@ const row = z.object({ kind: z.enum(["merchant_preference", "business_fact", "op
 
 export const pgMemoryContextReads: MemoryContextReads = {
   async live(q, shopId, limit) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `select kind, content from public.ai_memory_items where shop_id = $1 and expires_at > now() order by created_at desc, id limit $2`,
       [shopId, limit],
     );

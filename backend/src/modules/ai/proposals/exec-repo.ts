@@ -29,7 +29,7 @@ export function pgExecPort(q: Queryable, disabledScopes: readonly string[]): Exe
   return {
     q,
     async lock(shopId, proposalId) {
-      const { rows } = await q.query<unknown>(
+      const { rows } = await q.query(
         `select p.id, p.shop_id, p.agent_id, p.run_id, p.tool_key, p.input, p.status, (p.expires_at <= now()) as past_expiry, p.decided_by,
                 (select c.seq from public.ai_tool_calls c where c.proposal_id = p.id order by c.seq limit 1) as call_seq
            from public.ai_action_proposals p where p.shop_id = $1 and p.id = $2 for update of p`,
@@ -47,11 +47,11 @@ export function pgExecPort(q: Queryable, disabledScopes: readonly string[]): Exe
     },
     blocked: (agent, shopId, toolKey) => store.isBlocked({ shopId, agentKind: agent.kind, toolKey }),
     async memberPermissions(shopId, userId) {
-      const { rows } = await q.query<unknown>("select private.member_permissions($1, $2) as perms", [shopId, userId]);
+      const { rows } = await q.query("select private.member_permissions($1, $2) as perms", [shopId, userId]);
       return rows[0] ? permsRow.parse(rows[0]).perms : null;
     },
     async move(shopId, proposalId, to, reason) {
-      const { rows } = await q.query<unknown>(
+      const { rows } = await q.query(
         "update public.ai_action_proposals set status = $3, status_reason = $4 where shop_id = $1 and id = $2 returning id",
         [shopId, proposalId, to, reason],
       );

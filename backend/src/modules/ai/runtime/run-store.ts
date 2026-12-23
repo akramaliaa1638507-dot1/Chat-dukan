@@ -64,7 +64,7 @@ const boundsRow = z.object({ max_run: z.coerce.number().int().min(0).nullable(),
 
 export const pgRunStore: RunStore = {
   async load(q, runId) {
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       `select r.id, r.agent_id, r.shop_id, r.agent_kind, a.status as agent_status, r.status, r.trigger_type, r.trigger_ref, r.thread_key, r.principal_user_id,
               r.steps, r.tool_calls, r.input_tokens, r.output_tokens, r.cost_micros, r.attempts
          from public.ai_agent_runs r join public.ai_agents a on a.id = r.agent_id
@@ -100,7 +100,7 @@ export const pgRunStore: RunStore = {
     );
   },
   async calls(q, runId) {
-    const { rows } = await q.query<unknown>("select seq, tool_key, outcome from public.ai_tool_calls where run_id = $1 order by seq", [runId]);
+    const { rows } = await q.query("select seq, tool_key, outcome from public.ai_tool_calls where run_id = $1 order by seq", [runId]);
     return rows.map((r) => {
       const c = callRow.parse(r);
       return { seq: c.seq, toolKey: c.tool_key, outcome: c.outcome };
@@ -109,7 +109,7 @@ export const pgRunStore: RunStore = {
   async bounds(q, shopId, agentKind) {
     // The run limit and the step limit of the shop's budget rows for this agent kind (the smallest of the periods). No budget row: a cost
     // bound of 0, so the run stops before its first step (the gateway also refuses a shop with no budget).
-    const { rows } = await q.query<unknown>(
+    const { rows } = await q.query(
       "select min(max_run_micros) as max_run, min(max_steps) as max_steps from public.ai_budgets where scope_type = 'shop' and shop_id = $1 and agent_kind = $2",
       [shopId, agentKind],
     );

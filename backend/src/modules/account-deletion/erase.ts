@@ -26,7 +26,7 @@ const countsRow = z.object({
 
 export const pgAccountEraseRepo: AccountEraseRepo = {
   async due(q, limit) {
-    const { rows } = await q.query<unknown>("select request_id, user_id from private.account_deletions_due($1)", [limit]);
+    const { rows } = await q.query("select request_id, user_id from private.account_deletions_due($1)", [limit]);
     return rows.map((r) => {
       const p = dueRow.parse(r);
       return { requestId: p.request_id, userId: p.user_id };

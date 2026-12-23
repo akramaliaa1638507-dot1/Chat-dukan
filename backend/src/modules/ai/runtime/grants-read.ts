@@ -9,6 +9,6 @@ const rows = z.array(z.object({ tool_key: z.string() }));
  * at every call.
  */
 export async function loadGrantedToolKeys(q: Queryable, agentId: string): Promise<string[]> {
-  const { rows: r } = await q.query<unknown>("select tool_key from public.ai_tool_grants where agent_id = $1 and enabled order by tool_key limit 100", [agentId]);
+  const { rows: r } = await q.query("select tool_key from public.ai_tool_grants where agent_id = $1 and enabled order by tool_key limit 100", [agentId]);
   return rows.parse(r).map((x) => x.tool_key);
 }

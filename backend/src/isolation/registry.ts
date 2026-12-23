@@ -360,6 +360,20 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "conversations.ts", method: "PATCH", path: "/:conversationId", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "messages.send" },
   { file: "conversations.ts", method: "POST", path: "/:conversationId/read", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
   { file: "message-media.ts", method: "POST", path: "/:conversationId/messages/:messageId/media-link", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
+  // Phase 118: the delivery routes (one permission each).
+  { file: "deliveries.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
+  { file: "deliveries.ts", method: "GET", path: "/:deliveryId", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
+  { file: "deliveries.ts", method: "GET", path: "/:deliveryId/history", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/assign", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/pick-up", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/start-transit", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/record-cash", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/deliver", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/fail", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/return", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/cancel", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/settle", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
@@ -389,20 +403,6 @@ export const JOB_TYPES: readonly string[] = [
   "maintenance.proposal_sweep",
   "maintenance.platform_reports",
   "maintenance.account_erase",
-  // Phase 118: the delivery routes (one permission each).
-  { file: "deliveries.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
-  { file: "deliveries.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
-  { file: "deliveries.ts", method: "GET", path: "/:deliveryId", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
-  { file: "deliveries.ts", method: "GET", path: "/:deliveryId/history", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/assign", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/pick-up", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/start-transit", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/record-cash", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/deliver", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/fail", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/return", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/cancel", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
-  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/settle", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
 ];
 
 /** Admin surfaces (phase 51 and 52): none exist. Mounting /admin before they are registered fails the guard. */
