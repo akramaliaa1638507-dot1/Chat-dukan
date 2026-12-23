@@ -23,11 +23,11 @@ insert into public.shops (id, name, slug, business_country, default_language, de
   ('65000000-0000-4000-8000-000000000001', 'C one', 'cb-one', 'PK', 'ur', 'PKR', 'Asia/Karachi', 'active'),
   ('65000000-0000-4000-8000-000000000002', 'C two', 'cb-two', 'PK', 'ur', 'PKR', 'Asia/Karachi', 'active');
 -- Shop one: delivery d1 (courier), d2 (courier), d3 (own rider). Shop two: delivery d9 (courier).
-insert into public.deliveries (id, shop_id, order_id, method, courier_key, requested_by_type, currency, idempotency_key) values
-  ('65000000-0000-4000-8000-0000000000d1', '65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000a1', 'courier', 'leopards', 'system', 'PKR', 'cb-idem-1'),
-  ('65000000-0000-4000-8000-0000000000d2', '65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000a2', 'courier', 'leopards', 'system', 'PKR', 'cb-idem-2'),
-  ('65000000-0000-4000-8000-0000000000d3', '65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000a3', 'own_rider', null, 'system', 'PKR', 'cb-idem-3'),
-  ('65000000-0000-4000-8000-0000000000d9', '65000000-0000-4000-8000-000000000002', '65000000-0000-4000-8000-0000000000a9', 'courier', 'leopards', 'system', 'PKR', 'cb-idem-9');
+insert into public.deliveries (id, shop_id, order_id, method, courier_key, requested_by_type, requested_by, currency, idempotency_key) values
+  ('65000000-0000-4000-8000-0000000000d1', '65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000a1', 'courier', 'leopards', 'system', null, 'PKR', 'cb-idem-1'),
+  ('65000000-0000-4000-8000-0000000000d2', '65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000a2', 'courier', 'leopards', 'system', null, 'PKR', 'cb-idem-2'),
+  ('65000000-0000-4000-8000-0000000000d3', '65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000a3', 'own_rider', null, 'merchant', '65000000-0000-4000-8000-0000000000f3', 'PKR', 'cb-idem-3'),
+  ('65000000-0000-4000-8000-0000000000d9', '65000000-0000-4000-8000-000000000002', '65000000-0000-4000-8000-0000000000a9', 'courier', 'leopards', 'system', null, 'PKR', 'cb-idem-9');
 set local session_replication_role = origin;
 
 -- 1. Only the system writes -------------------------------------------------------------------------------------------------------------------------------

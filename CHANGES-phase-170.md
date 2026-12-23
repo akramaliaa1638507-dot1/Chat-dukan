@@ -15,7 +15,3 @@ Fix 5 (after CI run #159): database job pulls Supabase images from ghcr.io and t
 Fix 6 (after CI run #160): database job prints a short error (also as an annotation) for supabase start and SQL checks. The cause is not yet known.
 Fix 7 (after CI run #160): first real database error. order_items had no unique (shop_id, id), which return_items needs; added in migration 20261210120000. All other foreign keys checked by a script. Migrations not run here (no Postgres).
 Fix 8 (after CI run #161, migrations now apply): grant execute on private.courier_booking_system_only; run-all.sh prints the first error of each failed file at the end. 18 other SQL check files still fail, causes not yet seen.
-Fix 9 (after CI run #162, SQL checks).
-Real bugs fixed: media migration had dropped the "external message id is set once" rule; courier delivery could not move requested -> assigned; ai_recommendations, ai_notes and followup_tasks never revoked Supabase default rights (anon had SELECT); feature flag change log ordering.
-Test fixes: seed data missing required columns or parent rows; expected error codes; order event count; platform views check skips the extensions schema.
-Not run here (no Postgres). Only the first error of each file was known, so more may follow.

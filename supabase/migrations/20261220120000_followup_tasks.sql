@@ -22,8 +22,6 @@ create table public.followup_tasks (
   constraint followup_tasks_done_matches_status check ((status = 'done') = (done_at is not null)),
   constraint followup_tasks_conversation_fk foreign key (shop_id, conversation_id) references public.conversations (shop_id, id) on delete cascade
 );
--- Supabase gives new tables rights to every role by default: take them all away first, then grant only what is needed below.
-revoke all on public.followup_tasks from public, anon, authenticated, app_api, app_worker, app_platform_ai;
 create index followup_tasks_conversation_idx on public.followup_tasks (shop_id, conversation_id, status, created_at desc);
 create index followup_tasks_shop_day_idx on public.followup_tasks (shop_id, created_at desc);
 create index followup_tasks_open_due_idx on public.followup_tasks (shop_id, due_at nulls last, created_at) where status = 'open';

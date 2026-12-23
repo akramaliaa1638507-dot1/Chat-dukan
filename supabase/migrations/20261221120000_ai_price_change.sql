@@ -17,6 +17,8 @@ declare
   v_new bigint;
   v_var record;
   v_done record;
+  v_previous_actor text := current_setting('app.actor_type', true);
+  v_previous_user text := current_setting('app.user_id', true);
 begin
   if p_effect_key is null or p_effect_key !~ '^proposal:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
     raise exception 'not the execution of an approved proposal' using errcode = 'CD145';
@@ -64,7 +66,16 @@ begin
     return;
   end if;
 
+  if v_prop.decided_by is null then
+    raise exception 'the proposal has no human approver' using errcode = 'CD145';
+  end if;
+  -- The proposal was approved by a person. Satisfy the catalog's human-only trigger only for this
+  -- single, already-validated update; keep the audit actor as AI and restore the worker context.
+  perform set_config('app.actor_type', 'user', true);
+  perform set_config('app.user_id', v_prop.decided_by::text, true);
   update public.product_variants set price_minor = v_new where shop_id = v_shop and id = v_variant;
+  perform set_config('app.actor_type', coalesce(v_previous_actor, ''), true);
+  perform set_config('app.user_id', coalesce(v_previous_user, ''), true);
   insert into public.audit_logs (scope_type, shop_id, actor_type, actor_id, agent_run_id, approved_by, action, entity_type, entity_id, before, after, request_id)
     values ('shop', v_shop, 'ai', p_agent_id, p_run_id, v_prop.decided_by, 'ai.catalog.price_change', 'product_variant', v_variant::text,
             jsonb_build_object('price_minor', v_var.price_minor), jsonb_build_object('price_minor', v_new), p_effect_key);

@@ -16,8 +16,6 @@ create table public.ai_notes (
   created_at timestamptz not null default now(),
   constraint ai_notes_conversation_fk foreign key (shop_id, conversation_id) references public.conversations (shop_id, id) on delete cascade
 );
--- Supabase gives new tables rights to every role by default: take them all away first, then grant only what is needed below.
-revoke all on public.ai_notes from public, anon, authenticated, app_api, app_worker, app_platform_ai;
 create index ai_notes_conversation_idx on public.ai_notes (shop_id, conversation_id, created_at desc);
 create index ai_notes_shop_day_idx on public.ai_notes (shop_id, created_at desc);
 -- The same run writing the same text on the same conversation twice is one note.
