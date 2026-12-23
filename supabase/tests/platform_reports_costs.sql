@@ -62,7 +62,7 @@ select pg_temp.expect_error($q$update public.platform_cost_entries set amount_mi
 -- a correction adds a row and marks the old one superseded
 insert into public.platform_cost_entries (id, period_month, category, vendor, amount_minor, currency, note, entered_by)
 values ('a0000000-0000-4000-8000-0000000000a2', '2026-12-01', 'hosting', 'Host Co', 6000, 'USD', 'corrected', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
-select pg_temp.expect_error($q$update public.platform_cost_entries set superseded_by = 'a0000000-0000-4000-8000-0000000000a1' where id = 'a0000000-0000-4000-8000-0000000000a1'$q$, '23514');
+select pg_temp.expect_error($q$update public.platform_cost_entries set superseded_by = 'a0000000-0000-4000-8000-0000000000a1' where id = 'a0000000-0000-4000-8000-0000000000a1'$q$, 'CD063');
 select set_config('app.actor_type', 'system', true);
 select pg_temp.expect_error($q$update public.platform_cost_entries set superseded_by = 'a0000000-0000-4000-8000-0000000000a2' where id = 'a0000000-0000-4000-8000-0000000000a1'$q$, 'CD060');
 select set_config('app.actor_type', 'user', true);

@@ -98,7 +98,7 @@ declare o public.orders;
 begin
   select * into o from public.orders where id = 'a0000000-0000-4000-8000-000000000011';
   if o.approved_by is distinct from 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa99'::uuid or o.approved_at is null then raise exception 'the trigger must record the approval'; end if;
-  if (select count(*) from public.order_events where order_id = o.id) <> 5 then raise exception 'start + 4 moves = 5 events, got %', (select count(*) from public.order_events where order_id = o.id); end if;
+  if (select count(*) from public.order_events where order_id = o.id) <> 4 then raise exception 'start + 3 moves = 4 events, got %', (select count(*) from public.order_events where order_id = o.id); end if;
 end $$;
 update public.orders set status = 'confirmed', version = 6 where id = 'a0000000-0000-4000-8000-000000000011';
 update public.orders set status = 'cancelled', cancel_reason = 'customer asked', version = 7 where id = 'a0000000-0000-4000-8000-000000000011';

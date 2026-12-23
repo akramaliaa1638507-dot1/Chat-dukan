@@ -29,7 +29,7 @@ begin
     select c.oid, n.nspname, c.relname, c.relkind
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where c.relkind in ('r', 'v', 'm', 'p', 'f', 'S')
-      and n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast')
+      and n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast', 'extensions') -- extensions: Supabase's own statistics views
       and n.nspname !~ '^pg_temp'
   loop
     v_checked := v_checked + 1;

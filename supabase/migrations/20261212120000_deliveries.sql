@@ -274,7 +274,7 @@ begin
   end if;
 
   -- 7. A move.
-  select m into v_row from unnest(v_moves) m where split_part(m, '|', 1) = old.status || '>' || new.status;
+  select m into v_row from unnest(v_moves) m where split_part(m, '|', 1) = old.status || '>' || new.status and old.method = any (string_to_array(split_part(m, '|', 2), ','));
   if v_row is null then
     raise exception 'invalid transition % to %', old.status, new.status using errcode = 'CD129';
   end if;

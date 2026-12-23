@@ -82,7 +82,7 @@ select pg_temp.expect_error($$insert into public.ai_memory_items (shop_id, kind,
 select pg_temp.expect_error($$insert into public.ai_memory_items (shop_id, kind, content, created_by) values (current_setting('test.shop_a')::uuid, 'secret_stuff', 'Some note here', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$$, '23514');
 select pg_temp.expect_error($$insert into public.ai_memory_items (shop_id, kind, content, source, created_by) values (current_setting('test.shop_a')::uuid, 'business_fact', 'From a proposal', 'proposal', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$$, '23514');
 select pg_temp.expect_error($$insert into public.ai_memory_items (shop_id, kind, content, created_by) values (current_setting('test.shop_a')::uuid, 'business_fact', 'Written for someone else', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')$$, 'CD030');
-select pg_temp.expect_error($$insert into public.ai_memory_items (shop_id, kind, content, created_by) values (current_setting('test.shop_b')::uuid, 'business_fact', 'Wrong shop for this context', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$$, '42501');
+select pg_temp.expect_error($$insert into public.ai_memory_items (shop_id, kind, content, created_by) values (current_setting('test.shop_b')::uuid, 'business_fact', 'Wrong shop for this context', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$$, 'CD033');
 
 -- change: kind, content and expiry; nothing else
 update public.ai_memory_items set content = 'We close on Fridays at 6 pm.', kind = 'operating_note', expires_at = now() + interval '18 months' where shop_id = current_setting('test.shop_a')::uuid;

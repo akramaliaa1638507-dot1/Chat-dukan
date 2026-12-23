@@ -106,6 +106,8 @@ select pg_temp.expect_error('select * from private.admin_get_platform_report(gen
 
 -- 4. Costs: enter, list, correct (new row, old marked), correct twice refused, bad values, nothing deleted ----------------------------------
 select private.admin_enter_platform_cost('2026-12-01', 'hosting', 'Railway', 2500, 'USD', 'first');
+-- this block reads the table itself to verify, which app_api may not do
+reset role;
 do $$
 declare v_old uuid; v_new uuid; n int;
 begin
@@ -120,6 +122,7 @@ begin
   perform set_config('test.old', v_old::text, true);
   perform set_config('test.new', v_new::text, true);
 end $$;
+set local role app_api;
 select pg_temp.expect_error(format($q$select private.admin_correct_platform_cost(%L, '2026-12-01', 'hosting', 'Railway', 1, 'USD', null)$q$, current_setting('test.old')), 'CD072');
 select pg_temp.expect_error($q$select private.admin_correct_platform_cost(gen_random_uuid(), '2026-12-01', 'hosting', 'Railway', 1, 'USD', null)$q$, 'CD071');
 select pg_temp.expect_error($q$select private.admin_enter_platform_cost('2026-12-15', 'hosting', 'x', 1, 'USD', null)$q$, '23514');

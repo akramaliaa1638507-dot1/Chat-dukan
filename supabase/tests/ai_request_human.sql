@@ -38,6 +38,16 @@ insert into public.ai_agent_runs (id, agent_id, scope_type, shop_id, agent_kind,
   ('a0000000-0000-4000-8000-000000137b01', (select id from public.ai_agents where shop_id = current_setting('test.shop_a')::uuid and kind = 'merchant_assistant'), 'shop', current_setting('test.shop_a')::uuid, 'merchant_assistant', 'merchant_message', 'succeeded', 'done', now()),
   ('a0000000-0000-4000-8000-000000137b02', (select id from public.ai_agents where shop_id = current_setting('test.shop_a')::uuid and kind = 'merchant_assistant'), 'shop', current_setting('test.shop_a')::uuid, 'merchant_assistant', 'merchant_message', 'succeeded', 'done', now()),
   ('b0000000-0000-4000-8000-000000137b01', (select id from public.ai_agents where shop_id = current_setting('test.shop_b')::uuid and kind = 'merchant_assistant'), 'shop', current_setting('test.shop_b')::uuid, 'merchant_assistant', 'merchant_message', 'succeeded', 'done', now());
+insert into public.customers (id, shop_id, display_name) values
+  ('a0000000-0000-4000-8000-000000137d01', current_setting('test.shop_a')::uuid, 'Customer a1'),
+  ('a0000000-0000-4000-8000-000000137d02', current_setting('test.shop_a')::uuid, 'Customer a2'),
+  ('a0000000-0000-4000-8000-000000137d03', current_setting('test.shop_a')::uuid, 'Customer a3'),
+  ('b0000000-0000-4000-8000-000000137d01', current_setting('test.shop_b')::uuid, 'Customer b1');
+insert into public.channel_identities (id, shop_id, customer_id, channel_key, external_id) values
+  ('a0000000-0000-4000-8000-000000137e01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000137d01', 'whatsapp', '92300000137a1'),
+  ('a0000000-0000-4000-8000-000000137e02', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000137d02', 'whatsapp', '92300000137a2'),
+  ('a0000000-0000-4000-8000-000000137e03', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000137d03', 'whatsapp', '92300000137a3'),
+  ('b0000000-0000-4000-8000-000000137e01', current_setting('test.shop_b')::uuid, 'b0000000-0000-4000-8000-000000137d01', 'whatsapp', '92300000137b1');
 insert into public.conversations (id, shop_id, customer_id, channel_identity_id, channel_key) values
   ('a0000000-0000-4000-8000-000000137c01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000137d01', 'a0000000-0000-4000-8000-000000137e01', 'whatsapp'),
   ('a0000000-0000-4000-8000-000000137c02', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000137d02', 'a0000000-0000-4000-8000-000000137e02', 'whatsapp'),

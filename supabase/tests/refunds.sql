@@ -141,7 +141,7 @@ select set_config('app.user_id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0111', true);
 select set_config('app.shop_id', current_setting('test.shop_a'), true);
 select set_config('app.actor_type', 'user', true);
 -- a provider id and a provider move do not belong to a manual refund; the system could not complete a manual refund
-select pg_temp.expect_error($q$update public.refunds set status = 'completed', external_refund_id = 'prov-1', version = 3 where id = 'a0000000-0000-4000-8000-0000000111e1'$q$, '23514');
+select pg_temp.expect_error($q$update public.refunds set status = 'completed', external_refund_id = 'prov-1', version = 3 where id = 'a0000000-0000-4000-8000-0000000111e1'$q$, 'CD111');
 select pg_temp.expect_error($q$update public.refunds set status = 'processing', version = 3 where id = 'a0000000-0000-4000-8000-0000000111e1'$q$, 'CD108');
 -- by hand the payment cannot be touched: no right on the sum, and a refund move without the refund trigger is refused even with the flag said by hand
 select pg_temp.expect_error($q$update public.payments set refunded_minor = 1000, version = 3 where id = 'a0000000-0000-4000-8000-0000000111f1'$q$, '42501');

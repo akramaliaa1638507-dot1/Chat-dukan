@@ -17,7 +17,7 @@ create table public.feature_flag_changes (
   reason text not null check (char_length(reason) between 1 and 300),
   -- The staff member. Emptied if that account goes.
   changed_by uuid references auth.users (id) on delete set null,
-  changed_at timestamptz not null default now(),
+  changed_at timestamptz not null default clock_timestamp(),
   constraint feature_flag_changes_is_a_change check (old_enabled is distinct from new_enabled)
 );
 create index feature_flag_changes_recent_idx on public.feature_flag_changes (changed_at desc, id desc);

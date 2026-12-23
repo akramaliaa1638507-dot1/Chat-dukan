@@ -39,6 +39,7 @@ insert into public.ai_agent_runs (id, agent_id, scope_type, shop_id, agent_kind,
   ('a0000000-0000-4000-8000-000000144b02', (select id from public.ai_agents where shop_id = current_setting('test.shop_a')::uuid and kind = 'merchant_assistant'), 'shop', current_setting('test.shop_a')::uuid, 'merchant_assistant', 'merchant_message', 'succeeded', 'done', now()),
   ('b0000000-0000-4000-8000-000000144b01', (select id from public.ai_agents where shop_id = current_setting('test.shop_b')::uuid and kind = 'merchant_assistant'), 'shop', current_setting('test.shop_b')::uuid, 'merchant_assistant', 'merchant_message', 'succeeded', 'done', now());
 set local session_replication_role = origin;
+select set_config('app.actor_type', 'user', true); -- only a person may create products
 insert into public.products (id, shop_id, name) values
   ('a0000000-0000-4000-8000-000000144f01', current_setting('test.shop_a')::uuid, 'Product A'),
   ('b0000000-0000-4000-8000-000000144f01', current_setting('test.shop_b')::uuid, 'Product B');

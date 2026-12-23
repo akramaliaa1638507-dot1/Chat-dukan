@@ -34,6 +34,8 @@ create table public.ai_recommendations (
   constraint ai_recommendations_order_fk foreign key (shop_id, order_id) references public.orders (shop_id, id),
   constraint ai_recommendations_payment_fk foreign key (shop_id, payment_id) references public.payments (shop_id, id)
 );
+-- Supabase gives new tables rights to every role by default: take them all away first, then grant only what is needed below.
+revoke all on public.ai_recommendations from public, anon, authenticated, app_api, app_worker, app_platform_ai;
 -- One open refund recommendation per payment: a retried or repeated run finds the one that exists.
 create unique index ai_recommendations_one_open_refund on public.ai_recommendations (shop_id, payment_id) where kind = 'refund' and status = 'open';
 create index ai_recommendations_shop_status_idx on public.ai_recommendations (shop_id, status, created_at desc);
