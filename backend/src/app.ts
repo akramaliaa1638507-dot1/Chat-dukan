@@ -347,10 +347,15 @@ function withInvalidation(service: AccountDeletionService, guard: { invalidate(u
 }
 
 let defaultApp: express.Express | null = null;
+let initPromise: Promise<void> | null = null;
 export function setDefaultApp(a: express.Express): void {
   defaultApp = a;
 }
-export default function handler(req: express.Request, res: express.Response): void {
+export default async function handler(req: express.Request, res: express.Response): Promise<void> {
+  if (!defaultApp) {
+    initPromise ??= import("./server.js").then(() => undefined);
+    await initPromise;
+  }
   if (!defaultApp) {
     res.status(503).json({ error: "App not initialized" });
     return;
