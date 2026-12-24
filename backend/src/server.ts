@@ -216,9 +216,12 @@ server.keepAliveTimeout = 65_000;
 
 function shutdown(signal: string): void {
   logger.info({ signal }, "shutting down");
-  if (server) server.close(() => { else
-    void (pool ? pool.end() : Promise.resolve()).finally(() => process.exit(0));
-  });
+  const closePool = () => void (pool ? pool.end() : Promise.resolve()).finally(() => process.exit(0));
+  if (server) {
+    server.close(closePool);
+  } else {
+    closePool();
+  }
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
