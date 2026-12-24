@@ -1,4 +1,4 @@
-import { createApp, setDefaultApp } from "./app.js";
+import { createApp, setDefaultApp, isServerless } from "./app.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { createFlagsAdminRepo, createFlagsAdminService } from "./modules/feature-flags/admin.js";
 import { loadConfig } from "./config.js";
@@ -202,7 +202,7 @@ if (config.NODE_ENV === "production" && config.TRUST_PROXY_HOPS === 0) {
 }
 
 let server: ReturnType<typeof app.listen> | undefined;
-if (!process.env.VERCEL) {
+if (!isServerless) {
 server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, "api listening");
 });

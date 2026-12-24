@@ -348,10 +348,12 @@ function withInvalidation(service: AccountDeletionService, guard: { invalidate(u
 
 let defaultApp: express.Express | null = null;
 let initPromise: Promise<void> | null = null;
+export let isServerless = false;
 export function setDefaultApp(a: express.Express): void {
   defaultApp = a;
 }
 export default async function handler(req: express.Request, res: express.Response): Promise<void> {
+  isServerless = true;
   if (!defaultApp) {
     initPromise ??= import("./server.js").then(() => undefined);
     await initPromise;
