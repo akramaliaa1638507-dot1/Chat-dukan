@@ -5,7 +5,6 @@
     "loadtests/**",
     "backend/src/logistics/index.ts",
     "backend/src/modules/ai/shadow/index.ts",
-    "backend/src/modules/orders/index.ts",
     "mobile/babel.config.js",
     "mobile/metro.config.js"
   ],
@@ -24,5 +23,12 @@
     "enumMembers": "off",
     "classMembers": "off",
     "unresolved": "off"
+  },
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/store/*.mjs"
+      ]
+    }
   }
 }
