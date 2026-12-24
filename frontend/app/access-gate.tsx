@@ -4,6 +4,7 @@ import { useAccessGate, useAuth, useResendCooldown, useSecurity } from "@chatduk
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { DeletionGate } from "./deletion-gate";
 import { MfaChallenge } from "./mfa-challenge";
 
 const centered = (node: ReactNode) => <main className="mx-auto max-w-xl p-8">{node}</main>;
@@ -59,5 +60,5 @@ export function AccessGate({ children }: { children: ReactNode }) {
       </section>,
     );
   }
-  return <>{children}</>;
+  return <DeletionGate>{children}</DeletionGate>;
 }

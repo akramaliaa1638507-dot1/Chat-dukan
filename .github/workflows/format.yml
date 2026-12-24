@@ -25,7 +25,7 @@ jobs:
       - name: Lint the formatted files
         run: pnpm lint
       - name: Test the formatted files
-        run: pnpm --filter @chatdukan/shared build && pnpm exec turbo run test --filter=@chatdukan/shared --filter=@chatdukan/backend
+        run: pnpm --filter @chatdukan/shared build && pnpm exec turbo run test --filter=@chatdukan/shared --filter=@chatdukan/backend --continue
       - name: Push the formatted files to a branch
         run: |
           git config user.name "github-actions[bot]"

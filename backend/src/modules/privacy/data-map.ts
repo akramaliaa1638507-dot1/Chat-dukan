@@ -67,7 +67,7 @@ export const DATA_MAP: readonly DataMapEntry[] = [
     personal: ["display_name", "locale", "user_id"],
     erase: "user_account_flow",
     retention: { kind: "permanent" },
-    note: "The signed-in person's own profile. Deleted with the account (account closure flow, not built yet).",
+    note: "The signed-in person's own profile. Erased IN PLACE by the account deletion flow (name and language removed, account disabled, `erased_at` set; phases 159 to 161): the row stays so that orders, payments, refunds and deliveries keep a valid link and name nobody.",
   },
   {
     table: "public.shops",
@@ -115,6 +115,53 @@ export const DATA_MAP: readonly DataMapEntry[] = [
   { table: "public.ai_tool_grants", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Tool permissions of an agent." },
   { table: "public.ai_budgets", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "AI spending limits." },
   { table: "public.ai_kill_switches", subject: "none", personal: ["reason"], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Free text reason written by staff; no customer data expected." },
+  // Phase 24B: the AI gateway. The run row holds codes and numbers only (no prompt, no answer, no provider text), so it is not personal data.
+  { table: "public.ai_providers", subject: "none", personal: [], erase: "not_personal", retention: { kind: "permanent" }, note: "Which AI providers exist and whether each is on. Platform data." },
+  { table: "public.ai_models", subject: "none", personal: [], erase: "not_personal", retention: { kind: "permanent" }, note: "Model names, capabilities and prices. Platform data." },
+  { table: "public.ai_routes", subject: "none", personal: [], erase: "not_personal", retention: { kind: "permanent" }, note: "Which model answers which kind of task, with its fallback. Platform data." },
+  { table: "public.ai_runs", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "One row per AI call: tokens, cost, route, outcome code. No prompt or answer text. The conversation id (phase 33-2B-1) is a plain id with no foreign key: erasing a customer deletes the conversation, the cost row stays. A purge after 12 months comes with the cost reports (phase 33)." },
+  // Phase 33A-1: the agent runtime records. Codes, numbers and ids; the tool input is stored only as a hash and a redacted copy made by code.
+  { table: "public.ai_agent_runs", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "One row per run of an agent: trigger id, counters, cost, end reason. No prompt or answer text. A purge after 12 months comes with the cost reports (phase 33)." },
+  { table: "public.ai_assistant_threads", subject: "member", personal: ["title"], erase: "user_account_flow", retention: { kind: "while_shop_exists" }, note: "One conversation of one team member with the shop assistant, private to that member. The title can describe what they asked. The owner may delete a thread (its messages go with it). Deleted with the shop; the account closure flow (not built) must remove the member's threads." },
+  { table: "public.ai_assistant_messages", subject: "member", personal: ["text"], erase: "user_account_flow", retention: { kind: "while_shop_exists" }, note: "What a team member asked the shop assistant and what it answered. Text only, append only; goes with its thread or the shop. The text can name customers or quote shop figures: it is shown only to the owner of the thread." },
+  { table: "public.ai_tool_calls", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "One row per tool call: tool key, risk class, input hash, a redacted copy of the input made by code (no free customer text), outcome. Append only." },
+  // Phase 25A: prompt versions. The text is written by us (shared rows) or by the merchant (shop rows, for example the instruction box); no customer data is expected in it.
+  { table: "public.prompt_versions", subject: "shop", personal: ["content"], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Versions of AI prompts with their state. Shared rows (no shop) are platform data. Shop rows hold text the merchant wrote; no customer data expected." },
+  { table: "public.ai_memory_items", subject: "shop", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Short business facts a person told the shop assistant to remember (docs/05 section 10). Customer data, message text, payment details and credentials must not be in it: the API and the database refuse the obvious cases (an email, a long number, a key). Hard deleted by the merchant; expires after 12 months unless renewed; an item expired for over 90 days is deleted when the merchant next adds one. Deleted with the shop." },
+  // Phase 99: orders. The snapshots of the customer and the address are the personal part; they are blanked on an erasure request and the financial facts stay (accounting law, legal check).
+  { table: "public.orders", subject: "customer", personal: ["customer_snapshot", "shipping_address"], handlerId: "orders", erase: "handler", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "One order per row. The customer snapshot and the address are blanked on an erasure request; amounts, status and dates stay as the financial record." },
+  { table: "public.order_items", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "Lines of an order: product name, SKU and price at order time. No customer data." },
+  { table: "public.order_events", subject: "none", personal: ["reason"], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "Append only history of status changes with who and why. The reason is a short merchant text, no customer data expected." },
+  // Phase 104: payments. Financial records, kept 7 years like the order; nothing here names the customer. The customer's proof picture is a chat media file.
+  { table: "public.payments", subject: "customer", personal: ["reference_claimed", "proof_media_id"], handlerId: "payments", erase: "kept_as_proof", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "One row per payment of an order: amount, method, status, level of proof, the transaction id the customer quoted (letters and digits only, a table check). Kept as the financial record and exported with the customer's data. The customer's picture of the proof is a chat media file: it is removed with the customer's media and the link is then cut; the media retention job does not know about payments yet (open question, brief item 425)." },
+  { table: "public.payment_events", subject: "none", personal: ["reason"], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "Append only history of payment status changes with who and why. The reason is a short merchant or system text, no customer data expected." },
+  // Phase 111: refunds and returns. Financial records, kept 7 years like the payment; reason codes only, no free text, nothing names the customer.
+  { table: "public.refunds", subject: "customer", personal: [], handlerId: "refunds", erase: "kept_as_proof", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "One row per refund of a payment: amount, mode (manual or provider), status, reason code, who requested and who decided. No name, address or free text (the only text is a short merchant reason for a rejection or a failure). Kept as the financial record and exported with the customer's data." },
+  { table: "public.refund_events", subject: "none", personal: ["reason"], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "Append only history of refund status changes with who and why. The reason is a short merchant or system text, no customer data expected." },
+  { table: "public.returns", subject: "customer", personal: [], handlerId: "refunds", erase: "kept_as_proof", retention: { kind: "years", years: 7, note: "kept with the refund it may lead to, legal check" }, note: "One row per return of goods: status, reason code, outcome code, who requested and who decided. No free text. Kept with the order and exported with the customer's data." },
+  { table: "public.return_items", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "kept with the return" }, note: "Which order lines and how many came back. Append only. Holds ids and numbers only." },
+  { table: "public.return_events", subject: "none", personal: ["reason"], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "kept with the return" }, note: "Append only history of return status changes with who and why. The reason is a short merchant or system text, no customer data expected." },
+  // Phase 123 (old name 39A part 3): refund recommendations. Written only by a database function in an AI run; ids, amounts computed by the database, a reason code and a short advisory text of the model that may mention the customer.
+  { table: "public.ai_recommendations", subject: "customer", personal: ["rationale"], handlerId: "ai_recommendations", erase: "handler", retention: { kind: "while_shop_exists" }, note: "A refund case the assistant prepared for a person: ids of the order, payment, delivery and return, the amounts the database computed, a reason code, a confidence word and a short advisory text. Exported with the customer's data (found through the customer's orders) and DELETED when the customer is erased: it is an opinion of the assistant, not a record the shop must keep. Deleted with the shop." },
+  // Phase 134 (old name 39B part 5): internal notes of the assistant on a conversation. Written only by a database function in an AI run.
+  { table: "public.ai_notes", subject: "customer", personal: ["text"], handlerId: "ai_notes", erase: "handler", retention: { kind: "while_shop_exists" }, note: "A short internal remark the assistant left on a conversation for the shop's people; never sent to the customer. The text may mention the customer. Exported with the customer's data (found through the customer's conversations) and DELETED when the customer is erased: it is an opinion of the assistant, not a record the shop must keep. Deleted with the shop." },
+  // Phase 141 (old name 39B part 11): follow-up tasks the assistant set on a conversation. Created only by a database function in an AI run.
+  { table: "public.followup_tasks", subject: "customer", personal: ["title"], handlerId: "followup_tasks", erase: "handler", retention: { kind: "while_shop_exists" }, note: "A short to-do the assistant set for the shop's people on a conversation; never sent to the customer. The title may mention the customer. Exported with the customer's data (found through the customer's conversations) and DELETED when the customer is erased: it is the assistant's own to-do, not a record the shop must keep. Deleted with the shop." },
+  // Phase 116: deliveries. Records kept with the order, 7 years; no name, address or phone (the address stays in the order); a short merchant text at most.
+  { table: "public.deliveries", subject: "customer", personal: [], handlerId: "deliveries", erase: "kept_as_proof", retention: { kind: "years", years: 7, note: "kept with the order, legal check" }, note: "One row per delivery of an order: method, status, cash on delivery figures, reason code, tracking number, the rider's user id. No name, address or phone. Kept with the order and exported with the customer's data." },
+  { table: "public.delivery_events", subject: "none", personal: ["reason"], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "kept with the delivery" }, note: "Append only history of delivery status changes with who and why. The reason is a short merchant text, no customer data expected." },
+  // Phase 170: courier booking. No name, address or phone: only the courier's ids and short status words.
+  { table: "public.delivery_jobs", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "kept with the delivery" }, note: "One live courier booking job per courier delivery: courier key, the courier's booking id and tracking number, the attempts made, a short reason when a person must step in. No customer data." },
+  { table: "public.booking_attempts", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "kept with the delivery" }, note: "One row per call to a courier's booking service with our reference and the result. No customer data." },
+  { table: "public.tracking_events", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "years", years: 7, note: "kept with the delivery" }, note: "Append only status words the courier reported about a parcel, with the time. No customer data is stored here." },
+  { table: "public.ai_action_proposals", subject: "shop", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "A sensitive tool call waiting for a person (phase 33C-1, migration 36; created by the proposal service of 33C-2). SETTLED in 33C-2 (brief item 399): the input holds ids, enum values and numbers only (the registry refuses a sensitive tool whose input schema allows free text, and the service checks the value again), and the summary is written by the backend from that input, so a proposal never holds a customer name, a message or a note. An id that names a customer or an order is not personal data once that row is erased, so no erase handler by customer is needed and the subject stays shop. Deleted with the shop or the run." },
+  { table: "public.prompt_eval_runs", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Result of testing a prompt version against the fixed evaluation set: counts and scores only." },
+  { table: "public.feature_flags", subject: "user", personal: ["updated_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Feature flags set by platform staff (phase 146, migration 59): flag key, scope, on or off. Only the staff user id is personal. Not reachable by any shop." },
+  { table: "public.feature_flag_changes", subject: "user", personal: ["changed_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Log of feature flag changes by platform staff (phase 148, migration 60): which flag, old and new value, the written reason. Kept as the record of who switched what; only the staff user id is personal. Not reachable by any shop." },
+  { table: "private.account_deletion_requests", subject: "user", personal: ["user_id"], erase: "kept_as_proof", retention: { kind: "permanent" }, note: "Proof that a person asked to delete their account, when, and what they chose for each shop they solely owned (phase 159, migration 61). After the erase the user id points at an empty profile and names nobody. Not reachable by any shop." },
+  { table: "public.platform_cost_entries", subject: "user", personal: ["entered_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Costs of our own platform entered by hand by staff (phase 89, migration 39): month, category, vendor, amount. Kept as accounting record; only the staff user id is personal. Not reachable by any shop." },
+  { table: "public.platform_reports", subject: "none", personal: [], erase: "not_personal", retention: { kind: "fixed_days", days: 365 }, note: "Stored Company AI reports (phase 89): backend-built figures and a checked narrative, from class A platform data only; no shop or customer content. Kept 12 months; the purge job comes with the report job." },
+  { table: "public.platform_ai_runs", subject: "none", personal: [], erase: "not_personal", retention: { kind: "fixed_days", days: 365 }, note: "AI calls of the platform Company AI (phase 92): codes, counts, tokens, cost estimates and durations only; no prompt, no answer, no shop or customer content. Kept 12 months; the purge job comes with the report job." },
   {
     table: "private.admin_users",
     subject: "user",
@@ -170,6 +217,14 @@ export const DATA_MAP: readonly DataMapEntry[] = [
     erase: "shop_cascade",
     retention: { kind: "while_shop_exists" },
     note: "Variant label, SKU, price and status. No personal data.",
+  },
+  {
+    table: "public.product_aliases",
+    subject: "none",
+    personal: [],
+    erase: "shop_cascade",
+    retention: { kind: "while_shop_exists" },
+    note: "Words a shop uses for its own products (Roman Urdu, Urdu script, nicknames), written by a person of the shop. Merchant business data, no personal data. Archived, never deleted.",
   },
   {
     table: "public.shop_courier_rates",
@@ -260,6 +315,46 @@ export const DATA_MAP: readonly DataMapEntry[] = [
     note: "Message texts the shop had Meta approve: name, language, category, body with {{n}} placeholders and status. Shop content, not customer data; a customer's values are filled in only when a message is sent and live in that message.",
   },
   {
+    table: "public.notifications",
+    subject: "none",
+    personal: [],
+    erase: "shop_cascade",
+    retention: { kind: "while_shop_exists" },
+    note: "A kind, a conversation id and a time, never a customer's words or name. A row goes with its conversation (customer erasure) or with the shop. A purge of old rows is not built yet (brief item).",
+  },
+  {
+    table: "public.notification_read_marks",
+    subject: "member",
+    personal: ["membership_id"],
+    erase: "shop_cascade",
+    retention: { kind: "while_shop_exists" },
+    note: "One time per member: everything before it is read. Goes with the membership or the shop.",
+  },
+  {
+    table: "public.notification_preferences",
+    subject: "member",
+    personal: ["membership_id"],
+    erase: "shop_cascade",
+    retention: { kind: "while_shop_exists" },
+    note: "A member's own on/off switches per channel (in app, email, push). Goes with the membership or the shop.",
+  },
+  {
+    table: "public.notification_endpoints",
+    subject: "member",
+    personal: ["membership_id", "token"],
+    erase: "shop_cascade",
+    retention: { kind: "while_shop_exists" },
+    note: "A member's phone push tokens (a device identifier from Expo). The member removes one at sign-out; the worker switches one off when Expo says the device is gone. Goes with the membership or the shop.",
+  },
+  {
+    table: "public.notification_deliveries",
+    subject: "member",
+    personal: ["membership_id"],
+    erase: "shop_cascade",
+    retention: { kind: "while_shop_exists" },
+    note: "One row per notification, member and channel: sent, skipped or failed, with a short code. No address, token or text. A purge of old rows is not built yet.",
+  },
+  {
     table: "private.request_keys",
     subject: "user",
     personal: ["user_id"],
@@ -341,11 +436,11 @@ export const DATA_MAP: readonly DataMapEntry[] = [
   {
     table: "public.message_media",
     subject: "customer",
-    personal: ["storage_path", "transcript", "sha256"],
+    personal: ["storage_path", "transcript", "analysis", "sha256"],
     handlerId: "message_media",
     erase: "handler",
     retention: { kind: "setting", key: "retention_media_days" },
-    note: "Metadata of voice notes, images and documents. Erasure and expiry blank the transcript and mark the row pending_delete; the FILE is removed by the storage job of a later phase (open item): until then the file exists.",
+    note: "Metadata of voice notes, images and documents. Erasure and expiry blank the transcript and the image analysis (phase 32B: what the AI read from a picture, including payment receipt fields) and mark the row pending_delete; the FILE is removed by the storage job of a later phase (open item): until then the file exists.",
   },
   {
     table: "private.outbox_events",
@@ -371,13 +466,5 @@ export interface PlannedEntry {
  * it into TABLES, and the guard test then forces this line to move into DATA_MAP with a real handler.
  */
 export const PLANNED: readonly PlannedEntry[] = [
-  { table: "public.orders", phase: "26 to 30", subject: "customer", erase: "handler", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "Personal fields in snapshots are blanked, financial facts stay." },
-  { table: "public.payments", phase: "34 to 39", subject: "customer", erase: "handler", retention: { kind: "years", years: 7, note: "accounting law, legal check" }, note: "Proof screenshots follow the payment." },
-  { table: "public.ai_runs", phase: "24", subject: "customer", erase: "handler", retention: { kind: "fixed_days", days: 30 }, note: "Prompt and output text in redacted form, kept 30 days; metrics 12 months." },
-  { table: "public.ai_agent_runs", phase: "33A", subject: "customer", erase: "handler", retention: { kind: "years", years: 1, note: "run records follow the audit and cost rules" }, note: "Agent runs: covered by export and deletion (docs/05 section 19, phase 9 row)." },
-  { table: "public.ai_tool_calls", phase: "33A", subject: "customer", erase: "handler", retention: { kind: "fixed_days", days: 30 }, note: "Inputs are redacted summaries with a hash; erased with the run." },
-  { table: "public.ai_memory_items", phase: "33B", subject: "customer", erase: "handler", retention: { kind: "setting", key: "ai_memory_days" }, note: "Assistant memory: expires by the merchant's setting, viewable and deletable by the merchant, deleted with the shop (docs/05 section 10)." },
-  { table: "public.ai_notes", phase: "39B", subject: "customer", erase: "handler", retention: { kind: "while_shop_exists" }, note: "Internal notes written by the assistant; may mention a customer." },
-  { table: "public.ai_action_proposals", phase: "33C", subject: "customer", erase: "handler", retention: { kind: "years", years: 1, note: "follows the audit rule" }, note: "Proposals can name customers or orders." },
-  { table: "public.ai_recommendations", phase: "39A", subject: "customer", erase: "handler", retention: { kind: "while_shop_exists" }, note: "Refund and payment hints about a customer's order." },
+
 ];

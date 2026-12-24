@@ -91,3 +91,38 @@ export const FORBIDDEN_TOOL_KEYS = [
   "sql.run",
   "code.run",
 ] as const;
+
+/**
+ * Phase 33C-2 (docs/05 section 7.2 rule 5): what can NEVER become an action proposal. Money, refund and security actions are done by people on
+ * human routes; approving a proposal must never be a way around that. These lists are a net on top of FORBIDDEN_TOOL_KEYS: a `sensitive` tool whose
+ * key starts with one of the prefixes, or whose `requiredPermission` is one of the permissions, is refused at registration. (Refund REQUESTS are a
+ * level 2 `bounded_write`, decision D12, so they never reach a proposal.)
+ */
+export const NOT_PROPOSABLE_KEY_PREFIXES = [
+  "payment.",
+  "refund.",
+  "billing.",
+  "access.",
+  "credentials.",
+  "privacy.",
+  "data.",
+  "support.",
+  "net.",
+  "sql.",
+  "code.",
+  "user.",
+  "ai.change_",
+] as const;
+
+export const NOT_PROPOSABLE_PERMISSIONS = [
+  "payments.review",
+  "refunds.approve",
+  "billing.manage",
+  "roles.manage",
+  "members.manage",
+  "integrations.manage",
+  "settings.write",
+  "privacy.manage",
+  "ai.manage",
+  "ai.approve",
+] as const;

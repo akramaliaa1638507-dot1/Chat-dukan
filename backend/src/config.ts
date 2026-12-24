@@ -71,7 +71,37 @@ const envSchema = z
      * and type the same value into the Meta app's webhook settings. Without it the check answers 404. The app SECRET that signs every
      * event is NOT here: it is the variable WEBHOOK_SECRET_WHATSAPP (webhooks/secrets.ts).
      */
+    /** Phase 167: the public HTTPS address of this API (for example https://api.example.com). Telegram calls `<it>/v1/webhooks/telegram`. Without it a shop cannot connect a Telegram bot. */
+    PUBLIC_API_URL: emptyToUndefined(z.string().url().refine((u) => u.startsWith("https://"), { message: "PUBLIC_API_URL must be https" }).optional()),
     WHATSAPP_VERIFY_TOKEN: emptyToUndefined(z.string().min(16).optional()),
+    /**
+     * Keys of the AI providers (phase 24A). SECRETS: only in the deployment environment of the process that makes AI calls (the worker), never in
+     * git, never in the browser or the mobile app. A provider without a key is not registered: a route that names it uses its fallback. With no
+     * key at all no AI call is made and the worker says so once at start.
+     */
+    OPENAI_API_KEY: emptyToUndefined(z.string().min(20).optional()),
+    ANTHROPIC_API_KEY: emptyToUndefined(z.string().min(20).optional()),
+    GEMINI_API_KEY: emptyToUndefined(z.string().min(20).optional()),
+    /**
+     * STAGING ONLY, for the load test of docs/03 item 8 scenario (c) (phase 152). When set, every call to OpenAI, Anthropic and Gemini goes to this address
+     * (keeping its path and query) instead of the real provider, so a slow or failing provider can be simulated by loadtests/mock-provider. Refused in production.
+     * Example: http://127.0.0.1:8089. Use dummy API keys of 20 or more characters with it.
+     */
+    AI_PROVIDER_BASE_URL_OVERRIDE: emptyToUndefined(z.string().url().optional()),
+    /**
+     * Notifications outside the app (phase 23-3). SENDGRID_API_KEY and EMAIL_FROM (an address SendGrid has verified as a sender) must BOTH
+     * be set for email to be sent; without them no email is sent and the worker says so once at start. SECRETS: only in the deployment
+     * environment of the worker. EXPO_ACCESS_TOKEN is optional (Expo's push service also works without it); set it when Expo's
+     * enhanced push security is on.
+     */
+    SENDGRID_API_KEY: emptyToUndefined(z.string().min(20).optional()),
+    EMAIL_FROM: emptyToUndefined(z.string().email().optional()),
+    /**
+     * Phase 95: where the nightly platform reports and the alert about a failed report go (the company owner). Optional: without it (or without
+     * SendGrid) the reports are made and stored but not emailed, and an alert is only a log line. It is the opt-in switch of the report emails.
+     */
+    PLATFORM_OWNER_EMAIL: emptyToUndefined(z.string().email().optional()),
+    EXPO_ACCESS_TOKEN: emptyToUndefined(z.string().min(20).optional()),
     /**
      * Connecting a shop's WhatsApp number with Meta's Embedded Signup (phase 22B). All three are needed, together with the app secret
      * WEBHOOK_SECRET_WHATSAPP and the secrets keys; without any of them the connect screen says "not set up". The App ID and the
@@ -80,6 +110,13 @@ const envSchema = z
     META_APP_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
     META_EMBEDDED_SIGNUP_CONFIG_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
     META_GRAPH_VERSION: emptyToUndefined(z.string().regex(/^v[0-9]{1,2}\.[0-9]$/).optional()),
+    /**
+     * The service-role key of the Supabase project (phase 22F-2). It opens the PRIVATE bucket `customer-media` (customers' files): the
+     * worker stores and deletes files with it, the API makes short links with it. A SECRET: set it only in the deployment environment
+     * (API and worker), never in git, never in the browser or the mobile app. Without it (or without SUPABASE_URL) no file is downloaded,
+     * no link is made, and the worker says so once at start.
+     */
+    SUPABASE_SERVICE_ROLE_KEY: emptyToUndefined(z.string().min(20).optional()),
     /**
      * How many reverse proxies sit in front of the API (Railway: usually 1, verify). Express then reads the
      * client address from X-Forwarded-For correctly. A wrong number breaks the per-IP limits: too low and
@@ -100,6 +137,11 @@ const envSchema = z
       .string()
       .default("")
       .transform((v) => v.split(",").map((x) => x.trim().toLowerCase()).filter((x) => x.length > 0)),
+    /** Phase 33-2B-1: the most AI calls one shop may make in a minute, and one conversation in an hour. The gateway refuses the next call. */
+    AI_SHOP_CALLS_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(120),
+    AI_CONVERSATION_CALLS_PER_HOUR: z.coerce.number().int().min(1).max(100_000).default(40),
+    /** Phase 33-2B-2: how many call refusals by the rate limit in 10 minutes make the AI of that agent kind pause by itself. 0 turns the automatic pause off. */
+    AI_AUTO_PAUSE_REFUSALS: z.coerce.number().int().min(0).max(100_000).default(50),
     ENABLED_COUNTRIES: z
       .string()
       .default("PK")
@@ -124,6 +166,10 @@ const envSchema = z
   .refine((c) => c.AI_DISABLED_SCOPES.every((x) => ["all", "shops", "platform"].includes(x)), {
     message: "AI_DISABLED_SCOPES may only contain: all, shops, platform",
     path: ["AI_DISABLED_SCOPES"],
+  })
+  .refine((c) => c.NODE_ENV !== "production" || c.AI_PROVIDER_BASE_URL_OVERRIDE === undefined, {
+    message: "AI_PROVIDER_BASE_URL_OVERRIDE cannot be set in production",
+    path: ["AI_PROVIDER_BASE_URL_OVERRIDE"],
   })
   .refine((c) => c.NODE_ENV !== "production" || c.RATE_LIMIT_ENABLED, {
     message: "RATE_LIMIT_ENABLED cannot be false in production",

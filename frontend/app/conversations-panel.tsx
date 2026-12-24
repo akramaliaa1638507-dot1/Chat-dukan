@@ -2,10 +2,11 @@
 
 import { CONVERSATION_STATUSES, AI_MODES, conversationTitle, failedReasonText, needsTemplate, newIdempotencyKey, renderTemplate, replyToRequest, templateToRequest } from "@chatdukan/shared";
 import type { AiMode, ConversationStatus, ConversationSummary, Message, ShopMembership, WhatsAppTemplate } from "@chatdukan/shared";
-import { useActiveShop, useApprovedWhatsAppTemplates, useConversation, useConversationMessages, useConversations, useMarkRead, useSendMessage, useSendWhatsAppTemplate, useUpdateConversation } from "@chatdukan/shared/hooks";
+import { useActiveShop, useApprovedWhatsAppTemplates, useConversation, useConversationMessages, useAiNotes, useConversations, useFollowups, useMarkFollowupDone, useMarkRead, useSendMessage, useSendWhatsAppTemplate, useUpdateConversation } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { MessageMedia } from "./message-media";
 
 const input = "rounded border border-slate-300 px-2 py-1";
 const button = "self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50";
@@ -121,6 +122,7 @@ function Inbox({ shop, canReply }: { shop: ShopMembership; canReply: boolean }) 
               </span>
               <span className="truncate text-slate-600">{previewText(c, t)}</span>
               <span className="text-xs text-slate-500">
+                {c.status === "pending_merchant" && c.ai_mode === "human" && <span className="me-2 rounded-full bg-amber-100 px-2 text-amber-900">{t("conversations.status.pending_merchant")}</span>}
                 {channelName(c.channel_key, t)} · {t(`conversations.status.${c.status}`)}
                 {c.last_message_at ? ` · ${new Date(c.last_message_at).toLocaleString()}` : ""}
               </span>
@@ -202,6 +204,10 @@ function Thread({ shop, conversationId, canReply, onBack }: { shop: ShopMembersh
       </div>
       <p className="text-slate-600">{channelName(c.channel_key, t)}</p>
 
+      {c.status === "pending_merchant" && c.ai_mode === "human" && (
+        <HandoffBanner shop={shop} conversationId={conversationId} canReply={canReply} busy={update.isPending} onResume={() => update.mutate({ status: "open", ai_mode: "on" })} />
+      )}
+
       {canReply && (
         <div className="grid gap-3 rounded border border-slate-200 p-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1">
@@ -250,6 +256,10 @@ function Thread({ shop, conversationId, canReply, onBack }: { shop: ShopMembersh
         <MessageChunk shop={shop} conversationId={conversationId} before={undefined} />
       </div>
 
+      <FollowupTasks shop={shop} conversationId={conversationId} canAct={canReply} />
+
+      <AssistantNotes shop={shop} conversationId={conversationId} />
+
       {canReply &&
         (needsTemplate(c.channel_key, c.last_inbound_at) ? (
           <TemplatePicker shop={shop} conversationId={conversationId} />
@@ -288,13 +298,13 @@ function MessageChunk({ shop, conversationId, before }: { shop: ShopMembership; 
       {next && showOlder && <MessageChunk shop={shop} conversationId={conversationId} before={next} />}
       {before === undefined && ordered.length === 0 && <p className="text-slate-600">{t("conversations.noMessages")}</p>}
       {ordered.map((m) => (
-        <Bubble key={m.id} m={m} />
+        <Bubble key={m.id} m={m} shopId={shop.id} conversationId={conversationId} />
       ))}
     </>
   );
 }
 
-function Bubble({ m }: { m: Message }) {
+function Bubble({ m, shopId, conversationId }: { m: Message; shopId: string; conversationId: string }) {
   const { t } = useTranslation();
   const mine = m.direction === "out";
   const failed = mine && m.delivery_status === "failed" ? failedReasonText(m.failed_reason) : null;
@@ -302,12 +312,23 @@ function Bubble({ m }: { m: Message }) {
     <div className={`flex max-w-[85%] flex-col gap-1 rounded border p-2 ${mine ? "self-end border-slate-300 bg-slate-100" : "self-start border-slate-200"}`}>
       <span className="text-xs text-slate-500">{t(`conversations.sender.${m.sender_type}`)}</span>
       {m.text !== null && <span className="whitespace-pre-wrap break-words">{m.text}</span>}
-      {m.media && (
-        <span className="text-slate-700">
-          {t(`conversations.media.${m.media.kind}`)}
-          {m.media.transcript ? ` · ${t("conversations.transcript")}: ${m.media.transcript}` : ""}
+      {m.media && <span className="text-slate-700">{t(`conversations.media.${m.media.kind}`)}</span>}
+      {m.media?.kind === "audio" &&
+        (m.media.transcript ? (
+          <span className="whitespace-pre-wrap break-words text-slate-700">
+            {t("conversations.transcript")}: {m.media.transcript}
+          </span>
+        ) : (
+          <span className="text-xs text-slate-500">{t("conversations.transcriptNone")}</span>
+        ))}
+      {m.media?.kind === "image" && m.media.analysis && (
+        <span className="flex flex-col gap-1 rounded border border-slate-200 p-1 text-xs text-slate-700">
+          <span>{t(`conversations.pictureHint.${m.media.analysis.kind}`)}</span>
+          {m.media.analysis.summary !== "" && <span className="whitespace-pre-wrap break-words">{m.media.analysis.summary}</span>}
+          {m.media.analysis.needs_merchant && <span className="text-slate-500">{t("conversations.pictureHint.needsYou")}</span>}
         </span>
       )}
+      {m.media && <MessageMedia shopId={shopId} conversationId={conversationId} message={m} />}
       {m.text === null && !m.media && <span className="text-slate-500">{t("conversations.noText")}</span>}
       <span className="text-xs text-slate-500">
         {new Date(m.created_at).toLocaleString()}
@@ -485,5 +506,77 @@ function TemplatePicker({ shop, conversationId }: { shop: ShopMembership; conver
         {send.isPending ? t("conversations.template.sending") : t("conversations.template.send")}
       </button>
     </form>
+  );
+}
+
+/** The notes the merchant assistant left on this conversation (phase 136). Read only; plain text only (a note is written by the model and may echo a customer, a guard test checks no raw HTML). */
+function AssistantNotes({ shop, conversationId }: { shop: ShopMembership; conversationId: string }) {
+  const { t } = useTranslation();
+  const notes = useAiNotes(shop.id, conversationId);
+  const list = notes.data?.notes ?? [];
+  return (
+    <section aria-label={t("conversations.aiNotes.title")} className="flex flex-col gap-1">
+      <h3 className="text-sm font-semibold">{t("conversations.aiNotes.title")}{notes.data ? ` (${list.length})` : ""}</h3>
+      <p className="text-xs text-slate-600">{t("conversations.aiNotes.hint")}</p>
+      {notes.isError && <p role="alert">{t("conversations.aiNotes.failed")}</p>}
+      {notes.data && list.length === 0 && <p className="text-sm text-slate-600">{t("conversations.aiNotes.empty")}</p>}
+      <ul className="flex flex-col">
+        {list.map((n) => (
+          <li key={n.id} className="border-t border-slate-200 py-2">
+            <p className="whitespace-pre-wrap text-sm">{n.text}</p>
+            <p className="text-xs text-slate-600">{t("conversations.aiNotes.by")} · {new Date(n.created_at).toLocaleString()}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The banner when the assistant asked for a person (phase 137): shown while the conversation waits for a person and the assistant is stopped, with the reason the assistant gave. A person turns the assistant back on. Plain text only. */
+function HandoffBanner({ shop, conversationId, canReply, onResume, busy }: { shop: ShopMembership; conversationId: string; canReply: boolean; onResume: () => void; busy: boolean }) {
+  const { t } = useTranslation();
+  const notes = useAiNotes(shop.id, conversationId);
+  const handoff = notes.data?.notes.find((n) => n.kind === "handoff");
+  if (!handoff) return null;
+  return (
+    <div role="status" className="flex flex-col gap-1 rounded border border-amber-300 bg-amber-50 p-3">
+      <p className="font-semibold">{t("conversations.handoff.title")}</p>
+      <p className="whitespace-pre-wrap">{handoff.text}</p>
+      <p className="text-xs text-slate-600">{new Date(handoff.created_at).toLocaleString()} · {t("conversations.handoff.stopped")}</p>
+      {canReply && <button type="button" disabled={busy} onClick={onResume} className={plainButton}>{t("conversations.handoff.resume")}</button>}
+    </div>
+  );
+}
+
+/** The follow-up tasks the merchant assistant set on this conversation (phase 143). Open ones first, each with a "Mark done" button for a person who may act on the conversation; done ones struck through. Plain text only (a title is written by the model and may echo a customer, a guard test checks no raw HTML). */
+function FollowupTasks({ shop, conversationId, canAct }: { shop: ShopMembership; conversationId: string; canAct: boolean }) {
+  const { t } = useTranslation();
+  const tasks = useFollowups(shop.id, conversationId);
+  const done = useMarkFollowupDone(shop.id);
+  const list = tasks.data?.tasks ?? [];
+  const openCount = list.filter((x) => x.status === "open").length;
+  return (
+    <section aria-label={t("conversations.followups.title")} className="flex flex-col gap-1">
+      <h3 className="text-sm font-semibold">{t("conversations.followups.title")}{tasks.data ? ` (${openCount} ${t("conversations.followups.open")})` : ""}</h3>
+      <p className="text-xs text-slate-600">{t("conversations.followups.hint")}</p>
+      {tasks.isError && <p role="alert">{t("conversations.followups.failed")}</p>}
+      {done.isError && <p role="alert">{t("conversations.followups.doneFailed")}</p>}
+      {tasks.data && openCount === 0 && <p className="text-sm text-slate-600">{t("conversations.followups.empty")}</p>}
+      <ul className="flex flex-col">
+        {list.map((x) => (
+          <li key={x.id} className="border-t border-slate-200 py-2">
+            <p className={x.status === "done" ? "text-sm text-slate-500 line-through" : "text-sm"}>{x.title}</p>
+            <p className="text-xs text-slate-600">
+              {x.status === "done" && x.done_at !== null
+                ? `${t("conversations.followups.doneAt")} · ${new Date(x.done_at).toLocaleString()}`
+                : `${x.due_at !== null ? `${t("conversations.followups.due")} ${new Date(x.due_at).toLocaleString()}` : t("conversations.followups.noDue")} · ${t("conversations.followups.by")}`}
+            </p>
+            {x.status === "open" && canAct && (
+              <button type="button" disabled={done.isPending} onClick={() => done.mutate(x.id)} className={plainButton}>{t("conversations.followups.markDone")}</button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

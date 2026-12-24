@@ -3,14 +3,14 @@ import type { RequestHandler } from "express";
 import { createShopRequestSchema, getCountry, getMerchantDefaults, shopMembershipSchema } from "@chatdukan/shared";
 import { getAuth } from "../auth/require-auth.js";
 import type { Config } from "../config.js";
-import { isCountryEnabled } from "../countries.js";
+import { isCountryEnabledNow, type CountryFlags } from "../countries.js";
 import { getShop, requireShop } from "../identity/middleware.js";
 import { makeSlug } from "../identity/slug.js";
 import { SlugTakenError } from "../identity/store.js";
 import type { IdentityStore } from "../identity/store.js";
 import { HttpError } from "../problem.js";
 
-export function shopsRouter(store: IdentityStore, config: Config, limits: { shop: RequestHandler; createShop: RequestHandler }): Router {
+export function shopsRouter(store: IdentityStore, config: Config, limits: { shop: RequestHandler; createShop: RequestHandler }, flags?: CountryFlags): Router {
   const router = Router();
 
   // Create a shop. The caller becomes its owner. Everything that depends on the country comes from
@@ -35,7 +35,7 @@ export function shopsRouter(store: IdentityStore, config: Config, limits: { shop
       throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, [{ path: "Idempotency-Key", message: "must be a UUID" }]);
     }
 
-    if (!isCountryEnabled(config, body.business_country)) {
+    if (!(await isCountryEnabledNow(config, body.business_country, flags))) {
       throw new HttpError(422, "country_not_enabled", "Country is not enabled");
     }
     const country = getCountry(body.business_country);

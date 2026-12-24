@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { flat } from "../flat-source.js";
 
 // Text checks over the live signals of phase 20 (migration 18, the two adapters, the wiring). They fail when somebody lets a signal
 // carry data, lets a client send, opens the channel to people without conversations.read, or moves Supabase into the shared package.
@@ -88,7 +89,7 @@ describe("the wiring", () => {
     expect(read("mobile/app/_layout.tsx")).toContain("<RealtimeProvider adapter={supabaseRealtimeAdapter}>");
     for (const f of ["frontend/app/app-shell.tsx", "mobile/src/components/mobile-shell.tsx"]) {
       const src = read(f);
-      expect(src, f).toMatch(/useInboxRealtime\(activeShop\?\.id \?\? null, activeShop !== null && activeShop\.status !== "onboarding" && activeShop\.permissions\.includes\("conversations\.read"\)\)/);
+      expect(flat(src), f).toContain(flat('useInboxRealtime(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read"))'));
     }
   });
 

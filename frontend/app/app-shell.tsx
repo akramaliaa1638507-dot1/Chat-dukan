@@ -1,7 +1,7 @@
 "use client";
 
 import { DASHBOARD_ROOT, PRODUCT_NAME, activeNavKey, visibleNavItems } from "@chatdukan/shared";
-import { useActiveShop, useAuth, useInboxRealtime } from "@chatdukan/shared/hooks";
+import { useActiveShop, useAuth, useInboxRealtime, useNotifications } from "@chatdukan/shared/hooks";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,6 +23,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   // Live signals for the inbox and customers (phase 20), only for a ready shop and a person who may read conversations.
   useInboxRealtime(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read"));
+  // The unread number beside "Notifications" (phase 23-2); asked again every 30 seconds.
+  const unread = useNotifications(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read")).data?.unread_count ?? 0;
   const menuButton = useRef<HTMLButtonElement>(null);
 
   const settingUp = activeShop?.status === "onboarding" && activeShop.permissions.includes("settings.write");
@@ -84,6 +86,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className={`block rounded px-3 py-2 text-sm ${item.key === current ? "bg-slate-900 text-white" : "text-slate-900 hover:bg-slate-100"}`}
               >
                 {t(item.labelKey)}
+                {item.key === "notifications" && unread > 0 && (
+                  <span aria-label={t("notifications.unreadCount", { n: unread })} className="ms-2 rounded-full bg-red-700 px-2 text-xs text-white">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
               </Link>
             </li>
           ))}

@@ -291,7 +291,7 @@ export class FakeChat {
     const media = m.mediaId ? this.store.media.find((x) => x.shop_id === shopId && x.id === m.mediaId) : undefined;
     const row: FMessage = {
       shop_id: shopId, id: this.id(), conversation_id: m.conversationId, direction: m.direction, sender_type: m.senderType, content_type: m.contentType, text: m.text,
-      media: media ? { id: media.id, kind: media.kind, mime: media.mime, size_bytes: media.sizeBytes, transcript: media.transcript } : null,
+      media: media ? { id: media.id, kind: media.kind, mime: media.mime, size_bytes: media.sizeBytes, transcript: media.transcript, analysis: null } : null,
       delivery_status: m.deliveryStatus, failed_reason: null, throttled: m.throttled, created_at: this.now(),
       external_message_id: m.externalMessageId, client_key: m.clientKey, media_id: m.mediaId, sender_membership_id: m.senderMembershipId,
     };

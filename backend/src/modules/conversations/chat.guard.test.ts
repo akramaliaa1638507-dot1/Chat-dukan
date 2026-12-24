@@ -121,10 +121,11 @@ describe("the services and routes", () => {
 
   it("inbound makes no outside call and enqueues nothing (no AI handler exists before phase 33A)", () => {
     expect(files.inbound).not.toMatch(/fetch\(|https?:\/\/|enqueue|agent-run|node:http/);
-    // Phase 22C: the reply service enqueues exactly one thing, the WhatsApp send event, and still makes no outside call itself.
+    // Phase 22C: the reply service enqueues only the send event of the channel (WhatsApp or Telegram), and still makes no outside call itself.
     expect(files.conversationsService).not.toMatch(/fetch\(/);
-    expect(files.conversationsService.match(/enqueue\(/g)).toHaveLength(1);
+    expect(files.conversationsService.match(/enqueue\(/g)).toHaveLength(2);
     expect(files.conversationsService).toContain("eventType: WHATSAPP_SEND_EVENT");
+    expect(files.conversationsService).toContain("eventType: TELEGRAM_SEND_EVENT");
   });
 
   it("the shop id is never read from the body, the query or the URL of a customer or conversation route", () => {

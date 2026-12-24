@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ToolRegistry, ToolRegistryError, toolRegistry, validateToolDefinition } from "./registry.js";
 import type { ToolDefinition } from "./registry.js";
-import { fakeTool } from "./test-tool.js";
+import { fakeSensitiveTool, fakeTool } from "./test-tool.js";
 
 
 describe("validateToolDefinition", () => {
@@ -11,7 +11,7 @@ describe("validateToolDefinition", () => {
     expect(() => validateToolDefinition(fakeTool())).not.toThrow();
     expect(() => validateToolDefinition(fakeTool({ key: "shop.draft_reply", riskClass: "draft", idempotency: "run_and_call_index" }))).not.toThrow();
     expect(() => validateToolDefinition(fakeTool({ key: "shop.add_note", riskClass: "bounded_write", limits: ["max_notes_per_day"], idempotency: "run_and_call_index" }))).not.toThrow();
-    expect(() => validateToolDefinition(fakeTool({ key: "shop.apply_discount", riskClass: "sensitive", idempotency: "run_and_call_index" }))).not.toThrow();
+    expect(() => validateToolDefinition(fakeSensitiveTool())).not.toThrow();
     expect(() => validateToolDefinition(fakeTool({ key: "platform.ai_cost_report", scope: "platform", requiredPermission: "platform_ai.use" }))).not.toThrow();
   });
 

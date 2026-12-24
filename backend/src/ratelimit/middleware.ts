@@ -127,6 +127,8 @@ export interface RateLimitHandlers {
   /** Inbox screens and customer records (members). */
   conversations: RequestHandler;
   customers: RequestHandler;
+  /** The merchant assistant threads (phase 33B-2), per person. */
+  aiAssistant: RequestHandler;
 }
 
 const pass: RequestHandler = (_req, _res, next) => next();
@@ -136,7 +138,7 @@ export function createRateLimitHandlers(
   enabled: boolean,
   policies: Policies = DEFAULT_POLICIES,
 ): RateLimitHandlers {
-  if (!enabled) return { ip: pass, authFailures: pass, user: pass, shop: pass, createShop: pass, auditRead: pass, privacy: pass, onboarding: pass, settings: pass, catalog: pass, catalogImport: pass, publicCatalog: pass, publicWebChat: pass, publicWebChatSend: pass, webhook: pass, webhookFailures: pass, privacyRequest: pass, conversations: pass, customers: pass };
+  if (!enabled) return { ip: pass, authFailures: pass, user: pass, shop: pass, createShop: pass, auditRead: pass, privacy: pass, onboarding: pass, settings: pass, catalog: pass, catalogImport: pass, publicCatalog: pass, publicWebChat: pass, publicWebChatSend: pass, webhook: pass, webhookFailures: pass, privacyRequest: pass, conversations: pass, customers: pass, aiAssistant: pass };
   return {
     ip: limitBy(limiter, policies.ip, ipKey),
     authFailures: limitAuthFailures(limiter, policies.authFailures),
@@ -157,5 +159,6 @@ export function createRateLimitHandlers(
     privacyRequest: limitBy(limiter, policies.privacyRequest, userKey),
     conversations: limitBy(limiter, policies.conversations, userKey),
     customers: limitBy(limiter, policies.customers, userKey),
+    aiAssistant: limitBy(limiter, policies.aiAssistant, userKey),
   };
 }

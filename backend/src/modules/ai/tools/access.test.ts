@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { evaluateToolAccess } from "./access.js";
 import type { AgentState, Principal } from "./access.js";
 import { ToolRegistry } from "./registry.js";
-import { fakeTool } from "./test-tool.js";
+import { fakeSensitiveTool, fakeTool } from "./test-tool.js";
 import { z } from "zod";
 
 const SHOP = "11111111-1111-4111-8111-111111111111";
@@ -12,7 +12,7 @@ const registry = new ToolRegistry();
 registry.register(fakeTool({ key: "shop.sales_summary", riskClass: "read" }));
 registry.register(fakeTool({ key: "shop.draft_reply", riskClass: "draft", idempotency: "run_and_call_index", requiredPermission: "messages.send" }));
 registry.register(fakeTool({ key: "shop.add_note", riskClass: "bounded_write", limits: ["max_notes"], idempotency: "run_and_call_index", requiredPermission: "conversations.read" }));
-registry.register(fakeTool({ key: "shop.apply_discount", riskClass: "sensitive", idempotency: "run_and_call_index", requiredPermission: "orders.approve" }));
+registry.register(fakeSensitiveTool());
 registry.register(fakeTool({ key: "platform.ai_cost_report", scope: "platform", requiredPermission: "platform_ai.use", outputSchema: z.object({}) }));
 
 const agent = (over: Partial<AgentState> = {}): AgentState => ({

@@ -48,7 +48,7 @@ export const chatMessagesTarget: RetentionTarget = {
 };
 
 /**
- * Media older than retention_media_days: the transcript is blanked and the row is marked pending_delete. The file itself is removed
+ * Media older than retention_media_days: the transcript and the image analysis are blanked and the row is marked pending_delete. EXCEPT the picture that proves a CONFIRMED payment (phase 107, brief item 428): it stays as long as the payment record (tax law: 6 years after the tax year, so the shop keeps it 7 years). The file itself is removed
  * by the storage job of a later phase, which then deletes the row (brief item 154, open). The count is rows marked.
  */
 export const chatMediaTarget: RetentionTarget = {
@@ -58,8 +58,10 @@ export const chatMediaTarget: RetentionTarget = {
     return loop(async () => {
       const res = await q.query(
         `update public.message_media
-            set transcript = null, file_state = 'pending_delete', delete_requested_at = $3
-          where id in (select id from public.message_media where shop_id = $1 and file_state = 'stored' and created_at < $2 order by created_at limit ${BATCH})`,
+            set transcript = null, file_state = 'pending_delete', delete_requested_at = $3, analysis = null
+          where id in (select md.id from public.message_media md where md.shop_id = $1 and md.file_state = 'stored' and md.created_at < $2
+                          and not exists (select 1 from public.payments p where p.shop_id = md.shop_id and p.proof_media_id = md.id and p.status in ('confirmed', 'partially_refunded', 'refunded'))
+                        order by md.created_at limit ${BATCH})`,
         [ctx.shopId, ctx.cutoff, ctx.now],
       );
       return res.rowCount ?? 0;

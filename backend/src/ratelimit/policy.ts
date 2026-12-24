@@ -58,6 +58,12 @@ export const DEFAULT_POLICIES = {
   /** Customer records and their addresses (members). */
   customers: { name: "customers", limit: 120, windowMs: 60_000 },
   /**
+   * The merchant assistant (phase 33B-2): threads and messages of one member, per person. A sent message starts a paid AI run, so this is
+   * far lower than the inbox. The budgets and the call rate of the AI gateway stay the real cost limits; this keeps one person from flooding the queue.
+   * Starting value chosen by Claude (brief item 382), to be tuned from real use.
+   */
+  aiAssistant: { name: "ai_assistant", limit: 30, windowMs: 60_000 },
+  /**
    * Incoming customer messages, per customer (phase 19, key = principalKey("customer", hash of shop, channel and the channel's id)).
    * Over the SOFT limit a message is still stored (a customer message is never thrown away) but it does not start the AI.
    * Over the HARD limit the message is not stored at all and the adapter answers its provider normally (a flood from one number).

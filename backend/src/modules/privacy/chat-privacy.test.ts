@@ -82,6 +82,8 @@ describe("erase", () => {
     const res = await mediaHandler.erase!(q, { shopId: SHOP, customerId: CUSTOMER, now: NOW });
     expect(sql).toHaveLength(1);
     expect(sql[0]).toMatch(/set transcript = null,\s+file_state = 'pending_delete'/);
+    expect(sql[0]).toMatch(/analysis = null/);
+    expect(sql[0]).toMatch(/analysis is not null/);
     expect(sql[0]).not.toMatch(/delete from/);
     expect(res).toEqual({ media_marked_for_file_deletion: 3 });
   });
@@ -135,6 +137,7 @@ describe("retention targets", () => {
     const { q, sql } = recorder(0);
     await chatMediaTarget.run(q, { shopId: SHOP, cutoff: NOW, now: NOW });
     expect(sql[0]).toMatch(/set transcript = null, file_state = 'pending_delete'/);
+    expect(sql[0]).toMatch(/analysis = null/);
     expect(sql[0]).toMatch(/file_state = 'stored'/);
     expect(sql[0]).not.toMatch(/delete from/);
   });

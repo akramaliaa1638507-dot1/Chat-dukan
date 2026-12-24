@@ -53,11 +53,50 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
     }
   });
 
-  it("covers what docs/05 section 19 asks of phase 9: AI memory, notes and agent runs", () => {
-    const names = PLANNED.map((p) => p.table);
-    for (const t of ["public.ai_memory_items", "public.ai_notes", "public.ai_agent_runs", "public.ai_tool_calls", "public.ai_runs", "public.orders"]) {
-      expect(names, t).toContain(t);
+  it("the AI notes of phase 134 moved from PLANNED to DATA_MAP with a handler (docs/05 section 19)", () => {
+    expect(PLANNED.some((p) => p.table === "public.ai_notes")).toBe(false);
+    const notes = DATA_MAP.find((x) => x.table === "public.ai_notes");
+    expect(notes?.erase).toBe("handler");
+    expect(notes?.handlerId).toBe("ai_notes");
+    expect(notes?.subject).toBe("customer");
+  });
+
+  it("the order tables of phase 99 moved from PLANNED to DATA_MAP, and the orders handler covers the customer rows", () => {
+    expect(PLANNED.some((p) => p.table === "public.orders")).toBe(false);
+    const orders = DATA_MAP.find((x) => x.table === "public.orders");
+    expect(orders?.erase).toBe("handler");
+    expect(orders?.handlerId).toBe("orders");
+    expect(orders?.retention).toMatchObject({ kind: "years", years: 7 });
+    for (const t of ["public.order_items", "public.order_events"]) expect(DATA_MAP.find((x) => x.table === t)?.erase, t).toBe("shop_cascade");
+  });
+
+  it("the payment tables of phase 104 moved from PLANNED to DATA_MAP: payments are kept as proof and exported by a handler, the history goes with the shop", () => {
+    expect(PLANNED.some((p) => p.table === "public.payments")).toBe(false);
+    const pay = DATA_MAP.find((x) => x.table === "public.payments");
+    expect(pay?.erase).toBe("kept_as_proof");
+    expect(pay?.handlerId).toBe("payments");
+    expect(pay?.retention).toMatchObject({ kind: "years", years: 7 });
+    expect(DATA_MAP.find((x) => x.table === "public.payment_events")?.erase).toBe("shop_cascade");
+  });
+
+  it("the refund and return tables of phase 111: refunds and returns are kept as proof and exported by one handler, the rest goes with the shop", () => {
+    for (const t of ["public.refunds", "public.returns"]) {
+      const e = DATA_MAP.find((x) => x.table === t);
+      expect(e?.erase, t).toBe("kept_as_proof");
+      expect(e?.handlerId, t).toBe("refunds");
+      expect(e?.retention, t).toMatchObject({ kind: "years", years: 7 });
+      expect(e?.personal, t).toEqual([]);
     }
+    for (const t of ["public.refund_events", "public.return_items", "public.return_events"]) expect(DATA_MAP.find((x) => x.table === t)?.erase, t).toBe("shop_cascade");
+  });
+
+  it("the delivery tables of phase 116: deliveries are kept as proof and exported by one handler, the history goes with the shop", () => {
+    const d = DATA_MAP.find((x) => x.table === "public.deliveries");
+    expect(d?.erase).toBe("kept_as_proof");
+    expect(d?.handlerId).toBe("deliveries");
+    expect(d?.retention).toMatchObject({ kind: "years", years: 7 });
+    expect(d?.personal).toEqual([]);
+    expect(DATA_MAP.find((x) => x.table === "public.delivery_events")?.erase).toBe("shop_cascade");
   });
 
   it("the tables of phase 19 moved from PLANNED to DATA_MAP with a handler each", () => {
@@ -70,8 +109,19 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
     }
   });
 
-  it("AI memory follows the merchant's AI memory setting", () => {
-    const m = PLANNED.find((p) => p.table === "public.ai_memory_items");
-    expect(m?.retention).toEqual({ kind: "setting", key: "ai_memory_days" });
+  it("the agent run, tool call and assistant thread tables exist, so they are in DATA_MAP and no longer PLANNED", () => {
+    const planned = new Set(PLANNED.map((p) => p.table));
+    for (const t of ["public.ai_agent_runs", "public.ai_tool_calls", "public.ai_assistant_threads", "public.ai_assistant_messages", "public.ai_memory_items"]) {
+      expect(planned.has(t), t).toBe(false);
+      expect(DATA_MAP.some((e) => e.table === t), t).toBe(true);
+    }
+  });
+
+  it("AI memory (phase 33B-3c) holds no personal column, goes with the shop and is not planned any more", () => {
+    expect(PLANNED.some((p) => p.table === "public.ai_memory_items")).toBe(false);
+    const m = DATA_MAP.find((e) => e.table === "public.ai_memory_items");
+    expect(m?.subject).toBe("shop");
+    expect(m?.personal).toEqual([]);
+    expect(m?.erase).toBe("shop_cascade");
   });
 });

@@ -57,6 +57,9 @@ export interface InboundLimiter {
   check(policy: Policy, key: string): Promise<{ allowed: boolean }>;
 }
 
+/** Called inside the transaction of a STORED message (not a duplicate). Used for follow-up work that must exist if and only if the message does (phase 23-1). Since phase 28B-2 the event also says whether the AI may answer (`aiAllowed`). */
+export type AfterStore = (q: Queryable, e: { shopId: string; customerId: string; conversationId: string; messageId: string; throttled: boolean; aiAllowed: boolean }) => Promise<void>;
+
 export interface InboundService {
   recordInbound(shopId: string, input: InboundInput): Promise<InboundResult>;
 }
@@ -69,7 +72,8 @@ const MAX_ATTEMPTS = 3;
 /** PostgreSQL text cannot hold a NUL character: one in a customer's text would fail the insert forever. Other control characters are dropped too. */
 export function cleanText(input: string): string {
   // eslint-disable-next-line no-control-regex
-  return input.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").slice(0, CONVERSATION_LIMITS.maxTextLength);
+  const controlChars = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+  return input.replace(controlChars, "").slice(0, CONVERSATION_LIMITS.maxTextLength);
 }
 
 function validate(i: InboundInput): void {
@@ -106,7 +110,7 @@ const isRace = (err: unknown): boolean =>
  * Limits come first and cost no database work: over the hard limit nothing is stored; over the soft limit the message is stored
  * but `aiAllowed` is false. Two requests that race for the same new identity or message make one of them fail on a unique
  * index: the transaction is repeated, the second run finds the rows the first one wrote.
- * It does NOT start an AI run: no agent handler exists before phase 33A. The caller starts one when `aiAllowed`.
+ * It starts no AI run itself. Since phase 28B-2 the `afterStore` hook of the process writes the outbox event `ai.customer_turn` when `aiAllowed` (modules/ai/pipeline/hook.ts); the agent runtime of phase 33A will take over that job.
  */
 export function createInboundService(deps: {
   tx: TxRunner;
@@ -114,8 +118,9 @@ export function createInboundService(deps: {
   customers: CustomersRepo;
   limiter: InboundLimiter;
   policies: { soft: Policy; hard: Policy };
+  afterStore?: AfterStore;
 }): InboundService {
-  const { tx, conversations, customers, limiter, policies } = deps;
+  const { tx, conversations, customers, limiter, policies, afterStore } = deps;
 
   async function run(q: Queryable, shopId: string, input: InboundInput, throttled: boolean): Promise<InboundResult> {
     const handle = input.handle ? input.handle.trim().slice(0, 120) || null : null;
@@ -198,8 +203,9 @@ export function createInboundService(deps: {
       throttled,
     });
     await link();
-
     const conv = await conversations.get(q, shopId, conversationId);
+    const aiAllowed = !throttled && conv?.ai_mode === "on";
+    if (afterStore) await afterStore(q, { shopId, customerId: identity.customer_id, conversationId, messageId: message.id, throttled, aiAllowed });
     return {
       status: "stored",
       customerId: identity.customer_id,
@@ -208,7 +214,7 @@ export function createInboundService(deps: {
       newCustomer,
       newConversation,
       throttled,
-      aiAllowed: !throttled && conv?.ai_mode === "on",
+      aiAllowed,
     };
   }
 

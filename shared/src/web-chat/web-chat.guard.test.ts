@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { en } from "../i18n/resources/en.js";
 import { ur } from "../i18n/resources/ur.js";
+import { flat } from "../flat-source.js";
 
 // Text checks over the web side of the website chat (phase 21): the script a merchant pastes, the headers that let the chat window be
 // framed, the chat window and the switch screen. They fail when somebody lets the script send data, frames the whole app, shows
@@ -50,7 +51,7 @@ describe("headers", () => {
   });
 
   it("only the chat window may be framed, and it says so itself", () => {
-    expect(nextConfig).toContain('source: "/widget/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }]');
+    expect(flat(nextConfig)).toContain(flat('source: "/widget/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }]'));
     expect((nextConfig.match(/frame-ancestors/g) ?? []).length).toBe(2); // one in the comment, one in the header
   });
 

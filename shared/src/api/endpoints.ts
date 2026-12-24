@@ -36,6 +36,15 @@ import { catalogPageStateSchema, publicCatalogPageSchema } from "../schemas/publ
 import type { CatalogPageState, PublicCatalogPage, PublicCatalogQuery, SetCatalogPageRequest } from "../schemas/public-catalog.js";
 import { settingsResponseSchema } from "../schemas/settings.js";
 import type { SettingsResponse, UpdateSettingsRequest } from "../schemas/settings.js";
+import { completeRefundResponseSchema, listRefundsResponseSchema, refundSchema } from "../refunds/api.js";
+import { convertRecommendationResponseSchema, listRecommendationsResponseSchema, recommendationSchema } from "../ai-recommendations/api.js";
+import type { ConvertRecommendationRequest, RecommendationResponse } from "../ai-recommendations/api.js";
+import { followupDoneResponseSchema, listFollowupsResponseSchema } from "../ai-followups/api.js";
+import { listAiNotesResponseSchema } from "../ai-notes/api.js";
+import { assistantSetupSchema } from "../ai-setup/api.js";
+import type { AssistantSetupResponse, SetAssistantRequest } from "../ai-setup/api.js";
+import { deliveryHistoryResponseSchema, deliverySchema, listDeliveriesResponseSchema, openDeliveryResponseSchema, recordCashResponseSchema } from "../deliveries/api.js";
+import type { AssignDeliveryRequest, CancelDeliveryRequest, DeliveryHistoryResponse, DeliveryResponse, FailDeliveryRequest, ListDeliveriesResponse, OpenDeliveryRequest, OpenDeliveryResponse, RecordCashRequest, RecordCashResponse, StepDeliveryRequest } from "../deliveries/api.js";
 import { z } from "zod";
 import {
   customerAddressSchema,
@@ -52,12 +61,13 @@ import type {
   UpdateAddressRequest,
   UpdateCustomerRequest,
 } from "../schemas/customers.js";
-import { conversationPageSchema, conversationSummarySchema, messagePageSchema, sendMessageResultSchema } from "../schemas/conversations.js";
+import { conversationPageSchema, conversationSummarySchema, mediaLinkSchema, messagePageSchema, sendMessageResultSchema } from "../schemas/conversations.js";
 import type {
   ConversationPage,
   ConversationSummary,
   ListConversationsQuery,
   ListMessagesQuery,
+  MediaLink,
   MessagePage,
   SendMessageRequest,
   SendMessageResult,
@@ -331,6 +341,11 @@ export function listConversationMessages(client: ApiClient, shopId: string, conv
   return client.get(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages${queryText([["before", query.before], ["limit", query.limit]])}`, messagePageSchema);
 }
 
+/** A short-lived link to the file of one message (needs conversations.read). Every call makes a new link, valid for 5 minutes (phase 22F). */
+export function createMessageMediaLink(client: ApiClient, shopId: string, conversationId: string, messageId: string): Promise<MediaLink> {
+  return client.post(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/media-link`, {}, mediaLinkSchema);
+}
+
 /** A member's reply (needs messages.send). The same idempotency_key sent again answers `replayed: true` and stores nothing twice. */
 export function sendConversationMessage(client: ApiClient, shopId: string, conversationId: string, body: SendMessageRequest): Promise<SendMessageResult> {
   return client.post(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/messages`, body, sendMessageResultSchema);
@@ -343,3 +358,104 @@ export function updateConversation(client: ApiClient, shopId: string, conversati
 export function markConversationRead(client: ApiClient, shopId: string, conversationId: string): Promise<ConversationSummary> {
   return client.post(`${conversationsBase(shopId)}/${encodeURIComponent(conversationId)}/read`, {}, conversationSummarySchema);
 }
+
+// ---------------------------------------------------------------- deliveries (phase 120)
+const deliveriesBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/deliveries`;
+const deliveryPath = (shopId: string, id: string) => `${deliveriesBase(shopId)}/${encodeURIComponent(id)}`;
+
+/** A page of the shop's deliveries (a rider gets only his own), or the deliveries of one order. Needs delivery.read or delivery.assign. */
+export function listDeliveries(client: ApiClient, shopId: string, query: { status?: string; limit?: number; orderId?: string } = {}): Promise<ListDeliveriesResponse> {
+  const text = query.orderId !== undefined ? queryText([["order_id", query.orderId]]) : queryText([["status", query.status], ["limit", query.limit]]);
+  return client.get(`${deliveriesBase(shopId)}${text}`, listDeliveriesResponseSchema);
+}
+export function getDelivery(client: ApiClient, shopId: string, id: string): Promise<DeliveryResponse> {
+  return client.get(deliveryPath(shopId, id), deliverySchema);
+}
+/** The history of moves (needs delivery.assign). */
+export function getDeliveryHistory(client: ApiClient, shopId: string, id: string): Promise<DeliveryHistoryResponse> {
+  return client.get(`${deliveryPath(shopId, id)}/history`, deliveryHistoryResponseSchema);
+}
+export function openDelivery(client: ApiClient, shopId: string, body: OpenDeliveryRequest): Promise<OpenDeliveryResponse> {
+  return client.post(deliveriesBase(shopId), body, openDeliveryResponseSchema);
+}
+export function assignDelivery(client: ApiClient, shopId: string, id: string, body: AssignDeliveryRequest): Promise<DeliveryResponse> {
+  return client.post(`${deliveryPath(shopId, id)}/assign`, body, deliverySchema);
+}
+/** One route per move: the body never names a status. `pick-up`, `start-transit`, `deliver`, `return` and `settle` take only the version. */
+export function stepDelivery(client: ApiClient, shopId: string, id: string, step: "pick-up" | "start-transit" | "deliver" | "return" | "settle", body: StepDeliveryRequest): Promise<DeliveryResponse> {
+  return client.post(`${deliveryPath(shopId, id)}/${step}`, body, deliverySchema);
+}
+export function failDelivery(client: ApiClient, shopId: string, id: string, body: FailDeliveryRequest): Promise<DeliveryResponse> {
+  return client.post(`${deliveryPath(shopId, id)}/fail`, body, deliverySchema);
+}
+export function cancelDelivery(client: ApiClient, shopId: string, id: string, body: CancelDeliveryRequest): Promise<DeliveryResponse> {
+  return client.post(`${deliveryPath(shopId, id)}/cancel`, body, deliverySchema);
+}
+export function recordDeliveryCash(client: ApiClient, shopId: string, id: string, body: RecordCashRequest): Promise<RecordCashResponse> {
+  return client.post(`${deliveryPath(shopId, id)}/record-cash`, body, recordCashResponseSchema);
+}
+
+// ---------------------------------------------------------------- refund advice and assistant set-up (phase 126)
+const recommendationsBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/ai/recommendations`;
+const recommendationPath = (shopId: string, id: string) => `${recommendationsBase(shopId)}/${encodeURIComponent(id)}`;
+
+/** The refund advice of the merchant assistant. Needs payments.read. Open ones by default. */
+export function listRecommendations(client: ApiClient, shopId: string, query: { status?: string; limit?: number } = {}) {
+  return client.get(`${recommendationsBase(shopId)}${queryText([["status", query.status], ["limit", query.limit]])}`, listRecommendationsResponseSchema);
+}
+/** Says no to a piece of advice (needs refunds.approve). The body never names a status. */
+export function dismissRecommendation(client: ApiClient, shopId: string, id: string, body: { expected_version: number; reason_code?: string }): Promise<RecommendationResponse> {
+  return client.post(`${recommendationPath(shopId, id)}/dismiss`, body, recommendationSchema);
+}
+/** Turns a piece of advice into a refund REQUEST (needs refunds.approve). It still has to be approved on the refund routes. */
+export function convertRecommendation(client: ApiClient, shopId: string, id: string, body: ConvertRecommendationRequest) {
+  return client.post(`${recommendationPath(shopId, id)}/convert`, body, convertRecommendationResponseSchema);
+}
+
+/** The internal notes of the merchant assistant on one conversation (phase 136). Needs conversations.read. Newest first. */
+export function listAiNotes(client: ApiClient, shopId: string, conversationId: string, limit?: number) {
+  return client.get(`/v1/shops/${encodeURIComponent(shopId)}/ai/notes${queryText([["conversation_id", conversationId], ["limit", limit]])}`, listAiNotesResponseSchema);
+}
+/** The follow-up tasks the merchant assistant set on one conversation (phase 143). Needs conversations.read. */
+export function listFollowups(client: ApiClient, shopId: string, conversationId: string, limit?: number) {
+  return client.get(`/v1/shops/${encodeURIComponent(shopId)}/ai/followups${queryText([["conversation_id", conversationId], ["limit", limit]])}`, listFollowupsResponseSchema);
+}
+/** Finish an open follow-up task (phase 143). Needs messages.send. No body; the answer is the task. */
+export function markFollowupDone(client: ApiClient, shopId: string, taskId: string) {
+  return client.post(`/v1/shops/${encodeURIComponent(shopId)}/ai/followups/${encodeURIComponent(taskId)}/done`, {}, followupDoneResponseSchema);
+}
+const assistantSetupBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/ai/assistant-setup`;
+/** The shop's assistant (or null) and the tools it may be given. Needs ai.manage. */
+export function getAssistantSetup(client: ApiClient, shopId: string): Promise<AssistantSetupResponse> {
+  return client.get(assistantSetupBase(shopId), assistantSetupSchema);
+}
+export function setAssistant(client: ApiClient, shopId: string, body: SetAssistantRequest): Promise<AssistantSetupResponse> {
+  return client.put(`${assistantSetupBase(shopId)}/agent`, body, assistantSetupSchema);
+}
+export function setAssistantTool(client: ApiClient, shopId: string, toolKey: string, enabled: boolean, limits?: Readonly<Record<string, number>>): Promise<AssistantSetupResponse> {
+  return client.put(`${assistantSetupBase(shopId)}/tools/${encodeURIComponent(toolKey)}`, limits ? { enabled, limits } : { enabled }, assistantSetupSchema);
+}
+
+// ---------------------------------------------------------------- refunds (phase 128)
+const refundsBase = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/refunds`;
+const refundPath = (shopId: string, id: string) => `${refundsBase(shopId)}/${encodeURIComponent(id)}`;
+
+/** The shop's refunds in one or more statuses (comma list), newest first. Needs payments.read. */
+export function listRefunds(client: ApiClient, shopId: string, query: { status: string; limit?: number }) {
+  return client.get(`${refundsBase(shopId)}${queryText([["status", query.status], ["limit", query.limit]])}`, listRefundsResponseSchema);
+}
+/** The moves below need refunds.approve. Each carries the version the person saw; the server checks it. */
+export function approveRefund(client: ApiClient, shopId: string, id: string, body: { expected_version: number }) {
+  return client.post(`${refundPath(shopId, id)}/approve`, body, refundSchema);
+}
+export function rejectRefund(client: ApiClient, shopId: string, id: string, body: { expected_version: number; reason: string }) {
+  return client.post(`${refundPath(shopId, id)}/reject`, body, refundSchema);
+}
+/** The merchant says the money went back outside ChatDukan. `money_returned` can only be true. */
+export function completeRefund(client: ApiClient, shopId: string, id: string, body: { expected_version: number; money_returned: true }) {
+  return client.post(`${refundPath(shopId, id)}/complete`, body, completeRefundResponseSchema);
+}
+export function failRefund(client: ApiClient, shopId: string, id: string, body: { expected_version: number; reason: string }) {
+  return client.post(`${refundPath(shopId, id)}/fail`, body, refundSchema);
+}
+

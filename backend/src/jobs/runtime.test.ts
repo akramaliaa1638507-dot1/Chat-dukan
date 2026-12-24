@@ -206,3 +206,31 @@ describe("scheduled jobs", () => {
     await expect(t.runtime.runScheduledJob(def("maintenance.purge_outbox"), { id: "j", data: { shopId: SHOP_A } })).rejects.toThrow(/must be empty/);
   });
 });
+
+describe("a shop that does not run (phase 163)", () => {
+  it("an outbox event of a closed or suspended shop is dropped: the handler is not called and the row is completed", async () => {
+    let called = false;
+    const t = makeJobEnv({ outboxEntries: [{ eventType: "order.accepted", handler: () => { called = true; return Promise.resolve(); } }], shopRunning: async (shop) => shop !== SHOP_A });
+    await t.write(SHOP_A, "order.accepted", "o1");
+    expect(await run(t)).toEqual([]);
+    expect(called).toBe(false);
+    expect(t.outboxRepo.byKey(SHOP_A, "o1")?.status).toBe("processed");
+  });
+  it("a webhook event of a closed or suspended shop is dropped and completed without the provider handler", async () => {
+    let called = false;
+    const t = makeJobEnv({ webhookEntries: [{ providerKey: "test_hook", handler: () => { called = true; return Promise.resolve(); } }], shopRunning: async () => false });
+    await t.putWebhook("e1");
+    expect(await run(t)).toEqual([]);
+    expect(called).toBe(false);
+    expect(t.inboxRepo.events[0]?.status).toBe("processed");
+  });
+  it("a shop that runs is handled as before, and the question is asked with the shop of the event", async () => {
+    const asked: string[] = [];
+    let called = false;
+    const t = makeJobEnv({ outboxEntries: [{ eventType: "order.accepted", handler: () => { called = true; return Promise.resolve(); } }], shopRunning: async (shop) => { asked.push(shop); return true; } });
+    await t.write(SHOP_A, "order.accepted", "o1");
+    await run(t);
+    expect(called).toBe(true);
+    expect(asked).toEqual([SHOP_A]);
+  });
+});

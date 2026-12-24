@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "@chatdukan/shared/i18n";
+import { AccountDeletionPanel } from "../../account-deletion-panel";
 import { AccountPanel } from "../../account-panel";
 import { LanguageSwitcher } from "../../language-switcher";
 import { MfaPanel } from "../../mfa-panel";
@@ -13,6 +14,7 @@ export default function AccountPage() {
       <AccountPanel />
       <MfaPanel />
       <LanguageSwitcher />
+      <AccountDeletionPanel />
     </div>
   );
 }

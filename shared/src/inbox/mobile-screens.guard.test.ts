@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { en } from "../i18n/resources/en.js";
 import { ur } from "../i18n/resources/ur.js";
 import { AI_MODES, CONVERSATION_STATUSES } from "../schemas/conversations.js";
+import { flat } from "../flat-source.js";
 
 // Text checks over the mobile screens of phase 19C (no device, no renderer). The mobile package has no test runner yet, so the
 // check lives here, next to the web one (`screens.guard.test.ts`). They fail when somebody weakens the rules of the inbox screens.
@@ -20,8 +21,8 @@ describe("mobile screens of phase 19C", () => {
   it("the shell imports both panels and has one case for each place", () => {
     expect(shell).toContain('import { ConversationsPanel } from "./conversations-panel"');
     expect(shell).toContain('import { CustomersPanel } from "./customers-panel"');
-    expect(shell).toMatch(/current === "conversations"[^\n]*<ConversationsPanel/);
-    expect(shell).toMatch(/current === "customers"[^\n]*<CustomersPanel/);
+    expect(flat(shell)).toMatch(/current==="conversations"\)content=\(?<ConversationsPanel/);
+    expect(flat(shell)).toMatch(/current==="customers"\)content=\(?<CustomersPanel/);
   });
 
   it("the links between the two screens go through the shell, and a tap in the bar clears the link", () => {

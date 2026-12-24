@@ -2,11 +2,18 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": [
     "**/public/**",
+    "loadtests/**",
     "backend/src/logistics/index.ts",
+    "backend/src/modules/ai/shadow/index.ts",
     "mobile/babel.config.js",
     "mobile/metro.config.js"
   ],
-  "ignoreDependencies": ["react-native-worklets", "vitest", "expo-updates", "expo-system-ui"],
+  "ignoreDependencies": [
+    "react-native-worklets",
+    "vitest",
+    "expo-updates",
+    "expo-system-ui"
+  ],
   "rules": {
     "exports": "off",
     "types": "off",
@@ -16,5 +23,12 @@
     "enumMembers": "off",
     "classMembers": "off",
     "unresolved": "off"
+  },
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/store/*.mjs"
+      ]
+    }
   }
 }

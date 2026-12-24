@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getConversation, listConversationMessages, listConversations, markConversationRead, sendConversationMessage, updateConversation } from "../api/endpoints.js";
+import { createMessageMediaLink, getConversation, listConversationMessages, listConversations, markConversationRead, sendConversationMessage, updateConversation } from "../api/endpoints.js";
 import type { ListConversationsQuery, SendMessageRequest, UpdateConversationRequest } from "../schemas/conversations.js";
 import { useApiClient } from "./api-client-context.js";
 import { inboxRefreshMs } from "../realtime/live-status.js";
@@ -70,4 +70,18 @@ export function useUpdateConversation(shopId: string | null, conversationId: str
 
 export function useMarkRead(shopId: string | null) {
   return useConversationMutation(shopId, (c, s, conversationId: string) => markConversationRead(c, s, conversationId));
+}
+
+/**
+ * A short-lived link to the file of one message (phase 22F). A mutation, not a query: every press makes a new link that dies after
+ * 5 minutes, so nothing is cached or asked again by itself. `mutate(messageId)`; `reset()` forgets the link (the screen hides the file).
+ */
+export function useMessageMediaLink(shopId: string | null, conversationId: string) {
+  const client = useApiClient();
+  return useMutation({
+    mutationFn: (messageId: string) => {
+      if (shopId === null) return Promise.reject(new Error("no active shop"));
+      return createMessageMediaLink(client, shopId, conversationId, messageId);
+    },
+  });
 }

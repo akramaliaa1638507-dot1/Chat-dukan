@@ -21,11 +21,11 @@ export type AiMode = (typeof AI_MODES)[number];
 export const MESSAGE_DIRECTIONS = ["in", "out"] as const;
 export const MESSAGE_SENDERS = ["customer", "ai", "merchant", "system"] as const;
 export const MESSAGE_CONTENT_TYPES = ["text", "audio", "image", "video", "document", "template"] as const;
-export const DELIVERY_STATUSES = ["received", "queued", "sent", "delivered", "read", "failed"] as const;
+export const MESSAGE_DELIVERY_STATUSES = ["received", "queued", "sent", "delivered", "read", "failed"] as const;
 export type MessageDirection = (typeof MESSAGE_DIRECTIONS)[number];
 export type MessageSender = (typeof MESSAGE_SENDERS)[number];
 export type MessageContentType = (typeof MESSAGE_CONTENT_TYPES)[number];
-export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+export type MessageDeliveryStatus = (typeof MESSAGE_DELIVERY_STATUSES)[number];
 
 const isoDate = z.string();
 
@@ -87,8 +87,8 @@ export const messageSchema = z.object({
   sender_type: z.enum(MESSAGE_SENDERS),
   content_type: z.enum(MESSAGE_CONTENT_TYPES),
   text: z.string().nullable(),
-  media: z.object({ id: z.string().uuid(), kind: z.string(), mime: z.string(), size_bytes: z.number().int(), transcript: z.string().nullable() }).nullable(),
-  delivery_status: z.enum(DELIVERY_STATUSES),
+  media: z.object({ id: z.string().uuid(), kind: z.string(), mime: z.string(), size_bytes: z.number().int(), transcript: z.string().nullable(), analysis: z.object({ kind: z.enum(["product_photo", "payment_screenshot", "document", "other", "unreadable"]), summary: z.string(), needs_merchant: z.boolean() }).nullable() }).nullable(),
+  delivery_status: z.enum(MESSAGE_DELIVERY_STATUSES),
   failed_reason: z.string().nullable(),
   throttled: z.boolean(),
   created_at: isoDate,
@@ -110,6 +110,16 @@ export const messagePageSchema = z.object({
   next_before: z.string().uuid().nullable(),
 });
 export type MessagePage = z.infer<typeof messagePageSchema>;
+
+/** A short-lived link to the file of one message (phase 22F). Every request makes a new link; it stops working after `expires_in_seconds`. */
+export const mediaLinkSchema = z.object({
+  url: z.string().url(),
+  expires_in_seconds: z.number().int().positive(),
+  kind: z.enum(["image", "audio", "video", "document", "sticker"]),
+  mime: z.string().min(3).max(100),
+  size_bytes: z.number().int().nonnegative(),
+});
+export type MediaLink = z.infer<typeof mediaLinkSchema>;
 
 /**
  * A member's reply. It is stored as `queued`. Sending it out belongs to the channel adapters (phases 21 and 22): until one is

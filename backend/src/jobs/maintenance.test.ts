@@ -138,3 +138,88 @@ describe("retention", () => {
     expect(QUEUES.find((q) => q.name === "maintenance.retention")).toMatchObject({ scope: "platform", source: "schedule", cron: "50 3 * * *" });
   });
 });
+
+describe("proposal sweep (33C-3b-2)", () => {
+  const build = (o: { shops?: string[]; withDeps?: boolean; batch?: (shop: string, round: number) => { expired: number; lost: number; full: boolean } | Error } = {}) => {
+    const t = makeJobEnv();
+    const rounds: Record<string, number> = {};
+    const seen: { shop: string; ctx: string | null }[] = [];
+    const repo: MaintenanceRepo = { shopsWithDueReservations: () => Promise.resolve([]), listShopIds: () => Promise.resolve([]), purgeRequestKeys: () => Promise.resolve(0) };
+    const stock = {} as unknown as StockOps;
+    const deadLetters = createDeadLetterService({ tx: t.env.tx, repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo) });
+    const proposals = {
+      shopsWithStale: () => Promise.resolve(o.shops ?? []),
+      portFor: () => {
+        const shop = t.env.contexts.at(-1)?.shopId ?? "";
+        const round = (rounds[shop] = (rounds[shop] ?? 0) + 1);
+        seen.push({ shop, ctx: t.env.contexts.at(-1)?.shopId ?? null });
+        const r = o.batch?.(shop, round) ?? { expired: 0, lost: 0, full: false };
+        if (r instanceof Error) throw r;
+        const mk = (status: string, i: number) => ({ id: `p${i}`, shopId: shop, agentId: "a", runId: "r", toolKey: "t.k", status });
+        const rows = [...Array(r.expired).fill("approved"), ...Array(r.lost).fill("executing")].map(mk);
+        // A full batch answers as many rows as it was asked for; a short one answers the rows it has.
+        return { lockStale: (_s: string, limit: number) => Promise.resolve(r.full ? Array.from({ length: limit }, (_x, i) => mk("approved", i)) : rows), move: () => Promise.resolve(true), audit: () => Promise.resolve() };
+      },
+    };
+    const tasks = createMaintenance({ tx: t.env.tx, repo, stock, inbox: t.inbox, outbox: t.outbox, deadLetters, keyRing: null, ...(o.withDeps === false ? {} : { proposals: proposals as never }) });
+    return { tasks, seen, rounds };
+  };
+
+  it("does nothing, and says so, when it is not wired", async () => {
+    expect(await build({ withDeps: false }).tasks["maintenance.proposal_sweep"]!({ signal: live(), logger })).toEqual({ skipped: 1 });
+  });
+  it("works shop by shop, each in the transaction of its own shop, and sums the counts", async () => {
+    const { tasks, seen } = build({ shops: [SHOP_A, SHOP_B], batch: (shop) => (shop === SHOP_A ? { expired: 2, lost: 1, full: false } : { expired: 1, lost: 0, full: false }) });
+    expect(await tasks["maintenance.proposal_sweep"]!({ signal: live(), logger })).toEqual({ shops: 2, expired: 3, lost: 1, failedShops: 0 });
+    expect(seen.every((c) => c.shop === c.ctx)).toBe(true);
+    expect(seen.map((c) => c.shop).sort()).toEqual([SHOP_A, SHOP_B].sort());
+  });
+  it("goes for another round while the batch is full, and stops at a short one", async () => {
+    const { tasks, rounds } = build({ shops: [SHOP_A], batch: (_s, round) => ({ expired: 0, lost: 0, full: round < 3 }) });
+    await tasks["maintenance.proposal_sweep"]!({ signal: live(), logger });
+    expect(rounds[SHOP_A]).toBe(3);
+  });
+  it("one failing shop does not stop the others", async () => {
+    const { tasks } = build({ shops: [SHOP_A, SHOP_B], batch: (shop) => (shop === SHOP_A ? new Error("boom") : { expired: 1, lost: 0, full: false }) });
+    expect(await tasks["maintenance.proposal_sweep"]!({ signal: live(), logger })).toMatchObject({ shops: 2, expired: 1, failedShops: 1 });
+  });
+  it("stops early when told to", async () => {
+    const { tasks, seen } = build({ shops: [SHOP_A, SHOP_B] });
+    const c = new AbortController();
+    c.abort();
+    await tasks["maintenance.proposal_sweep"]!({ signal: c.signal, logger });
+    expect(seen).toHaveLength(0);
+  });
+  it("is a scheduled queue of the catalog, every 5 minutes", async () => {
+    const { QUEUES } = await import("./catalog.js");
+    expect(QUEUES.find((q) => q.name === "maintenance.proposal_sweep")).toMatchObject({ scope: "platform", source: "schedule", cron: "*/5 * * * *" });
+  });
+});
+
+// Phase 95: the nightly platform reports are one more scheduled task. The job itself is tested in modules/ai/platform-job; here only the wiring.
+describe("maintenance.platform_reports", () => {
+  const build = (withDeps: boolean) => {
+    const t = makeJobEnv();
+    const repo: MaintenanceRepo = { shopsWithDueReservations: () => Promise.resolve([]), listShopIds: () => Promise.resolve([]), purgeRequestKeys: () => Promise.resolve(0) };
+    const deadLetters = createDeadLetterService({ tx: t.env.tx, repo: new FakeDeadLetters(t.outboxRepo, t.inboxRepo) });
+    const calls: string[] = [];
+    const platformReports = {
+      repo: { agentId: () => { calls.push("agent"); return Promise.resolve(null); }, toDeliver: () => Promise.resolve([]), markDelivered: () => Promise.resolve(), purge: () => { calls.push("purge"); return Promise.resolve({ reports: 0, runs: 0 }); } },
+      source: {} as never, store: {} as never, narrator: {} as never, email: null, ownerEmail: null, aiDisabled: false,
+    };
+    const tasks = createMaintenance({ tx: t.env.tx, repo, stock: {} as unknown as StockOps, inbox: t.inbox, outbox: t.outbox, deadLetters, keyRing: null, now: () => new Date("2026-12-08T05:30:00Z"), ...(withDeps ? { platformReports } : {}) });
+    return { tasks, calls };
+  };
+  it("does nothing, and says so, when it is not wired", async () => {
+    expect(await build(false).tasks["maintenance.platform_reports"]!({ signal: live(), logger })).toEqual({ skipped: 1 });
+  });
+  it("runs the job when wired (here: no active agent, so nothing is made, and the purge still runs)", async () => {
+    const { tasks, calls } = build(true);
+    expect(await tasks["maintenance.platform_reports"]!({ signal: live(), logger })).toMatchObject({ planned: 0, blocked: 1, purgedReports: 0 });
+    expect(calls).toEqual(["agent", "purge"]);
+  });
+  it("is a scheduled queue of the catalog, every day at 05:30 UTC, with room for eight model calls", async () => {
+    const { QUEUES } = await import("./catalog.js");
+    expect(QUEUES.find((q) => q.name === "maintenance.platform_reports")).toMatchObject({ scope: "platform", source: "schedule", cron: "30 5 * * *", concurrency: 1, timeoutSeconds: 1200 });
+  });
+});

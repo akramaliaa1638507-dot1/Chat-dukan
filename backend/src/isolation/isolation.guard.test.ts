@@ -19,7 +19,7 @@ const createdTables = [...sql.matchAll(/create table ((?:public|private)\.\w+)/g
 
 function tableStatement(name: string): string {
   const start = sql.indexOf(`create table ${name} (`);
-  return sql.slice(start, sql.indexOf("\n);", start));
+  return sql.slice(start, sql.indexOf("\n);", start)).replace(/--.*$/gm, "");
 }
 
 describe("tables", () => {
@@ -92,7 +92,9 @@ describe("routes", () => {
     for (const r of ROUTES.filter((x) => x.scope === "shop")) {
       const d = declared.find((x) => x.file === r.file && x.method === r.method && x.path === r.path);
       expect(d, `${r.file} ${r.path}`).toBeDefined();
-      const head = d?.head ?? "";
+      // A router may keep the chain in `const guard = [...]` and spread it into each route.
+      const chain = /const guard = \[([^\]]*)\]/.exec(readFileSync(new URL(`../routes/${r.file}`, import.meta.url), "utf8"))?.[1] ?? "";
+      const head = (d?.head ?? "").replace("...guard", chain);
       const at = head.indexOf("requireShop(");
       expect(at, `${r.file} ${r.path} must use requireShop`).toBeGreaterThan(-1);
       expect(head, `${r.file} ${r.path}`).toContain(`"${r.permission}"`);
@@ -125,8 +127,11 @@ describe("routes", () => {
 });
 
 describe("jobs and files", () => {
-  it("no storage bucket exists yet (the guard fires when the first one is added)", () => {
-    expect(STORAGE_BUCKETS).toHaveLength(0);
+  it("the one storage bucket is customer-media: private, no policy for browsers, and every file path starts with the shop id (migration 23, phase 22F)", () => {
+    expect([...STORAGE_BUCKETS]).toEqual(["customer-media"]);
+    expect(sql).toContain("values ('customer-media', 'customer-media', false)");
+    expect(sql).not.toMatch(/create policy[^;]*storage\.objects/i);
+    expect(sql).toMatch(/storage_path like shop_id::text \|\| '\/%'/);
   });
   it("job types are registered (phase 18): the catalog test checks the list equals the queues, jobs.guard.test.ts checks how they run", () => {
     expect(JOB_TYPES.length).toBeGreaterThan(0);

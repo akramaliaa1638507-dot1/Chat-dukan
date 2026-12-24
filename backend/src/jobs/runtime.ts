@@ -6,6 +6,7 @@ import { type QueueDef, QUEUES, scheduledJobDataSchema, rowJobDataSchema } from 
 import { type Dispatcher, type DispatcherOptions, createDispatcher } from "./dispatcher.js";
 import { PermanentJobError, RetryLaterError, safeErrorMessage } from "./errors.js";
 import type { MaintenanceRun } from "./maintenance.js";
+import type { ShopRunning } from "./shop-running.js";
 import type { Outbox } from "./outbox.js";
 import type { JobContext, OutboxHandlerRegistry, WebhookHandlerRegistry } from "./registry.js";
 import type { JobQueue, QueuedJob } from "./queue.js";
@@ -31,6 +32,8 @@ export interface JobRuntimeDeps {
   maintenance: Readonly<Record<string, MaintenanceRun>>;
   logger: Logger;
   aiBlocked: () => boolean;
+  /** Phase 163: false for a closed or suspended shop; its events are dropped, not run. The worker always sets it (a guard test checks). */
+  shopRunning?: ShopRunning;
   dispatcher?: Partial<DispatcherOptions>;
 }
 
@@ -77,6 +80,11 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
       logger.info({ job: def.name, eventId, status: row.status }, "outbox row is not leased; skipping a stale or duplicate job");
       return;
     }
+    if (deps.shopRunning && !(await deps.shopRunning(shopId))) {
+      logger.info({ job: def.name, eventId, shopId }, "shop is not running (closed or suspended); the event is dropped");
+      await outbox.complete(shopId, eventId);
+      return;
+    }
     const entry = deps.outboxHandlers.get(row.eventType);
     if (!entry) {
       // Transient on purpose: during a rolling deploy a newer app can write an event type this worker does not know yet.
@@ -118,6 +126,11 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
     }
     if (row.status !== "processing") {
       logger.info({ job: def.name, eventId, status: row.status }, "webhook event is not leased; skipping a stale or duplicate job");
+      return;
+    }
+    if (deps.shopRunning && !(await deps.shopRunning(shopId))) {
+      logger.info({ job: def.name, eventId, shopId }, "shop is not running (closed or suspended); the webhook event is dropped");
+      await inbox.complete(eventId);
       return;
     }
     const handler = deps.webhookHandlers.get(row.providerKey);

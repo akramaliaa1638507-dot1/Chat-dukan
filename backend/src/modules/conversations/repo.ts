@@ -1,4 +1,4 @@
-import type { AiMode, ConversationStatus, DeliveryStatus, MessageContentType, MessageDirection, MessageSender } from "@chatdukan/shared";
+import type { AiMode, ConversationStatus, MessageContentType, MessageDeliveryStatus, MessageDirection, MessageSender } from "@chatdukan/shared";
 import type { Queryable } from "../../db/pool.js";
 import { likePattern } from "../catalog/repo.js";
 
@@ -42,6 +42,24 @@ export interface ConversationRow {
   last_message: { direction: MessageDirection; sender_type: MessageSender; content_type: MessageContentType; preview: string | null; created_at: string } | null;
 }
 
+/** What the inbox shows about a picture (phase 32C). A HINT for the shop, never proof: no payment fields, nothing that confirms anything. */
+export interface PictureHint {
+  kind: "product_photo" | "payment_screenshot" | "document" | "other" | "unreadable";
+  summary: string;
+  needs_merchant: boolean;
+}
+
+const PICTURE_KINDS = ["product_photo", "payment_screenshot", "document", "other", "unreadable"] as const;
+
+/** Reads the stored `message_media.analysis` column defensively: anything unexpected gives null (the screen then shows nothing). */
+export function toPictureHint(value: unknown): PictureHint | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  const kind = PICTURE_KINDS.find((k) => k === v["kind"]);
+  if (kind === undefined || typeof v["needs_merchant"] !== "boolean" || typeof v["summary"] !== "string") return null;
+  return { kind, summary: v["summary"].slice(0, 200), needs_merchant: v["needs_merchant"] };
+}
+
 export interface MessageRow {
   id: string;
   conversation_id: string;
@@ -49,8 +67,8 @@ export interface MessageRow {
   sender_type: MessageSender;
   content_type: MessageContentType;
   text: string | null;
-  media: { id: string; kind: string; mime: string; size_bytes: number; transcript: string | null } | null;
-  delivery_status: DeliveryStatus;
+  media: { id: string; kind: string; mime: string; size_bytes: number; transcript: string | null; analysis: PictureHint | null } | null;
+  delivery_status: MessageDeliveryStatus;
   failed_reason: string | null;
   throttled: boolean;
   created_at: string;
@@ -81,7 +99,7 @@ export interface NewMessage {
   text: string | null;
   mediaId: string | null;
   languageCode: string | null;
-  deliveryStatus: DeliveryStatus;
+  deliveryStatus: MessageDeliveryStatus;
   throttled: boolean;
   /** Phase 22D: a message sent from a WhatsApp template. Both or neither. */
   templateId?: string | null;
@@ -196,12 +214,12 @@ const toConversation = (r: ConversationDb): ConversationRow => ({
 
 interface MessageDb {
   id: string; conversation_id: string; direction: MessageDirection; sender_type: MessageSender; content_type: MessageContentType; text: string | null;
-  delivery_status: DeliveryStatus; failed_reason: string | null; throttled: boolean; created_at: Date | string;
-  media_id: string | null; media_kind: string | null; media_mime: string | null; media_size: string | number | null; media_transcript: string | null;
+  delivery_status: MessageDeliveryStatus; failed_reason: string | null; throttled: boolean; created_at: Date | string;
+  media_id: string | null; media_kind: string | null; media_mime: string | null; media_size: string | number | null; media_transcript: string | null; media_analysis: unknown;
 }
 
 const MESSAGE_SELECT = `select m.id, m.conversation_id, m.direction, m.sender_type, m.content_type, m.text, m.delivery_status, m.failed_reason, m.throttled, m.created_at,
-       md.id as media_id, md.kind as media_kind, md.mime as media_mime, md.size_bytes as media_size, md.transcript as media_transcript
+       md.id as media_id, md.kind as media_kind, md.mime as media_mime, md.size_bytes as media_size, md.transcript as media_transcript, md.analysis as media_analysis
   from public.messages m
   left join public.message_media md on md.shop_id = m.shop_id and md.id = m.media_id`;
 
@@ -215,7 +233,7 @@ const toMessage = (r: MessageDb): MessageRow => ({
   media:
     r.media_id === null || r.media_kind === null || r.media_mime === null
       ? null
-      : { id: r.media_id, kind: r.media_kind, mime: r.media_mime, size_bytes: Number(r.media_size ?? 0), transcript: r.media_transcript },
+      : { id: r.media_id, kind: r.media_kind, mime: r.media_mime, size_bytes: Number(r.media_size ?? 0), transcript: r.media_transcript, analysis: toPictureHint(r.media_analysis) },
   delivery_status: r.delivery_status,
   failed_reason: r.failed_reason,
   throttled: r.throttled,

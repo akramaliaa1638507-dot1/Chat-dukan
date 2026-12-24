@@ -1,0 +1,42 @@
+{
+  "_note": "DRAFT texts for the store listings (phase 158). Written by Claude from what the app does today. A person must read, correct and approve every line; the Urdu must be read by a native reader. Every TODO must be replaced before the first submission (node scripts/store/check-listing.mjs --final). Store limits in scripts/store/check-listing.mjs come from general knowledge: verify them in App Store Connect and Play Console.",
+  "app_name": "ChatDukan",
+  "urls": {
+    "privacy_policy": "TODO",
+    "support": "TODO",
+    "marketing": "TODO",
+    "account_deletion_web": "TODO"
+  },
+  "category": { "apple": "Business", "play": "Business" },
+  "locales": {
+    "en-US": {
+      "apple_subtitle": "Run your shop from WhatsApp",
+      "apple_promotional_text": "See customer chats, orders, stock and payments in one place. An AI helper drafts replies; important actions need your approval.",
+      "apple_keywords": "shop,orders,whatsapp,inventory,store,seller,pakistan,urdu,business,sales",
+      "apple_description": "ChatDukan is a tool for shop owners who sell through WhatsApp.\n\nWhat you can do:\n- Read and answer customer conversations in one inbox.\n- Keep track of orders, stock and deliveries.\n- Check payment proofs and handle refund requests with your approval.\n- Let the AI assistant draft replies and suggest actions. Important actions such as price changes and refunds need your approval.\n- Work in English or Urdu, with full right-to-left support.\n- Protect your account with two-step verification.\n\nChatDukan is a separate product and is not made by or endorsed by WhatsApp or Meta.\n\nA ChatDukan account and a shop set up on the ChatDukan website are needed to use the app.",
+      "play_short_description": "Customer chats, orders, stock and payments for shops that sell on WhatsApp.",
+      "play_full_description": "ChatDukan is a tool for shop owners who sell through WhatsApp.\n\nWhat you can do:\n- Read and answer customer conversations in one inbox.\n- Keep track of orders, stock and deliveries.\n- Check payment proofs and handle refund requests with your approval.\n- Let the AI assistant draft replies and suggest actions. Important actions such as price changes and refunds need your approval.\n- Work in English or Urdu, with full right-to-left support.\n- Protect your account with two-step verification.\n\nChatDukan is a separate product and is not made by or endorsed by WhatsApp or Meta.\n\nA ChatDukan account and a shop set up on the ChatDukan website are needed to use the app.",
+      "whats_new": "First release."
+    },
+    "ur": {
+      "apple_subtitle": "واٹس ایپ سے اپنی دکان چلائیں",
+      "apple_promotional_text": "گاہکوں کی چیٹ، آرڈر، اسٹاک اور ادائیگیاں ایک جگہ دیکھیں۔ AI مددگار جواب کا مسودہ بناتا ہے؛ اہم کام آپ کی منظوری سے ہوتے ہیں۔",
+      "apple_keywords": "دکان,آرڈر,واٹس ایپ,اسٹاک,بیچنے والا,پاکستان,اردو,کاروبار,سیلز",
+      "apple_description": "چیٹ دکان ان دکانداروں کے لیے ہے جو واٹس ایپ پر بیچتے ہیں۔\n\nآپ کیا کر سکتے ہیں:\n- گاہکوں کی تمام گفتگو ایک ان باکس میں پڑھیں اور جواب دیں۔\n- آرڈر، اسٹاک اور ڈیلیوری کا حساب رکھیں۔\n- ادائیگی کا ثبوت دیکھیں اور ریفنڈ کی درخواستیں اپنی منظوری سے نمٹائیں۔\n- AI مددگار سے جواب کا مسودہ اور مشورے لیں۔ قیمت میں تبدیلی اور ریفنڈ جیسے اہم کام آپ کی منظوری کے بغیر نہیں ہوتے۔\n- اردو یا انگریزی میں کام کریں، دائیں سے بائیں لکھائی کی مکمل سہولت کے ساتھ۔\n- دو مرحلوں والی تصدیق سے اپنا اکاؤنٹ محفوظ رکھیں۔\n\nچیٹ دکان ایک الگ پروڈکٹ ہے۔ اسے واٹس ایپ یا میٹا نے نہیں بنایا اور نہ اس کی تائید کی ہے۔\n\nایپ استعمال کرنے کے لیے چیٹ دکان کا اکاؤنٹ اور ویب سائٹ پر بنائی گئی دکان درکار ہے۔",
+      "play_short_description": "واٹس ایپ پر بیچنے والی دکانوں کے لیے گاہک کی چیٹ، آرڈر، اسٹاک اور ادائیگیاں۔",
+      "play_full_description": "چیٹ دکان ان دکانداروں کے لیے ہے جو واٹس ایپ پر بیچتے ہیں۔\n\nآپ کیا کر سکتے ہیں:\n- گاہکوں کی تمام گفتگو ایک ان باکس میں پڑھیں اور جواب دیں۔\n- آرڈر، اسٹاک اور ڈیلیوری کا حساب رکھیں۔\n- ادائیگی کا ثبوت دیکھیں اور ریفنڈ کی درخواستیں اپنی منظوری سے نمٹائیں۔\n- AI مددگار سے جواب کا مسودہ اور مشورے لیں۔ قیمت میں تبدیلی اور ریفنڈ جیسے اہم کام آپ کی منظوری کے بغیر نہیں ہوتے۔\n- اردو یا انگریزی میں کام کریں، دائیں سے بائیں لکھائی کی مکمل سہولت کے ساتھ۔\n- دو مرحلوں والی تصدیق سے اپنا اکاؤنٹ محفوظ رکھیں۔\n\nچیٹ دکان ایک الگ پروڈکٹ ہے۔ اسے واٹس ایپ یا میٹا نے نہیں بنایا اور نہ اس کی تائید کی ہے۔\n\nایپ استعمال کرنے کے لیے چیٹ دکان کا اکاؤنٹ اور ویب سائٹ پر بنائی گئی دکان درکار ہے۔",
+      "whats_new": "پہلا ورژن۔"
+    }
+  },
+  "age_rating_answers_draft": {
+    "note": "Answer the real questionnaires by hand; this is only the intended answer set. The app is for business owners and staff.",
+    "violence": "none",
+    "sexual_content": "none",
+    "gambling": "none",
+    "alcohol_tobacco_drugs": "none in the app itself",
+    "user_generated_content": "The app shows messages that a shop's own customers send to the shop (private business messages, not public posts). Decide with the store's current definition whether this counts.",
+    "unrestricted_web_access": "no",
+    "ai_generated_content": "yes: draft replies and suggestions written by an AI model, drafts and suggestions are shown to the shop owner; price changes and refunds need the owner's approval"
+  },
+  "review_notes": "TODO: demo account email, password and the TOTP secret, how to reach account deletion, a short note that two-step verification is mandatory."
+}

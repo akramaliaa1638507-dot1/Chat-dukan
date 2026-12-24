@@ -43,12 +43,62 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.audit_logs", kind: "tenant", clientRead: false },
   { name: "public.integration_accounts", kind: "tenant", clientRead: false },
   { name: "public.whatsapp_templates", kind: "tenant", clientRead: false },
+  // Phase 23-1: merchant notifications (shop scoped; the worker writes notifications, the API reads them and writes each member's own mark and preferences).
+  { name: "public.notifications", kind: "tenant", clientRead: false },
+  { name: "public.notification_read_marks", kind: "tenant", clientRead: false },
+  { name: "public.notification_preferences", kind: "tenant", clientRead: false },
+  // Phase 23-3: phone push tokens (the API writes the caller's own) and the record of what was sent (worker only).
+  { name: "public.notification_endpoints", kind: "tenant", clientRead: false },
+  { name: "public.notification_deliveries", kind: "tenant", clientRead: false },
   { name: "private.integration_credentials", kind: "tenant", clientRead: false },
   // Phase 8A. Shop rows are tenant data; platform rows (shop_id null) are invisible to the shop-scoped backend roles.
   { name: "public.ai_agents", kind: "tenant", clientRead: false },
   { name: "public.ai_tool_grants", kind: "tenant", clientRead: false },
   { name: "public.ai_budgets", kind: "tenant", clientRead: false },
   { name: "public.ai_kill_switches", kind: "tenant", clientRead: false },
+  // Phase 24B: the AI gateway. Routes, models and prices are platform data (read only through definer functions); one run row per call of a shop.
+  { name: "public.ai_providers", kind: "platform", clientRead: false },
+  { name: "public.ai_models", kind: "platform", clientRead: false },
+  { name: "public.ai_routes", kind: "platform", clientRead: false },
+  { name: "public.ai_runs", kind: "tenant", clientRead: false },
+  // Phase 33A-1: the agent runtime records (run and tool call), written by the worker only.
+  { name: "public.ai_agent_runs", kind: "tenant", clientRead: false },
+  { name: "public.ai_tool_calls", kind: "tenant", clientRead: false },
+  // Phase 33B-1: the threads and messages of the merchant assistant (private to the person who owns a thread).
+  { name: "public.ai_assistant_threads", kind: "tenant", clientRead: false },
+  { name: "public.ai_assistant_messages", kind: "tenant", clientRead: false },
+  // Phase 33B-3c: the memory of the merchant assistant (shop scope, written by a person with ai.manage).
+  { name: "public.ai_memory_items", kind: "tenant", clientRead: false },
+  { name: "public.orders", kind: "tenant", clientRead: false },
+  { name: "public.order_items", kind: "tenant", clientRead: false },
+  { name: "public.order_events", kind: "tenant", clientRead: false },
+  // Phase 104: payments (tenant tables, backend only; the history is written by a trigger).
+  { name: "public.payments", kind: "tenant", clientRead: false },
+  { name: "public.payment_events", kind: "tenant", clientRead: false },
+  // Phase 111: refunds and returns (tenant tables, backend only; the histories are written by triggers).
+  { name: "public.refunds", kind: "tenant", clientRead: false },
+  { name: "public.refund_events", kind: "tenant", clientRead: false },
+  { name: "public.returns", kind: "tenant", clientRead: false },
+  { name: "public.return_items", kind: "tenant", clientRead: false },
+  { name: "public.return_events", kind: "tenant", clientRead: false },
+  // Phase 116: deliveries (tenant tables, backend only; the history is written by a trigger).
+  { name: "public.deliveries", kind: "tenant", clientRead: false },
+  { name: "public.delivery_events", kind: "tenant", clientRead: false },
+  // Phase 170: courier booking (tenant tables, backend only; the worker writes, the API reads).
+  { name: "public.delivery_jobs", kind: "tenant", clientRead: false },
+  { name: "public.booking_attempts", kind: "tenant", clientRead: false },
+  { name: "public.tracking_events", kind: "tenant", clientRead: false },
+  // Phase 33C-1: action proposals (a sensitive tool call waits here for a person with ai.approve).
+  { name: "public.ai_action_proposals", kind: "tenant", clientRead: false },
+  // Phase 123 (migration 51): refund recommendations of the merchant AI. Read by a person through RLS (routes: phase 124, screen: phase 126), written only by a database function; a person with refunds.approve may dismiss or convert one (migration 52).
+  { name: "public.ai_recommendations", kind: "tenant", clientRead: false },
+  // Phase 134 (migration 54): internal notes of the merchant AI on a conversation. Read by the backend for a person; written only by a database function in an AI run.
+  { name: "public.ai_notes", kind: "tenant", clientRead: false },
+  // Phase 141 (migration 57): follow-up tasks of the merchant AI on a conversation. Read by the backend for a person, finished by a person once; created only by a database function in an AI run.
+  { name: "public.followup_tasks", kind: "tenant", clientRead: false },
+  // Phase 25A: prompt versions (shop rows of one shop; the shared platform rows have no shop_id and no backend policy) and their evaluation runs.
+  { name: "public.prompt_versions", kind: "tenant", clientRead: false },
+  { name: "public.prompt_eval_runs", kind: "tenant", clientRead: false },
   // Phase 9: privacy framework. All shop scoped, API only.
   { name: "public.shop_privacy_settings", kind: "tenant", clientRead: false },
   { name: "public.consent_records", kind: "tenant", clientRead: false },
@@ -88,12 +138,24 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.messages", kind: "tenant", clientRead: false },
   { name: "public.products", kind: "tenant", clientRead: false },
   { name: "public.product_variants", kind: "tenant", clientRead: false },
+  { name: "public.product_aliases", kind: "tenant", clientRead: false },
   // Phase 17: the webhook inbox. Rows of resolved events carry a shop; unresolved ones have none and are invisible to the backend roles.
   { name: "private.webhook_events", kind: "tenant", clientRead: false },
   // Phase 18: the transactional outbox. Rows carry a shop; the backend roles read only the shop of their transaction and every change goes through functions.
   { name: "private.outbox_events", kind: "tenant", clientRead: false },
   // Our staff. Closed to every backend role; the admin panel (phases 51, 52) gets its own role.
   { name: "private.admin_users", kind: "platform", clientRead: false },
+  // Phase 146 (old 54): feature flags. Closed to every role; the backend and the worker read all rows through one definer function; nobody writes until phase 148.
+  { name: "public.feature_flags", kind: "platform", clientRead: false },
+  // Phase 148: the append-only log of flag changes. Closed to every role; written only by the two admin write functions of migration 60.
+  { name: "public.feature_flag_changes", kind: "platform", clientRead: false },
+  // Phase 159: account deletion requests (the person, the 14 day wait, the choices per shop). Closed to every role; only the four definer functions of migration 61 touch it.
+  { name: "private.account_deletion_requests", kind: "platform", clientRead: false },
+  // Phase 89 (old 33D-1): hand-entered platform costs and the stored Company AI reports. Closed to every backend role; the report job writes through three worker-only functions.
+  { name: "public.platform_cost_entries", kind: "platform", clientRead: false },
+  { name: "public.platform_reports", kind: "platform", clientRead: false },
+  // Phase 92 (old 33D part 4a): the AI calls of the platform Company AI (no shop). Closed to every backend role; written by one worker-only function.
+  { name: "public.platform_ai_runs", kind: "platform", clientRead: false },
 ];
 
 export type RouteScope =
@@ -185,8 +247,102 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "whatsapp-templates.ts", method: "POST", path: "/templates", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-templates.ts", method: "POST", path: "/templates/sync", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-templates.ts", method: "POST", path: "/conversations/:conversationId/template", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "messages.send" },
+  { file: "notifications.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/notifications", scope: "shop", permission: "conversations.read" },
+  { file: "notifications.ts", method: "POST", path: "/read", mount: "/v1/shops/:shopId/notifications", scope: "shop", permission: "conversations.read" },
+  { file: "notifications.ts", method: "GET", path: "/preferences", mount: "/v1/shops/:shopId/notifications", scope: "shop", permission: "shop.read" },
+  { file: "notifications.ts", method: "PUT", path: "/preferences", mount: "/v1/shops/:shopId/notifications", scope: "shop", permission: "shop.read" },
+  { file: "notifications.ts", method: "PUT", path: "/push-token", mount: "/v1/shops/:shopId/notifications", scope: "shop", permission: "shop.read" },
+  { file: "notifications.ts", method: "POST", path: "/push-token/remove", mount: "/v1/shops/:shopId/notifications", scope: "shop", permission: "shop.read" },
+  // Phase 25C: prompts of a shop (ai.manage drafts and evaluation, ai.approve approves, activates and retires).
+  { file: "ai-prompts.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.manage" },
+  { file: "ai-prompts.ts", method: "GET", path: "/:id", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.manage" },
+  { file: "ai-prompts.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.manage" },
+  { file: "ai-prompts.ts", method: "PUT", path: "/:id", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.manage" },
+  { file: "ai-prompts.ts", method: "POST", path: "/:id/submit", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.manage" },
+  { file: "ai-prompts.ts", method: "POST", path: "/:id/revise", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.manage" },
+  { file: "ai-prompts.ts", method: "POST", path: "/:id/approve", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.approve" },
+  { file: "ai-prompts.ts", method: "POST", path: "/:id/activate", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.approve" },
+  { file: "ai-prompts.ts", method: "POST", path: "/:id/retire", mount: "/v1/shops/:shopId/ai/prompts", scope: "shop", permission: "ai.approve" },
+  // Phase 33B-2: the private assistant threads of a member (ai.use). A thread is the person's own; another member gets 404.
+  { file: "ai-assistant.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/assistant", scope: "shop", permission: "ai.use" },
+  { file: "ai-assistant.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/ai/assistant", scope: "shop", permission: "ai.use" },
+  { file: "ai-assistant.ts", method: "GET", path: "/:threadId", mount: "/v1/shops/:shopId/ai/assistant", scope: "shop", permission: "ai.use" },
+  { file: "ai-assistant.ts", method: "PATCH", path: "/:threadId", mount: "/v1/shops/:shopId/ai/assistant", scope: "shop", permission: "ai.use" },
+  { file: "ai-assistant.ts", method: "DELETE", path: "/:threadId", mount: "/v1/shops/:shopId/ai/assistant", scope: "shop", permission: "ai.use" },
+  { file: "ai-assistant.ts", method: "GET", path: "/:threadId/messages", mount: "/v1/shops/:shopId/ai/assistant", scope: "shop", permission: "ai.use" },
+  { file: "ai-assistant.ts", method: "POST", path: "/:threadId/messages", mount: "/v1/shops/:shopId/ai/assistant", scope: "shop", permission: "ai.use" },
+  // Phase 33B-3c: the assistant memory (read ai.use, write ai.manage). An item of another shop is a plain 404.
+  { file: "ai-memory.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/memory", scope: "shop", permission: "ai.use" },
+  { file: "ai-memory.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/ai/memory", scope: "shop", permission: "ai.manage" },
+  { file: "ai-memory.ts", method: "PATCH", path: "/:itemId", mount: "/v1/shops/:shopId/ai/memory", scope: "shop", permission: "ai.manage" },
+  { file: "ai-memory.ts", method: "DELETE", path: "/:itemId", mount: "/v1/shops/:shopId/ai/memory", scope: "shop", permission: "ai.manage" },
+  // Phase 33C-3a: action proposals. Reading needs ai.use, a decision needs ai.approve (and, to approve, the permission of the tool itself).
+  { file: "ai-proposals.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.use" },
+  { file: "ai-proposals.ts", method: "GET", path: "/:proposalId", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.use" },
+  { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/approve", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
+  { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/reject", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
+  { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/cancel", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
+  { file: "ai-assistant-setup.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
+  { file: "ai-assistant-setup.ts", method: "PUT", path: "/agent", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
+  { file: "ai-assistant-setup.ts", method: "PUT", path: "/tools/:toolKey", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
+  { file: "ai-followups.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/followups", scope: "shop", permission: "conversations.read" },
+  { file: "ai-followups.ts", method: "POST", path: "/:taskId/done", mount: "/v1/shops/:shopId/ai/followups", scope: "shop", permission: "messages.send" },
+  { file: "ai-notes.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/notes", scope: "shop", permission: "conversations.read" },
+  { file: "ai-recommendations.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "payments.read" },
+  { file: "ai-recommendations.ts", method: "GET", path: "/:recommendationId", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "payments.read" },
+  { file: "ai-recommendations.ts", method: "POST", path: "/:recommendationId/dismiss", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "refunds.approve" },
+  { file: "ai-recommendations.ts", method: "POST", path: "/:recommendationId/convert", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "refunds.approve" },
+  // Phase 125: the routes of orders, payments, refunds, returns (phases 99 to 114) and of the company AI admin (phase 97) were never listed; the route guard needs every declared route here.
+  { file: "orders.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.create" },
+  { file: "orders.ts", method: "GET", path: "/:orderId", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.read" },
+  { file: "orders.ts", method: "POST", path: "/:orderId/submit", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.create" },
+  { file: "orders.ts", method: "POST", path: "/:orderId/approve", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.approve" },
+  { file: "orders.ts", method: "POST", path: "/:orderId/cancel", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.cancel" },
+  { file: "payments.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "payments.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.read" },
+  { file: "payments.ts", method: "GET", path: "/:paymentId", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.read" },
+  { file: "payments.ts", method: "POST", path: "/:paymentId/review", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "payments.ts", method: "POST", path: "/:paymentId/cancel", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "payments.ts", method: "POST", path: "/:paymentId/link", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "refunds.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "refunds.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "payments.read" },
+  { file: "refunds.ts", method: "GET", path: "/:refundId", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "payments.read" },
+  { file: "refunds.ts", method: "POST", path: "/:refundId/approve", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "refunds.ts", method: "POST", path: "/:refundId/reject", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "refunds.ts", method: "POST", path: "/:refundId/complete", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "refunds.ts", method: "POST", path: "/:refundId/fail", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "orders.read" },
+  { file: "returns.ts", method: "GET", path: "/:returnId", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "orders.read" },
+  { file: "returns.ts", method: "POST", path: "/:returnId/approve", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "POST", path: "/:returnId/reject", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "POST", path: "/:returnId/receive", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "returns.ts", method: "POST", path: "/:returnId/close", mount: "/v1/shops/:shopId/returns", scope: "shop", permission: "refunds.approve" },
+  { file: "account-deletion.ts", method: "GET", path: "/", mount: "/v1/me/delete", scope: "user" },
+  { file: "account-deletion.ts", method: "GET", path: "/shops", mount: "/v1/me/delete", scope: "user" },
+  { file: "account-deletion.ts", method: "POST", path: "/", mount: "/v1/me/delete", scope: "user" },
+  { file: "account-deletion.ts", method: "POST", path: "/cancel", mount: "/v1/me/delete", scope: "user" },
+  { file: "admin-company-ai.ts", method: "GET", path: "/me", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "GET", path: "/reports", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "GET", path: "/reports/:id", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "GET", path: "/costs", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "POST", path: "/costs", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-company-ai.ts", method: "POST", path: "/costs/:id/correct", mount: "/v1/admin/company-ai", scope: "user" },
+  { file: "admin-feature-flags.ts", method: "GET", path: "/", mount: "/v1/admin/feature-flags", scope: "user" },
+  { file: "admin-feature-flags.ts", method: "GET", path: "/changes", mount: "/v1/admin/feature-flags", scope: "user" },
+  { file: "admin-feature-flags.ts", method: "POST", path: "/set", mount: "/v1/admin/feature-flags", scope: "user" },
+  { file: "admin-feature-flags.ts", method: "POST", path: "/clear", mount: "/v1/admin/feature-flags", scope: "user" },
+  // Phase 33-1: AI limits of a shop (budgets, the shop kill switch, usage), all ai.manage.
+  { file: "ai-limits.ts", method: "GET", path: "/usage", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
+  { file: "ai-limits.ts", method: "GET", path: "/budgets", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
+  { file: "ai-limits.ts", method: "PUT", path: "/budgets", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
+  { file: "ai-limits.ts", method: "GET", path: "/kill-switches", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
+  { file: "ai-limits.ts", method: "PUT", path: "/kill-switches", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
   { file: "whatsapp-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-connection.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
+  { file: "telegram-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
+  { file: "telegram-connection.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
+  { file: "telegram-connection.ts", method: "POST", path: "/disconnect", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
   { file: "inventory.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
   { file: "inventory.ts", method: "POST", path: "/adjustments", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.adjust" },
   { file: "inventory.ts", method: "GET", path: "/:variantId/movements", mount: "/v1/shops/:shopId/inventory", scope: "shop", permission: "inventory.read" },
@@ -203,13 +359,28 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "conversations.ts", method: "POST", path: "/:conversationId/messages", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "messages.send" },
   { file: "conversations.ts", method: "PATCH", path: "/:conversationId", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "messages.send" },
   { file: "conversations.ts", method: "POST", path: "/:conversationId/read", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
+  { file: "message-media.ts", method: "POST", path: "/:conversationId/messages/:messageId/media-link", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
+  // Phase 118: the delivery routes (one permission each).
+  { file: "deliveries.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
+  { file: "deliveries.ts", method: "GET", path: "/:deliveryId", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
+  { file: "deliveries.ts", method: "GET", path: "/:deliveryId/history", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/assign", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/pick-up", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/start-transit", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/record-cash", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/deliver", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/fail", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.update" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/return", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/cancel", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
+  { file: "deliveries.ts", method: "POST", path: "/:deliveryId/settle", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/webhooks", "/v1/catalog"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
-export const STORAGE_BUCKETS: readonly string[] = [];
+export const STORAGE_BUCKETS: readonly string[] = ["customer-media"];
 
 /**
  * Background job types = the queues of backend/src/jobs/catalog.ts (phase 18). A shop job carries `{ eventId, shopId }` only and runs through
@@ -228,6 +399,10 @@ export const JOB_TYPES: readonly string[] = [
   "maintenance.rewrap_credentials",
   "maintenance.queue_stats",
   "maintenance.retention",
+  "maintenance.media_delete",
+  "maintenance.proposal_sweep",
+  "maintenance.platform_reports",
+  "maintenance.account_erase",
 ];
 
 /** Admin surfaces (phase 51 and 52): none exist. Mounting /admin before they are registered fails the guard. */

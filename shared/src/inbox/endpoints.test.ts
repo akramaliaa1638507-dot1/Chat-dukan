@@ -3,6 +3,7 @@ import type { ApiClient } from "../api/client.js";
 import {
   addCustomerAddress,
   createCustomer,
+  createMessageMediaLink,
   deleteCustomerAddress,
   getConversation,
   getCustomer,
@@ -100,5 +101,18 @@ describe("conversations", () => {
     await markConversationRead(client, SHOP, ID);
     expect(calls.map((c) => `${c.method} ${c.path.replace(`/v1/shops/${SHOP}/conversations/${ID}`, "")}`)).toEqual(["POST /messages", "PATCH ", "POST /read"]);
     expect(calls[0]?.body).toEqual({ text: "Salam", idempotency_key: "30000000-0000-4000-8000-000000000001" });
+  });
+});
+
+describe("file links (phase 22F)", () => {
+  it("asks for a new link with a POST that carries nothing, for one message of one conversation", async () => {
+    const { client, calls } = recorder();
+    await createMessageMediaLink(client, SHOP, ID, "00000000-0000-4000-8000-0000000000d2");
+    expect(calls).toEqual([{ method: "POST", path: `/v1/shops/${SHOP}/conversations/${ID}/messages/00000000-0000-4000-8000-0000000000d2/media-link`, body: {} }]);
+  });
+  it("escapes the ids it is given", async () => {
+    const { client, calls } = recorder();
+    await createMessageMediaLink(client, SHOP, "a/b", "c d");
+    expect(calls[0]?.path).toBe(`/v1/shops/${SHOP}/conversations/a%2Fb/messages/c%20d/media-link`);
   });
 });

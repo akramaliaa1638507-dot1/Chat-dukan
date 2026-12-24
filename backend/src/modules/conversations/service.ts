@@ -14,6 +14,7 @@ import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import type { Outbox } from "../../jobs/outbox.js";
 import { HttpError } from "../../problem.js";
+import { TELEGRAM_SEND_EVENT } from "../telegram/events.js";
 import { WHATSAPP_SEND_EVENT } from "../whatsapp/events.js";
 import type { TemplatesRepo } from "../whatsapp-templates/repo.js";
 import { DuplicateMessageError } from "./repo.js";
@@ -126,6 +127,10 @@ export function createConversationsService(deps: { tx: TxRunner; repo: Conversat
         // message does, and it carries the id only (never the text). Without an outbox (tests, a process that does not send) the reply stays queued.
         if (outbox && conv.channel_key === "whatsapp") {
           await outbox.enqueue(q, { shopId: shop.id, eventType: WHATSAPP_SEND_EVENT, idempotencyKey: `whatsapp.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
+        }
+        // Phase 168: the same for a Telegram conversation (sent by the worker through the shop's own bot).
+        if (outbox && conv.channel_key === "telegram") {
+          await outbox.enqueue(q, { shopId: shop.id, eventType: TELEGRAM_SEND_EVENT, idempotencyKey: `telegram.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
         }
         return { message: toMessage(message), replayed: false };
       });

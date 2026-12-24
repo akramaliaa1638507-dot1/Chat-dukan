@@ -1,0 +1,29 @@
+"use client";
+
+import { useAuth } from "@chatdukan/shared/hooks";
+import { useTranslation } from "@chatdukan/shared/i18n";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import type { ReactNode } from "react";
+import { AccessGate } from "../access-gate";
+
+/**
+ * Everything under /admin (phase 149) needs a signed-in person who has passed the server's access check (second factor, verified email), like /dashboard.
+ * Whether the person is platform staff is NOT decided here: every admin route answers by the role in the database, and the screen shows what it answers.
+ */
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { status } = useAuth();
+
+  useEffect(() => {
+    if (status === "signedOut") router.replace("/");
+  }, [status, router]);
+
+  if (status !== "signedIn") return <p className="p-8 text-sm">{t("auth.loading")}</p>;
+  return (
+    <AccessGate>
+      <main className="mx-auto max-w-2xl p-4 sm:p-8">{children}</main>
+    </AccessGate>
+  );
+}
