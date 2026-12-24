@@ -1138,3 +1138,4 @@ Notes:
 2026-12-24: fix 14: knip.json marks scripts/store/*.mjs (run by hand) as entry files and drops an unneeded ignore. Not run.
 2026-12-24: fix 15: the Format workflow failed at lint after Prettier. Rule no-unexpected-multiline off; control-character regex in inbound.ts moved to its own constant. Not run.
 2026-12-24: fix 16: 9 shared guard tests no longer depend on where Prettier breaks lines (new shared/src/flat-source.ts); Format workflow runs tests with --continue so backend failures show too. Lint passed in Format #3. Not run.
+2026-12-24: fix 17: removed an unused import in admin-screen.guard.test.ts (my mistake in fix 16, lint failed in Format #4).

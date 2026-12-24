@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { flat } from "../flat-source.js";
 
 // Phase 149: text checks over the web admin screen of the feature flags (frontend/app/admin-flags-panel.tsx and frontend/app/admin/). They fail when the screen stores something on the device,
 // shows server text as HTML, lets a change go without a reason, draws change buttons without the role check, or when /admin loses the sign-in and second-factor gate.
