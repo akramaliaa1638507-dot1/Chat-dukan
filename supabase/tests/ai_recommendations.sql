@@ -113,7 +113,7 @@ select pg_temp.expect_error($q$select * from private.ai_recommend_refund('a00000
 -- nothing is left to refund once a refund request holds the rest (o2: 4000 left, a request of 4000 is waiting)
 reset role;
 set local session_replication_role = replica;
-update public.ai_recommendations set status = 'dismissed';
+update public.ai_recommendations set status = 'dismissed', decided_at = now();
 insert into public.refunds (id, shop_id, payment_id, order_id, amount_minor, currency, status, mode, reason_code, requested_by_type, requested_by, idempotency_key) values
   ('a0000000-0000-4000-8000-000000123e01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000123f02', 'a0000000-0000-4000-8000-000000123a02', 4000, 'PKR', 'requested', 'manual', 'item_damaged', 'merchant', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0123', 'ref-idem-12301');
 set local session_replication_role = origin;

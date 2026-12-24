@@ -39,19 +39,19 @@ insert into public.orders (id, shop_id, order_number, customer_id, status, curre
   ('a0000000-0000-4000-8000-000000121a04', current_setting('test.shop_a')::uuid, 4, 'a0000000-0000-4000-8000-000000121c01', 'draft', 'PKR', 777, 777, 'merchant', 'idem-a-121-04', now()),
   ('a0000000-0000-4000-8000-000000121a05', current_setting('test.shop_a')::uuid, 5, 'a0000000-0000-4000-8000-000000121c01', 'completed', 'PKR', 9000, 9000, 'merchant', 'idem-a-121-05', now() - interval '400 days'),
   ('b0000000-0000-4000-8000-000000121a01', current_setting('test.shop_b')::uuid, 1, 'b0000000-0000-4000-8000-000000121c01', 'completed', 'PKR', 9999, 9999, 'merchant', 'idem-b-121-01', now());
-insert into public.payments (id, shop_id, order_id, method_key, amount_minor, currency, status, verification_level, idempotency_key, created_at, confirmed_at) values
-('a0000000-0000-4000-8000-000000121f01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a01', 'cod', 5000, 'PKR', 'confirmed', 'merchant_confirmed', 'pay-idem-12101', now() - interval '2 days', now()),
-  ('a0000000-0000-4000-8000-000000121f02', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a02', 'manual_wallet', 3000, 'PKR', 'awaiting_review', 'none', 'pay-idem-12102', now() - interval '30 days', null),
-  ('a0000000-0000-4000-8000-000000121f03', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a03', 'cod', 2000, 'PKR', 'pending', 'none', 'pay-idem-12103', now(), null),
-  ('b0000000-0000-4000-8000-000000121f01', current_setting('test.shop_b')::uuid, 'b0000000-0000-4000-8000-000000121a01', 'cod', 9999, 'PKR', 'confirmed', 'merchant_confirmed', 'pay-idem-12104', now(), now());
+insert into public.payments (id, shop_id, order_id, method_key, amount_minor, currency, status, verification_level, idempotency_key, created_at, confirmed_at, proof_received_at) values
+('a0000000-0000-4000-8000-000000121f01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a01', 'cod', 5000, 'PKR', 'confirmed', 'merchant_confirmed', 'pay-idem-12101', now() - interval '2 days', now(), null),
+  ('a0000000-0000-4000-8000-000000121f02', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a02', 'manual_wallet', 3000, 'PKR', 'awaiting_review', 'none', 'pay-idem-12102', now() - interval '30 days', null, now() - interval '30 days'),
+  ('a0000000-0000-4000-8000-000000121f03', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a03', 'cod', 2000, 'PKR', 'pending', 'none', 'pay-idem-12103', now(), null, null),
+  ('b0000000-0000-4000-8000-000000121f01', current_setting('test.shop_b')::uuid, 'b0000000-0000-4000-8000-000000121a01', 'cod', 9999, 'PKR', 'confirmed', 'merchant_confirmed', 'pay-idem-12104', now(), now(), null);
 insert into public.deliveries (id, shop_id, order_id, method, courier_key, status, requested_by_type, currency, cod_amount_minor, cod_collected_minor, cod_collected_at, attempts, idempotency_key, created_at, updated_at) values
   ('a0000000-0000-4000-8000-000000121d01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a01', 'courier', 'tcs', 'delivered', 'system', 'PKR', 5000, 5000, now() - interval '1 day', 0, 'del-idem-12101', now() - interval '2 days', now() - interval '1 day'),
   ('a0000000-0000-4000-8000-000000121d02', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a02', 'courier', 'tcs', 'in_transit', 'system', 'PKR', 3000, null, null, 1, 'del-idem-12102', now() - interval '1 day', now()),
   ('b0000000-0000-4000-8000-000000121d01', current_setting('test.shop_b')::uuid, 'b0000000-0000-4000-8000-000000121a01', 'courier', 'tcs', 'in_transit', 'system', 'PKR', 9999, null, null, 0, 'del-idem-12105', now(), now());
-insert into public.refunds (id, shop_id, payment_id, order_id, amount_minor, currency, status, mode, reason_code, requested_by_type, idempotency_key, created_at) values
-  ('a0000000-0000-4000-8000-000000121e01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121f01', 'a0000000-0000-4000-8000-000000121a01', 1000, 'PKR', 'requested', 'manual', 'item_damaged', 'merchant', 'ref-idem-12101', now());
-insert into public.returns (id, shop_id, order_id, status, requested_by_type, reason_code, idempotency_key, created_at) values
-  ('a0000000-0000-4000-8000-000000121b01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a01', 'requested', 'merchant', 'item_damaged', 'ret-idem-12101', now());
+insert into public.refunds (id, shop_id, payment_id, order_id, amount_minor, currency, status, mode, reason_code, requested_by_type, requested_by, idempotency_key, created_at) values
+  ('a0000000-0000-4000-8000-000000121e01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121f01', 'a0000000-0000-4000-8000-000000121a01', 1000, 'PKR', 'requested', 'manual', 'item_damaged', 'merchant', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0121', 'ref-idem-12101', now());
+insert into public.returns (id, shop_id, order_id, status, requested_by_type, requested_by, reason_code, idempotency_key, created_at) values
+  ('a0000000-0000-4000-8000-000000121b01', current_setting('test.shop_a')::uuid, 'a0000000-0000-4000-8000-000000121a01', 'requested', 'merchant', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0121', 'item_damaged', 'ret-idem-12101', now());
 set local session_replication_role = origin;
 
 -- 1. In an AI run of shop A the six reports answer for shop A only ----------------------------------------------------------------------------------

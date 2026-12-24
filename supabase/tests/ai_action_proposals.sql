@@ -85,9 +85,9 @@ select pg_temp.expect_error(format($q$insert into public.ai_action_proposals (sh
 select set_config('test.proposal_a', (select id::text from public.ai_action_proposals limit 1), true);
 
 -- The backend alone cannot approve; nor can the agent actor; the content cannot change
-select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'approved', decided_at = now() where id = %L$q$, current_setting('test.proposal_a')), 'CD054');
+select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'approved' where id = %L$q$, current_setting('test.proposal_a')), 'CD054');
 select set_config('app.actor_type', 'ai', true);
-select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'approved', decided_at = now() where id = %L$q$, current_setting('test.proposal_a')), 'CD054');
+select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'approved' where id = %L$q$, current_setting('test.proposal_a')), 'CD054');
 select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'executing' where id = %L$q$, current_setting('test.proposal_a')), 'CD053');
 select pg_temp.expect_error(format($q$update public.ai_action_proposals set summary = 'changed' where id = %L$q$, current_setting('test.proposal_a')), '42501');
 
@@ -104,7 +104,7 @@ select pg_temp.expect_error(format($q$update public.ai_action_proposals set stat
 -- the owner of shop A: only as themselves, the state machine holds
 select set_config('app.user_id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', true);
 select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'approved', decided_by = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', decided_at = now() where id = %L$q$, current_setting('test.proposal_a')), 'CD054');
-select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'executed' where id = %L$q$, current_setting('test.proposal_a')), 'CD054');
+select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'executed' where id = %L$q$, current_setting('test.proposal_a')), 'CD053');
 select pg_temp.expect_error(format($q$update public.ai_action_proposals set status = 'executing' where id = %L$q$, current_setting('test.proposal_a')), 'CD053');
 update public.ai_action_proposals set status = 'approved', decided_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', decided_at = now() where id = current_setting('test.proposal_a')::uuid;
 -- a decision is taken once: no second decision, no change back

@@ -43,8 +43,8 @@ select set_config('app.actor_type', 'system', true);
 select pg_temp.expect_error($q$insert into public.delivery_jobs (shop_id, delivery_id, courier_key) values ('65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000d3', 'leopards')$q$, 'CD164');
 select pg_temp.expect_error($q$insert into public.delivery_jobs (shop_id, delivery_id, courier_key, status) values ('65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000d1', 'leopards', 'booked')$q$, 'CD164');
 select pg_temp.expect_error($q$insert into public.delivery_jobs (shop_id, delivery_id, courier_key) values ('65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000d1', 'Bad Key!')$q$, '23514');
--- a delivery of another shop cannot get a job in this shop (tenant foreign key)
-select pg_temp.expect_error($q$insert into public.delivery_jobs (shop_id, delivery_id, courier_key) values ('65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000d9', 'leopards')$q$, '23503');
+-- a delivery of another shop cannot get a job in this shop (the guard runs before the tenant foreign key)
+select pg_temp.expect_error($q$insert into public.delivery_jobs (shop_id, delivery_id, courier_key) values ('65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000d9', 'leopards')$q$, 'CD164'); -- the guard sees no such delivery in this shop
 insert into public.delivery_jobs (id, shop_id, delivery_id, courier_key) values ('65000000-0000-4000-8000-0000000000b1', '65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000d1', 'leopards');
 -- one live job per delivery
 select pg_temp.expect_error($q$insert into public.delivery_jobs (shop_id, delivery_id, courier_key) values ('65000000-0000-4000-8000-000000000001', '65000000-0000-4000-8000-0000000000d1', 'tcs')$q$, '23505');

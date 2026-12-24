@@ -112,7 +112,7 @@ end $$;
 select pg_temp.expect_error($q$select * from public.ai_runs$q$, '42501');
 select pg_temp.expect_error($q$select * from public.platform_cost_entries$q$, '42501');
 select pg_temp.expect_error($q$select * from private.outbox_events$q$, '42501');
-select pg_temp.expect_error($q$update platform_ops.ai_usage_daily set runs = 0$q$, '42501');
+select pg_temp.expect_error($q$update platform_ops.ai_usage_daily set runs = 0$q$, '55000'); -- an aggregate view can never be updated
 reset role;
 
 rollback;

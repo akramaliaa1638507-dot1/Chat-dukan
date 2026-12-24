@@ -86,8 +86,8 @@ select pg_temp.expect_error($q$update public.ai_recommendations set status = 'di
 -- 2. r2: a refund the AI opened, or one of another payment, does not fit; a dismissal does; then it is final ------------------------------------------------------
 select pg_temp.expect_error($q$update public.ai_recommendations set status = 'converted', converted_to_id = 'a0000000-0000-4000-8000-000000124e02', decided_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0124' where id = 'a0000000-0000-4000-8000-000000124d02'$q$, 'CD141');
 select pg_temp.expect_error($q$update public.ai_recommendations set status = 'converted', converted_to_id = 'a0000000-0000-4000-8000-000000124e03', decided_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0124' where id = 'a0000000-0000-4000-8000-000000124d02'$q$, 'CD141');
-select pg_temp.expect_error($q$update public.ai_recommendations set status = 'converted', decided_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0124' where id = 'a0000000-0000-4000-8000-000000124d02'$q$, '23514');
-select pg_temp.expect_error($q$update public.ai_recommendations set status = 'dismissed', converted_to_id = 'a0000000-0000-4000-8000-000000124e01', decided_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0124' where id = 'a0000000-0000-4000-8000-000000124d02'$q$, '23514');
+select pg_temp.expect_error($q$update public.ai_recommendations set status = 'converted', decided_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0124' where id = 'a0000000-0000-4000-8000-000000124d02'$q$, 'CD141');
+select pg_temp.expect_error($q$update public.ai_recommendations set status = 'dismissed', converted_to_id = 'a0000000-0000-4000-8000-000000124e01', decided_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0124' where id = 'a0000000-0000-4000-8000-000000124d02'$q$, 'CD141');
 update public.ai_recommendations set status = 'dismissed', status_reason = 'not_needed', decided_by = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0124' where id = 'a0000000-0000-4000-8000-000000124d02';
 do $$
 begin
