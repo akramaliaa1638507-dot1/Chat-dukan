@@ -345,3 +345,4 @@ function withInvalidation(service: AccountDeletionService, guard: { invalidate(u
     },
   };
 }
+export { default } from "./server.js";
