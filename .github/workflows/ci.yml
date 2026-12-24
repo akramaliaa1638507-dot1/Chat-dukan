@@ -94,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           # A fixed version: asking GitHub for "latest" failed with "rate limit exceeded" (CI run #163).
           version: 3.7.0
