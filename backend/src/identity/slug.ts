@@ -8,9 +8,9 @@ export function slugify(name: string): string {
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/^-|-$/g, "") // runs of "-" are already one "-", so no "+" is needed
     .slice(0, 30)
-    .replace(/-+$/g, "");
+    .replace(/-$/, "");
   return ascii.length >= 3 ? ascii : "shop";
 }
 

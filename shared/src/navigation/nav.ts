@@ -107,7 +107,10 @@ export function visibleNavItems(ctx: NavContext): NavItem[] {
 
 /** Which menu entry a web path belongs to: the longest matching path, so `/dashboard/settings/x` is settings. */
 export function activeNavKey(pathname: string): NavKey | null {
-  const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  // Trailing slashes are cut with a loop, not a regular expression, which can be slow on a very long run of "/".
+  let end = pathname.length;
+  while (end > 0 && pathname[end - 1] === "/") end -= 1;
+  const clean = pathname.length > 1 ? pathname.slice(0, end) : pathname;
   let best: NavItem | null = null;
   for (const item of NAV_ITEMS) {
     const hit = clean === item.path || clean.startsWith(`${item.path}/`);

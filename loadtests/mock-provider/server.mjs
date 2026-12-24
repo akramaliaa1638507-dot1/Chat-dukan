@@ -61,6 +61,9 @@ http
     if (mode === "hang") return;
     if (mode === "error") return json(res, state.status, { error: { message: "mock provider error" } });
     if (mode === "empty") return json(res, 200, emptyAnswer);
-    setTimeout(() => json(res, 200, emptyAnswer), state.delay_ms);
+    // The delay comes from a request to /__mode, so it has an upper limit of 10 minutes.
+    let delay = state.delay_ms;
+    if (delay > 600_000) delay = 600_000;
+    setTimeout(() => json(res, 200, emptyAnswer), delay);
   })
   .listen(PORT, HOST, () => console.log(`mock provider on http://${HOST}:${PORT}, mode ${state.mode}`));
