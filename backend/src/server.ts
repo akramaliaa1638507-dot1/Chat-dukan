@@ -201,7 +201,9 @@ if (config.NODE_ENV === "production" && config.TRUST_PROXY_HOPS === 0) {
   logger.warn("TRUST_PROXY_HOPS is 0 in production: behind a proxy every client looks the same to the per-IP limits");
 }
 
-const server = app.listen(config.PORT, () => {
+let server: ReturnType<typeof app.listen> | undefined;
+if (!process.env.VERCEL) {
+server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, "api listening");
 });
 
@@ -210,12 +212,15 @@ const server = app.listen(config.PORT, () => {
 server.headersTimeout = 15_000;
 server.requestTimeout = 30_000;
 server.keepAliveTimeout = 65_000;
+}
 
 function shutdown(signal: string): void {
   logger.info({ signal }, "shutting down");
-  server.close(() => {
+  if (server) server.close(() => { else
     void (pool ? pool.end() : Promise.resolve()).finally(() => process.exit(0));
   });
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+
+export default app;
