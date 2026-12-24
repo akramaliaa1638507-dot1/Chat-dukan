@@ -345,4 +345,21 @@ function withInvalidation(service: AccountDeletionService, guard: { invalidate(u
     },
   };
 }
-export { default } from "./server.js";
+
+let defaultApp: any = null;
+export function setDefaultApp(a: any) { defaultApp = a; }
+export default function handler(req: any, res: any) {
+  if (!defaultApp) {
+    throw new Error("App not initialized");
+  }
+  return defaultApp(req, res);
+}
+
+let defaultApp: any = null;
+export function setDefaultApp(a: any) { defaultApp = a; }
+export default function handler(req: any, res: any) {
+  if (!defaultApp) {
+    throw new Error("App not initialized");
+  }
+  return defaultApp(req, res);
+}

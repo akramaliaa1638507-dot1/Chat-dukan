@@ -1,4 +1,4 @@
-import { createApp } from "./app.js";
+import { createApp, setDefaultApp } from "./app.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { createFlagsAdminRepo, createFlagsAdminService } from "./modules/feature-flags/admin.js";
 import { loadConfig } from "./config.js";
@@ -226,4 +226,6 @@ function shutdown(signal: string): void {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
+setDefaultApp(app);
+setDefaultApp(app);
 export default app;
