@@ -1136,3 +1136,4 @@ Notes:
 2026-12-24: CI #167 all required jobs green. Fix 12: 16 node-tar (tar) advisories added to pnpm.auditConfig.ignoreGhsas; the only fix is tar 8, and forcing it on Expo 54 is risky. The weakness stays. TO DO before launch: upgrade Expo (SDK 55 or later), then remove these ignores. Not run.
 2026-12-24: fix 13: last 5 high tar advisories ignored (CI #168 showed 26 high, 21 ignored). Same TO DO: upgrade Expo, then remove the tar ignores. Not run.
 2026-12-24: fix 14: knip.json marks scripts/store/*.mjs (run by hand) as entry files and drops an unneeded ignore. Not run.
+2026-12-24: fix 15: the Format workflow failed at lint after Prettier. Rule no-unexpected-multiline off; control-character regex in inbound.ts moved to its own constant. Not run.

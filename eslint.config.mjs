@@ -21,6 +21,10 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // Prettier writes the semicolons, so this rule has nothing left to catch. It only fails on the way Prettier wraps `request(app)[method](...)`.
+    rules: { "no-unexpected-multiline": "off" },
+  },
+  {
     files: ["**/*.ts", "**/*.tsx"],
     rules: {
       "@typescript-eslint/no-unused-vars": [

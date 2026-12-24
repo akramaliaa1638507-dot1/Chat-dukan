@@ -72,7 +72,8 @@ const MAX_ATTEMPTS = 3;
 /** PostgreSQL text cannot hold a NUL character: one in a customer's text would fail the insert forever. Other control characters are dropped too. */
 export function cleanText(input: string): string {
   // eslint-disable-next-line no-control-regex
-  return input.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").slice(0, CONVERSATION_LIMITS.maxTextLength);
+  const controlChars = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+  return input.replace(controlChars, "").slice(0, CONVERSATION_LIMITS.maxTextLength);
 }
 
 function validate(i: InboundInput): void {
