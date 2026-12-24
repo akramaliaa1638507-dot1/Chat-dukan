@@ -19,3 +19,4 @@ Fix 9 (after CI run #162, SQL checks).
 Real bugs fixed: media migration had dropped the "external message id is set once" rule; courier delivery could not move requested -> assigned; ai_recommendations, ai_notes and followup_tasks never revoked Supabase default rights (anon had SELECT); feature flag change log ordering.
 Test fixes: seed data missing required columns or parent rows; expected error codes; order event count; platform views check skips the extensions schema.
 Not run here (no Postgres). Only the first error of each file was known, so more may follow.
+Fix 10 (after CI run #163): Supabase CLI pinned to 3.7.0 in ci.yml instead of latest. Not yet run.

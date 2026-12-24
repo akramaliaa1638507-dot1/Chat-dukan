@@ -96,7 +96,8 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # A fixed version: asking GitHub for "latest" failed with "rate limit exceeded" (CI run #163).
+          version: 3.7.0
       - name: Start local Supabase and apply all migrations
         run: |
           for attempt in 1 2 3; do
