@@ -346,20 +346,14 @@ function withInvalidation(service: AccountDeletionService, guard: { invalidate(u
   };
 }
 
-let defaultApp: any = null;
-export function setDefaultApp(a: any) { defaultApp = a; }
-export default function handler(req: any, res: any) {
-  if (!defaultApp) {
-    throw new Error("App not initialized");
-  }
-  return defaultApp(req, res);
+let defaultApp: express.Express | null = null;
+export function setDefaultApp(a: express.Express): void {
+  defaultApp = a;
 }
-
-let defaultApp: any = null;
-export function setDefaultApp(a: any) { defaultApp = a; }
-export default function handler(req: any, res: any) {
+export default function handler(req: express.Request, res: express.Response): void {
   if (!defaultApp) {
-    throw new Error("App not initialized");
+    res.status(503).json({ error: "App not initialized" });
+    return;
   }
-  return defaultApp(req, res);
+  defaultApp(req, res);
 }
