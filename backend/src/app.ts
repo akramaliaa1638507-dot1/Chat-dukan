@@ -1,7 +1,7 @@
 import cors from "cors";
 import express, { Router } from "express";
-import type { Express } from "express";
-import helmet from "helmet";
+import type { Express, RequestHandler } from "express";
+import * as helmetModule from "helmet";
 import { createRemoteJWKSet } from "jose";
 import type { Logger } from "pino";
 import { unavailableAuditStore } from "./audit/store.js";
@@ -125,6 +125,11 @@ import { configRouter } from "./routes/config.js";
 import { healthRouter } from "./routes/health.js";
 import { meRouter, meShopsRouter } from "./routes/me.js";
 import { shopsRouter } from "./routes/shops.js";
+
+// Vercel runs its own TypeScript check, which reads the default export of helmet differently from our build (error TS2349).
+// The function is taken from the module here, so both checks accept it. At run time it is the same function.
+type Helmet = (options: Record<string, unknown>) => RequestHandler;
+const helmet = ((helmetModule as { default?: unknown }).default ?? helmetModule) as Helmet;
 
 export interface AppDeps {
   /** Phase 147: the feature flags (migration 59). Without it the country gate follows `ENABLED_COUNTRIES` alone. */
