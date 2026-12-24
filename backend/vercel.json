@@ -1,6 +1,11 @@
 {
   "version": 2,
   "buildCommand": "pnpm run build:vercel",
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "api/**"
+    }
+  },
   "rewrites": [
     {
       "source": "/(.*)",
