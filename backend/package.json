@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "dev:worker": "tsx watch src/worker.ts",
-    "start:worker": "node dist/worker.js"
+    "start:worker": "node dist/worker.js",
+    "build:vercel": "pnpm --filter @chatdukan/shared build && npx -y esbuild src/server.ts --bundle --platform=node --format=esm --outfile=api/index.mjs --packages=external --alias:@chatdukan/shared=../shared/src/index.ts"
   },
   "dependencies": {
     "@chatdukan/shared": "workspace:*",
