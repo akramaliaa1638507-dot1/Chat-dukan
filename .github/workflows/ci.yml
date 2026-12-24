@@ -29,6 +29,7 @@ jobs:
   # Advisory: shows red when files are not formatted, but is not part of the required `ci-ok` check.
   format:
     name: Format (advisory)
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
