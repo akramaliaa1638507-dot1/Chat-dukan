@@ -4,6 +4,7 @@ import { en } from "../i18n/resources/en.js";
 import { ur } from "../i18n/resources/ur.js";
 import { REFUND_REASONS, REFUND_REQUESTERS, REFUND_STATUSES } from "./states.js";
 import { REFUND_FILTERS } from "./view.js";
+import { flat } from "../flat-source.js";
 
 // Phases 128 and 129: text checks over the Refunds screen on the web and on the phone. They fail when a button exists without the state machine and the permission, a move goes without the version of the card, a body names a
 // status, the panel talks to the network itself, a translation key is missing (in either language), or the screen is not reachable.
@@ -57,8 +58,8 @@ describe.each([["web", panelWeb], ["phone", panelPhone]])("refunds screen (%s)",
     expect(existsSync(new URL("../../../frontend/app/dashboard/refunds/page.tsx", import.meta.url))).toBe(true);
     expect(read("../../../frontend/app/dashboard/refunds/page.tsx")).toContain("<RefundsPanel />");
     expect(read("../navigation/nav.ts")).toContain('path: `${DASHBOARD_ROOT}/refunds`');
-    expect(read("../../../mobile/src/components/mobile-shell.tsx")).toContain('current === "refunds") content = <RefundsPanel />');
-    expect(read("../navigation/nav.ts")).toMatch(/key: "refunds"[^\n]*platforms: \["web", "mobile"\]/);
+    expect(flat(read("../../../mobile/src/components/mobile-shell.tsx"))).toContain(flat('current === "refunds") content = <RefundsPanel />'));
+    expect(flat(read("../navigation/nav.ts"))).toMatch(/key:"refunds",(?:(?!key:").)*platforms:\["web","mobile"\]/);
     for (const code of ["forbidden", "version_conflict", "invalid_transition", "reason_required", "refund_not_found", "refund_frozen", "validation_error", "payment_locked", "exceeds_payment", "payment_not_paid"]) {
       expect(typeof get(en, `errors.${code}`), `en ${code}`).toBe("string");
       expect(typeof get(ur, `errors.${code}`), `ur ${code}`).toBe("string");

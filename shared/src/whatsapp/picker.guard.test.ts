@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { flat } from "../flat-source.js";
 
 // Text checks (no browser, no device) over the template picker of phase 22E in both inbox screens, and over the route that feeds it.
 const web = readFileSync(new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url), "utf8");
@@ -22,7 +23,7 @@ describe("template picker (phase 22E)", () => {
       expect(src, k).not.toMatch(/\buseWhatsAppTemplates\(/);
       expect(src, k).not.toMatch(/useSyncWhatsAppTemplates|useCreateWhatsAppTemplate/);
     }
-    expect(route).toMatch(/get\("\/templates\/approved", requireShop\(identity, "messages\.send"\)/);
+    expect(flat(route)).toContain(flat('get("/templates/approved", requireShop(identity, "messages.send")'));
   });
 
   it("a template is sent with one idempotency key per press, renewed only after success or a new choice", () => {

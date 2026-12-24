@@ -5,6 +5,7 @@ import { en } from "../i18n/resources/en.js";
 import { ur } from "../i18n/resources/ur.js";
 import { REFUND_REASONS } from "../refunds/states.js";
 import { RECOMMENDATION_CONFIDENCES, RECOMMENDATION_DISMISS_REASONS } from "./api.js";
+import { flat } from "../flat-source.js";
 
 // Phases 126 and 129: text checks over the two screens (refund advice, assistant set-up). They fail when a screen offers a decision without the permission and the version, names a status in a
 // request, talks to the network itself, uses a translation key that does not exist (in either language), or is not reachable.
@@ -90,9 +91,9 @@ describe.each([["web", setup], ["phone", setupM]])("assistant set-up screen: lev
   });
   it("a limit is typed in currency units, made into minor units by the shared helper, and sent only with enabled true; turning off sends no limit", () => {
     expect(src).toContain("parseCashText(text, p.currency)");
-    expect(src).toContain("tool.mutate({ toolKey: c.key, enabled: true, limits: { [limitNamesOf(c.key)[0] ?? \"\"]: value } })");
+    expect(flat(src)).toContain(flat("tool.mutate({ toolKey: c.key, enabled: true, limits: { [limitNamesOf(c.key)[0] ?? \"\"]: value } })"));
     expect(src).toContain("parseCountText(text, limitCeilingOf(p.limitName))");
-    expect(src).toContain("tool.mutate({ toolKey: c.key, enabled: false })");
+    expect(flat(src)).toContain(flat("tool.mutate({ toolKey: c.key, enabled: false })"));
     expect(src).not.toMatch(/Number\(text|parseInt|parseFloat/);
   });
   it("the limit texts exist in both languages", () => {
@@ -114,9 +115,9 @@ describe("reach", () => {
     expect(read("../../../frontend/app/dashboard/assistant/page.tsx")).toContain("<AssistantSetupPanel />");
     expect(read("../navigation/nav.ts")).toContain('path: `${DASHBOARD_ROOT}/refund-advice`');
     const shell = read("../../../mobile/src/components/mobile-shell.tsx");
-    expect(shell).toContain('current === "refund_advice") content = <RefundAdvicePanel />');
-    expect(shell).toContain("<AssistantSetupPanel /><ProposalsPanel />");
-    expect(read("../navigation/nav.ts")).toMatch(/key: "refund_advice"[^\n]*platforms: \["web", "mobile"\]/);
+    expect(flat(shell)).toContain(flat('current === "refund_advice") content = <RefundAdvicePanel />'));
+    expect(flat(shell)).toContain(flat("<AssistantSetupPanel /><ProposalsPanel />"));
+    expect(flat(read("../navigation/nav.ts"))).toMatch(/key:"refund_advice",(?:(?!key:").)*platforms:\["web","mobile"\]/);
   });
   it("English and Urdu have the same error codes the screens can meet", () => {
     for (const code of ["recommendation_not_found", "recommendation_closed", "recommendation_not_convertible", "refund_mismatch", "amount_too_high", "payment_not_found", "payment_not_paid", "payment_locked", "exceeds_payment", "refund_conflict", "refund_not_allowed", "assistant_not_set_up", "assistant_not_found", "tool_not_found", "version_conflict", "forbidden", "validation_error"]) {

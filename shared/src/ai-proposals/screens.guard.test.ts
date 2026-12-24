@@ -4,6 +4,7 @@ import { en } from "../i18n/resources/en.js";
 import { ur } from "../i18n/resources/ur.js";
 import { PROPOSAL_STATUSES } from "../schemas/ai-proposals.js";
 import { KNOWN_FAILURE_REASONS } from "./rules.js";
+import { flat } from "../flat-source.js";
 
 // Text checks over the approval inbox of phase 87 (web) and phase 88 (phone). No browser, no device.
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -41,7 +42,7 @@ describe("approval inbox (phase 87, web)", () => {
   it("the endpoints touch only the shop's proposals route, and send no body with a decision", () => {
     expect(endpoints).toContain("/ai/proposals");
     expect(endpoints).not.toMatch(/platform|admin/);
-    expect(endpoints).toContain("`${base(shopId)}/${encodeURIComponent(proposalId)}/${decision}`, {},");
+    expect(flat(endpoints)).toContain(flat("`${base(shopId)}/${encodeURIComponent(proposalId)}/${decision}`, {},"));
   });
   it("the hooks keep nothing in browser storage, use the proposals channel only, and keep their live status apart from the inbox", () => {
     expect(hooks).not.toMatch(/localStorage|sessionStorage/);

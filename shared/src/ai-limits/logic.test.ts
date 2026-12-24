@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AUTO_PAUSE_PREFIX, MICRO, buildBudgetRequest, formatMicro, microToInput, parseMoneyToMicro, switchViews } from "./logic.js";
 import type { KillSwitch } from "../schemas/ai-limits.js";
+import { flat } from "../flat-source.js";
 
 describe("parseMoneyToMicro", () => {
   it("reads whole and decimal amounts exactly, up to 6 decimals", () => {
@@ -70,6 +71,6 @@ describe("switchViews", () => {
   it("the prefix matches the reason the worker writes", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync(new URL("../../../backend/src/modules/ai/gateway/sql-ports.ts", import.meta.url), "utf8");
-    expect(src).toContain(`AUTO_PAUSE_REASON = "${AUTO_PAUSE_PREFIX}`);
+    expect(flat(src)).toContain(flat(`AUTO_PAUSE_REASON = "${AUTO_PAUSE_PREFIX}`));
   });
 });

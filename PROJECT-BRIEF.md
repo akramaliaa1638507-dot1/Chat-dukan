@@ -1137,3 +1137,4 @@ Notes:
 2026-12-24: fix 13: last 5 high tar advisories ignored (CI #168 showed 26 high, 21 ignored). Same TO DO: upgrade Expo, then remove the tar ignores. Not run.
 2026-12-24: fix 14: knip.json marks scripts/store/*.mjs (run by hand) as entry files and drops an unneeded ignore. Not run.
 2026-12-24: fix 15: the Format workflow failed at lint after Prettier. Rule no-unexpected-multiline off; control-character regex in inbound.ts moved to its own constant. Not run.
+2026-12-24: fix 16: 9 shared guard tests no longer depend on where Prettier breaks lines (new shared/src/flat-source.ts); Format workflow runs tests with --continue so backend failures show too. Lint passed in Format #3. Not run.
