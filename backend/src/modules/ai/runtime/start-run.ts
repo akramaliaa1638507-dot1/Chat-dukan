@@ -25,14 +25,9 @@ const startInput = z
   })
   .strict();
 export type StartRunInput = z.infer<typeof startInput>;
-export type StartRunResult =
-  { status: "created"; runId: string } | { status: "existing"; runId: string } | { status: "busy" };
+export type StartRunResult = { status: "created"; runId: string } | { status: "existing"; runId: string } | { status: "busy" };
 
-export async function startAgentRun(
-  outbox: Pick<Outbox, "enqueue">,
-  q: Queryable,
-  input: StartRunInput,
-): Promise<StartRunResult> {
+export async function startAgentRun(outbox: Pick<Outbox, "enqueue">, q: Queryable, input: StartRunInput): Promise<StartRunResult> {
   const i = startInput.parse(input);
   const ins = await q.query<{ id: string }>(
     `insert into public.ai_agent_runs (agent_id, scope_type, shop_id, agent_kind, trigger_type, trigger_ref, thread_key, principal_user_id, correlation_id)
@@ -41,18 +36,9 @@ export async function startAgentRun(
   );
   const created = ins.rows[0]?.id;
   if (created) {
-    await enqueueAgentRun(outbox, q, {
-      shopId: i.shopId,
-      agentId: i.agentId,
-      runId: created,
-      threadKey: i.threadKey,
-      trigger: i.triggerType,
-    });
+    await enqueueAgentRun(outbox, q, { shopId: i.shopId, agentId: i.agentId, runId: created, threadKey: i.threadKey, trigger: i.triggerType });
     return { status: "created", runId: created };
   }
-  const old = await q.query<{ id: string }>(
-    "select id from public.ai_agent_runs where agent_id = $1 and trigger_type = $2 and trigger_ref = $3",
-    [i.agentId, i.triggerType, i.triggerRef],
-  );
+  const old = await q.query<{ id: string }>("select id from public.ai_agent_runs where agent_id = $1 and trigger_type = $2 and trigger_ref = $3", [i.agentId, i.triggerType, i.triggerRef]);
   return old.rows[0] ? { status: "existing", runId: old.rows[0].id } : { status: "busy" };
 }

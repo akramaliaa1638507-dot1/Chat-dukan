@@ -19,12 +19,7 @@ export type CustomerSource = (typeof CUSTOMER_SOURCES)[number];
 
 const isoDate = z.string();
 const name = z.string().trim().min(1).max(CUSTOMER_LIMITS.maxNameLength);
-const email = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .max(CUSTOMER_LIMITS.maxEmailLength)
-  .regex(/^[^@\s]+@[^@\s]+$/, "Not an e-mail address");
+const email = z.string().trim().toLowerCase().max(CUSTOMER_LIMITS.maxEmailLength).regex(/^[^@\s]+@[^@\s]+$/, "Not an e-mail address");
 /** What a person types. The server turns it into E.164 with the country pack of the shop (docs/02 section 37). */
 const phoneInput = z.string().trim().min(5).max(30);
 const languageCode = z.string().trim().min(2).max(16);
@@ -83,12 +78,7 @@ export const listCustomersQuerySchema = z
   .object({
     /** Part of a name, an e-mail or a phone number. */
     q: z.string().trim().min(1).max(100).optional(),
-    limit: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(CUSTOMER_LIMITS.maxPageSize)
-      .default(CUSTOMER_LIMITS.pageSize),
+    limit: z.coerce.number().int().min(1).max(CUSTOMER_LIMITS.maxPageSize).default(CUSTOMER_LIMITS.pageSize),
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
   })
   .strict();
@@ -103,9 +93,7 @@ export const createCustomerRequestSchema = z
     language_code: languageCode.optional(),
   })
   .strict()
-  .refine((v) => v.display_name !== undefined || v.phone !== undefined || v.email !== undefined, {
-    message: "Give a name, a phone number or an e-mail",
-  });
+  .refine((v) => v.display_name !== undefined || v.phone !== undefined || v.email !== undefined, { message: "Give a name, a phone number or an e-mail" });
 export type CreateCustomerRequest = z.infer<typeof createCustomerRequestSchema>;
 
 /** `null` clears a field. At least one field. A customer cannot end up with no name, no number and no e-mail (checked by the service). */

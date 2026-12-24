@@ -21,17 +21,11 @@ export const PROMPT_EVAL_EVENT = "ai.prompt_eval";
  * Known gap (brief item 275): if the worker dies after the run is started and before it is finished, the run stays `pending` and the
  * version stays `evaluating`; the merchant takes it back to draft and sends it again.
  */
-export function createPromptEvalHandler(deps: {
-  repo: PromptsRepo;
-  ports: EvalPorts;
-  gateway: AiGateway;
-  tasks: (task: string) => EvalTask | undefined;
-}): OutboxHandler {
+export function createPromptEvalHandler(deps: { repo: PromptsRepo; ports: EvalPorts; gateway: AiGateway; tasks: (task: string) => EvalTask | undefined }): OutboxHandler {
   const { repo, ports, gateway } = deps;
   return async (ctx) => {
     const versionId = ctx.event.payload["versionId"];
-    if (typeof versionId !== "string" || versionId.length === 0)
-      throw new PermanentJobError("ai.prompt_eval event without a version id");
+    if (typeof versionId !== "string" || versionId.length === 0) throw new PermanentJobError("ai.prompt_eval event without a version id");
 
     const version = await ctx.inTx((q) => repo.get(q, ctx.shopId, versionId));
     if (!version || version.status !== "evaluating") return;
@@ -43,24 +37,8 @@ export function createPromptEvalHandler(deps: {
 
     const refuseRun = async (reason: string): Promise<void> => {
       // A finished run with no cases: the merchant sees the reason and can fix the cause.
-      const runId = await ports.start({
-        shopId: ctx.shopId,
-        versionId: version.id,
-        setKey: task.set.key,
-        setHash: evalSetHash(task.set),
-        thresholdMilli: task.set.thresholdMilli,
-      });
-      await ports.finish({
-        shopId: ctx.shopId,
-        runId,
-        result: {
-          outcome: "error",
-          casesTotal: 0,
-          casesPassed: 0,
-          scoreMilli: 0,
-          errorReason: reason,
-        },
-      });
+      const runId = await ports.start({ shopId: ctx.shopId, versionId: version.id, setKey: task.set.key, setHash: evalSetHash(task.set), thresholdMilli: task.set.thresholdMilli });
+      await ports.finish({ shopId: ctx.shopId, runId, result: { outcome: "error", casesTotal: 0, casesPassed: 0, scoreMilli: 0, errorReason: reason } });
     };
     if (version.output_schema_key !== task.set.output.key) return refuseRun("schema_mismatch");
     if (!agentId) return refuseRun("no_agent");
@@ -68,27 +46,12 @@ export function createPromptEvalHandler(deps: {
     const out = task.set.output;
     const ask: AskFn = async ({ system, user }) => {
       const r = await gateway.call({
-        ctx: {
-          scope: "shop",
-          agentKind: version.agent_kind,
-          agentId,
-          shopId: ctx.shopId,
-          correlationId: `prompt_eval:${version.id}`,
-        },
-        route: task.route,
-        kind: "structured",
-        system,
-        user,
-        schema: out.jsonSchema,
-        schemaName: out.schemaName,
-        maxOutputTokens: task.maxOutputTokens,
-        validator: out.validator,
+        ctx: { scope: "shop", agentKind: version.agent_kind, agentId, shopId: ctx.shopId, correlationId: `prompt_eval:${version.id}` },
+        route: task.route, kind: "structured", system, user, schema: out.jsonSchema, schemaName: out.schemaName, maxOutputTokens: task.maxOutputTokens, validator: out.validator,
       });
       if (r.ok) return { ok: true, data: r.data };
       // An invalid answer fails that one case; anything else (kill switch, budget, no route, provider down) ends the run.
-      return r.status === "bad_output"
-        ? { ok: false, stop: false, reason: r.reason }
-        : { ok: false, stop: true, reason: r.status };
+      return r.status === "bad_output" ? { ok: false, stop: false, reason: r.reason } : { ok: false, stop: true, reason: r.status };
     };
 
     await evaluateVersion({ ports, ask }, target, task.set);

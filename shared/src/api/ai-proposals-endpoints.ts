@@ -10,15 +10,6 @@ export function listProposals(client: ApiClient, shopId: string): Promise<Propos
 }
 
 /** approve, reject or cancel: a POST with no body at all (the decision is the path, the person is the verified user). */
-export function decideProposal(
-  client: ApiClient,
-  shopId: string,
-  proposalId: string,
-  decision: ProposalDecision,
-): Promise<ProposalItem> {
-  return client.post(
-    `${base(shopId)}/${encodeURIComponent(proposalId)}/${decision}`,
-    {},
-    proposalItemSchema,
-  );
+export function decideProposal(client: ApiClient, shopId: string, proposalId: string, decision: ProposalDecision): Promise<ProposalItem> {
+  return client.post(`${base(shopId)}/${encodeURIComponent(proposalId)}/${decision}`, {}, proposalItemSchema);
 }

@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  cancelAccountDeletion,
-  getAccountDeletion,
-  listAccountDeletionShops,
-  requestAccountDeletion,
-} from "../api/account-deletion-endpoints.js";
+import { cancelAccountDeletion, getAccountDeletion, listAccountDeletionShops, requestAccountDeletion } from "../api/account-deletion-endpoints.js";
 import type { AccountDeletionRequest } from "../account-deletion.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";

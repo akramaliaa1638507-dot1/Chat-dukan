@@ -15,10 +15,7 @@ import { HttpError } from "../problem.js";
  *  - the answer is parsed through an allow list schema (no shop id, SKU, stock numbers or authors), so a new column cannot leak;
  *  - it is limited per client network (limits.publicCatalog) on top of the global per-IP limit.
  */
-export function publicCatalogRouter(
-  catalog: PublicCatalogService,
-  limits: { publicCatalog: RequestHandler },
-): Router {
+export function publicCatalogRouter(catalog: PublicCatalogService, limits: { publicCatalog: RequestHandler }): Router {
   const router = Router();
 
   router.get("/:slug", limits.publicCatalog, async (req, res) => {
@@ -26,17 +23,7 @@ export function publicCatalogRouter(
     // The query is checked before the shop is looked up, so a bad query answers the same for every slug (not an oracle).
     const parsed = publicCatalogQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      throw new HttpError(
-        422,
-        "validation_error",
-        "Validation failed",
-        undefined,
-        {},
-        parsed.error.issues.map((i) => ({
-          path: i.path.map(String).join("."),
-          message: i.message,
-        })),
-      );
+      throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, parsed.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
     }
     res.json(publicCatalogPageSchema.parse(await catalog.page(slug, parsed.data)));
   });

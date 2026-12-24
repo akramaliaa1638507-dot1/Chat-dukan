@@ -1,10 +1,6 @@
 export { createAccountDeletionRepo } from "./repo.js";
 export type { AccountDeletionRepo, PendingRequest, ShopChoice, SoleOwnerShop } from "./repo.js";
-export {
-  createAccountDeletionService,
-  mapAccountDeletionDbError,
-  unavailableAccountDeletionService,
-} from "./service.js";
+export { createAccountDeletionService, mapAccountDeletionDbError, unavailableAccountDeletionService } from "./service.js";
 export type { AccountDeletionService } from "./service.js";
 export { ERASE_PER_RUN, pgAccountEraseRepo, runAccountErase } from "./erase.js";
 export type { AccountEraseRepo, DueRequest, EraseCounts } from "./erase.js";

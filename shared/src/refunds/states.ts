@@ -12,14 +12,7 @@ import { refundOutcome } from "../payments/checks.js";
  * completed or failed refund is final, a new try is a NEW refund record; (4) money returned outside the system (cash, a wallet, a bank) is RECORDED by the
  * merchant, it is not executed by us.
  */
-export const REFUND_STATUSES = [
-  "requested",
-  "approved",
-  "rejected",
-  "processing",
-  "completed",
-  "failed",
-] as const;
+export const REFUND_STATUSES = ["requested", "approved", "rejected", "processing", "completed", "failed"] as const;
 export type RefundStatus = (typeof REFUND_STATUSES)[number];
 
 /** `requested_by_type` of docs/01: who opened the record. The AI may only ever be a requester. */
@@ -36,16 +29,8 @@ export type RefundMode = (typeof REFUND_MODES)[number];
 
 /** Reason codes only. A free text note, if any, is a separate field and is never a reason. */
 export const REFUND_REASONS = [
-  "customer_returned_item",
-  "item_damaged",
-  "wrong_item",
-  "item_not_delivered",
-  "order_cancelled_after_payment",
-  "paid_twice",
-  "overpaid",
-  "price_dispute",
-  "goodwill",
-  "other",
+  "customer_returned_item", "item_damaged", "wrong_item", "item_not_delivered", "order_cancelled_after_payment",
+  "paid_twice", "overpaid", "price_dispute", "goodwill", "other",
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 
@@ -63,92 +48,34 @@ const MERCHANT: readonly RefundActor[] = ["merchant"];
 const SYSTEM: readonly RefundActor[] = ["system"];
 
 export const REFUND_TRANSITIONS: readonly RefundTransition[] = [
-  {
-    from: null,
-    to: "requested",
-    modes: BOTH_MODES,
-    actors: ["merchant", "system", "ai"],
-    rule: "opened",
-  },
-  {
-    from: "requested",
-    to: "approved",
-    modes: BOTH_MODES,
-    actors: MERCHANT,
-    rule: "approved_by_merchant",
-  },
-  {
-    from: "requested",
-    to: "rejected",
-    modes: BOTH_MODES,
-    actors: MERCHANT,
-    rule: "rejected_by_merchant",
-  },
-  {
-    from: "approved",
-    to: "completed",
-    modes: ["manual"],
-    actors: MERCHANT,
-    rule: "money_returned_recorded",
-  },
-  {
-    from: "approved",
-    to: "processing",
-    modes: ["gateway"],
-    actors: SYSTEM,
-    rule: "sent_to_provider",
-  },
-  {
-    from: "approved",
-    to: "failed",
-    modes: BOTH_MODES,
-    actors: ["merchant", "system"],
-    rule: "could_not_refund",
-  },
-  {
-    from: "processing",
-    to: "completed",
-    modes: ["gateway"],
-    actors: SYSTEM,
-    rule: "provider_confirmed_refund",
-  },
-  {
-    from: "processing",
-    to: "failed",
-    modes: ["gateway"],
-    actors: SYSTEM,
-    rule: "provider_refund_failed",
-  },
+  { from: null, to: "requested", modes: BOTH_MODES, actors: ["merchant", "system", "ai"], rule: "opened" },
+  { from: "requested", to: "approved", modes: BOTH_MODES, actors: MERCHANT, rule: "approved_by_merchant" },
+  { from: "requested", to: "rejected", modes: BOTH_MODES, actors: MERCHANT, rule: "rejected_by_merchant" },
+  { from: "approved", to: "completed", modes: ["manual"], actors: MERCHANT, rule: "money_returned_recorded" },
+  { from: "approved", to: "processing", modes: ["gateway"], actors: SYSTEM, rule: "sent_to_provider" },
+  { from: "approved", to: "failed", modes: BOTH_MODES, actors: ["merchant", "system"], rule: "could_not_refund" },
+  { from: "processing", to: "completed", modes: ["gateway"], actors: SYSTEM, rule: "provider_confirmed_refund" },
+  { from: "processing", to: "failed", modes: ["gateway"], actors: SYSTEM, rule: "provider_refund_failed" },
 ];
 
 /** "from>to" for every move, `-` for the opening. The text the database trigger of phase 111 will be compared with. */
-export const REFUND_TRANSITION_PAIRS: readonly string[] = REFUND_TRANSITIONS.map(
-  (t) => `${t.from ?? "-"}>${t.to}`,
-);
+export const REFUND_TRANSITION_PAIRS: readonly string[] = REFUND_TRANSITIONS.map((t) => `${t.from ?? "-"}>${t.to}`);
 
-export const isRefundStatus = (v: unknown): v is RefundStatus =>
-  typeof v === "string" && (REFUND_STATUSES as readonly string[]).includes(v);
-export const isRefundReason = (v: unknown): v is RefundReason =>
-  typeof v === "string" && (REFUND_REASONS as readonly string[]).includes(v);
-export const isFinalRefundStatus = (s: RefundStatus): boolean =>
-  s === "rejected" || s === "completed" || s === "failed";
+export const isRefundStatus = (v: unknown): v is RefundStatus => typeof v === "string" && (REFUND_STATUSES as readonly string[]).includes(v);
+export const isRefundReason = (v: unknown): v is RefundReason => typeof v === "string" && (REFUND_REASONS as readonly string[]).includes(v);
+export const isFinalRefundStatus = (s: RefundStatus): boolean => s === "rejected" || s === "completed" || s === "failed";
 /** The refund promises or has returned money: it counts against what is left of the payment. A `requested` refund promises nothing yet. */
-export const isCommittedRefundStatus = (s: RefundStatus): boolean =>
-  s === "approved" || s === "processing" || s === "completed";
+export const isCommittedRefundStatus = (s: RefundStatus): boolean => s === "approved" || s === "processing" || s === "completed";
 /** A refund that still waits for a person or for the provider. */
-export const isOpenRefundStatus = (s: RefundStatus): boolean =>
-  s === "requested" || s === "approved" || s === "processing";
+export const isOpenRefundStatus = (s: RefundStatus): boolean => s === "requested" || s === "approved" || s === "processing";
 
 /** The statuses a refund of this mode may move to from `from`. */
 export function allowedNextRefund(from: RefundStatus, mode: RefundMode): RefundStatus[] {
-  return REFUND_TRANSITIONS.filter((t) => t.from === from && t.modes.includes(mode)).map(
-    (t) => t.to,
-  );
+  return REFUND_TRANSITIONS.filter((t) => t.from === from && t.modes.includes(mode)).map((t) => t.to);
 }
 
 /** A card payment link refunds through the provider only when its adapter can refund; everything else is recorded by the merchant. */
-export const refundModeFor = (method: PaymentMethod, providerCanRefund: boolean): RefundMode =>
-  method === "gateway_link" && providerCanRefund ? "gateway" : "manual";
+export const refundModeFor = (method: PaymentMethod, providerCanRefund: boolean): RefundMode => (method === "gateway_link" && providerCanRefund ? "gateway" : "manual");
 
 export type RefundAmountCheck =
   | { ok: true; leftAfterMinor: number }
@@ -159,12 +86,7 @@ export type RefundAmountCheck =
  * (a `requested` refund is not counted: an unanswered request, for example one made by the AI, must not lock the payment). The payment must be
  * `confirmed` or `partially_refunded`. Approval checks this AGAIN with the sum as it is then, so two requests cannot together exceed the payment.
  */
-export function checkRefundAmount(
-  paymentStatus: PaymentStatus,
-  paymentMinor: number,
-  committedMinor: number,
-  amountMinor: number,
-): RefundAmountCheck {
+export function checkRefundAmount(paymentStatus: PaymentStatus, paymentMinor: number, committedMinor: number, amountMinor: number): RefundAmountCheck {
   if (!isPaidStatus(paymentStatus)) return { ok: false, code: "payment_not_paid" };
   const r = refundOutcome(paymentMinor, committedMinor, amountMinor);
   if (!r.ok) return { ok: false, code: r.code };
@@ -176,10 +98,7 @@ export function checkRefundAmount(
  * phase 112 reads it; the owner may change the number.
  */
 export const AI_REFUND_REQUESTS_PER_SHOP_PER_DAY = 10;
-export const aiRefundRequestAllowed = (aiRequestsToday: number): boolean =>
-  Number.isSafeInteger(aiRequestsToday) &&
-  aiRequestsToday >= 0 &&
-  aiRequestsToday < AI_REFUND_REQUESTS_PER_SHOP_PER_DAY;
+export const aiRefundRequestAllowed = (aiRequestsToday: number): boolean => Number.isSafeInteger(aiRequestsToday) && aiRequestsToday >= 0 && aiRequestsToday < AI_REFUND_REQUESTS_PER_SHOP_PER_DAY;
 
 export interface RefundTransitionRequest {
   from: RefundStatus | null;
@@ -204,16 +123,7 @@ export interface RefundTransitionRequest {
 
 export type RefundVerdict =
   | { ok: true; rule: string }
-  | {
-      ok: false;
-      code:
-        | "invalid_transition"
-        | "mode_not_allowed"
-        | "actor_not_allowed"
-        | "guard_failed"
-        | "reason_required";
-      allowed: RefundStatus[];
-    };
+  | { ok: false; code: "invalid_transition" | "mode_not_allowed" | "actor_not_allowed" | "guard_failed" | "reason_required"; allowed: RefundStatus[] };
 
 /**
  * Decides one move. Order of checks: the pair is in the table; the mode may use it; the actor may do it; the guards of the move (the facts the backend
@@ -221,8 +131,7 @@ export type RefundVerdict =
  * someone else.
  */
 export function checkRefundTransition(req: RefundTransitionRequest): RefundVerdict {
-  const allowed =
-    req.from === null ? ["requested" as const] : allowedNextRefund(req.from, req.mode);
+  const allowed = req.from === null ? ["requested" as const] : allowedNextRefund(req.from, req.mode);
   const pair = REFUND_TRANSITIONS.filter((x) => x.from === req.from && x.to === req.to);
   if (pair.length === 0) return { ok: false, code: "invalid_transition", allowed };
   const t = pair.find((x) => x.modes.includes(req.mode));
@@ -231,20 +140,13 @@ export function checkRefundTransition(req: RefundTransitionRequest): RefundVerdi
   const f = req.facts ?? {};
   if (t.to === "requested") {
     if (req.requestedBy !== req.actor) return { ok: false, code: "guard_failed", allowed };
-    if (f.amountFits !== true || f.reasonCodeValid !== true)
-      return { ok: false, code: "guard_failed", allowed };
+    if (f.amountFits !== true || f.reasonCodeValid !== true) return { ok: false, code: "guard_failed", allowed };
   } else if (t.to === "approved") {
     if (f.amountFits !== true) return { ok: false, code: "guard_failed", allowed };
   } else if (t.to === "completed") {
-    if (t.from === "approved" && f.moneyReturnedStated !== true)
-      return { ok: false, code: "guard_failed", allowed };
-    if (t.from === "processing" && f.providerConfirmed !== true)
-      return { ok: false, code: "guard_failed", allowed };
+    if (t.from === "approved" && f.moneyReturnedStated !== true) return { ok: false, code: "guard_failed", allowed };
+    if (t.from === "processing" && f.providerConfirmed !== true) return { ok: false, code: "guard_failed", allowed };
   }
-  if (
-    (t.to === "rejected" || t.to === "failed") &&
-    (req.reason === undefined || req.reason.trim().length === 0)
-  )
-    return { ok: false, code: "reason_required", allowed };
+  if ((t.to === "rejected" || t.to === "failed") && (req.reason === undefined || req.reason.trim().length === 0)) return { ok: false, code: "reason_required", allowed };
   return { ok: true, rule: t.rule };
 }

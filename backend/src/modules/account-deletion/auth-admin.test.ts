@@ -9,14 +9,7 @@ const mk = (status: number | Error) => {
     if (status instanceof Error) throw status;
     return new Response(null, { status });
   }) as unknown as typeof fetch;
-  return {
-    calls,
-    admin: createSupabaseAuthAdmin({
-      url: "https://x.supabase.co/",
-      serviceKey: "svc-key-svc-key-svc-key",
-      fetchImpl,
-    }),
-  };
+  return { calls, admin: createSupabaseAuthAdmin({ url: "https://x.supabase.co/", serviceKey: "svc-key-svc-key-svc-key", fetchImpl }) };
 };
 
 describe("auth admin delete", () => {
@@ -26,24 +19,14 @@ describe("auth admin delete", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(`https://x.supabase.co/auth/v1/admin/users/${U}`);
     expect(calls[0]!.init.method).toBe("DELETE");
-    expect(calls[0]!.init.headers).toMatchObject({
-      Authorization: "Bearer svc-key-svc-key-svc-key",
-      apikey: "svc-key-svc-key-svc-key",
-    });
+    expect(calls[0]!.init.headers).toMatchObject({ Authorization: "Bearer svc-key-svc-key-svc-key", apikey: "svc-key-svc-key-svc-key" });
   });
   it("204 and 404 (already gone) are success", async () => {
     await mk(204).admin.deleteUser(U);
     await mk(404).admin.deleteUser(U);
   });
   it("429, 5xx and a network error are 'unavailable'; another 4xx is 'rejected'", async () => {
-    for (const [s, kind] of [
-      [429, "unavailable"],
-      [500, "unavailable"],
-      [503, "unavailable"],
-      [401, "rejected"],
-      [403, "rejected"],
-      [422, "rejected"],
-    ] as const) {
+    for (const [s, kind] of [[429, "unavailable"], [500, "unavailable"], [503, "unavailable"], [401, "rejected"], [403, "rejected"], [422, "rejected"]] as const) {
       await expect(mk(s).admin.deleteUser(U), String(s)).rejects.toMatchObject({ kind });
     }
     await expect(mk(new Error("down")).admin.deleteUser(U)).rejects.toBeInstanceOf(AuthAdminError);
@@ -54,9 +37,7 @@ describe("auth admin delete", () => {
     expect(calls).toHaveLength(0);
   });
   it("the error text holds no key and no id", async () => {
-    const e = await mk(500)
-      .admin.deleteUser(U)
-      .catch((x: Error) => x);
+    const e = await mk(500).admin.deleteUser(U).catch((x: Error) => x);
     expect(String(e)).not.toContain("svc-key");
     expect(String(e)).not.toContain(U);
   });

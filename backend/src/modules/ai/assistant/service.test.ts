@@ -20,40 +20,13 @@ function setup() {
   const txs: string[] = [];
   const q = { query: async () => ({ rows: [] }) } as unknown as Queryable;
   const tx = {
-    inShopTx: async (u: string, s: string, fn: (q: Queryable) => Promise<unknown>) => {
-      txs.push(`${u}:${s}`);
-      return fn(q);
-    },
-    inUserTx: () => {
-      throw new Error("unused");
-    },
-    inJobTx: () => {
-      throw new Error("unused");
-    },
-    inAgentTx: () => {
-      throw new Error("unused");
-    },
+    inShopTx: async (u: string, s: string, fn: (q: Queryable) => Promise<unknown>) => { txs.push(`${u}:${s}`); return fn(q); },
+    inUserTx: () => { throw new Error("unused"); }, inJobTx: () => { throw new Error("unused"); }, inAgentTx: () => { throw new Error("unused"); },
   } as unknown as TxRunner;
-  const svc = createAssistantService({
-    tx,
-    repo,
-    outbox: {
-      enqueue: async (_q: Queryable, e: OutboxEventInput) => {
-        events.push(e);
-        return { id: "e", inserted: true };
-      },
-    },
-  });
+  const svc = createAssistantService({ tx, repo, outbox: { enqueue: async (_q: Queryable, e: OutboxEventInput) => { events.push(e); return { id: "e", inserted: true }; } } });
   return { svc, repo, events, txs };
 }
-const code = async (p: Promise<unknown>): Promise<string> => {
-  try {
-    await p;
-    return "no error";
-  } catch (e) {
-    return e instanceof HttpError ? `${e.status} ${e.code}` : String(e);
-  }
-};
+const code = async (p: Promise<unknown>): Promise<string> => { try { await p; return "no error"; } catch (e) { return e instanceof HttpError ? `${e.status} ${e.code}` : String(e); } };
 
 describe("assistant service", () => {
   it("sends a message: stores it, writes ONE event for it in the same call, ids only", async () => {
@@ -109,9 +82,7 @@ describe("assistant service", () => {
     const t = await svc.create(ME, SHOP, {});
     repo.setAgent(SHOP.id, "paused");
     expect(await code(svc.create(ME, SHOP, {}))).toBe("409 assistant_unavailable");
-    expect(await code(svc.send(ME, SHOP, t.id, { text: "hi", idempotency_key: KEY }))).toBe(
-      "409 assistant_unavailable",
-    );
+    expect(await code(svc.send(ME, SHOP, t.id, { text: "hi", idempotency_key: KEY }))).toBe("409 assistant_unavailable");
     expect(events).toHaveLength(0);
     expect((await svc.list(ME, SHOP, {})).assistant_available).toBe(false);
     repo.agents.delete(SHOP.id);
@@ -121,19 +92,8 @@ describe("assistant service", () => {
     const { svc, repo } = setup();
     const t = await svc.create(ME, SHOP, {});
     await svc.send(ME, SHOP, t.id, { text: "one", idempotency_key: KEY });
-    expect(await svc.update(ME, SHOP, t.id, { status: "archived", title: "old" })).toMatchObject({
-      status: "archived",
-      title: "old",
-      message_count: 1,
-    });
-    expect(
-      await code(
-        svc.send(ME, SHOP, t.id, {
-          text: "two",
-          idempotency_key: "44444444-4444-4444-8444-444444444444",
-        }),
-      ),
-    ).toBe("409 thread_archived");
+    expect((await svc.update(ME, SHOP, t.id, { status: "archived", title: "old" }))).toMatchObject({ status: "archived", title: "old", message_count: 1 });
+    expect(await code(svc.send(ME, SHOP, t.id, { text: "two", idempotency_key: "44444444-4444-4444-8444-444444444444" }))).toBe("409 thread_archived");
     await svc.remove(ME, SHOP, t.id);
     expect(repo.messages).toHaveLength(0);
   });
@@ -141,18 +101,11 @@ describe("assistant service", () => {
     const { svc, repo } = setup();
     const t = await svc.create(ME, SHOP, {});
     for (const text of ["a", "b", "c"]) repo.seedMessage(SHOP.id, t.id, "user", text);
-    expect(
-      (await svc.messages(ME, SHOP, t.id, { after_seq: 1, limit: 50 })).messages.map((m) => m.text),
-    ).toEqual(["b", "c"]);
-    expect(
-      (await svc.messages(ME, SHOP, t.id, { after_seq: 0, limit: 2 })).messages.map((m) => m.seq),
-    ).toEqual([1, 2]);
+    expect((await svc.messages(ME, SHOP, t.id, { after_seq: 1, limit: 50 })).messages.map((m) => m.text)).toEqual(["b", "c"]);
+    expect((await svc.messages(ME, SHOP, t.id, { after_seq: 0, limit: 2 })).messages.map((m) => m.seq)).toEqual([1, 2]);
   });
   it("database refusals become clear answers", () => {
-    const e = (c: string): string => {
-      const x = mapAssistantDbError({ code: c });
-      return x instanceof HttpError ? `${x.status} ${x.code}` : "raw";
-    };
+    const e = (c: string): string => { const x = mapAssistantDbError({ code: c }); return x instanceof HttpError ? `${x.status} ${x.code}` : "raw"; };
     expect(e("CD033")).toBe("403 forbidden");
     expect(e("CD030")).toBe("403 forbidden");
     expect(e("CD035")).toBe("409 thread_archived");

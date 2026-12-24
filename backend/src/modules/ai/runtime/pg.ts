@@ -40,49 +40,18 @@ export function pgAgentRunHandler(deps: {
   /** Phase 33A-3c-1: what a customer chat run needs to start (the message) and to end (the stored reply, the hand-over). Without it `prepare` is null and a run closes as `blocked`. */
   customerChat?: {
     reads: TurnReads;
-    conversations: Pick<
-      ConversationsRepo,
-      "get" | "listMessages" | "lock" | "update" | "findMessageByClientKey" | "insertMessage"
-    >;
+    conversations: Pick<ConversationsRepo, "get" | "listMessages" | "lock" | "update" | "findMessageByClientKey" | "insertMessage">;
     notifications: Pick<NotificationsRepo, "insert">;
   };
   /** Phase 33B-1: what a merchant assistant run needs to start (the thread, the message, the permissions of the person) and to end (the stored answer). Without it a merchant run closes as `blocked`. */
-  merchantAssistant?: {
-    store: Pick<
-      AssistantStore,
-      "thread" | "message" | "earlier" | "permissions" | "answered" | "append"
-    >;
-    /** Phase 33B-2: the shop context line of the history. Without it the history has no context line. */ context?: Pick<
-      ShopContextProvider,
-      "build"
-    >;
-    /** Phase 33B-3d: the memory line of the history. Without it the history has none. */ memory?: Pick<
-      MemoryContextProvider,
-      "build"
-    >;
-  };
+  merchantAssistant?: { store: Pick<AssistantStore, "thread" | "message" | "earlier" | "permissions" | "answered" | "append">; /** Phase 33B-2: the shop context line of the history. Without it the history has no context line. */ context?: Pick<ShopContextProvider, "build">; /** Phase 33B-3d: the memory line of the history. Without it the history has none. */ memory?: Pick<MemoryContextProvider, "build"> };
 }) {
   const customerPrepare = deps.customerChat ? createCustomerPrepare(deps.customerChat) : null;
   const customerFinish = deps.customerChat ? createCustomerFinisher(deps.customerChat) : null;
-  const merchantPrepare = deps.merchantAssistant
-    ? createMerchantPrepare({
-        assistant: deps.merchantAssistant.store,
-        ...(deps.merchantAssistant.context ? { context: deps.merchantAssistant.context } : {}),
-        ...(deps.merchantAssistant.memory ? { memory: deps.merchantAssistant.memory } : {}),
-      })
-    : null;
-  const merchantFinish = deps.merchantAssistant
-    ? createMerchantFinisher({ assistant: deps.merchantAssistant.store })
-    : null;
+  const merchantPrepare = deps.merchantAssistant ? createMerchantPrepare({ assistant: deps.merchantAssistant.store, ...(deps.merchantAssistant.context ? { context: deps.merchantAssistant.context } : {}), ...(deps.merchantAssistant.memory ? { memory: deps.merchantAssistant.memory } : {}) }) : null;
+  const merchantFinish = deps.merchantAssistant ? createMerchantFinisher({ assistant: deps.merchantAssistant.store }) : null;
   // One handler serves both kinds of agent; the kind of the RUN decides, and a kind without its parts is closed as `blocked`.
-  const prepare: AgentRunDeps["prepare"] = async (ctx, run) =>
-    run.agentKind === "merchant_assistant"
-      ? merchantPrepare
-        ? merchantPrepare(ctx, run)
-        : null
-      : customerPrepare
-        ? customerPrepare(ctx, run)
-        : null;
+  const prepare: AgentRunDeps["prepare"] = async (ctx, run) => (run.agentKind === "merchant_assistant" ? (merchantPrepare ? merchantPrepare(ctx, run) : null) : customerPrepare ? customerPrepare(ctx, run) : null);
   const onFinished: NonNullable<AgentRunDeps["onFinished"]> = async (q, run, result, ctx) => {
     if (run.agentKind === "merchant_assistant") await merchantFinish?.(q, run, result, ctx);
     else await customerFinish?.(q, run, result, ctx);
@@ -93,11 +62,7 @@ export function pgAgentRunHandler(deps: {
     (gateway
       ? async (ctx, run) => {
           const granted = await ctx.inTx((q) => loadGrantedToolKeys(q, run.agentId));
-          return createGatewayModel({
-            gateway,
-            ctx: gatewayCtxFor(run),
-            offers: buildToolOffers(deps.registry ?? toolRegistry, granted, "shop"),
-          });
+          return createGatewayModel({ gateway, ctx: gatewayCtxFor(run), offers: buildToolOffers(deps.registry ?? toolRegistry, granted, "shop") });
         }
       : () => null);
   return createAgentRunHandler({
@@ -105,15 +70,9 @@ export function pgAgentRunHandler(deps: {
     executor: deps.executor,
     clock: deps.clock ?? { now: () => Date.now() },
     model,
-    prepare:
-      deps.prepare ?? (deps.customerChat || deps.merchantAssistant ? prepare : async () => null),
+    prepare: deps.prepare ?? (deps.customerChat || deps.merchantAssistant ? prepare : async () => null),
     ...(deps.customerChat || deps.merchantAssistant ? { onFinished } : {}),
     verifyFinal: verifyFinalText,
-    isBlocked: (q: Queryable, t) =>
-      isAiBlocked(q, deps.disabledScopes, {
-        scope: "shop",
-        shopId: t.shopId,
-        agentKind: t.agentKind,
-      }),
+    isBlocked: (q: Queryable, t) => isAiBlocked(q, deps.disabledScopes, { scope: "shop", shopId: t.shopId, agentKind: t.agentKind }),
   });
 }

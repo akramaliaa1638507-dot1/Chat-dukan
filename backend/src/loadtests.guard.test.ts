@@ -37,12 +37,8 @@ describe("load tests (phase 150)", () => {
     expect(noisy).toContain("http_req_duration{scenario:quiet}");
   });
   it("every script has its verify file, and the verify files look for exactly the message ids the scripts send", () => {
-    expect(existsSync(new URL("../../loadtests/verify/webhook-burst.sql", import.meta.url))).toBe(
-      true,
-    );
-    expect(
-      existsSync(new URL("../../loadtests/verify/noisy-neighbours.sql", import.meta.url)),
-    ).toBe(true);
+    expect(existsSync(new URL("../../loadtests/verify/webhook-burst.sql", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../../loadtests/verify/noisy-neighbours.sql", import.meta.url))).toBe(true);
     expect(burst).toContain("`wamid.LT${RUN}-burst-${n}`");
     expect(read("loadtests/verify/webhook-burst.sql")).toContain("'-burst-%'");
     expect(noisy).toContain("`wamid.LT${RUN}-${kind}-${shopIndex}-${i}`");

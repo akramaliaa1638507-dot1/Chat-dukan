@@ -9,11 +9,7 @@ const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const read = (p: string): string => readFileSync(resolve(root, p), "utf8");
 const raw = read("supabase/migrations/20261225120000_account_erase.sql");
 const sql = raw.replace(/^--.*$/gm, "");
-const fns = [
-  ...sql.matchAll(
-    /create function private\.([a-z_]+)\(([^)]*)\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$;/g,
-  ),
-];
+const fns = [...sql.matchAll(/create function private\.([a-z_]+)\(([^)]*)\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$;/g)];
 const NAMES = ["account_deletions_due", "erase_account", "complete_account_deletion"];
 
 describe("migration 62: account erase", () => {
@@ -31,9 +27,7 @@ describe("migration 62: account erase", () => {
     expect(sql).toContain("revoke all on function private.erase_account(uuid) from public;");
   });
   it("it empties the profile in place and never deletes the profile or the sign-in", () => {
-    expect(sql).toContain(
-      "set display_name = null, locale = null, status = 'disabled', erased_at = now()",
-    );
+    expect(sql).toContain("set display_name = null, locale = null, status = 'disabled', erased_at = now()");
     expect(sql).not.toMatch(/delete from (auth\.users|public\.profiles)/);
     expect(sql).not.toMatch(/drop |truncate|alter table/i);
   });
@@ -59,28 +53,20 @@ describe("the erase job", () => {
   const job = read("backend/src/modules/account-deletion/erase.ts");
   it("is a scheduled platform task, registered in the catalog, the maintenance map, the worker and the registry", () => {
     expect(catalog).toContain('accountErase: "maintenance.account_erase"');
-    expect(catalog).toMatch(
-      /name: QUEUE\.accountErase, scope: "platform", source: "schedule", concurrency: 1/,
-    );
+    expect(catalog).toMatch(/name: QUEUE\.accountErase, scope: "platform", source: "schedule", concurrency: 1/);
     expect(maintenance).toContain("[QUEUE.accountErase]: accountErase");
     expect(worker).toContain("accountErase: { repo: pgAccountEraseRepo, authAdmin:");
     expect(registry).toContain('"maintenance.account_erase"');
   });
   it("it calls only the three functions, in separate transactions, and never an email, the sign-in or a person id log", () => {
-    expect([...job.matchAll(/private\.([a-z_]+)\(/g)].map((m) => m[1]).sort()).toEqual([
-      "account_deletions_due",
-      "complete_account_deletion",
-      "erase_account",
-    ]);
+    expect([...job.matchAll(/private\.([a-z_]+)\(/g)].map((m) => m[1]).sort()).toEqual(["account_deletions_due", "complete_account_deletion", "erase_account"]);
     expect((job.match(/tx\.inJobTx\(null/g) ?? []).length).toBe(3);
     expect(job).not.toMatch(/auth\/v1|SERVICE_ROLE|fetch\(|userId: d\.userId|\{ userId/);
   });
   it("phase 162: the sign-in is deleted between the erase and the done mark, only through the port; with no port the request is never marked done", () => {
     const i = (x: string) => job.indexOf(x);
     expect(i("repo.erase(q, d.requestId)")).toBeLessThan(i("deps.authAdmin.deleteUser(d.userId)"));
-    expect(i("deps.authAdmin.deleteUser(d.userId)")).toBeLessThan(
-      i("repo.complete(q, d.requestId)"),
-    );
+    expect(i("deps.authAdmin.deleteUser(d.userId)")).toBeLessThan(i("repo.complete(q, d.requestId)"));
     expect(job).toMatch(/if \(deps\.authAdmin === null\) \{[\s\S]*?continue;/);
   });
   it("docs/13 describes the phase", () => {

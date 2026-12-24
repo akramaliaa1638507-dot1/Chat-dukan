@@ -22,22 +22,11 @@ describe("the grantable tool catalog matches the registered tools", () => {
   registerFollowupTools(registry);
   registerCatalogPriceTools(registry);
   it("same keys: every registered read, draft, bounded write or sensitive tool is grantable (phase 131: level 2 and limits; phase 145: level 3)", () => {
-    const grantable = registry
-      .list()
-      .filter(
-        (t) =>
-          t.riskClass === "read" ||
-          t.riskClass === "draft" ||
-          t.riskClass === "bounded_write" ||
-          t.riskClass === "sensitive",
-      )
-      .map((t) => t.key)
-      .sort();
+    const grantable = registry.list().filter((t) => t.riskClass === "read" || t.riskClass === "draft" || t.riskClass === "bounded_write" || t.riskClass === "sensitive").map((t) => t.key).sort();
     expect(grantable).toEqual(ASSISTANT_TOOL_CATALOG.map((t) => t.key).sort());
   });
   it("the limit names of the catalog are the ones each tool declares", () => {
-    for (const c of ASSISTANT_TOOL_CATALOG)
-      expect([...limitNamesOf(c.key)], c.key).toEqual([...(registry.get(c.key)?.limits ?? [])]);
+    for (const c of ASSISTANT_TOOL_CATALOG) expect([...limitNamesOf(c.key)], c.key).toEqual([...(registry.get(c.key)?.limits ?? [])]);
   });
   it("same risk class and same permission for every tool", () => {
     for (const c of ASSISTANT_TOOL_CATALOG) {

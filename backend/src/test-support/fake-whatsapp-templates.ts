@@ -1,10 +1,6 @@
 import type { Queryable } from "../db/pool.js";
 import { TemplateExistsError } from "../modules/whatsapp-templates/repo.js";
-import type {
-  NewTemplate,
-  TemplateRow,
-  TemplatesRepo,
-} from "../modules/whatsapp-templates/repo.js";
+import type { NewTemplate, TemplateRow, TemplatesRepo } from "../modules/whatsapp-templates/repo.js";
 import type { WhatsAppTemplateStatus } from "../modules/whatsapp-templates/map.js";
 import type { FakePrivacyEnv } from "./fake-privacy.js";
 
@@ -21,11 +17,7 @@ export class FakeTemplates implements TemplatesRepo {
     return (this.env.state["waTemplates"] ??= []) as Row[];
   }
 
-  seed(
-    shopId: string,
-    accountId: string,
-    o: Partial<Pick<TemplateRow, "name" | "language_code" | "body" | "status" | "category">> = {},
-  ): Row {
+  seed(shopId: string, accountId: string, o: Partial<Pick<TemplateRow, "name" | "language_code" | "body" | "status" | "category">> = {}): Row {
     this.n += 1;
     const row: Row = {
       shop_id: shopId,
@@ -45,11 +37,7 @@ export class FakeTemplates implements TemplatesRepo {
   }
 
   list(_q: Queryable, shopId: string): Promise<TemplateRow[]> {
-    return Promise.resolve(
-      this.rows
-        .filter((r) => r.shop_id === shopId)
-        .map(({ shop_id: _s, ...rest }) => ({ ...rest })),
-    );
+    return Promise.resolve(this.rows.filter((r) => r.shop_id === shopId).map(({ shop_id: _s, ...rest }) => ({ ...rest })));
   }
   get(_q: Queryable, shopId: string, id: string): Promise<TemplateRow | null> {
     const r = this.rows.find((x) => x.shop_id === shopId && x.id === id);
@@ -57,65 +45,20 @@ export class FakeTemplates implements TemplatesRepo {
     const { shop_id: _s, ...rest } = r;
     return Promise.resolve({ ...rest });
   }
-  exists(
-    _q: Queryable,
-    shopId: string,
-    accountId: string,
-    name: string,
-    language: string,
-  ): Promise<boolean> {
-    return Promise.resolve(
-      this.rows.some(
-        (r) =>
-          r.shop_id === shopId &&
-          r.integration_account_id === accountId &&
-          r.name === name &&
-          r.language_code === language,
-      ),
-    );
+  exists(_q: Queryable, shopId: string, accountId: string, name: string, language: string): Promise<boolean> {
+    return Promise.resolve(this.rows.some((r) => r.shop_id === shopId && r.integration_account_id === accountId && r.name === name && r.language_code === language));
   }
   insert(_q: Queryable, shopId: string, t: NewTemplate): Promise<TemplateRow> {
-    if (
-      this.rows.some(
-        (r) =>
-          r.shop_id === shopId &&
-          r.integration_account_id === t.integrationAccountId &&
-          r.name === t.name &&
-          r.language_code === t.language_code,
-      )
-    ) {
+    if (this.rows.some((r) => r.shop_id === shopId && r.integration_account_id === t.integrationAccountId && r.name === t.name && r.language_code === t.language_code)) {
       return Promise.reject(new TemplateExistsError());
     }
-    const row = this.seed(shopId, t.integrationAccountId, {
-      name: t.name,
-      language_code: t.language_code,
-      body: t.body,
-      status: t.status,
-      category: t.category,
-    });
+    const row = this.seed(shopId, t.integrationAccountId, { name: t.name, language_code: t.language_code, body: t.body, status: t.status, category: t.category });
     row.external_id = t.external_id;
     const { shop_id: _s, ...rest } = row;
     return Promise.resolve({ ...rest });
   }
-  applyRemote(
-    _q: Queryable,
-    shopId: string,
-    accountId: string,
-    r: {
-      name: string;
-      language: string;
-      status: WhatsAppTemplateStatus;
-      reason: string | null;
-      externalId: string;
-    },
-  ): Promise<boolean> {
-    const row = this.rows.find(
-      (x) =>
-        x.shop_id === shopId &&
-        x.integration_account_id === accountId &&
-        x.name === r.name &&
-        x.language_code === r.language,
-    );
+  applyRemote(_q: Queryable, shopId: string, accountId: string, r: { name: string; language: string; status: WhatsAppTemplateStatus; reason: string | null; externalId: string }): Promise<boolean> {
+    const row = this.rows.find((x) => x.shop_id === shopId && x.integration_account_id === accountId && x.name === r.name && x.language_code === r.language);
     if (!row) return Promise.resolve(false);
     row.status = r.status;
     row.rejected_reason = r.reason;

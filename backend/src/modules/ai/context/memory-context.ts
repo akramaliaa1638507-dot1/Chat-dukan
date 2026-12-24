@@ -33,23 +33,11 @@ export interface MemoryContextProvider {
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001F\u007F\u2028\u2029]/g;
-const oneLine = (v: unknown): string =>
-  JSON.stringify(v)
-    .replace(/\u2028/g, "\\u2028")
-    .replace(/\u2029/g, "\\u2029");
+const oneLine = (v: unknown): string => JSON.stringify(v).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 
 /** Pure. Builds the line from the items (newest first). Null when there is nothing to say. */
 export function buildMemoryContext(items: readonly MemoryContextItem[]): string | null {
-  const kept = items
-    .slice(0, MEMORY_CONTEXT_MAX_ITEMS)
-    .map((i) => ({
-      kind: i.kind,
-      text_untrusted: cutText(
-        i.content.replace(CONTROL, " ").replace(/\s+/g, " ").trim(),
-        MEMORY_CONTEXT_ITEM_CHARS,
-      ),
-    }))
-    .filter((i) => i.text_untrusted !== "");
+  const kept = items.slice(0, MEMORY_CONTEXT_MAX_ITEMS).map((i) => ({ kind: i.kind, text_untrusted: cutText(i.content.replace(CONTROL, " ").replace(/\s+/g, " ").trim(), MEMORY_CONTEXT_ITEM_CHARS) })).filter((i) => i.text_untrusted !== "");
   if (kept.length === 0) return null;
   while (kept.length > 0) {
     const text = `${MEMORY_CONTEXT_HEADER}\n${oneLine({ items: kept })}`;
@@ -59,19 +47,11 @@ export function buildMemoryContext(items: readonly MemoryContextItem[]): string 
   return null;
 }
 
-export function createMemoryContextProvider(deps: {
-  reads: MemoryContextReads;
-}): MemoryContextProvider {
-  return {
-    build: async (q, shopId) =>
-      buildMemoryContext(await deps.reads.live(q, shopId, MEMORY_CONTEXT_MAX_ITEMS)),
-  };
+export function createMemoryContextProvider(deps: { reads: MemoryContextReads }): MemoryContextProvider {
+  return { build: async (q, shopId) => buildMemoryContext(await deps.reads.live(q, shopId, MEMORY_CONTEXT_MAX_ITEMS)) };
 }
 
-const row = z.object({
-  kind: z.enum(["merchant_preference", "business_fact", "operating_note"]),
-  content: z.string(),
-});
+const row = z.object({ kind: z.enum(["merchant_preference", "business_fact", "operating_note"]), content: z.string() });
 
 export const pgMemoryContextReads: MemoryContextReads = {
   async live(q, shopId, limit) {

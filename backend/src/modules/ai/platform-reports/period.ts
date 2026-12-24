@@ -18,14 +18,10 @@ function toMs(s: string): number {
   if (Number.isNaN(ms) || fmt(ms) !== s) throw new ReportPeriodError("bad_date");
   return ms;
 }
-function fmt(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
+function fmt(ms: number): string { return new Date(ms).toISOString().slice(0, 10); }
 
 /** The UTC day of `now`. */
-export function utcToday(now: Date): string {
-  return fmt(now.getTime());
-}
+export function utcToday(now: Date): string { return fmt(now.getTime()); }
 
 /** Checks a period: real dates, end not before start, not in the future (UTC), at most MAX_REPORT_DAYS days. */
 export function parsePeriod(start: string, end: string, now: Date): Period {
@@ -50,6 +46,4 @@ export function lastSevenDaysPeriod(now: Date): Period {
 }
 
 /** The first day of the month of a `YYYY-MM-DD` date; hand-entered costs are kept per month. */
-export function monthStart(date: string): string {
-  return `${date.slice(0, 8)}01`;
-}
+export function monthStart(date: string): string { return `${date.slice(0, 8)}01`; }

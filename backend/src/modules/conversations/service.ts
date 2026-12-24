@@ -28,55 +28,18 @@ export interface ConversationsShop {
 }
 
 export interface ConversationsService {
-  list(
-    userId: string,
-    shop: ConversationsShop,
-    query: ListConversationsQuery,
-  ): Promise<ConversationPage>;
-  get(
-    userId: string,
-    shop: ConversationsShop,
-    conversationId: string,
-  ): Promise<ConversationSummary>;
-  messages(
-    userId: string,
-    shop: ConversationsShop,
-    conversationId: string,
-    query: ListMessagesQuery,
-  ): Promise<MessagePage>;
-  send(
-    userId: string,
-    shop: ConversationsShop,
-    conversationId: string,
-    body: SendMessageRequest,
-  ): Promise<SendMessageResult>;
-  sendTemplate(
-    userId: string,
-    shop: ConversationsShop,
-    conversationId: string,
-    body: SendWhatsAppTemplateRequest,
-  ): Promise<SendMessageResult>;
-  update(
-    userId: string,
-    shop: ConversationsShop,
-    conversationId: string,
-    body: UpdateConversationRequest,
-    requestId?: string,
-  ): Promise<ConversationSummary>;
-  markRead(
-    userId: string,
-    shop: ConversationsShop,
-    conversationId: string,
-  ): Promise<ConversationSummary>;
+  list(userId: string, shop: ConversationsShop, query: ListConversationsQuery): Promise<ConversationPage>;
+  get(userId: string, shop: ConversationsShop, conversationId: string): Promise<ConversationSummary>;
+  messages(userId: string, shop: ConversationsShop, conversationId: string, query: ListMessagesQuery): Promise<MessagePage>;
+  send(userId: string, shop: ConversationsShop, conversationId: string, body: SendMessageRequest): Promise<SendMessageResult>;
+  sendTemplate(userId: string, shop: ConversationsShop, conversationId: string, body: SendWhatsAppTemplateRequest): Promise<SendMessageResult>;
+  update(userId: string, shop: ConversationsShop, conversationId: string, body: UpdateConversationRequest, requestId?: string): Promise<ConversationSummary>;
+  markRead(userId: string, shop: ConversationsShop, conversationId: string): Promise<ConversationSummary>;
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, {
-    get: () => () =>
-      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
-  });
-export const unavailableConversationsService: ConversationsService =
-  unavailable<ConversationsService>();
+  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+export const unavailableConversationsService: ConversationsService = unavailable<ConversationsService>();
 
 const notFound = () => new HttpError(404, "conversation_not_found", "Conversation not found");
 
@@ -105,12 +68,7 @@ const toMessage = (r: MessageRow) => ({ ...r });
  * this phase starts no outside call. When a member replies the AI steps back (ai_mode `human`) and the thread is marked read:
  * an assumption chosen by Claude, brief item 158.
  */
-export function createConversationsService(deps: {
-  tx: TxRunner;
-  repo: ConversationsRepo;
-  outbox?: Pick<Outbox, "enqueue">;
-  templates?: Pick<TemplatesRepo, "get">;
-}): ConversationsService {
+export function createConversationsService(deps: { tx: TxRunner; repo: ConversationsRepo; outbox?: Pick<Outbox, "enqueue">; templates?: Pick<TemplatesRepo, "get"> }): ConversationsService {
   const { tx, repo, outbox, templates } = deps;
 
   async function mustGet(q: Queryable, shopId: string, id: string): Promise<ConversationRow> {
@@ -128,15 +86,7 @@ export function createConversationsService(deps: {
     shop: ConversationsShop,
     conversationId: string,
     clientKey: string,
-    prepare: (
-      q: Queryable,
-      conv: ConversationRow,
-    ) => Promise<{
-      contentType: "text" | "template";
-      text: string;
-      templateId?: string;
-      templateParams?: string[];
-    }>,
+    prepare: (q: Queryable, conv: ConversationRow) => Promise<{ contentType: "text" | "template"; text: string; templateId?: string; templateParams?: string[] }>,
   ): Promise<SendMessageResult> => {
     const replay = (): Promise<SendMessageResult> =>
       tx.inShopTx(userId, shop.id, async (q) => {
@@ -167,9 +117,7 @@ export function createConversationsService(deps: {
           languageCode: null,
           deliveryStatus: "queued",
           throttled: false,
-          ...(content.templateId
-            ? { templateId: content.templateId, templateParams: content.templateParams ?? [] }
-            : {}),
+          ...(content.templateId ? { templateId: content.templateId, templateParams: content.templateParams ?? [] } : {}),
         });
         const patch: ConversationPatch = { unreadCount: 0 };
         if (conv.ai_mode === "on") patch.aiMode = "human";
@@ -178,27 +126,11 @@ export function createConversationsService(deps: {
         // A reply on WhatsApp is sent by the worker (phase 22C). The event is written in THIS transaction, so it exists if and only if the
         // message does, and it carries the id only (never the text). Without an outbox (tests, a process that does not send) the reply stays queued.
         if (outbox && conv.channel_key === "whatsapp") {
-          await outbox.enqueue(q, {
-            shopId: shop.id,
-            eventType: WHATSAPP_SEND_EVENT,
-            idempotencyKey: `whatsapp.send:${message.id}`,
-            aggregateType: "message",
-            aggregateId: message.id,
-            threadKey: `conv:${conversationId}`,
-            payload: { messageId: message.id },
-          });
+          await outbox.enqueue(q, { shopId: shop.id, eventType: WHATSAPP_SEND_EVENT, idempotencyKey: `whatsapp.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
         }
         // Phase 168: the same for a Telegram conversation (sent by the worker through the shop's own bot).
         if (outbox && conv.channel_key === "telegram") {
-          await outbox.enqueue(q, {
-            shopId: shop.id,
-            eventType: TELEGRAM_SEND_EVENT,
-            idempotencyKey: `telegram.send:${message.id}`,
-            aggregateType: "message",
-            aggregateId: message.id,
-            threadKey: `conv:${conversationId}`,
-            payload: { messageId: message.id },
-          });
+          await outbox.enqueue(q, { shopId: shop.id, eventType: TELEGRAM_SEND_EVENT, idempotencyKey: `telegram.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
         }
         return { message: toMessage(message), replayed: false };
       });
@@ -214,42 +146,23 @@ export function createConversationsService(deps: {
       tx.inShopTx(userId, shop.id, async (q) => {
         const { rows, total } = await repo.list(q, shop.id, {
           ...(query.status ? { status: query.status } : {}),
-          ...(query.assigned_membership_id
-            ? { assignedMembershipId: query.assigned_membership_id }
-            : {}),
+          ...(query.assigned_membership_id ? { assignedMembershipId: query.assigned_membership_id } : {}),
           ...(query.unassigned !== undefined ? { unassigned: query.unassigned } : {}),
           ...(query.unread !== undefined ? { unread: query.unread } : {}),
           ...(query.q ? { search: query.q } : {}),
           limit: query.limit,
           offset: query.offset,
         });
-        return {
-          conversations: rows.map(toSummary),
-          total,
-          limit: query.limit,
-          offset: query.offset,
-        };
+        return { conversations: rows.map(toSummary), total, limit: query.limit, offset: query.offset };
       }),
 
-    get: (userId, shop, conversationId) =>
-      tx.inShopTx(userId, shop.id, async (q) =>
-        toSummary(await mustGet(q, shop.id, conversationId)),
-      ),
+    get: (userId, shop, conversationId) => tx.inShopTx(userId, shop.id, async (q) => toSummary(await mustGet(q, shop.id, conversationId))),
 
     messages: (userId, shop, conversationId, query) =>
       tx.inShopTx(userId, shop.id, async (q) => {
         await mustGet(q, shop.id, conversationId);
-        const rows = await repo.listMessages(
-          q,
-          shop.id,
-          conversationId,
-          query.before ?? null,
-          query.limit,
-        );
-        if (rows === "bad_cursor")
-          throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, [
-            { path: "before", message: "Unknown message" },
-          ]);
+        const rows = await repo.listMessages(q, shop.id, conversationId, query.before ?? null, query.limit);
+        if (rows === "bad_cursor") throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, [{ path: "before", message: "Unknown message" }]);
         const page = rows.slice(0, query.limit);
         const more = rows.length > query.limit;
         const last = page[page.length - 1];
@@ -257,50 +170,20 @@ export function createConversationsService(deps: {
       }),
 
     send: (userId, shop, conversationId, body) =>
-      storeReply(userId, shop, conversationId, body.idempotency_key, () =>
-        Promise.resolve({ contentType: "text" as const, text: body.text }),
-      ),
+      storeReply(userId, shop, conversationId, body.idempotency_key, () => Promise.resolve({ contentType: "text" as const, text: body.text })),
 
     // Phase 22D: an approved WhatsApp template to the customer of a WhatsApp conversation (allowed also outside the 24 hour window).
     sendTemplate: (userId, shop, conversationId, body) =>
       storeReply(userId, shop, conversationId, body.idempotency_key, async (q, conv) => {
-        if (!templates)
-          throw new HttpError(
-            503,
-            "whatsapp_not_configured",
-            "WhatsApp templates are not available",
-          );
-        if (conv.channel_key !== "whatsapp")
-          throw new HttpError(
-            409,
-            "whatsapp_template_wrong_channel",
-            "Templates are only for WhatsApp conversations",
-          );
+        if (!templates) throw new HttpError(503, "whatsapp_not_configured", "WhatsApp templates are not available");
+        if (conv.channel_key !== "whatsapp") throw new HttpError(409, "whatsapp_template_wrong_channel", "Templates are only for WhatsApp conversations");
         const t = await templates.get(q, shop.id, body.template_id);
         if (!t) throw new HttpError(404, "whatsapp_template_not_found", "Template not found");
-        if (t.status !== "approved")
-          throw new HttpError(
-            409,
-            "whatsapp_template_not_approved",
-            "This template is not approved",
-          );
-        if (t.integration_account_id !== conv.integration_account_id)
-          throw new HttpError(
-            409,
-            "whatsapp_template_other_number",
-            "This template belongs to another number",
-          );
+        if (t.status !== "approved") throw new HttpError(409, "whatsapp_template_not_approved", "This template is not approved");
+        if (t.integration_account_id !== conv.integration_account_id) throw new HttpError(409, "whatsapp_template_other_number", "This template belongs to another number");
         const n = templateVariableCount(t.body);
-        if (n === null || body.params.length !== n)
-          throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, [
-            { path: "params", message: "one value per placeholder" },
-          ]);
-        return {
-          contentType: "template" as const,
-          text: renderTemplate(t.body, body.params),
-          templateId: t.id,
-          templateParams: body.params,
-        };
+        if (n === null || body.params.length !== n) throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, [{ path: "params", message: "one value per placeholder" }]);
+        return { contentType: "template" as const, text: renderTemplate(t.body, body.params), templateId: t.id, templateParams: body.params };
       }),
 
     update: (userId, shop, conversationId, body, requestId) =>
@@ -309,46 +192,21 @@ export function createConversationsService(deps: {
         const before = await mustGet(q, shop.id, conversationId);
         const patch: ConversationPatch = {};
         const changed: string[] = [];
-        if (body.status !== undefined && body.status !== before.status) {
-          patch.status = body.status;
-          changed.push("status");
-        }
-        if (body.ai_mode !== undefined && body.ai_mode !== before.ai_mode) {
-          patch.aiMode = body.ai_mode;
-          changed.push("ai_mode");
-        }
+        if (body.status !== undefined && body.status !== before.status) { patch.status = body.status; changed.push("status"); }
+        if (body.ai_mode !== undefined && body.ai_mode !== before.ai_mode) { patch.aiMode = body.ai_mode; changed.push("ai_mode"); }
 
         if (body.assigned_membership_id !== undefined) {
           const me = await repo.membershipOf(q, shop.id, userId);
-          const target =
-            body.assigned_membership_id === "me" ? (me?.id ?? null) : body.assigned_membership_id;
-          if (body.assigned_membership_id === "me" && target === null)
-            throw new HttpError(403, "forbidden", "You are not an active member of this shop");
+          const target = body.assigned_membership_id === "me" ? (me?.id ?? null) : body.assigned_membership_id;
+          if (body.assigned_membership_id === "me" && target === null) throw new HttpError(403, "forbidden", "You are not an active member of this shop");
           const toSelf = target !== null && target === me?.id;
-          const fromSelf =
-            before.assigned_membership_id !== null && before.assigned_membership_id === me?.id;
+          const fromSelf = before.assigned_membership_id !== null && before.assigned_membership_id === me?.id;
           // Taking a conversation for yourself, or handing back your own, is a normal part of the work. Anything else is the manager's job.
-          if (!shop.canAssign && !toSelf && !(target === null && fromSelf))
-            throw new HttpError(403, "forbidden", "Missing permission");
+          if (!shop.canAssign && !toSelf && !(target === null && fromSelf)) throw new HttpError(403, "forbidden", "Missing permission");
           if (target !== null && !(await repo.canHandle(q, shop.id, target))) {
-            throw new HttpError(
-              422,
-              "assignee_not_allowed",
-              "This member cannot handle conversations",
-              undefined,
-              {},
-              [
-                {
-                  path: "assigned_membership_id",
-                  message: "Not an active member who may read conversations",
-                },
-              ],
-            );
+            throw new HttpError(422, "assignee_not_allowed", "This member cannot handle conversations", undefined, {}, [{ path: "assigned_membership_id", message: "Not an active member who may read conversations" }]);
           }
-          if (target !== before.assigned_membership_id) {
-            patch.assignedMembershipId = target;
-            changed.push("assigned_membership_id");
-          }
+          if (target !== before.assigned_membership_id) { patch.assignedMembershipId = target; changed.push("assigned_membership_id"); }
         }
 
         if (changed.length > 0) {
@@ -359,18 +217,11 @@ export function createConversationsService(deps: {
             action: "conversation.update",
             entityType: "conversation",
             entityId: conversationId,
-            before: {
-              status: before.status,
-              ai_mode: before.ai_mode,
-              assigned_membership_id: before.assigned_membership_id,
-            },
+            before: { status: before.status, ai_mode: before.ai_mode, assigned_membership_id: before.assigned_membership_id },
             after: {
               status: patch.status ?? before.status,
               ai_mode: patch.aiMode ?? before.ai_mode,
-              assigned_membership_id:
-                patch.assignedMembershipId !== undefined
-                  ? patch.assignedMembershipId
-                  : before.assigned_membership_id,
+              assigned_membership_id: patch.assignedMembershipId !== undefined ? patch.assignedMembershipId : before.assigned_membership_id,
             },
             ...(requestId ? { requestId } : {}),
           });

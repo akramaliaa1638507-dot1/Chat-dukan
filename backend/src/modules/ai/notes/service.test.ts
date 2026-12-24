@@ -12,26 +12,8 @@ const q = {} as Queryable;
 function make() {
   const txCalls: string[] = [];
   const listed: unknown[][] = [];
-  const tx = {
-    inShopTx: async (u: string, s: string, fn: (q: Queryable) => Promise<unknown>) => {
-      txCalls.push(`${u} ${s}`);
-      return fn(q);
-    },
-  } as unknown as TxRunner;
-  const repo: NotesRepo = {
-    list: async (_q, s, c, l) => {
-      listed.push([s, c, l]);
-      return [
-        {
-          id: "n1",
-          conversationId: c,
-          kind: "note" as const,
-          text: "Prefers Urdu.",
-          createdAt: "2026-12-17T10:00:00.000Z",
-        },
-      ];
-    },
-  };
+  const tx = { inShopTx: async (u: string, s: string, fn: (q: Queryable) => Promise<unknown>) => { txCalls.push(`${u} ${s}`); return fn(q); } } as unknown as TxRunner;
+  const repo: NotesRepo = { list: async (_q, s, c, l) => { listed.push([s, c, l]); return [{ id: "n1", conversationId: c, kind: "note" as const, text: "Prefers Urdu.", createdAt: "2026-12-17T10:00:00.000Z" }]; } };
   return { s: createNotesService({ tx, repo }), txCalls, listed };
 }
 
@@ -50,10 +32,7 @@ describe("notes service", () => {
   });
   it("a bad conversation id is a plain 404 and touches nothing", async () => {
     const { s, txCalls } = make();
-    await expect(s.list(USER, SHOP, "nope")).rejects.toMatchObject({
-      status: 404,
-      code: "conversation_not_found",
-    } satisfies Partial<HttpError>);
+    await expect(s.list(USER, SHOP, "nope")).rejects.toMatchObject({ status: 404, code: "conversation_not_found" } satisfies Partial<HttpError>);
     expect(txCalls).toHaveLength(0);
   });
 });

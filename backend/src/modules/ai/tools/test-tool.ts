@@ -19,9 +19,7 @@ export function fakeTool(over: Partial<ToolDefinition> = {}): ToolDefinition {
   };
 }
 
-const sensitiveIn = z
-  .object({ product_id: z.uuid(), percent: z.number().int().min(1).max(50) })
-  .strict();
+const sensitiveIn = z.object({ product_id: z.uuid(), percent: z.number().int().min(1).max(50) }).strict();
 
 /** A valid SENSITIVE tool (33C-2): input is an id and a number only, and it has a `summarize`. */
 export function fakeSensitiveTool(over: Partial<ToolDefinition> = {}): ToolDefinition {

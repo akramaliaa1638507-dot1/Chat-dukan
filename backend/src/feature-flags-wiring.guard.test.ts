@@ -15,9 +15,7 @@ describe("feature flags wiring (phase 147)", () => {
     expect(read("./app.ts")).toContain("shopsRouter(store, config, limits, deps.featureFlags)");
   });
   it("the server and the worker create the flags service from their own transaction runner", () => {
-    expect(read("./server.ts")).toContain(
-      "const featureFlags = createFeatureFlagsService({ tx });",
-    );
+    expect(read("./server.ts")).toContain("const featureFlags = createFeatureFlagsService({ tx });");
     expect(read("./server.ts")).toContain("flags: featureFlags");
     expect(read("./worker.ts")).toContain("flags: createFeatureFlagsService({ tx })");
   });
@@ -26,8 +24,6 @@ describe("feature flags wiring (phase 147)", () => {
     expect(s).toContain('"ai.company_assistant.enabled"');
     expect(s).toContain('"ai.merchant_assistant.enabled"');
     expect(s.indexOf("blockedByFlag(deps.flags, ctx)")).toBeGreaterThan(-1);
-    expect(s.indexOf("blockedByFlag(deps.flags, ctx)")).toBeLessThan(
-      s.indexOf("isAiBlocked(q, deps.disabledScopes"),
-    );
+    expect(s.indexOf("blockedByFlag(deps.flags, ctx)")).toBeLessThan(s.indexOf("isAiBlocked(q, deps.disabledScopes"));
   });
 });

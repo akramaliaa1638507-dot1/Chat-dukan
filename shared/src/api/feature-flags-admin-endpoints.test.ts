@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  clearAdminFlag,
-  getAdminRole,
-  listAdminFlagChanges,
-  listAdminFlags,
-  setAdminFlag,
-} from "./feature-flags-admin-endpoints.js";
+import { clearAdminFlag, getAdminRole, listAdminFlagChanges, listAdminFlags, setAdminFlag } from "./feature-flags-admin-endpoints.js";
 import type { ApiClient } from "./client.js";
 
 // Phase 149: the five calls of the admin flags screen go to the routes of phase 148, with the bodies as given and nothing else.
@@ -22,19 +16,8 @@ function fake() {
 describe("feature flags admin endpoints", () => {
   it("each call uses its route", async () => {
     const { client, seen } = fake();
-    const body = {
-      flag_key: "country.enabled",
-      scope: "country" as const,
-      scope_value: "PK",
-      reason: "launch",
-    };
-    await Promise.allSettled([
-      getAdminRole(client),
-      listAdminFlags(client),
-      listAdminFlagChanges(client, 20),
-      setAdminFlag(client, { ...body, enabled: true }),
-      clearAdminFlag(client, body),
-    ]);
+    const body = { flag_key: "country.enabled", scope: "country" as const, scope_value: "PK", reason: "launch" };
+    await Promise.allSettled([getAdminRole(client), listAdminFlags(client), listAdminFlagChanges(client, 20), setAdminFlag(client, { ...body, enabled: true }), clearAdminFlag(client, body)]);
     expect(seen).toEqual([
       { method: "get", path: "/v1/admin/company-ai/me" },
       { method: "get", path: "/v1/admin/feature-flags" },

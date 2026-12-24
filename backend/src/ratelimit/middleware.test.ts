@@ -25,11 +25,7 @@ function fakeRes() {
   };
 }
 
-async function run(
-  handler: (req: never, res: never, next: (e?: unknown) => void) => unknown,
-  req: unknown,
-  res: unknown,
-) {
+async function run(handler: (req: never, res: never, next: (e?: unknown) => void) => unknown, req: unknown, res: unknown) {
   return new Promise<unknown>((resolve) => {
     void handler(req as never, res as never, (e) => resolve(e));
   });
@@ -38,12 +34,7 @@ async function run(
 describe("limitBy", () => {
   it("sets RateLimit headers, then answers 429 with Retry-After", async () => {
     const limiter = new RateLimiter(new MemoryRateLimitStore(), { now: () => 0 });
-    const h = limitBy(
-      limiter,
-      P,
-      () => "k",
-      () => 0,
-    );
+    const h = limitBy(limiter, P, () => "k", () => 0);
     const r1 = fakeRes();
     expect(await run(h, {}, r1)).toBeUndefined();
     expect(r1.headers["RateLimit-Limit"]).toBe("2");
@@ -66,18 +57,8 @@ describe("limitBy", () => {
 
   it("two limits on one request: the headers show the one with less left", async () => {
     const limiter = new RateLimiter(new MemoryRateLimitStore(), { now: () => 0 });
-    const wide = limitBy(
-      limiter,
-      { name: "wide", limit: 100, windowMs: 60_000 },
-      () => "k",
-      () => 0,
-    );
-    const narrow = limitBy(
-      limiter,
-      { name: "narrow", limit: 5, windowMs: 60_000 },
-      () => "k",
-      () => 0,
-    );
+    const wide = limitBy(limiter, { name: "wide", limit: 100, windowMs: 60_000 }, () => "k", () => 0);
+    const narrow = limitBy(limiter, { name: "narrow", limit: 5, windowMs: 60_000 }, () => "k", () => 0);
     const res = fakeRes();
     await run(wide, {}, res);
     await run(narrow, {}, res);

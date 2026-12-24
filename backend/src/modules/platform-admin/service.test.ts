@@ -6,55 +6,23 @@ import { HttpError } from "../../problem.js";
 // Phase 96: the admin service with a fake repo. The database decides the roles; here the validation and the mapping of its refusals.
 const U = "11111111-1111-4111-8111-111111111111";
 const ID = "44444444-4444-4444-8444-444444444444";
-const good = {
-  month: "2026-12-01",
-  category: "hosting",
-  vendor: "Railway",
-  amountMinor: 2500,
-  currency: "USD",
-  note: null,
-};
+const good = { month: "2026-12-01", category: "hosting", vendor: "Railway", amountMinor: 2500, currency: "USD", note: null };
 const dbErr = (code: string) => Object.assign(new Error("db"), { code });
 
 function make(over: Partial<PlatformAdminRepo> = {}) {
   const calls: string[] = [];
   const repo: PlatformAdminRepo = {
-    role: async (u) => {
-      calls.push(`role ${u}`);
-      return "finance";
-    },
-    listReports: async (u, q) => {
-      calls.push(`list ${u} ${JSON.stringify(q)}`);
-      return [];
-    },
-    getReport: async (u, id) => {
-      calls.push(`get ${u} ${id}`);
-      throw new Error("not used");
-    },
-    listCosts: async (u, q) => {
-      calls.push(`costs ${u} ${JSON.stringify(q)}`);
-      return [];
-    },
-    enterCost: async (u, i) => {
-      calls.push(`enter ${u} ${JSON.stringify(i)}`);
-      return ID;
-    },
-    correctCost: async (u, o, i) => {
-      calls.push(`correct ${u} ${o} ${i.vendor}`);
-      return ID;
-    },
+    role: async (u) => { calls.push(`role ${u}`); return "finance"; },
+    listReports: async (u, q) => { calls.push(`list ${u} ${JSON.stringify(q)}`); return []; },
+    getReport: async (u, id) => { calls.push(`get ${u} ${id}`); throw new Error("not used"); },
+    listCosts: async (u, q) => { calls.push(`costs ${u} ${JSON.stringify(q)}`); return []; },
+    enterCost: async (u, i) => { calls.push(`enter ${u} ${JSON.stringify(i)}`); return ID; },
+    correctCost: async (u, o, i) => { calls.push(`correct ${u} ${o} ${i.vendor}`); return ID; },
     ...over,
   };
   return { svc: createPlatformAdminService({ repo }), calls };
 }
-const status = async (p: Promise<unknown>): Promise<number | string> => {
-  try {
-    await p;
-    return "ok";
-  } catch (e) {
-    return e instanceof HttpError ? e.status : "other";
-  }
-};
+const status = async (p: Promise<unknown>): Promise<number | string> => { try { await p; return "ok"; } catch (e) { return e instanceof HttpError ? e.status : "other"; } };
 
 describe("platform admin service", () => {
   it("whoami gives the role the database gives, or null", async () => {
@@ -67,20 +35,8 @@ describe("platform admin service", () => {
     expect(m.calls[0]).toContain(`enter ${U}`);
   });
   it("enter: every bad value is a 422 and reaches no repo call", async () => {
-    const bad = [
-      { ...good, month: "2026-12-15" },
-      { ...good, category: "food" },
-      { ...good, vendor: "" },
-      { ...good, amountMinor: -1 },
-      { ...good, amountMinor: 1.5 },
-      { ...good, amountMinor: 1_000_000_000_001 },
-      { ...good, currency: "usd" },
-      { ...good, note: "x".repeat(501) },
-      { ...good, enteredBy: U },
-      { ...good, extra: 1 },
-      {},
-      null,
-    ];
+    const bad = [{ ...good, month: "2026-12-15" }, { ...good, category: "food" }, { ...good, vendor: "" }, { ...good, amountMinor: -1 }, { ...good, amountMinor: 1.5 }, { ...good, amountMinor: 1_000_000_000_001 },
+      { ...good, currency: "usd" }, { ...good, note: "x".repeat(501) }, { ...good, enteredBy: U }, { ...good, extra: 1 }, {}, null];
     for (const b of bad) {
       const m = make();
       expect(await status(m.svc.enterCost(U, b)), JSON.stringify(b)).toBe(422);
@@ -98,63 +54,22 @@ describe("platform admin service", () => {
     const m = make();
     await m.svc.listReports(U, {});
     expect(m.calls[0]).toContain('{"kind":null,"limit":30,"before":null}');
-    for (const q of [
-      { limit: 0 },
-      { limit: 101 },
-      { kind: "other" },
-      { before: "yesterday" },
-      { shop: "x" },
-    ])
-      expect(await status(make().svc.listReports(U, q))).toBe(422);
+    for (const q of [{ limit: 0 }, { limit: 101 }, { kind: "other" }, { before: "yesterday" }, { shop: "x" }]) expect(await status(make().svc.listReports(U, q))).toBe(422);
     expect(await status(make().svc.getReport(U, "../x"))).toBe(404);
   });
   it("costs: the month must be a first day", async () => {
     expect(await status(make().svc.listCosts(U, { month: "2026-12-02" }))).toBe(422);
-    expect(await status(make().svc.listCosts(U, { month: "2026-12-01", includeOld: true }))).toBe(
-      "ok",
-    );
+    expect(await status(make().svc.listCosts(U, { month: "2026-12-01", includeOld: true }))).toBe("ok");
   });
   it("database refusals become clear answers; anything else is passed on", async () => {
-    for (const [code, st] of [
-      ["CD070", 403],
-      ["CD071", 404],
-      ["CD072", 409],
-      ["CD067", 422],
-      ["23514", 422],
-      ["22P02", 422],
-    ] as const) {
-      expect(
-        await status(
-          make({
-            enterCost: async () => {
-              throw dbErr(code);
-            },
-          }).svc.enterCost(U, good),
-        ),
-        code,
-      ).toBe(st);
+    for (const [code, st] of [["CD070", 403], ["CD071", 404], ["CD072", 409], ["CD067", 422], ["23514", 422], ["22P02", 422]] as const) {
+      expect(await status(make({ enterCost: async () => { throw dbErr(code); } }).svc.enterCost(U, good)), code).toBe(st);
     }
-    expect(
-      await status(
-        make({
-          enterCost: async () => {
-            throw dbErr("XX000");
-          },
-        }).svc.enterCost(U, good),
-      ),
-    ).toBe("other");
+    expect(await status(make({ enterCost: async () => { throw dbErr("XX000"); } }).svc.enterCost(U, good))).toBe("other");
     const e = new Error("plain");
     expect(mapAdminDbError(e)).toBe(e);
   });
   it("a wrong role never says whether the person is staff: the 403 text is the same for every refusal", async () => {
-    try {
-      await make({
-        listCosts: async () => {
-          throw dbErr("CD070");
-        },
-      }).svc.listCosts(U, {});
-    } catch (e) {
-      expect((e as HttpError).title).toBe("Not allowed");
-    }
+    try { await make({ listCosts: async () => { throw dbErr("CD070"); } }).svc.listCosts(U, {}); } catch (e) { expect((e as HttpError).title).toBe("Not allowed"); }
   });
 });

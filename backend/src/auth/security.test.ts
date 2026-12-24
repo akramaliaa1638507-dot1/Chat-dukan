@@ -36,18 +36,11 @@ beforeAll(async () => {
   store.unverifiedEmail.add(UNVERIFIED);
   store.disabled.add(DISABLED);
   const logger = createLogger("silent");
-  app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), logger, {
+  app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), logger, { tokenVerifier: verifier, identityStore: store });
+  appEmailOff = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", REQUIRE_VERIFIED_EMAIL: "false" }), logger, {
     tokenVerifier: verifier,
     identityStore: store,
   });
-  appEmailOff = createApp(
-    loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", REQUIRE_VERIFIED_EMAIL: "false" }),
-    logger,
-    {
-      tokenVerifier: verifier,
-      identityStore: store,
-    },
-  );
   sign = (sub, claims = {}) =>
     new SignJWT({ role: "authenticated", email: "a@example.com", ...claims })
       .setProtectedHeader({ alg: "ES256", kid: "k1" })
@@ -59,8 +52,7 @@ beforeAll(async () => {
       .sign(privateKey);
 });
 
-const bearer = async (sub: string, claims?: Record<string, unknown>) =>
-  `Bearer ${await sign(sub, claims)}`;
+const bearer = async (sub: string, claims?: Record<string, unknown>) => `Bearer ${await sign(sub, claims)}`;
 
 describe("token level (aal)", () => {
   it("reads aal2 only when the signed claim says exactly aal2", async () => {
@@ -98,9 +90,7 @@ describe("token level (aal)", () => {
 describe("a user with a second factor", () => {
   it("is refused on protected routes with a password-only token (401 mfa_required)", async () => {
     for (const path of ["/v1/me/shops"]) {
-      const res = await request(app)
-        .get(path)
-        .set("Authorization", await bearer(WITH_MFA, { aal: "aal1" }));
+      const res = await request(app).get(path).set("Authorization", await bearer(WITH_MFA, { aal: "aal1" }));
       expect(res.status).toBe(401);
       expect(res.headers["www-authenticate"]).toContain("insufficient_user_authentication");
       expect(problemSchema.parse(res.body).code).toBe("mfa_required");
@@ -122,20 +112,14 @@ describe("a user with a second factor", () => {
   });
 
   it("passes with an aal2 token", async () => {
-    const res = await request(app)
-      .get("/v1/me/shops")
-      .set("Authorization", await bearer(WITH_MFA, { aal: "aal2" }));
+    const res = await request(app).get("/v1/me/shops").set("Authorization", await bearer(WITH_MFA, { aal: "aal2" }));
     expect(res.status).toBe(200);
   });
 
   it("can still read who it is and what is missing (so the app can ask for the code)", async () => {
-    const me = await request(app)
-      .get("/v1/me")
-      .set("Authorization", await bearer(WITH_MFA, { aal: "aal1" }));
+    const me = await request(app).get("/v1/me").set("Authorization", await bearer(WITH_MFA, { aal: "aal1" }));
     expect(me.status).toBe(200);
-    const sec = await request(app)
-      .get("/v1/me/security")
-      .set("Authorization", await bearer(WITH_MFA, { aal: "aal1" }));
+    const sec = await request(app).get("/v1/me/security").set("Authorization", await bearer(WITH_MFA, { aal: "aal1" }));
     expect(sec.status).toBe(200);
     expect(securityResponseSchema.parse(sec.body)).toEqual({
       aal: "aal1",
@@ -148,68 +132,42 @@ describe("a user with a second factor", () => {
 
 describe("a user without a second factor", () => {
   it("is not blocked and sees access_blocked null", async () => {
-    expect(
-      (
-        await request(app)
-          .get("/v1/me/shops")
-          .set("Authorization", await bearer(PLAIN))
-      ).status,
-    ).toBe(200);
-    const sec = await request(app)
-      .get("/v1/me/security")
-      .set("Authorization", await bearer(PLAIN));
+    expect((await request(app).get("/v1/me/shops").set("Authorization", await bearer(PLAIN))).status).toBe(200);
+    const sec = await request(app).get("/v1/me/security").set("Authorization", await bearer(PLAIN));
     expect(securityResponseSchema.parse(sec.body).access_blocked).toBeNull();
   });
 });
 
 describe("unconfirmed email", () => {
   it("is refused on protected routes (403 email_not_verified)", async () => {
-    const res = await request(app)
-      .get("/v1/me/shops")
-      .set("Authorization", await bearer(UNVERIFIED, { aal: "aal2" }));
+    const res = await request(app).get("/v1/me/shops").set("Authorization", await bearer(UNVERIFIED, { aal: "aal2" }));
     expect(res.status).toBe(403);
     expect(problemSchema.parse(res.body).code).toBe("email_not_verified");
   });
 
   it("can still read /v1/me and /v1/me/security", async () => {
-    expect(
-      (
-        await request(app)
-          .get("/v1/me")
-          .set("Authorization", await bearer(UNVERIFIED))
-      ).status,
-    ).toBe(200);
-    const sec = await request(app)
-      .get("/v1/me/security")
-      .set("Authorization", await bearer(UNVERIFIED));
+    expect((await request(app).get("/v1/me").set("Authorization", await bearer(UNVERIFIED))).status).toBe(200);
+    const sec = await request(app).get("/v1/me/security").set("Authorization", await bearer(UNVERIFIED));
     expect(securityResponseSchema.parse(sec.body).access_blocked).toBe("email_not_verified");
   });
 
   it("is allowed when the setting is off (local work only)", async () => {
-    const res = await request(appEmailOff)
-      .get("/v1/me/shops")
-      .set("Authorization", await bearer(UNVERIFIED));
+    const res = await request(appEmailOff).get("/v1/me/shops").set("Authorization", await bearer(UNVERIFIED));
     expect(res.status).toBe(200);
   });
 });
 
 describe("order of checks", () => {
   it("a disabled account is refused as disabled, not as mfa or email", async () => {
-    const res = await request(app)
-      .get("/v1/me/shops")
-      .set("Authorization", await bearer(DISABLED));
+    const res = await request(app).get("/v1/me/shops").set("Authorization", await bearer(DISABLED));
     expect(res.status).toBe(403);
     expect(problemSchema.parse(res.body).code).toBe("account_disabled");
   });
 
   it("the account facts are read from the database on every request", async () => {
     const before = store.securityReads;
-    await request(app)
-      .get("/v1/me/shops")
-      .set("Authorization", await bearer(PLAIN));
-    await request(app)
-      .get("/v1/me/shops")
-      .set("Authorization", await bearer(PLAIN));
+    await request(app).get("/v1/me/shops").set("Authorization", await bearer(PLAIN));
+    await request(app).get("/v1/me/shops").set("Authorization", await bearer(PLAIN));
     expect(store.securityReads - before).toBe(2);
   });
 
@@ -231,13 +189,9 @@ describe("requireAal2 (for admin routes, phase 51 and later)", () => {
       res.json({ ok: true });
     });
     mini.use(errorHandler(createLogger("silent")));
-    const low = await request(mini)
-      .get("/admin-test")
-      .set("Authorization", await bearer(PLAIN, { aal: "aal1" }));
+    const low = await request(mini).get("/admin-test").set("Authorization", await bearer(PLAIN, { aal: "aal1" }));
     expect(low.status).toBe(401);
-    const high = await request(mini)
-      .get("/admin-test")
-      .set("Authorization", await bearer(PLAIN, { aal: "aal2" }));
+    const high = await request(mini).get("/admin-test").set("Authorization", await bearer(PLAIN, { aal: "aal2" }));
     expect(high.status).toBe(200);
   });
 });

@@ -1,22 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  allowedNumbers,
-  canonNumber,
-  numbersIn,
-  toPlainDigits,
-  verifyReplyText,
-} from "./verify.js";
+import { allowedNumbers, canonNumber, numbersIn, toPlainDigits, verifyReplyText } from "./verify.js";
 import { MAX_REPLY_CHARS } from "./schema.js";
 
-const view = {
-  mode: "confirm_summary",
-  currency: "PKR",
-  subtotal: "1250.50",
-  payments: ["cash_on_delivery"],
-  lines: [
-    { name: "Sugar 1kg", quantity: 2, unit: "kg", unit_price: "625.25", line_total: "1250.50" },
-  ],
-};
+const view = { mode: "confirm_summary", currency: "PKR", subtotal: "1250.50", payments: ["cash_on_delivery"], lines: [{ name: "Sugar 1kg", quantity: 2, unit: "kg", unit_price: "625.25", line_total: "1250.50" }] };
 
 describe("numbers", () => {
   it("maps Urdu and Persian digits and marks to plain ones", () => {
@@ -44,9 +30,7 @@ describe("numbers", () => {
 
 describe("verifyReplyText", () => {
   it("accepts a text whose numbers all come from the facts, in any digit style", () => {
-    expect(
-      verifyReplyText("Sugar 1kg x 2 = Rs 1,250.50. Cash on delivery. Confirm?", view),
-    ).toBeNull();
+    expect(verifyReplyText("Sugar 1kg x 2 = Rs 1,250.50. Cash on delivery. Confirm?", view)).toBeNull();
     expect(verifyReplyText("کل رقم ١٢٥٠٫٥٠ روپے ہے۔ کیا آرڈر کنفرم کروں؟", view)).toBeNull();
     expect(verifyReplyText("1. Sugar 1kg\n2. Total 1250.5", view)).toBeNull();
   });

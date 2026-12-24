@@ -1,10 +1,4 @@
-import {
-  flagRowSchema,
-  resolveFlag,
-  type FlagAnswer,
-  type FlagContext,
-  type FlagRow,
-} from "@chatdukan/shared";
+import { flagRowSchema, resolveFlag, type FlagAnswer, type FlagContext, type FlagRow } from "@chatdukan/shared";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 
 /**
@@ -20,9 +14,7 @@ export interface FlagsRepo {
 
 export const pgFlagsRepo: FlagsRepo = {
   async readAll(q) {
-    const { rows } = await q.query(
-      "select flag_key, scope, scope_value, enabled from private.feature_flags_read()",
-    );
+    const { rows } = await q.query("select flag_key, scope, scope_value, enabled from private.feature_flags_read()");
     const out: FlagRow[] = [];
     for (const r of rows) {
       const parsed = flagRowSchema.safeParse(r);

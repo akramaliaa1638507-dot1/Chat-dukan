@@ -21,10 +21,8 @@ export const en = {
     forgotPassword: "Forgot password?",
     forgotTitle: "Reset your password",
     sendResetLink: "Send reset link",
-    resetSent:
-      "If an account exists for this email, we sent a link to reset the password. Check your inbox.",
-    resetOnWebNote:
-      "The link opens the ChatDukan website. Set the new password there, then sign in here again.",
+    resetSent: "If an account exists for this email, we sent a link to reset the password. Check your inbox.",
+    resetOnWebNote: "The link opens the ChatDukan website. Set the new password there, then sign in here again.",
     setNewPasswordTitle: "Choose a new password",
     newPassword: "New password",
     confirmPassword: "Repeat the new password",
@@ -40,8 +38,7 @@ export const en = {
     verifyEmailBody: "This account is not confirmed yet. Open the email we sent and tap the link.",
     mfa: {
       title: "Two-step verification",
-      intro:
-        "Add an authenticator app (such as Google Authenticator) so a stolen password alone cannot open your account.",
+      intro: "Add an authenticator app (such as Google Authenticator) so a stolen password alone cannot open your account.",
       none: "Not turned on.",
       enrolled: "Turned on",
       setUp: "Turn on",
@@ -71,12 +68,7 @@ export const en = {
     switchTo: "Switch to this shop",
     role: "Your role: {{role}}",
     roles: { owner: "Owner", admin: "Admin", staff: "Staff", rider: "Rider" },
-    status: {
-      onboarding: "Setting up",
-      active: "Active",
-      suspended: "Suspended",
-      closed: "Closed",
-    },
+    status: { onboarding: "Setting up", active: "Active", suspended: "Suspended", closed: "Closed" },
     createTitle: "Create a shop",
     name: "Shop name",
     country: "Business country",
@@ -101,16 +93,9 @@ export const en = {
     orderNote: "Orders and payments are kept longer, as accounting and local law require.",
     requestsTitle: "Recent export and deletion requests",
     noRequests: "No requests yet.",
-    requestsLater:
-      "Customer export and deletion become available when customers are added to the shop.",
+    requestsLater: "Customer export and deletion become available when customers are added to the shop.",
     type: { export: "Export", delete_customer: "Delete customer" },
-    status: {
-      requested: "Requested",
-      processing: "Running",
-      completed: "Done",
-      failed: "Failed",
-      cancelled: "Cancelled",
-    },
+    status: { requested: "Requested", processing: "Running", completed: "Done", failed: "Failed", cancelled: "Cancelled" },
   },
   onboarding: {
     title: "Set up your shop",
@@ -143,11 +128,9 @@ export const en = {
       autoLimit: "Largest order the AI may create by itself ({{currency}})",
       terms: "I accept the terms of service (draft)",
       privacy: "I accept the privacy notice (draft)",
-      draftNote:
-        "The final legal texts are not published yet. This acceptance is recorded with the draft version.",
+      draftNote: "The final legal texts are not published yet. This acceptance is recorded with the draft version.",
       connectNote: "Nothing is connected now. You will connect each account later, one by one.",
-      paymentNote:
-        "No account numbers are asked here. Payment details are entered later, when you set up payments.",
+      paymentNote: "No account numbers are asked here. Payment details are entered later, when you set up payments.",
     },
     options: {
       website_chat: "Website chat (ChatDukan)",
@@ -206,12 +189,7 @@ export const en = {
       no: "No",
       choose: "Choose",
     },
-    statuses: {
-      draft: "Draft",
-      active: "Offered",
-      archived: "Archived",
-      variantArchived: "Archived",
-    },
+    statuses: { draft: "Draft", active: "Offered", archived: "Archived", variantArchived: "Archived" },
     actions: {
       addVariant: "Add a variant",
       archive: "Archive product",
@@ -221,16 +199,14 @@ export const en = {
       restoreVariant: "Restore variant",
     },
     hints: {
-      draft:
-        "A draft is only visible to your team. Details marked required must be filled before you offer it.",
+      draft: "A draft is only visible to your team. Details marked required must be filled before you offer it.",
       serial: "Every unit has its own number (for example IMEI). Numbers are added with stock.",
       categoryLocked: "The category can only be changed while the product is a draft.",
     },
   },
   import: {
     title: "Import products",
-    intro:
-      "Upload a CSV or Excel file. Each row is one variant. Rows with the same product name become one product. The file is read in your browser and only the rows are sent.",
+    intro: "Upload a CSV or Excel file. Each row is one variant. Rows with the same product name become one product. The file is read in your browser and only the rows are sent.",
     category: "Category of all products in this file",
     status: "Status of the imported products",
     template: "Download an empty template for this category",
@@ -252,8 +228,7 @@ export const en = {
     doneTitle: "Import finished",
     resultAccepted: "{{products}} products with {{variants}} variants.",
     resultRejected: "{{products}} products ({{rows}} rows) have problems and are skipped.",
-    rejectedNote:
-      "A product with any problem is skipped completely. Fix the file and import again, or import the rest now.",
+    rejectedNote: "A product with any problem is skipped completely. Fix the file and import again, or import the rest now.",
     errorsTitle: "Problems",
     rowLabel: "Row",
     columnLabel: "Column",
@@ -278,11 +253,7 @@ export const en = {
       currency: "Currency",
       currencyLocked: "The currency can only be changed while the shop is being set up.",
     },
-    assistant: {
-      title: "Assistant autonomy",
-      reserved:
-        "How much the AI assistant may do on its own will be set here when the assistant is available.",
-    },
+    assistant: { title: "Assistant autonomy", reserved: "How much the AI assistant may do on its own will be set here when the assistant is available." },
   },
   inventory: {
     title: "Stock",
@@ -320,31 +291,18 @@ export const en = {
       cancel_restore: "Returned to stock",
       external_sync: "Synced from another system",
     },
-    sources: {
-      user: "By a person",
-      system: "Automatic",
-      ai: "By the assistant",
-      external: "From another system",
-    },
+    sources: { user: "By a person", system: "Automatic", ai: "By the assistant", external: "From another system" },
   },
   instructions: {
     title: "AI instructions",
-    intro:
-      "Write how you want your shop's AI assistant to talk to customers: your tone, a short shop introduction, delivery hours, things to mention or avoid.",
-    safety:
-      "Your text is added after our own safety rules. It can never change them, the prices, the stock or what the assistant is allowed to do.",
+    intro: "Write how you want your shop's AI assistant to talk to customers: your tone, a short shop introduction, delivery hours, things to mention or avoid.",
+    safety: "Your text is added after our own safety rules. It can never change them, the prices, the stock or what the assistant is allowed to do.",
     loading: "Loading...",
     none: "No instructions yet. The assistant uses only our standard rules.",
     live: "Live now: version {{version}}",
     notLive: "Nothing is live. The assistant uses only our standard rules.",
     workingTitle: "Version {{version}}",
-    status: {
-      draft: "Draft",
-      evaluating: "Being checked",
-      approved: "Approved, not live yet",
-      active: "Live",
-      retired: "Switched off",
-    },
+    status: { draft: "Draft", evaluating: "Being checked", approved: "Approved, not live yet", active: "Live", retired: "Switched off" },
     textLabel: "Your instructions",
     counter: "{{used}} of {{max}} characters",
     tooLong: "The text is too long.",
@@ -357,8 +315,7 @@ export const en = {
     sentForCheck: "Sent. The check usually takes a few minutes.",
     checkingNow: "The check is running...",
     checkPassed: "The check passed. {{passed}} of {{total}} test cases were right.",
-    checkFailed:
-      "The check did not pass. {{passed}} of {{total}} test cases were right. Edit the text and send it again.",
+    checkFailed: "The check did not pass. {{passed}} of {{total}} test cases were right. Edit the text and send it again.",
     checkError: "The check could not finish ({{reason}}). Go back to editing and try again later.",
     backToEditing: "Back to editing",
     approve: "Approve",
@@ -374,8 +331,7 @@ export const en = {
   },
   catalogPage: {
     title: "Catalog link",
-    intro:
-      "Share one link with your customers. They see your products, prices and whether an item is in stock. They do not see how many are left, and nobody needs an account.",
+    intro: "Share one link with your customers. They see your products, prices and whether an item is in stock. They do not see how many are left, and nobody needs an account.",
     loading: "Loading...",
     statusOn: "The page is on",
     statusOff: "The page is off",
@@ -383,8 +339,7 @@ export const en = {
     copy: "Copy link",
     copied: "Link copied.",
     open: "Open the page",
-    visible:
-      "People with the link will see every offered (active) product with its name, description, category, variants, prices and whether it is in stock. Drafts and archived products are never shown.",
+    visible: "People with the link will see every offered (active) product with its name, description, category, variants, prices and whether it is in stock. Drafts and archived products are never shown.",
     turnOn: "Turn on the page",
     turnOff: "Turn off the page",
     working: "Saving...",
@@ -459,56 +414,20 @@ export const en = {
     throttled: "This customer sent many messages quickly. The AI did not answer this one.",
     noText: "(no text)",
     viewCustomer: "Open customer",
-    channel: {
-      whatsapp: "WhatsApp",
-      web_chat: "Website chat",
-      instagram: "Instagram",
-      messenger: "Messenger",
-      telegram: "Telegram",
-    },
+    channel: { whatsapp: "WhatsApp", web_chat: "Website chat", instagram: "Instagram", messenger: "Messenger", telegram: "Telegram" },
     status: { title: "Status", open: "Open", pending_merchant: "Needs you", closed: "Closed" },
     aiMode: { title: "AI replies", on: "On", paused: "Paused", human: "You are answering" },
     aiHint: "When you send a reply the AI steps back. Turn it on again here.",
-    assign: {
-      title: "Handled by",
-      unassigned: "Nobody yet",
-      you: "You",
-      other: "A team member",
-      takeIt: "Take it",
-      giveBack: "Give it back",
-    },
-    delivery: {
-      received: "Received",
-      queued: "Waiting to be sent",
-      sent: "Sent",
-      delivered: "Delivered",
-      read: "Read",
-      failed: "Not delivered",
-    },
+    assign: { title: "Handled by", unassigned: "Nobody yet", you: "You", other: "A team member", takeIt: "Take it", giveBack: "Give it back" },
+    delivery: { received: "Received", queued: "Waiting to be sent", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Not delivered" },
     sender: { customer: "Customer", ai: "AI assistant", merchant: "You", system: "System" },
-    media: {
-      image: "Photo",
-      audio: "Voice message",
-      video: "Video",
-      document: "Document",
-      sticker: "Sticker",
-    },
+    media: { image: "Photo", audio: "Voice message", video: "Video", document: "Document", sticker: "Sticker" },
     transcript: "Heard as",
     transcriptNone: "No transcript (not made yet, or it could not be made)",
-    pictureHint: {
-      title: "Picture",
-      product_photo: "Photo of a product",
-      payment_screenshot:
-        "Looks like a payment screenshot. Not checked. Check your own account before you accept it.",
-      document: "A document",
-      other: "Other picture",
-      unreadable: "Could not be read",
-      needsYou: "Please look at this picture yourself.",
-    },
+    pictureHint: { title: "Picture", product_photo: "Photo of a product", payment_screenshot: "Looks like a payment screenshot. Not checked. Check your own account before you accept it.", document: "A document", other: "Other picture", unreadable: "Could not be read", needsYou: "Please look at this picture yourself." },
     mediaView: { show: "Show file", hide: "Hide", open: "Open file", loading: "Loading the file" },
     failed: {
-      window_closed:
-        "Not sent: the customer's last message was more than 24 hours ago. Send a template instead.",
+      window_closed: "Not sent: the customer's last message was more than 24 hours ago. Send a template instead.",
       not_connected: "Not sent: no WhatsApp number is connected.",
       no_credential: "Not sent: the WhatsApp connection must be set up again.",
       rejected: "WhatsApp refused this message.",
@@ -526,8 +445,7 @@ export const en = {
     },
     template: {
       title: "Send a template",
-      windowClosed:
-        "The 24 hour reply window is over. WhatsApp only allows an approved template now.",
+      windowClosed: "The 24 hour reply window is over. WhatsApp only allows an approved template now.",
       choose: "Template",
       loading: "Loading templates...",
       none: "No approved template yet. Ask the shop owner to create one under WhatsApp settings.",
@@ -561,8 +479,7 @@ export const en = {
     riderId: "Rider's user ID",
     riderIdHint: "Paste the rider's user ID. A list of riders comes with the team screen.",
     orderId: "Order ID",
-    orderIdHint:
-      "Paste the ID of a confirmed order. A list of orders comes with the orders screen.",
+    orderIdHint: "Paste the ID of a confirmed order. A list of orders comes with the orders screen.",
     courierKey: "Courier",
     openTitle: "New delivery",
     openNow: "Open delivery",
@@ -571,28 +488,9 @@ export const en = {
     confirm: "Confirm",
     close: "Close",
     by: { user: "a person", system: "the system" },
-    status: {
-      requested: "Waiting for a rider",
-      assigned: "Assigned",
-      picked_up: "Picked up",
-      in_transit: "On the way",
-      delivered: "Delivered",
-      failed: "Not delivered",
-      returned: "Back at the shop",
-      cancelled: "Cancelled",
-    },
+    status: { requested: "Waiting for a rider", assigned: "Assigned", picked_up: "Picked up", in_transit: "On the way", delivered: "Delivered", failed: "Not delivered", returned: "Back at the shop", cancelled: "Cancelled" },
     methodName: { own_rider: "Own rider", courier: "Courier" },
-    action: {
-      assign: "Assign rider",
-      pickUp: "Picked up",
-      startTransit: "On the way",
-      recordCash: "Record cash",
-      deliver: "Mark delivered",
-      fail: "Couldn't deliver",
-      returnBack: "Goods are back",
-      cancel: "Cancel delivery",
-      settle: "Settle cash",
-    },
+    action: { assign: "Assign rider", pickUp: "Picked up", startTransit: "On the way", recordCash: "Record cash", deliver: "Mark delivered", fail: "Couldn't deliver", returnBack: "Goods are back", cancel: "Cancel delivery", settle: "Settle cash" },
     reasons: {
       customer_unreachable: "Customer did not answer",
       customer_not_home: "Customer was not home",
@@ -620,14 +518,8 @@ export const en = {
     saving: "Saving...",
     saved: "Saved.",
     nothingToChange: "Nothing to change.",
-    invalid: {
-      display_name: "Check the name. Give at least a name, a number or an e-mail.",
-      phone: "Check the phone number.",
-      email: "Check the e-mail address.",
-      none: "Nothing to change.",
-    },
-    anonymized:
-      "This customer was erased at their request. Name, number and e-mail are gone and cannot be changed.",
+    invalid: { display_name: "Check the name. Give at least a name, a number or an e-mail.", phone: "Check the phone number.", email: "Check the e-mail address.", none: "Nothing to change." },
+    anonymized: "This customer was erased at their request. Name, number and e-mail are gone and cannot be changed.",
     source: { channel: "Wrote to your shop", merchant: "Added by you" },
     since: "Customer since {{date}}",
     channels: "Where they write from",
@@ -646,33 +538,22 @@ export const en = {
       default: "Main address",
       makeDefault: "Make main",
       delete: "Delete",
-      invalid: {
-        city: "Enter the city.",
-        line1: "Enter the address.",
-        country_code: "Choose the country.",
-        label: "The label is too long.",
-        line2: "The detail is too long.",
-        postal_code: "The postal code is too long.",
-      },
+      invalid: { city: "Enter the city.", line1: "Enter the address.", country_code: "Choose the country.", label: "The label is too long.", line2: "The detail is too long.", postal_code: "The postal code is too long." },
     },
   },
   webChat: {
     title: "Website chat",
-    intro:
-      "Add a chat button to your own website. Visitors write to you without an account, and their messages arrive in your inbox.",
+    intro: "Add a chat button to your own website. Visitors write to you without an account, and their messages arrive in your inbox.",
     loading: "Loading...",
     statusOn: "The chat is on",
     statusOff: "The chat is off",
     snippetTitle: "Code for your website",
-    snippetHelp:
-      "Paste this line into your website, just before the closing body tag. Ask your web developer if you are not sure.",
+    snippetHelp: "Paste this line into your website, just before the closing body tag. Ask your web developer if you are not sure.",
     copy: "Copy code",
     copied: "Code copied.",
     preview: "Open the chat window",
-    visible:
-      "Visitors see your shop name and the messages you exchange with them. They are not asked for an account. Their messages are stored as customers in your inbox.",
-    replyNote:
-      "Replies you write in the inbox appear in the visitor's chat window within a few seconds. A visitor who clears their browser data starts a new conversation.",
+    visible: "Visitors see your shop name and the messages you exchange with them. They are not asked for an account. Their messages are stored as customers in your inbox.",
+    replyNote: "Replies you write in the inbox appear in the visitor's chat window within a few seconds. A visitor who clears their browser data starts a new conversation.",
     turnOn: "Turn on the chat",
     turnOff: "Turn off the chat",
     working: "Saving...",
@@ -700,8 +581,7 @@ export const en = {
   },
   whatsapp: {
     title: "WhatsApp",
-    intro:
-      "Connect your shop's WhatsApp number. Messages from customers then arrive in your inbox.",
+    intro: "Connect your shop's WhatsApp number. Messages from customers then arrive in your inbox.",
     receiveOnly: "For now you receive messages. Sending replies on WhatsApp comes later.",
     loading: "Loading...",
     notConfigured: "WhatsApp connection is not set up on this server yet.",
@@ -710,21 +590,13 @@ export const en = {
     connectAnother: "Connect another number",
     connecting: "Connecting...",
     cancelled: "The sign-up was not finished. Try again.",
-    sdkFailed:
-      "The Facebook sign-up window could not be loaded. Check your connection and try again.",
+    sdkFailed: "The Facebook sign-up window could not be loaded. Check your connection and try again.",
     problem: "There was a problem. Press the connect button to try again.",
     mobileNote: "To connect or change a number, open ChatDukan on the web.",
-    status: {
-      pending: "Waiting",
-      connected: "Connected",
-      error: "Problem",
-      disabled: "Turned off",
-      revoked: "Removed",
-    },
+    status: { pending: "Waiting", connected: "Connected", error: "Problem", disabled: "Turned off", revoked: "Removed" },
     templates: {
       title: "Message templates",
-      intro:
-        "A template is a message that WhatsApp approves in advance. It is the only message you can send to a customer after 24 hours since their last message.",
+      intro: "A template is a message that WhatsApp approves in advance. It is the only message you can send to a customer after 24 hours since their last message.",
       none: "No templates yet.",
       name: "Name (small letters, numbers and _)",
       language: "Language",
@@ -739,18 +611,8 @@ export const en = {
       values: "Values: {{count}}",
       reason: "Reason: {{reason}}",
       sendLater: "Sending a template from the inbox screen comes in a later update.",
-      status: {
-        pending: "Waiting for WhatsApp",
-        approved: "Approved",
-        rejected: "Rejected",
-        paused: "Paused",
-        disabled: "Turned off",
-      },
-      categories: {
-        utility: "Service (order, delivery)",
-        marketing: "Marketing",
-        authentication: "Login code",
-      },
+      status: { pending: "Waiting for WhatsApp", approved: "Approved", rejected: "Rejected", paused: "Paused", disabled: "Turned off" },
+      categories: { utility: "Service (order, delivery)", marketing: "Marketing", authentication: "Login code" },
     },
   },
   notifications: {
@@ -769,19 +631,13 @@ export const en = {
     },
     prefsTitle: "How you want to be told",
     prefsLoading: "Loading your choices...",
-    channel: {
-      in_app: "Show the unread number in the app",
-      email: "Email",
-      push: "Alerts on my phone",
-    },
-    notYet:
-      "Email alerts are sent once the email service is switched on for this system. Phone alerts also need the updated phone app. At most one email every 15 minutes.",
+    channel: { in_app: "Show the unread number in the app", email: "Email", push: "Alerts on my phone" },
+    notYet: "Email alerts are sent once the email service is switched on for this system. Phone alerts also need the updated phone app. At most one email every 15 minutes.",
   },
   aiAssistant: {
     title: "Shop assistant",
     loading: "Loading...",
-    privateNote:
-      "Only you can see these chats. The assistant answers from an overview of your shop. It cannot change anything yet.",
+    privateNote: "Only you can see these chats. The assistant answers from an overview of your shop. It cannot change anything yet.",
     unavailable: "The assistant is not switched on for this shop yet.",
     threads: "Your chats",
     newChat: "New chat",
@@ -815,11 +671,7 @@ export const en = {
     note: "Short notes the assistant keeps in mind about how your shop works. Do not write customer names, phone numbers, emails, passwords or keys here.",
     empty: "No notes yet.",
     kind: "Type",
-    kinds: {
-      merchant_preference: "Preference",
-      business_fact: "Shop fact",
-      operating_note: "Working note",
-    },
+    kinds: { merchant_preference: "Preference", business_fact: "Shop fact", operating_note: "Working note" },
     textLabel: "Note",
     add: "Add note",
     adding: "Adding...",
@@ -837,8 +689,7 @@ export const en = {
       too_short: "The note is too short.",
       too_long: "The note is too long.",
       looks_like_email: "Remove the email address. Notes must not hold personal data.",
-      looks_like_number:
-        "Remove the long number (phone, card or account). Notes must not hold personal data.",
+      looks_like_number: "Remove the long number (phone, card or account). Notes must not hold personal data.",
       looks_like_secret: "Remove the key or password. Notes must not hold secrets.",
     },
   },
@@ -861,16 +712,7 @@ export const en = {
     working: "Working...",
     readOnly: "You can see these requests, but you may not approve or reject them.",
     expiredNote: "Not decided in time. It was not run.",
-    status: {
-      proposed: "Waiting",
-      approved: "Approved, starting",
-      rejected: "Rejected",
-      expired: "Expired",
-      executing: "Running",
-      executed: "Done",
-      failed: "Failed",
-      cancelled: "Cancelled",
-    },
+    status: { proposed: "Waiting", approved: "Approved, starting", rejected: "Rejected", expired: "Expired", executing: "Running", executed: "Done", failed: "Failed", cancelled: "Cancelled" },
     reasons: {
       tool_unavailable: "This action is not available any more.",
       input_invalid: "The request was no longer valid.",
@@ -912,8 +754,7 @@ export const en = {
     reasonTooLong: "The reason is too long.",
     askSet: "Turn {{flag}} {{value}} for {{target}}?",
     askClear: "Clear the row of {{flag}} for {{target}}? The default applies again.",
-    globalOffNote:
-      "A global off cannot be turned back on by a country or shop row. Only a change here undoes it.",
+    globalOffNote: "A global off cannot be turned back on by a country or shop row. Only a change here undoes it.",
     confirmOn: "Turn on",
     confirmOff: "Turn off",
     confirmClear: "Clear",
@@ -942,26 +783,12 @@ export const en = {
     byStatus: "By result",
     byDay: "By day",
     runsCount: "{{count}} calls",
-    kind: {
-      all: "The whole AI of this shop",
-      customer_chat: "Customer chat assistant",
-      merchant_assistant: "Merchant assistant",
-    },
-    status: {
-      ok: "Answered",
-      blocked: "Blocked by a switch",
-      over_budget: "Stopped by a limit",
-      scope_denied: "Not allowed",
-      no_route: "No model available",
-      no_prompt: "No rules available",
-      provider_failed: "Provider failed",
-      bad_output: "Bad answer",
-    },
+    kind: { all: "The whole AI of this shop", customer_chat: "Customer chat assistant", merchant_assistant: "Merchant assistant" },
+    status: { ok: "Answered", blocked: "Blocked by a switch", over_budget: "Stopped by a limit", scope_denied: "Not allowed", no_route: "No model available", no_prompt: "No rules available", provider_failed: "Provider failed", bad_output: "Bad answer" },
     switchesTitle: "Pause the AI",
     running: "Running",
     paused: "Paused",
-    pausedByItself:
-      "Paused by itself because too many calls were stopped by the rate limit. Check what happened, then resume.",
+    pausedByItself: "Paused by itself because too many calls were stopped by the rate limit. Check what happened, then resume.",
     pausedWhole: "The whole AI is paused, so every assistant is stopped.",
     pause: "Pause",
     resume: "Resume",
@@ -983,16 +810,11 @@ export const en = {
     assistant: "Assistant",
     periodLabel: "Period",
     moneyHelp: "Write amounts like 5.00",
-    errors: {
-      money: "Write an amount like 5.00 (at most 6 decimals).",
-      per_call_above_limit: "The most for one call cannot be above the limit.",
-      steps: "Steps must be a number from 1 to 50.",
-    },
+    errors: { money: "Write an amount like 5.00 (at most 6 decimals).", per_call_above_limit: "The most for one call cannot be above the limit.", steps: "Steps must be a number from 1 to 50." },
   },
   recommendations: {
     title: "Refund advice",
-    intro:
-      "Refund cases the shop assistant found. You decide. Asking for a refund only makes a request, and it still has to be approved.",
+    intro: "Refund cases the shop assistant found. You decide. Asking for a refund only makes a request, and it still has to be approved.",
     loading: "Loading refund advice…",
     refresh: "Refresh",
     empty: "No refund advice is waiting.",
@@ -1050,8 +872,7 @@ export const en = {
     note: "This only makes a request. Approving the refund is a separate step.",
     madeRequest: "Refund request made. It still needs approval.",
     madeDismissed: "Advice dismissed.",
-    sameAmount:
-      "The refund request for this advice was already started with another amount. Use the same amount, or refresh.",
+    sameAmount: "The refund request for this advice was already started with another amount. Use the same amount, or refresh.",
     readOnly: "You can read this advice but not decide on it.",
   },
   assistantSetup: {
@@ -1076,16 +897,11 @@ export const en = {
     limitLabelHandoffs: "Most requests for a person per day",
     limitLabelUnits: "Most units one correction may change",
     limitLabelFollowups: "Most follow-ups per day",
-    limitHintFollowups:
-      "The assistant never sets more follow-ups than this in 24 hours, and no more than 20 open ones on one chat. Your team finishes them. The customer never sees them. Turning the tool off clears the limit.",
-    limitHintUnits:
-      "The assistant can add or remove at most this many units in one correction. It never goes below what orders hold. Every change is written in the stock history. Items with serial numbers are left to you. Turning the tool off clears the limit.",
-    limitHintHandoffs:
-      "The assistant never asks for a person more often than this in 24 hours. When it asks, it stops replying in that chat until you let it reply again. Turning the tool off clears the limit.",
-    limitHintNotes:
-      "The assistant never writes more notes than this in 24 hours. Notes are only for your team. The customer never sees them. Turning the tool off clears the limit.",
-    limitHint:
-      "The assistant never asks for more than this. A person still approves every refund. Turning the tool off clears the limit.",
+    limitHintFollowups: "The assistant never sets more follow-ups than this in 24 hours, and no more than 20 open ones on one chat. Your team finishes them. The customer never sees them. Turning the tool off clears the limit.",
+    limitHintUnits: "The assistant can add or remove at most this many units in one correction. It never goes below what orders hold. Every change is written in the stock history. Items with serial numbers are left to you. Turning the tool off clears the limit.",
+    limitHintHandoffs: "The assistant never asks for a person more often than this in 24 hours. When it asks, it stops replying in that chat until you let it reply again. Turning the tool off clears the limit.",
+    limitHintNotes: "The assistant never writes more notes than this in 24 hours. Notes are only for your team. The customer never sees them. Turning the tool off clears the limit.",
+    limitHint: "The assistant never asks for more than this. A person still approves every refund. Turning the tool off clears the limit.",
     limitSave: "Save limit",
     limitBad: "Enter a whole number, 1 or more",
     limitNoCurrency: "Set the shop currency first.",
@@ -1125,8 +941,7 @@ export const en = {
   },
   refunds: {
     title: "Refunds",
-    intro:
-      "Refund requests of this shop. The money is returned outside ChatDukan. Here you approve, reject and record it.",
+    intro: "Refund requests of this shop. The money is returned outside ChatDukan. Here you approve, reject and record it.",
     loading: "Loading refunds…",
     refresh: "Refresh",
     filter: {
@@ -1164,8 +979,7 @@ export const en = {
     reasonLabel: "Reason (needed to reject or to mark as failed)",
     reasonRequired: "Write a reason first.",
     givenReason: "Reason given",
-    noteManual:
-      "Return the money outside ChatDukan (for example by EasyPaisa), then press Money returned.",
+    noteManual: "Return the money outside ChatDukan (for example by EasyPaisa), then press Money returned.",
     noteGateway: "The payment provider is handling this refund.",
     readOnly: "You can see refunds but not decide on them.",
     did: {
@@ -1264,8 +1078,7 @@ export const en = {
     confirmIntro: "Enter your two-step code, then type DELETE.",
     codeLabel: "Two-step code",
     typeLabel: "Type DELETE",
-    noSecondFactor:
-      "You have not turned on two-step verification yet. Turn it on first, then come back.",
+    noSecondFactor: "You have not turned on two-step verification yet. Turn it on first, then come back.",
     submit: "Delete my account in 14 days",
     submitting: "Sending...",
     loading: "Loading...",
@@ -1280,8 +1093,7 @@ export const en = {
     delivery_not_allowed: "A delivery cannot be opened for this order.",
     delivery_finished: "This delivery is finished and cannot change.",
     delivery_frozen: "This part of the delivery can no longer change.",
-    delivery_conflict:
-      "This order already has an active delivery, or this request was sent before.",
+    delivery_conflict: "This order already has an active delivery, or this request was sent before.",
     order_not_found: "This order was not found.",
     order_not_ready: "A delivery can be opened only for a confirmed order.",
     cash_rule: "The cash rules do not allow this now.",
@@ -1290,8 +1102,7 @@ export const en = {
     no_cod_due: "This delivery has no cash to collect.",
     bad_amount: "Write a valid amount.",
     assignee_not_rider: "This person is not an active rider of the shop.",
-    guard_failed:
-      "This step is not allowed yet. Record the cash first, or check who the delivery is assigned to.",
+    guard_failed: "This step is not allowed yet. Record the cash first, or check who the delivery is assigned to.",
     reason_required: "A reason is needed.",
     invalid_transition: "The delivery cannot move to that step now. Refresh and try again.",
     version_conflict: "Someone else changed this just now. Refresh and try again.",
@@ -1322,8 +1133,7 @@ export const en = {
     memory_full: "The memory is full. Delete a note first.",
     proposal_not_found: "This request was not found.",
     proposal_expired: "This request has expired.",
-    proposal_not_waiting:
-      "This request can no longer be decided. Someone else may have decided it.",
+    proposal_not_waiting: "This request can no longer be decided. Someone else may have decided it.",
     proposal_tool_unavailable: "The action of this request is not available any more.",
     thread_archived: "This chat is archived. Restore it to write again.",
     thread_full: "This chat is full. Start a new one.",
@@ -1378,10 +1188,8 @@ export const en = {
     shop_not_active: "This shop cannot be changed right now.",
     prompt_not_found: "This version was not found.",
     prompt_not_allowed: "This change is not allowed for a version in this state.",
-    prompt_frozen:
-      "The text cannot change after it was sent for the check. Go back to editing first.",
-    approval_refused:
-      "Approval needs a passed check of exactly this text and a person who may approve.",
+    prompt_frozen: "The text cannot change after it was sent for the check. Go back to editing first.",
+    approval_refused: "Approval needs a passed check of exactly this text and a person who may approve.",
     move_not_allowed: "This version cannot move to that state.",
     no_evaluation_set: "This kind of instruction cannot be checked yet.",
     whatsapp_not_configured: "WhatsApp connection is not set up yet.",
@@ -1418,8 +1226,7 @@ export const en = {
     below_reserved: "Orders are holding more than that. Stock cannot go below what is held.",
     fraction_not_allowed: "This item is sold in whole units only.",
     restock_must_add: "New stock must add to the count.",
-    idempotency_key_reused:
-      "This change key was already used for another item. Open the form again.",
+    idempotency_key_reused: "This change key was already used for another item. Open the form again.",
     phone_in_use: "Another customer already has this phone number.",
     invalid_phone: "This is not a valid phone number for your country.",
     customer_anonymized: "This customer was erased and cannot be changed.",

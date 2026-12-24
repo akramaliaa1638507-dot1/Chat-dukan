@@ -23,13 +23,7 @@ export class CredentialError extends Error {
 
 export interface CredentialStore {
   /** Encrypts and stores (or replaces) the secret of one integration account. Audited. Returns true when new. */
-  put(
-    shopId: string,
-    accountId: string,
-    secret: string,
-    actor: CredentialActor,
-    requestId?: string,
-  ): Promise<boolean>;
+  put(shopId: string, accountId: string, secret: string, actor: CredentialActor, requestId?: string): Promise<boolean>;
   /**
    * Plaintext for server code that must call the provider. Null when there is none or it was revoked.
    * Never return this to a client, never log it, never put it in an audit row. Reads are not audited
@@ -37,12 +31,7 @@ export interface CredentialStore {
    */
   get(shopId: string, accountId: string, actor: CredentialActor): Promise<string | null>;
   /** Wipes the secret at once. Audited. Returns false when there was nothing to revoke. */
-  revoke(
-    shopId: string,
-    accountId: string,
-    actor: CredentialActor,
-    requestId?: string,
-  ): Promise<boolean>;
+  revoke(shopId: string, accountId: string, actor: CredentialActor, requestId?: string): Promise<boolean>;
 }
 
 interface StoredRow {
@@ -69,12 +58,7 @@ function toSealed(r: StoredRow): SealedSecret {
   };
 }
 
-function inActorTx<T>(
-  tx: TxRunner,
-  shopId: string,
-  actor: CredentialActor,
-  fn: (q: Queryable) => Promise<T>,
-): Promise<T> {
+function inActorTx<T>(tx: TxRunner, shopId: string, actor: CredentialActor, fn: (q: Queryable) => Promise<T>): Promise<T> {
   return actor.type === "user" ? tx.inShopTx(actor.id, shopId, fn) : tx.inJobTx(shopId, fn);
 }
 
@@ -99,16 +83,7 @@ export function pgCredentialStore(tx: TxRunner, ring: KeyRing): CredentialStore 
                rotated_at = now(), revoked_at = null
              where private.integration_credentials.shop_id = excluded.shop_id
              returning (xmax = 0) as inserted`,
-            [
-              accountId,
-              shopId,
-              sealed.ciphertext,
-              sealed.nonce,
-              sealed.wrappedKey,
-              sealed.wrapNonce,
-              sealed.keyId,
-              sealed.keyVersion,
-            ],
+            [accountId, shopId, sealed.ciphertext, sealed.nonce, sealed.wrappedKey, sealed.wrapNonce, sealed.keyId, sealed.keyVersion],
           );
           const row = rows[0];
           if (!row) throw new CredentialError("account_not_found", "integration account not found");
@@ -125,11 +100,7 @@ export function pgCredentialStore(tx: TxRunner, ring: KeyRing): CredentialStore 
           return row.inserted;
         });
       } catch (err) {
-        if (
-          typeof err === "object" &&
-          err !== null &&
-          (err as { code?: string }).code === "23503"
-        ) {
+        if (typeof err === "object" && err !== null && (err as { code?: string }).code === "23503") {
           throw new CredentialError("account_not_found", "integration account not found");
         }
         throw err;
@@ -138,10 +109,7 @@ export function pgCredentialStore(tx: TxRunner, ring: KeyRing): CredentialStore 
 
     async get(shopId, accountId, actor) {
       const row = await inActorTx(tx, shopId, actor, async (q) => {
-        const { rows } = await q.query<StoredRow>(`/*cred:get*/ ${SELECT_LIVE}`, [
-          accountId,
-          shopId,
-        ]);
+        const { rows } = await q.query<StoredRow>(`/*cred:get*/ ${SELECT_LIVE}`, [accountId, shopId]);
         return rows[0] ?? null;
       });
       return row ? openSecret(ring, toSealed(row), context(shopId, accountId)) : null;
@@ -188,11 +156,7 @@ export interface RewrapResult {
  * Each credential is handled in its own shop transaction, so one failure does not stop the others, and a
  * credential replaced meanwhile by put() is left alone (the update only matches the key it was read with).
  */
-export async function rewrapStaleCredentials(
-  tx: TxRunner,
-  ring: KeyRing,
-  limit = 100,
-): Promise<RewrapResult> {
+export async function rewrapStaleCredentials(tx: TxRunner, ring: KeyRing, limit = 100): Promise<RewrapResult> {
   const active = ring.active;
   const stale = await tx.inJobTx(null, async (q) => {
     const { rows } = await q.query<{ shop_id: string; integration_account_id: string }>(
@@ -208,10 +172,7 @@ export async function rewrapStaleCredentials(
     const accountId = item.integration_account_id;
     try {
       const done = await tx.inJobTx(shopId, async (q) => {
-        const { rows } = await q.query<StoredRow>(`/*cred:lock*/ ${SELECT_LIVE} for update`, [
-          accountId,
-          shopId,
-        ]);
+        const { rows } = await q.query<StoredRow>(`/*cred:lock*/ ${SELECT_LIVE} for update`, [accountId, shopId]);
         const row = rows[0];
         if (!row) return false; // revoked meanwhile
         if (row.key_id === active.id && row.key_version === active.version) return false; // already done
@@ -221,16 +182,7 @@ export async function rewrapStaleCredentials(
              set wrapped_key = $3, wrap_nonce = $4, key_id = $5, key_version = $6, rotated_at = now()
            where integration_account_id = $1 and shop_id = $2 and revoked_at is null and key_id = $7 and key_version = $8
            returning integration_account_id`,
-          [
-            accountId,
-            shopId,
-            w.wrappedKey,
-            w.wrapNonce,
-            w.keyId,
-            w.keyVersion,
-            row.key_id,
-            row.key_version,
-          ],
+          [accountId, shopId, w.wrappedKey, w.wrapNonce, w.keyId, w.keyVersion, row.key_id, row.key_version],
         );
         if (changed.length === 0) return false;
         await writeAudit(q, {
@@ -246,8 +198,7 @@ export async function rewrapStaleCredentials(
       });
       if (done) result.rewrapped += 1;
     } catch (err) {
-      const code =
-        err instanceof Error && "code" in err && typeof err.code === "string" ? err.code : "error";
+      const code = err instanceof Error && "code" in err && typeof err.code === "string" ? err.code : "error";
       result.failed.push({ shopId, accountId, code });
     }
   }

@@ -5,38 +5,18 @@ import { describe, expect, it } from "vitest";
 // request, or when a database function loses its role check or can be called by a role other than the API.
 const dir = new URL("./", import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
-const strip = (s: string): string =>
-  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const read = (f: string): string => strip(readFileSync(new URL(f, dir), "utf8"));
-const sql = strip(
-  readFileSync(
-    new URL(
-      "../../../../supabase/migrations/20261205150000_platform_admin_api.sql",
-      import.meta.url,
-    ),
-    "utf8",
-  ).replace(/^\s*--.*$/gm, ""),
-);
-const fn = (name: string): string =>
-  (sql.match(new RegExp(`create function private\\.${name}[\\s\\S]*?\\n\\$\\$;`)) ?? [""])[0];
+const sql = strip(readFileSync(new URL("../../../../supabase/migrations/20261205150000_platform_admin_api.sql", import.meta.url), "utf8").replace(/^\s*--.*$/gm, ""));
+const fn = (name: string): string => (sql.match(new RegExp(`create function private\\.${name}[\\s\\S]*?\\n\\$\\$;`)) ?? [""])[0];
 
 describe("platform admin: the module", () => {
   it("only repo.ts runs SQL, only inUserTx, and only the functions of migration 44", () => {
-    for (const f of files.filter((x) => x !== "repo.ts"))
-      expect(read(f), f).not.toMatch(/\.query\(|inJobTx|inShopTx|inAgentTx|db\/pool/);
+    for (const f of files.filter((x) => x !== "repo.ts")) expect(read(f), f).not.toMatch(/\.query\(|inJobTx|inShopTx|inAgentTx|db\/pool/);
     const r = read("repo.ts");
     expect(r).not.toMatch(/inJobTx|inShopTx|inAgentTx/);
-    expect([...new Set([...r.matchAll(/private\.([a-z_]+)\(/g)].map((m) => m[1]))].sort()).toEqual([
-      "admin_correct_platform_cost",
-      "admin_enter_platform_cost",
-      "admin_get_platform_report",
-      "admin_list_platform_costs",
-      "admin_list_platform_reports",
-      "platform_admin_role",
-    ]);
-    expect(r).not.toMatch(
-      /\b(insert into|update public|delete from|public\.platform_|private\.admin_users)/i,
-    );
+    expect([...new Set([...r.matchAll(/private\.([a-z_]+)\(/g)].map((m) => m[1]))].sort()).toEqual(["admin_correct_platform_cost", "admin_enter_platform_cost", "admin_get_platform_report", "admin_list_platform_costs", "admin_list_platform_reports", "platform_admin_role"]);
+    expect(r).not.toMatch(/\b(insert into|update public|delete from|public\.platform_|private\.admin_users)/i);
   });
   it("the person is never a field of an input, and no shop appears", () => {
     expect(read("schemas.ts")).not.toMatch(/userId|user_id|enteredBy|shopId/);
@@ -56,30 +36,12 @@ describe("migration 44: platform admin API", () => {
     expect(f).toContain("a.status = 'active' and a.mfa_enrolled");
   });
   it("every data function begins with the role check, with the roles the owner chose", () => {
-    for (const name of ["admin_list_platform_reports", "admin_get_platform_report"])
-      expect(fn(name), name).toContain(
-        "perform private.platform_admin_require(array['finance', 'engineer', 'super_admin']);",
-      );
-    for (const name of [
-      "admin_list_platform_costs",
-      "admin_enter_platform_cost",
-      "admin_correct_platform_cost",
-    ])
-      expect(fn(name), name).toContain(
-        "perform private.platform_admin_require(array['finance', 'super_admin']);",
-      );
-    for (const name of [
-      "admin_list_platform_reports",
-      "admin_get_platform_report",
-      "admin_list_platform_costs",
-      "admin_enter_platform_cost",
-      "admin_correct_platform_cost",
-    ]) {
+    for (const name of ["admin_list_platform_reports", "admin_get_platform_report"]) expect(fn(name), name).toContain("perform private.platform_admin_require(array['finance', 'engineer', 'super_admin']);");
+    for (const name of ["admin_list_platform_costs", "admin_enter_platform_cost", "admin_correct_platform_cost"]) expect(fn(name), name).toContain("perform private.platform_admin_require(array['finance', 'super_admin']);");
+    for (const name of ["admin_list_platform_reports", "admin_get_platform_report", "admin_list_platform_costs", "admin_enter_platform_cost", "admin_correct_platform_cost"]) {
       const f = fn(name);
       expect(f.indexOf("platform_admin_require"), name).toBeGreaterThan(-1);
-      expect(f.indexOf("platform_admin_require"), name).toBeLessThan(
-        f.search(/\b(return query|insert into|select c\.superseded_by)/),
-      );
+      expect(f.indexOf("platform_admin_require"), name).toBeLessThan(f.search(/\b(return query|insert into|select c\.superseded_by)/));
       expect(f).toContain("security definer");
       expect(f).toContain("set search_path = ''");
     }
@@ -95,27 +57,15 @@ describe("migration 44: platform admin API", () => {
     expect(sql).not.toMatch(/\bdelete\b|\btruncate\b/i);
     const f = fn("admin_correct_platform_cost");
     expect(f).toContain("for update");
-    expect(f).toContain(
-      "raise exception 'this entry was already corrected; correct the newer one' using errcode = 'CD072'",
-    );
-    expect(f.indexOf("insert into")).toBeLessThan(
-      f.indexOf("update public.platform_cost_entries set superseded_by = v_new where id = p_old"),
-    );
+    expect(f).toContain("raise exception 'this entry was already corrected; correct the newer one' using errcode = 'CD072'");
+    expect(f.indexOf("insert into")).toBeLessThan(f.indexOf("update public.platform_cost_entries set superseded_by = v_new where id = p_old"));
   });
   it("the helper is granted to nobody; the six others to app_api only; no table, view, policy or trigger is created", () => {
-    expect(sql).toMatch(
-      /revoke all on function private\.platform_admin_role\(\), private\.platform_admin_require\(text\[\]\)/,
-    );
+    expect(sql).toMatch(/revoke all on function private\.platform_admin_role\(\), private\.platform_admin_require\(text\[\]\)/);
     expect((sql.match(/grant execute on function/g) ?? []).length).toBe(1);
-    expect(sql).toMatch(
-      /grant execute on function private\.platform_admin_role\(\)[\s\S]*? to app_api;/,
-    );
-    expect(sql.match(/grant execute on function[\s\S]*?to app_api;/)![0]).not.toContain(
-      "platform_admin_require",
-    );
-    expect(sql).not.toMatch(
-      /grant (select|insert|update|delete)\b|to app_worker|create (table|view|policy|trigger|role|schema)|create or replace|alter table/i,
-    );
+    expect(sql).toMatch(/grant execute on function private\.platform_admin_role\(\)[\s\S]*? to app_api;/);
+    expect(sql.match(/grant execute on function[\s\S]*?to app_api;/)![0]).not.toContain("platform_admin_require");
+    expect(sql).not.toMatch(/grant (select|insert|update|delete)\b|to app_worker|create (table|view|policy|trigger|role|schema)|create or replace|alter table/i);
     expect((sql.match(/create function /g) ?? []).length).toBe(7);
   });
 });

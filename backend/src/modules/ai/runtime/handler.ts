@@ -30,17 +30,9 @@ export interface AgentRunDeps {
   /** The messages and the principal of this run. Null when there is nothing to run any more (the conversation is gone or the AI was turned off): the run is closed as `blocked`. */
   prepare(ctx: OutboxJobContext, run: RunRow): Promise<PreparedRun | null>;
   /** The kill switch question for this agent kind. Fails closed (any problem is `true`). */
-  isBlocked(
-    q: Queryable,
-    target: { shopId: string; agentKind: RunRow["agentKind"] },
-  ): Promise<boolean>;
+  isBlocked(q: Queryable, target: { shopId: string; agentKind: RunRow["agentKind"] }): Promise<boolean>;
   /** Runs in the SAME transaction as the closing update: hand the conversation to a person, deliver the answer. Wired in 33A-3c. */
-  onFinished?(
-    q: Queryable,
-    run: RunRow,
-    result: Readonly<RunResult>,
-    ctx: OutboxJobContext,
-  ): Promise<void>;
+  onFinished?(q: Queryable, run: RunRow, result: Readonly<RunResult>, ctx: OutboxJobContext): Promise<void>;
   /**
    * Phase 33A-3c-1: our own check of a final answer BEFORE the run is closed as succeeded. It sees the text and the conversation the model
    * saw (system, user, assistant and tool lines). A reason code turns the run into `stopped` / `unsafe_final` with no text, so nothing
@@ -49,13 +41,7 @@ export interface AgentRunDeps {
   verifyFinal?(text: string, history: readonly AgentMessage[]): string | null;
 }
 
-const closed = (status: RunStatus, endReason: EndReason, run: RunRow): RunResult => ({
-  ...run.counters,
-  status,
-  endReason,
-  final: null,
-  needsHuman: status !== "succeeded",
-});
+const closed = (status: RunStatus, endReason: EndReason, run: RunRow): RunResult => ({ ...run.counters, status, endReason, final: null, needsHuman: status !== "succeeded" });
 
 /**
  * Phase 33A-3b-1: the worker side of `agent.run` (docs/05 section 7.1). The run row was created, with the event, by the caller (33A-3c) in
@@ -74,18 +60,11 @@ export function createAgentRunHandler(deps: AgentRunDeps): OutboxHandler {
   return async (ctx) => {
     const agentId = ctx.event.payload["agentId"];
     const runId = ctx.event.payload["runId"];
-    if (
-      typeof agentId !== "string" ||
-      !UUID.test(agentId) ||
-      typeof runId !== "string" ||
-      !UUID.test(runId)
-    )
-      throw new PermanentJobError("agent.run event without valid ids");
+    if (typeof agentId !== "string" || !UUID.test(agentId) || typeof runId !== "string" || !UUID.test(runId)) throw new PermanentJobError("agent.run event without valid ids");
 
     const run = await ctx.inTx(async (q) => {
       const r = await deps.store.load(q, runId);
-      if (!r || r.shopId !== ctx.shopId || r.agentId !== agentId)
-        throw new PermanentJobError("agent.run event for an unknown run");
+      if (!r || r.shopId !== ctx.shopId || r.agentId !== agentId) throw new PermanentJobError("agent.run event for an unknown run");
       if (r.status !== "running") return null;
       await deps.store.markAttempt(q, runId);
       return { ...r, attempts: r.attempts + 1 };
@@ -110,55 +89,23 @@ export function createAgentRunHandler(deps: AgentRunDeps): OutboxHandler {
       if (run.counters.toolCalls > 0) {
         const calls = await ctx.inTx((q) => deps.store.calls(q, run.id));
         for (const c of calls) {
-          history.push({
-            role: "tool",
-            text: `TOOL RESULT (data from the system)\nAn earlier try of this run already made call ${c.seq} (${c.toolKey}), outcome: ${c.outcome}. Its result is not available. Do not repeat an action that already happened.`,
-          });
+          history.push({ role: "tool", text: `TOOL RESULT (data from the system)\nAn earlier try of this run already made call ${c.seq} (${c.toolKey}), outcome: ${c.outcome}. Its result is not available. Do not repeat an action that already happened.` });
         }
       }
 
       // The last history the model saw, for the check of its final answer (the loop returns counters, not the conversation).
       let seen: readonly AgentMessage[] = history;
-      const watched: ModelPort = {
-        next: (i) => {
-          seen = [...i.history];
-          return model.next(i);
-        },
-      };
+      const watched: ModelPort = { next: (i) => { seen = [...i.history]; return model.next(i); } };
 
       let result = await runAgentLoop({
-        shopId: run.shopId,
-        agentId: run.agentId,
-        runId: run.id,
-        principal: prepared.principal,
-        history,
-        resumeFrom: run.counters,
-        bounds,
-        model: watched,
-        executor: deps.executor,
-        clock: deps.clock,
-        checkStop: async () =>
-          (await ctx.inTx((q) =>
-            deps.isBlocked(q, { shopId: run.shopId, agentKind: run.agentKind }),
-          ))
-            ? "blocked"
-            : null,
+        shopId: run.shopId, agentId: run.agentId, runId: run.id, principal: prepared.principal, history,
+        resumeFrom: run.counters, bounds, model: watched, executor: deps.executor, clock: deps.clock,
+        checkStop: async () => ((await ctx.inTx((q) => deps.isBlocked(q, { shopId: run.shopId, agentKind: run.agentKind }))) ? "blocked" : null),
         onProgress: (c) => ctx.inTx((q) => deps.store.progress(q, run.id, c)),
       });
       if (ctx.signal.aborted) throw new Error("the job was aborted; the run will be tried again");
-      if (
-        result.status === "succeeded" &&
-        result.final !== null &&
-        deps.verifyFinal &&
-        deps.verifyFinal(result.final, seen) !== null
-      ) {
-        result = {
-          ...result,
-          status: "stopped",
-          endReason: "unsafe_final",
-          final: null,
-          needsHuman: true,
-        };
+      if (result.status === "succeeded" && result.final !== null && deps.verifyFinal && deps.verifyFinal(result.final, seen) !== null) {
+        result = { ...result, status: "stopped", endReason: "unsafe_final", final: null, needsHuman: true };
       }
       await close(result);
     } catch (e) {

@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { HttpError } from "../../problem.js";
 import { FakePrivacyEnv } from "../../test-support/fake-privacy.js";
-import {
-  FakeCredentials,
-  FakeGraph,
-  FakeWhatsAppAccounts,
-} from "../../test-support/fake-whatsapp-connection.js";
+import { FakeCredentials, FakeGraph, FakeWhatsAppAccounts } from "../../test-support/fake-whatsapp-connection.js";
 import { FakeTemplates } from "../../test-support/fake-whatsapp-templates.js";
 import { GraphError } from "../whatsapp-connection/graph.js";
 import { createWhatsAppTemplatesService } from "./service.js";
@@ -13,13 +9,7 @@ import type { WhatsAppTemplatesService } from "./service.js";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const SHOP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const BODY = {
-  name: "order_ready",
-  language_code: "en",
-  category: "utility" as const,
-  body: "Hello {{1}}, your order {{2}} is ready",
-  examples: ["Ayesha", "A-17"],
-};
+const BODY = { name: "order_ready", language_code: "en", category: "utility" as const, body: "Hello {{1}}, your order {{2}} is ready", examples: ["Ayesha", "A-17"] };
 
 let env: FakePrivacyEnv;
 let accounts: FakeWhatsAppAccounts;
@@ -30,13 +20,7 @@ let svc: WhatsAppTemplatesService;
 let accountId: string;
 
 const make = (o: { graph?: boolean; credentials?: boolean } = {}) =>
-  createWhatsAppTemplatesService({
-    tx: env.tx,
-    repo: templates,
-    accounts,
-    graph: o.graph === false ? null : graph,
-    credentials: o.credentials === false ? null : creds,
-  });
+  createWhatsAppTemplatesService({ tx: env.tx, repo: templates, accounts, graph: o.graph === false ? null : graph, credentials: o.credentials === false ? null : creds });
 
 async function rejection(p: Promise<unknown>): Promise<HttpError> {
   try {
@@ -78,10 +62,7 @@ describe("listApproved (phase 22E)", () => {
     templates.seed(SHOP, accountId, { name: "waiting", status: "pending" });
     templates.seed(SHOP, accountId, { name: "refused", status: "rejected" });
     templates.seed(SHOP, accountId, { name: "stopped", status: "paused" });
-    templates.seed("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", accountId, {
-      name: "other_shop",
-      status: "approved",
-    });
+    templates.seed("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", accountId, { name: "other_shop", status: "approved" });
     const out = await svc.listApproved(USER, { id: SHOP });
     expect(out.templates.map((t) => t.name)).toEqual(["ok_one"]);
   });
@@ -90,19 +71,7 @@ describe("listApproved (phase 22E)", () => {
 describe("create", () => {
   it("sends the template to Meta with its examples, stores it as pending with Meta's id, and audits labels only", async () => {
     const out = await svc.create(USER, { id: SHOP }, BODY, "req-1");
-    expect(graph.created).toEqual([
-      {
-        token: "tok-business",
-        wabaId: "777",
-        template: {
-          name: "order_ready",
-          language: "en",
-          category: "utility",
-          body: BODY.body,
-          examples: BODY.examples,
-        },
-      },
-    ]);
+    expect(graph.created).toEqual([{ token: "tok-business", wabaId: "777", template: { name: "order_ready", language: "en", category: "utility", body: BODY.body, examples: BODY.examples } }]);
     expect(out.templates).toMatchObject([{ name: "order_ready", status: "pending", variables: 2 }]);
     expect(templates.rows[0]?.external_id).toBe("tpl-1");
     expect(env.audits.map((a) => a.action)).toEqual(["whatsapp.template_create"]);
@@ -111,24 +80,16 @@ describe("create", () => {
 
   it("refuses without a connected number (409) and without the Meta settings (503), calling nothing", async () => {
     accounts.rows[0]!.status = "disabled";
-    expect((await rejection(svc.create(USER, { id: SHOP }, BODY))).code).toBe(
-      "whatsapp_not_connected",
-    );
+    expect((await rejection(svc.create(USER, { id: SHOP }, BODY))).code).toBe("whatsapp_not_connected");
     accounts.rows[0]!.status = "connected";
-    expect((await rejection(make({ graph: false }).create(USER, { id: SHOP }, BODY))).code).toBe(
-      "whatsapp_not_configured",
-    );
-    expect(
-      (await rejection(make({ credentials: false }).create(USER, { id: SHOP }, BODY))).code,
-    ).toBe("whatsapp_not_configured");
+    expect((await rejection(make({ graph: false }).create(USER, { id: SHOP }, BODY))).code).toBe("whatsapp_not_configured");
+    expect((await rejection(make({ credentials: false }).create(USER, { id: SHOP }, BODY))).code).toBe("whatsapp_not_configured");
     expect(graph.calls).toHaveLength(0);
   });
 
   it("refuses a name and language that exist already, before calling Meta", async () => {
     templates.seed(SHOP, accountId, { name: "order_ready", language_code: "en" });
-    expect((await rejection(svc.create(USER, { id: SHOP }, BODY))).code).toBe(
-      "whatsapp_template_exists",
-    );
+    expect((await rejection(svc.create(USER, { id: SHOP }, BODY))).code).toBe("whatsapp_template_exists");
     expect(graph.calls).toHaveLength(0);
   });
 
@@ -147,20 +108,8 @@ describe("sync", () => {
     templates.seed(SHOP, accountId, { name: "promo", status: "approved" });
     graph.remoteTemplates = [
       { id: "t1", name: "order_ready", language: "en", status: "APPROVED", rejected_reason: null },
-      {
-        id: "t2",
-        name: "promo",
-        language: "en",
-        status: "REJECTED",
-        rejected_reason: "INVALID_FORMAT",
-      },
-      {
-        id: "t3",
-        name: "made_elsewhere",
-        language: "en",
-        status: "APPROVED",
-        rejected_reason: null,
-      },
+      { id: "t2", name: "promo", language: "en", status: "REJECTED", rejected_reason: "INVALID_FORMAT" },
+      { id: "t3", name: "made_elsewhere", language: "en", status: "APPROVED", rejected_reason: null },
     ];
     const out = await svc.sync(USER, { id: SHOP });
     expect(out.templates.map((t) => [t.name, t.status, t.rejected_reason]).sort()).toEqual([
@@ -172,15 +121,7 @@ describe("sync", () => {
 
   it("an unknown Meta word never becomes approved", async () => {
     templates.seed(SHOP, accountId, { name: "order_ready", status: "pending" });
-    graph.remoteTemplates = [
-      {
-        id: "t1",
-        name: "order_ready",
-        language: "en",
-        status: "SOMETHING_NEW",
-        rejected_reason: null,
-      },
-    ];
+    graph.remoteTemplates = [{ id: "t1", name: "order_ready", language: "en", status: "SOMETHING_NEW", rejected_reason: null }];
     expect((await svc.sync(USER, { id: SHOP })).templates[0]?.status).toBe("pending");
   });
 

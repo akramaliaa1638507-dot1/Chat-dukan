@@ -37,13 +37,7 @@ export interface GraphMediaOptions {
 }
 
 /** Meta's file servers. Anything else is refused before a request is made (the token must not go to another host). */
-const HOST_SUFFIXES = [
-  ".fbsbx.com",
-  ".facebook.com",
-  ".fbcdn.net",
-  ".whatsapp.net",
-  ".whatsapp.com",
-];
+const HOST_SUFFIXES = [".fbsbx.com", ".facebook.com", ".fbcdn.net", ".whatsapp.net", ".whatsapp.com"];
 
 export function isMetaFileUrl(raw: string): boolean {
   let u: URL;
@@ -56,8 +50,7 @@ export function isMetaFileUrl(raw: string): boolean {
   return HOST_SUFFIXES.some((s) => u.hostname.endsWith(s));
 }
 
-const rec = (v: unknown): Record<string, unknown> | null =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const rec = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 const MEDIA_ID = /^[0-9]{1,40}$/;
 
@@ -66,20 +59,14 @@ export function createGraphMedia(opts: GraphMediaOptions): GraphMedia {
   const base = `https://graph.facebook.com/${opts.version}`;
   const timeoutMs = opts.timeoutMs ?? 10_000;
   const downloadTimeoutMs = opts.downloadTimeoutMs ?? 60_000;
-  const kindOf = (status: number): "rejected" | "unavailable" =>
-    status >= 400 && status < 500 && status !== 429 ? "rejected" : "unavailable";
+  const kindOf = (status: number): "rejected" | "unavailable" => (status >= 400 && status < 500 && status !== 429 ? "rejected" : "unavailable");
 
   return {
     async info(token, mediaId) {
       if (!MEDIA_ID.test(mediaId)) throw new GraphError("rejected", null);
       let res: Response;
       try {
-        res = await doFetch(`${base}/${mediaId}`, {
-          method: "GET",
-          headers: { Authorization: `Bearer ${token}` },
-          signal: AbortSignal.timeout(timeoutMs),
-          redirect: "error",
-        });
+        res = await doFetch(`${base}/${mediaId}`, { method: "GET", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
       } catch {
         throw new GraphError("unavailable", null);
       }
@@ -94,12 +81,7 @@ export function createGraphMedia(opts: GraphMediaOptions): GraphMedia {
       const url = str(r?.["url"]);
       const mimeType = str(r?.["mime_type"]);
       if (!url || !mimeType) throw new GraphError("rejected", res.status);
-      const size =
-        typeof r?.["file_size"] === "number" &&
-        Number.isFinite(r["file_size"]) &&
-        r["file_size"] >= 0
-          ? r["file_size"]
-          : null;
+      const size = typeof r?.["file_size"] === "number" && Number.isFinite(r["file_size"]) && r["file_size"] >= 0 ? r["file_size"] : null;
       const sha = str(r?.["sha256"]);
       return { url, mimeType, sha256: sha, fileSize: size };
     },
@@ -108,19 +90,13 @@ export function createGraphMedia(opts: GraphMediaOptions): GraphMedia {
       if (!isMetaFileUrl(url)) throw new MediaAddressError("the file address is not a Meta host");
       let res: Response;
       try {
-        res = await doFetch(url, {
-          method: "GET",
-          headers: { Authorization: `Bearer ${token}` },
-          signal: AbortSignal.timeout(downloadTimeoutMs),
-          redirect: "error",
-        });
+        res = await doFetch(url, { method: "GET", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(downloadTimeoutMs), redirect: "error" });
       } catch {
         throw new GraphError("unavailable", null);
       }
       if (!res.ok) throw new GraphError(kindOf(res.status), res.status);
       const declared = Number(res.headers.get("content-length"));
-      if (Number.isFinite(declared) && declared > maxBytes)
-        throw new MediaTooLargeError("the file is larger than the limit");
+      if (Number.isFinite(declared) && declared > maxBytes) throw new MediaTooLargeError("the file is larger than the limit");
       const reader = res.body?.getReader();
       if (!reader) throw new GraphError("unavailable", res.status);
       const chunks: Uint8Array[] = [];

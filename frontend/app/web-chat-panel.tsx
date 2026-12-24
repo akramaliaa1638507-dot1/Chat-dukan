@@ -24,12 +24,7 @@ function WebChat({ shop }: { shop: ShopMembership }) {
   const [copied, setCopied] = useState(false);
 
   if (state.isPending) return <p className="mt-6 text-sm">{t("webChat.loading")}</p>;
-  if (state.isError)
-    return (
-      <p role="alert" className="mt-6 text-sm text-red-700">
-        {errorMessage(state.error)}
-      </p>
-    );
+  if (state.isError) return <p role="alert" className="mt-6 text-sm text-red-700">{errorMessage(state.error)}</p>;
 
   const { enabled, slug, can_enable } = state.data;
   // Built from where this page is open, so the line points at the same site the visitor's chat window will load from.
@@ -46,14 +41,7 @@ function WebChat({ shop }: { shop: ShopMembership }) {
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1">
             {t("webChat.snippetTitle")}
-            <textarea
-              readOnly
-              value={snippet}
-              dir="ltr"
-              rows={3}
-              className="rounded border border-slate-300 px-2 py-1 font-mono text-xs"
-              onFocus={(e) => e.currentTarget.select()}
-            />
+            <textarea readOnly value={snippet} dir="ltr" rows={3} className="rounded border border-slate-300 px-2 py-1 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
           </label>
           <p className="text-slate-600">{t("webChat.snippetHelp")}</p>
           <div className="flex flex-wrap gap-2">
@@ -82,42 +70,23 @@ function WebChat({ shop }: { shop: ShopMembership }) {
           {!can_enable && <p>{t("webChat.notReady")}</p>}
           {can_enable && (
             <label className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                checked={understood}
-                onChange={(e) => setUnderstood(e.target.checked)}
-                className="mt-1"
-              />
+              <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-1" />
               {t("webChat.confirmOn")}
             </label>
           )}
-          <button
-            type="button"
-            className={button}
-            disabled={!can_enable || !understood || set.isPending}
-            onClick={() => set.mutate({ enabled: true }, { onSuccess: () => setUnderstood(false) })}
-          >
+          <button type="button" className={button} disabled={!can_enable || !understood || set.isPending} onClick={() => set.mutate({ enabled: true }, { onSuccess: () => setUnderstood(false) })}>
             {set.isPending ? t("webChat.working") : t("webChat.turnOn")}
           </button>
         </>
       )}
 
       {enabled && (
-        <button
-          type="button"
-          className={plainButton}
-          disabled={set.isPending}
-          onClick={() => set.mutate({ enabled: false })}
-        >
+        <button type="button" className={plainButton} disabled={set.isPending} onClick={() => set.mutate({ enabled: false })}>
           {set.isPending ? t("webChat.working") : t("webChat.turnOff")}
         </button>
       )}
 
-      {set.isError && (
-        <p role="alert" className="text-red-700">
-          {errorMessage(set.error)}
-        </p>
-      )}
+      {set.isError && <p role="alert" className="text-red-700">{errorMessage(set.error)}</p>}
       {set.isSuccess && <p role="status">{enabled ? t("webChat.nowOn") : t("webChat.nowOff")}</p>}
     </section>
   );

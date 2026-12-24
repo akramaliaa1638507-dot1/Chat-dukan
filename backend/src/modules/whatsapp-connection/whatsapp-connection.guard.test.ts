@@ -6,9 +6,7 @@ import { ROUTES } from "../../isolation/registry.js";
 const src = new URL("../../", import.meta.url);
 const root = new URL("../../../../", import.meta.url);
 const read = (rel: string) => readFileSync(new URL(rel, src), "utf8");
-const own = readdirSync(new URL("modules/whatsapp-connection/", src)).filter(
-  (f) => f.endsWith(".ts") && !f.endsWith(".test.ts"),
-);
+const own = readdirSync(new URL("modules/whatsapp-connection/", src)).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
 
 describe("whatsapp connection (phase 22B)", () => {
   it("both routes need integrations.manage and are in the isolation registry", () => {
@@ -46,10 +44,7 @@ describe("whatsapp connection (phase 22B)", () => {
   });
 
   it("migration 20 makes a WhatsApp number belong to one shop at a time", () => {
-    const sql = readFileSync(
-      new URL("supabase/migrations/20261117120000_whatsapp_number_unique.sql", root),
-      "utf8",
-    );
+    const sql = readFileSync(new URL("supabase/migrations/20261117120000_whatsapp_number_unique.sql", root), "utf8");
     expect(sql).toMatch(/create unique index integration_accounts_whatsapp_number_key/);
     expect(sql).toMatch(/provider_key = 'whatsapp'/);
     expect(sql).toMatch(/status in \('pending', 'connected', 'error'\)/);
@@ -57,7 +52,6 @@ describe("whatsapp connection (phase 22B)", () => {
 
   it("the new variables are documented and never given a value", () => {
     const env = read("../.env.example");
-    for (const k of ["META_APP_ID", "META_EMBEDDED_SIGNUP_CONFIG_ID", "META_GRAPH_VERSION"])
-      expect(env).toMatch(new RegExp(`^${k}=$`, "m"));
+    for (const k of ["META_APP_ID", "META_EMBEDDED_SIGNUP_CONFIG_ID", "META_GRAPH_VERSION"]) expect(env).toMatch(new RegExp(`^${k}=$`, "m"));
   });
 });

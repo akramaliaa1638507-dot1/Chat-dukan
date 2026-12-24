@@ -56,9 +56,7 @@ beforeEach(() => {
 
 const url = `/v1/shops/${SHOP}/settings`;
 const as = async (user: string, method: "get" | "patch", body?: unknown) => {
-  const r = request(app)
-    [method](url)
-    .set("Authorization", `Bearer ${await sign(user)}`);
+  const r = request(app)[method](url).set("Authorization", `Bearer ${await sign(user)}`);
   return body === undefined ? r : r.send(body as object);
 };
 
@@ -94,13 +92,7 @@ describe("changing", () => {
   });
 
   it("refuses an empty body, unknown fields, the business country and a shop id (422)", async () => {
-    for (const body of [
-      {},
-      { business: {} },
-      { business: { business_country: "FR" } },
-      { shop_id: SHOP },
-      { ordering: { mode: "automatic", auto_limit_minor: null } },
-    ]) {
+    for (const body of [{}, { business: {} }, { business: { business_country: "FR" } }, { shop_id: SHOP }, { ordering: { mode: "automatic", auto_limit_minor: null } }]) {
       const res = await as(OWNER, "patch", body);
       expect(res.status, JSON.stringify(body)).toBe(422);
       expect(problemSchema.parse(res.body).code).toBe("validation_error");
@@ -109,21 +101,9 @@ describe("changing", () => {
   });
 
   it("checks against the shop's own country (languages, time zone)", async () => {
-    expect(
-      (
-        await as(OWNER, "patch", {
-          languages: { dashboard_language: "en", customer_languages: ["fr"] },
-        })
-      ).status,
-    ).toBe(422);
+    expect((await as(OWNER, "patch", { languages: { dashboard_language: "en", customer_languages: ["fr"] } })).status).toBe(422);
     expect((await as(OWNER, "patch", { business: { timezone: "Europe/Paris" } })).status).toBe(422);
-    expect(
-      (
-        await as(OWNER, "patch", {
-          business: { timezone: "Asia/Karachi", name: "Ali General Store" },
-        })
-      ).status,
-    ).toBe(200);
+    expect((await as(OWNER, "patch", { business: { timezone: "Asia/Karachi", name: "Ali General Store" } })).status).toBe(200);
   });
 
   it("the currency is locked once the shop is active (409)", async () => {

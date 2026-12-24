@@ -62,11 +62,7 @@ export function MfaPanel() {
     <section className="mt-6 rounded border border-slate-200 p-4 text-sm">
       <h2 className="text-lg font-semibold">{t("auth.mfa.title")}</h2>
       <p className="mt-1 text-slate-600">{t("auth.mfa.intro")}</p>
-      {state.isError && (
-        <p role="alert" className="mt-2 text-red-700">
-          {errorMessage(state.error)}
-        </p>
-      )}
+      {state.isError && <p role="alert" className="mt-2 text-red-700">{errorMessage(state.error)}</p>}
       {state.isSuccess && factors.length === 0 && <p className="mt-2">{t("auth.mfa.none")}</p>}
       {factors.length > 0 && (
         <>
@@ -87,9 +83,7 @@ export function MfaPanel() {
               </li>
             ))}
           </ul>
-          {factors.length === 1 && (
-            <p className="mt-2 text-amber-800">{t("auth.mfa.lostDevice")}</p>
-          )}
+          {factors.length === 1 && <p className="mt-2 text-amber-800">{t("auth.mfa.lostDevice")}</p>}
         </>
       )}
       {!enrollment && state.isSuccess && (
@@ -99,11 +93,7 @@ export function MfaPanel() {
           onClick={() => void onStart()}
           className="mt-3 rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50"
         >
-          {start.isPending
-            ? t("auth.mfa.working")
-            : factors.length === 0
-              ? t("auth.mfa.setUp")
-              : t("auth.mfa.addAnother")}
+          {start.isPending ? t("auth.mfa.working") : factors.length === 0 ? t("auth.mfa.setUp") : t("auth.mfa.addAnother")}
         </button>
       )}
       {enrollment && (
@@ -114,9 +104,7 @@ export function MfaPanel() {
             <img src={enrollment.qrCode} alt="" width={180} height={180} className="self-start" />
           )}
           <p>{t("auth.mfa.enterKey")}</p>
-          <code dir="ltr" className="select-all break-all rounded bg-slate-100 p-2">
-            {enrollment.secret}
-          </code>
+          <code dir="ltr" className="select-all break-all rounded bg-slate-100 p-2">{enrollment.secret}</code>
           <label>
             {t("auth.mfa.codeLabel")}
             <input
@@ -139,16 +127,8 @@ export function MfaPanel() {
           </button>
         </div>
       )}
-      {message && (
-        <p role="alert" className="mt-2 text-red-700">
-          {message}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="mt-2 text-slate-700">
-          {notice}
-        </p>
-      )}
+      {message && <p role="alert" className="mt-2 text-red-700">{message}</p>}
+      {notice && <p role="status" className="mt-2 text-slate-700">{notice}</p>}
     </section>
   );
 }

@@ -11,25 +11,20 @@ import type { RefundsService } from "./service.js";
 export const ORDER_CANCELLED_REFUND_EVENT = "order.cancelled";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function createOrderCancelledRefundHandler(
-  service: Pick<RefundsService, "openForCancelledOrder">,
-): OutboxHandler {
+export function createOrderCancelledRefundHandler(service: Pick<RefundsService, "openForCancelledOrder">): OutboxHandler {
   return async (ctx) => {
     const orderId = ctx.event.payload["order_id"];
     if (typeof orderId !== "string" || !UUID.test(orderId)) return;
     try {
       await service.openForCancelledOrder(ctx.shopId, orderId);
     } catch (err) {
-      if (err instanceof HttpError && err.status === 409 && err.code === "version_conflict")
-        throw new RetryLaterError("payment changed meanwhile");
+      if (err instanceof HttpError && err.status === 409 && err.code === "version_conflict") throw new RetryLaterError("payment changed meanwhile");
       throw err;
     }
   };
 }
 
 /** Runs the handlers one after the other; the first that throws stops the event, which is tried again later. Every handler is safe to run twice. */
-export const combineOutboxHandlers =
-  (...handlers: OutboxHandler[]): OutboxHandler =>
-  async (ctx) => {
-    for (const h of handlers) await h(ctx);
-  };
+export const combineOutboxHandlers = (...handlers: OutboxHandler[]): OutboxHandler => async (ctx) => {
+  for (const h of handlers) await h(ctx);
+};

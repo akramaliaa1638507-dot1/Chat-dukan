@@ -12,12 +12,8 @@ const mobPanel = read("mobile/src/components/account-deletion-panel.tsx");
 
 describe("account deletion screens", () => {
   it("both apps put the waiting screen inside the access gate, so it covers every screen after sign-in", () => {
-    expect(read("frontend/app/access-gate.tsx")).toContain(
-      "return <DeletionGate>{children}</DeletionGate>;",
-    );
-    expect(read("mobile/src/components/access-gate.tsx")).toContain(
-      "return <DeletionGate>{children}</DeletionGate>;",
-    );
+    expect(read("frontend/app/access-gate.tsx")).toContain("return <DeletionGate>{children}</DeletionGate>;");
+    expect(read("mobile/src/components/access-gate.tsx")).toContain("return <DeletionGate>{children}</DeletionGate>;");
   });
   it("the waiting screen offers keep my account and sign out and nothing else to press", () => {
     for (const f of ["frontend/app/deletion-gate.tsx", "mobile/src/components/deletion-gate.tsx"]) {
@@ -33,25 +29,17 @@ describe("account deletion screens", () => {
     expect(read("mobile/src/components/mobile-shell.tsx")).toContain("<AccountDeletionPanel />");
   });
   it("both panels use the shared rules and verify a fresh two-step code BEFORE the request", () => {
-    for (const [name, src] of [
-      ["web", webPanel],
-      ["phone", mobPanel],
-    ] as const) {
+    for (const [name, src] of [["web", webPanel], ["phone", mobPanel]] as const) {
       expect(src, name).toContain("buildChoices(");
       expect(src, name).toContain("buildRequest(");
       expect(src, name).toContain("normalizeTotpCode(code)");
       expect(src.indexOf("challenge.mutateAsync"), name).toBeGreaterThan(-1);
-      expect(src.indexOf("challenge.mutateAsync"), name).toBeLessThan(
-        src.indexOf("request.mutateAsync"),
-      );
+      expect(src.indexOf("challenge.mutateAsync"), name).toBeLessThan(src.indexOf("request.mutateAsync"));
       expect(src, name).not.toMatch(/localStorage|sessionStorage|AsyncStorage/);
     }
   });
   it("the panels ask the server for the shops only after the person opens the flow, and show nothing while a request waits", () => {
-    for (const [name, src] of [
-      ["web", webPanel],
-      ["phone", mobPanel],
-    ] as const) {
+    for (const [name, src] of [["web", webPanel], ["phone", mobPanel]] as const) {
       expect(src, name).toContain('useAccountDeletionShops(step !== "closed")');
       expect(src, name).toContain("if (current.data?.request) return null;");
     }

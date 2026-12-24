@@ -9,13 +9,9 @@ const squash = (s: string) => s.replace(/--.*$/gm, "").replace(/\s+/g, " ").trim
 describe("load tests, phase 151", () => {
   it("scenario (b) loads the very statement of reserveLevel (same table, same condition)", () => {
     const repo = squash(read("backend/src/modules/inventory/repo.ts"));
-    expect(repo).toContain(
-      "update public.inventory_levels set reserved = reserved + $3 where shop_id = $1 and variant_id = $2 and on_hand - reserved >= $3",
-    );
+    expect(repo).toContain("update public.inventory_levels set reserved = reserved + $3 where shop_id = $1 and variant_id = $2 and on_hand - reserved >= $3");
     const script = squash(read("loadtests/last-unit/reserve.pgbench"));
-    expect(script).toContain(
-      "update public.inventory_levels set reserved = reserved + 1 where shop_id = '__shop_id__' and variant_id = '__variant_id__' and on_hand - reserved >= 1",
-    );
+    expect(script).toContain("update public.inventory_levels set reserved = reserved + 1 where shop_id = '__shop_id__' and variant_id = '__variant_id__' and on_hand - reserved >= 1");
   });
   it("run.sh is for staging with checked inputs, sets up, loads, then verifies", () => {
     const run = read("loadtests/last-unit/run.sh");
@@ -35,33 +31,12 @@ describe("load tests, phase 151", () => {
   });
   it("the invariants use tables and columns that exist in the migrations", () => {
     const sql = read("loadtests/verify/invariants.sql");
-    const migrations = [
-      "20261109120000_inventory.sql",
-      "20261205160000_orders.sql",
-      "20261206120000_payments.sql",
-      "20261111120000_webhook_inbox.sql",
-      "20261113120000_customers_conversations.sql",
-    ]
+    const migrations = ["20261109120000_inventory.sql", "20261205160000_orders.sql", "20261206120000_payments.sql", "20261111120000_webhook_inbox.sql", "20261113120000_customers_conversations.sql"]
       .map((f) => read(`supabase/migrations/${f}`))
       .join("\n");
-    for (const t of [
-      "inventory_levels",
-      "stock_reservations",
-      "inventory_movements",
-      "orders",
-      "payments",
-      "messages",
-    ])
-      expect(sql).toContain(`public.${t}`);
+    for (const t of ["inventory_levels", "stock_reservations", "inventory_movements", "orders", "payments", "messages"]) expect(sql).toContain(`public.${t}`);
     expect(sql).toContain("private.webhook_events");
-    for (const c of [
-      "finished_at",
-      "idempotency_key",
-      "locked_until",
-      "attempts",
-      "external_message_id",
-    ])
-      expect(migrations).toContain(c);
+    for (const c of ["finished_at", "idempotency_key", "locked_until", "attempts", "external_message_id"]) expect(migrations).toContain(c);
     expect((sql.match(/Information [AB]:/g) ?? []).length).toBe(2);
   });
 });

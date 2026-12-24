@@ -51,20 +51,10 @@ export function AccessGate({ children }: { children: ReactNode }) {
           }}
           className="mt-3 rounded border border-slate-300 px-3 py-1 disabled:opacity-50"
         >
-          {cooldown.secondsLeft > 0
-            ? t("auth.resendWait", { seconds: cooldown.secondsLeft })
-            : t("auth.resendEmail")}
+          {cooldown.secondsLeft > 0 ? t("auth.resendWait", { seconds: cooldown.secondsLeft }) : t("auth.resendEmail")}
         </button>
-        {message && (
-          <p role="status" className="mt-2 text-slate-700">
-            {message}
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={() => void signOut().catch(() => undefined)}
-          className="mt-3 block text-slate-600 underline"
-        >
+        {message && <p role="status" className="mt-2 text-slate-700">{message}</p>}
+        <button type="button" onClick={() => void signOut().catch(() => undefined)} className="mt-3 block text-slate-600 underline">
           {t("auth.signOut")}
         </button>
       </section>,

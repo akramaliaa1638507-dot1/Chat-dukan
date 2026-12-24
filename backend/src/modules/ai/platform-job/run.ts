@@ -28,38 +28,16 @@ export interface PlatformJobDeps {
   aiDisabled: boolean;
   now?: () => Date;
 }
-export interface PlatformJobContext {
-  signal: AbortSignal;
-  logger: Logger;
-}
+export interface PlatformJobContext { signal: AbortSignal; logger: Logger }
 
-const errName = (e: unknown): string =>
-  e instanceof Error && /^[A-Za-z0-9_]{1,40}$/.test(e.name) ? e.name : "error";
-const label = (p: { start: string; end: string }): string =>
-  p.start === p.end ? p.start : `${p.start}..${p.end}`;
+const errName = (e: unknown): string => (e instanceof Error && /^[A-Za-z0-9_]{1,40}$/.test(e.name) ? e.name : "error");
+const label = (p: { start: string; end: string }): string => (p.start === p.end ? p.start : `${p.start}..${p.end}`);
 
-export async function runPlatformReports(
-  deps: PlatformJobDeps,
-  ctx: PlatformJobContext,
-): Promise<Record<string, number>> {
+export async function runPlatformReports(deps: PlatformJobDeps, ctx: PlatformJobContext): Promise<Record<string, number>> {
   const now = (deps.now ?? (() => new Date()))();
   const { logger, signal } = ctx;
   const failures: JobFailure[] = [];
-  const n = {
-    planned: 0,
-    created: 0,
-    existing: 0,
-    narrated: 0,
-    tablesOnly: 0,
-    failed: 0,
-    blocked: 0,
-    delivered: 0,
-    deliveryFailed: 0,
-    deliverySkipped: 0,
-    purgedReports: 0,
-    purgedRuns: 0,
-    alerted: 0,
-  };
+  const n = { planned: 0, created: 0, existing: 0, narrated: 0, tablesOnly: 0, failed: 0, blocked: 0, delivered: 0, deliveryFailed: 0, deliverySkipped: 0, purgedReports: 0, purgedRuns: 0, alerted: 0 };
 
   // 1. generate
   if (deps.aiDisabled) {
@@ -78,31 +56,19 @@ export async function runPlatformReports(
           try {
             const out = await produceReport(
               { source: deps.source, store: deps.store, narrator: deps.narrator, now: () => now },
-              {
-                kind: p.kind,
-                period: p.period,
-                agentId,
-                correlationId: `report:${p.kind}:${p.period.start}:${p.period.end}`,
-              },
+              { kind: p.kind, period: p.period, agentId, correlationId: `report:${p.kind}:${p.period.start}:${p.period.end}` },
             );
             if (out.narrative === "existing") n.existing += 1;
             else n.created += 1;
             if (out.narrative === "stored") n.narrated += 1;
             if (out.narrative === "none" || out.narrative === "not_stored") {
               n.tablesOnly += 1;
-              failures.push({
-                kind: p.kind,
-                period: label(p.period),
-                code: `narrative_${out.reason ?? "none"}`,
-              });
+              failures.push({ kind: p.kind, period: label(p.period), code: `narrative_${out.reason ?? "none"}` });
             }
           } catch (err) {
             n.failed += 1;
             failures.push({ kind: p.kind, period: label(p.period), code: `build_${errName(err)}` });
-            logger.error(
-              { kind: p.kind, period: label(p.period), err: errName(err) },
-              "platform report could not be built; the others go on",
-            );
+            logger.error({ kind: p.kind, period: label(p.period), err: errName(err) }, "platform report could not be built; the others go on");
           }
         }
       }
@@ -116,9 +82,7 @@ export async function runPlatformReports(
   // 2. deliver
   if (deps.email === null || deps.ownerEmail === null) {
     n.deliverySkipped = 1;
-    logger.info(
-      "no email sender or no PLATFORM_OWNER_EMAIL: platform reports are stored, not emailed",
-    );
+    logger.info("no email sender or no PLATFORM_OWNER_EMAIL: platform reports are stored, not emailed");
   } else {
     try {
       const pending = await deps.repo.toDeliver();
@@ -131,20 +95,14 @@ export async function runPlatformReports(
             n.delivered += 1;
           } catch (err) {
             n.deliveryFailed += 1;
-            logger.error(
-              { err: errName(err) },
-              "a report was emailed but could not be marked delivered; it may be sent again",
-            );
+            logger.error({ err: errName(err) }, "a report was emailed but could not be marked delivered; it may be sent again");
           }
         }
       }
     } catch (err) {
       n.deliveryFailed += 1;
       failures.push({ kind: "job", period: null, code: `deliver_${errName(err)}` });
-      logger.error(
-        { err: errName(err) },
-        "platform report email failed; the reports stay undelivered and are tried again",
-      );
+      logger.error({ err: errName(err) }, "platform report email failed; the reports stay undelivered and are tried again");
     }
   }
 
@@ -160,10 +118,7 @@ export async function runPlatformReports(
 
   // 4. alert
   if (failures.length > 0) {
-    logger.error(
-      { problems: failures.map((f) => `${f.kind}:${f.code}`) },
-      "platform reports had problems",
-    );
+    logger.error({ problems: failures.map((f) => `${f.kind}:${f.code}`) }, "platform reports had problems");
     if (deps.email !== null && deps.ownerEmail !== null) {
       try {
         await deps.email.send(deps.ownerEmail, renderAlert(failures, now));

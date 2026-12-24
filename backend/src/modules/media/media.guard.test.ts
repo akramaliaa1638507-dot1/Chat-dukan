@@ -9,11 +9,7 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8"
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
-    return statSync(p).isDirectory()
-      ? sourceFiles(p)
-      : p.endsWith(".ts") && !p.endsWith(".test.ts")
-        ? [p]
-        : [];
+    return statSync(p).isDirectory() ? sourceFiles(p) : p.endsWith(".ts") && !p.endsWith(".test.ts") ? [p] : [];
   });
 }
 
@@ -38,9 +34,7 @@ describe("customer files: guards", () => {
   it("no call to an outside service sits inside a transaction", () => {
     for (const f of ["download.ts", "delete-sweep.ts", "link.ts"]) {
       const code = read(`./${f}`);
-      for (const m of code.matchAll(
-        /inJobTx\([^)]*\(q\) => ([^)]*)\)|inShopTx\([^)]*\(q\) => ([^)]*)\)/g,
-      )) {
+      for (const m of code.matchAll(/inJobTx\([^)]*\(q\) => ([^)]*)\)|inShopTx\([^)]*\(q\) => ([^)]*)\)/g)) {
         expect(m[0], f).not.toMatch(/storage\.|graph\.|fetch\(/);
       }
     }
@@ -54,17 +48,13 @@ describe("customer files: guards", () => {
   });
 
   it("only the listed types are stored, and a document is always a download", () => {
-    expect(read("./rules.ts").replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(
-      /svg|text\/html|javascript/,
-    );
+    expect(read("./rules.ts").replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/svg|text\/html|javascript/);
     expect(read("./link.ts")).toContain('row.kind === "document" ? "file" : undefined');
   });
 
   it("the link route needs conversations.read and the shop checks come first", () => {
     const code = readFileSync(new URL("../../routes/message-media.ts", import.meta.url), "utf8");
-    expect(code).toContain(
-      'requireShop(identity, "conversations.read"), limits.shop, limits.conversations',
-    );
+    expect(code).toContain('requireShop(identity, "conversations.read"), limits.shop, limits.conversations');
     expect(code).toContain("getShop(req).id");
   });
 

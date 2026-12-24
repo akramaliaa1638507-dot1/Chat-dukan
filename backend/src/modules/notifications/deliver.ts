@@ -21,9 +21,7 @@ export const MESSAGE_ALERT = {
   pushBody: "Open the app to reply | جواب کے لیے ایپ کھولیں",
 } as const;
 
-type Planned =
-  | { kind: "email"; membershipId: string; to: string }
-  | { kind: "push"; membershipId: string; tokens: string[] };
+type Planned = { kind: "email"; membershipId: string; to: string } | { kind: "push"; membershipId: string; tokens: string[] };
 
 /** Phase 28B-3b: a customer the AI could not answer. Same rules: no customer named, nothing quoted, both languages. */
 export const HANDOVER_ALERT = {
@@ -43,50 +41,31 @@ export const HANDOVER_ALERT = {
  * A channel whose provider is not set up (no email service) is left alone: no row, nothing sent. Known gap, as for WhatsApp: a crash between
  * step 2 and step 3 sends again on the retry.
  */
-export function createDeliverHandler(deps: {
-  repo: DeliveryRepo;
-  email: EmailSender | null;
-  push: PushSender;
-  cooldown?: { email: number; push: number };
-}): OutboxHandler {
+export function createDeliverHandler(deps: { repo: DeliveryRepo; email: EmailSender | null; push: PushSender; cooldown?: { email: number; push: number } }): OutboxHandler {
   const { repo, email, push } = deps;
   const cooldown = deps.cooldown ?? DELIVERY_COOLDOWN_SECONDS;
 
   return async (ctx) => {
     const notificationId = ctx.event.payload["notificationId"];
-    if (typeof notificationId !== "string" || !UUID.test(notificationId))
-      throw new PermanentJobError("notification delivery event without a valid id");
+    if (typeof notificationId !== "string" || !UUID.test(notificationId)) throw new PermanentJobError("notification delivery event without a valid id");
 
     const plan = await ctx.inTx(async (q) => {
       const n = await repo.notification(q, ctx.shopId, notificationId);
-      if (!n || (n.kind !== "message_received" && n.kind !== "handover"))
-        return { records: [] as DeliveryRecord[], sends: [] as Planned[], kind: null };
+      if (!n || (n.kind !== "message_received" && n.kind !== "handover")) return { records: [] as DeliveryRecord[], sends: [] as Planned[], kind: null };
       const kind = n.kind;
       const decided = await repo.decided(q, ctx.shopId, notificationId);
       const records: DeliveryRecord[] = [];
       const sends: Planned[] = [];
       for (const r of await repo.recipients(q, ctx.shopId)) {
-        const skip = (channel: "email" | "push"): DeliveryRecord => ({
-          notificationId,
-          membershipId: r.membership_id,
-          channel,
-          status: "skipped",
-          reason: "cooldown",
-        });
+        const skip = (channel: "email" | "push"): DeliveryRecord => ({ notificationId, membershipId: r.membership_id, channel, status: "skipped", reason: "cooldown" });
         if (email && r.email_enabled && r.email && !decided.has(`${r.membership_id}:email`)) {
-          if (
-            await repo.sentRecently(q, ctx.shopId, r.membership_id, "email", cooldown.email, kind)
-          )
-            records.push(skip("email"));
+          if (await repo.sentRecently(q, ctx.shopId, r.membership_id, "email", cooldown.email, kind)) records.push(skip("email"));
           else sends.push({ kind: "email", membershipId: r.membership_id, to: r.email });
         }
         if (r.push_enabled && !decided.has(`${r.membership_id}:push`)) {
           const tokens = await repo.pushTokens(q, ctx.shopId, r.membership_id);
           if (tokens.length > 0) {
-            if (
-              await repo.sentRecently(q, ctx.shopId, r.membership_id, "push", cooldown.push, kind)
-            )
-              records.push(skip("push"));
+            if (await repo.sentRecently(q, ctx.shopId, r.membership_id, "push", cooldown.push, kind)) records.push(skip("push"));
             else sends.push({ kind: "push", membershipId: r.membership_id, tokens });
           }
         }
@@ -100,22 +79,12 @@ export function createDeliverHandler(deps: {
     const dead: { membershipId: string; token: string }[] = [];
     let transient = false;
     for (const s of plan.sends) {
-      const rec = (status: "sent" | "failed", reason: string | null): DeliveryRecord => ({
-        notificationId,
-        membershipId: s.membershipId,
-        channel: s.kind,
-        status,
-        reason,
-      });
+      const rec = (status: "sent" | "failed", reason: string | null): DeliveryRecord => ({ notificationId, membershipId: s.membershipId, channel: s.kind, status, reason });
       try {
         if (s.kind === "email") {
           await email?.send(s.to, { subject: alert.subject, text: alert.text });
         } else {
-          const out = await push.send(s.tokens, {
-            title: alert.pushTitle,
-            body: alert.pushBody,
-            data: { notificationId },
-          });
+          const out = await push.send(s.tokens, { title: alert.pushTitle, body: alert.pushBody, data: { notificationId } });
           for (const token of out.invalidTokens) dead.push({ membershipId: s.membershipId, token });
         }
         done.push(rec("sent", null));
@@ -123,10 +92,7 @@ export function createDeliverHandler(deps: {
         if (!(err instanceof DeliveryError)) throw err;
         if (err.kind === "rejected") done.push(rec("failed", `rejected_${err.status ?? 0}`));
         else transient = true;
-        ctx.logger.warn(
-          { channel: s.kind, kind: err.kind, status: err.status },
-          "a notification could not be sent",
-        );
+        ctx.logger.warn({ channel: s.kind, kind: err.kind, status: err.status }, "a notification could not be sent");
       }
     }
 

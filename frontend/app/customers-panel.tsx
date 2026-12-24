@@ -1,32 +1,8 @@
 "use client";
 
-import {
-  addressDraftToRequest,
-  customerDraftToCreate,
-  customerDraftToUpdate,
-  customerTitle,
-  draftFromCustomer,
-  emptyAddressDraft,
-  emptyCustomerDraft,
-} from "@chatdukan/shared";
-import type {
-  AddressDraft,
-  CustomerAddress,
-  CustomerDetail,
-  CustomerDraft,
-  ShopMembership,
-} from "@chatdukan/shared";
-import {
-  useActiveShop,
-  useAddAddress,
-  useCountries,
-  useCreateCustomer,
-  useCustomer,
-  useCustomers,
-  useDeleteAddress,
-  useUpdateAddress,
-  useUpdateCustomer,
-} from "@chatdukan/shared/hooks";
+import { addressDraftToRequest, customerDraftToCreate, customerDraftToUpdate, customerTitle, draftFromCustomer, emptyAddressDraft, emptyCustomerDraft } from "@chatdukan/shared";
+import type { AddressDraft, CustomerAddress, CustomerDetail, CustomerDraft, ShopMembership } from "@chatdukan/shared";
+import { useActiveShop, useAddAddress, useCountries, useCreateCustomer, useCustomer, useCustomers, useDeleteAddress, useUpdateAddress, useUpdateCustomer } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -43,15 +19,8 @@ const PAGE = 50;
  */
 export function CustomersPanel() {
   const { activeShop } = useActiveShop();
-  if (
-    !activeShop ||
-    activeShop.status === "onboarding" ||
-    !activeShop.permissions.includes("conversations.read")
-  )
-    return null;
-  return (
-    <Customers shop={activeShop} canWrite={activeShop.permissions.includes("messages.send")} />
-  );
+  if (!activeShop || activeShop.status === "onboarding" || !activeShop.permissions.includes("conversations.read")) return null;
+  return <Customers shop={activeShop} canWrite={activeShop.permissions.includes("messages.send")} />;
 }
 
 function Customers({ shop, canWrite }: { shop: ShopMembership; canWrite: boolean }) {
@@ -67,11 +36,7 @@ function Customers({ shop, canWrite }: { shop: ShopMembership; canWrite: boolean
     if (id) setOpenId(id);
   }, []);
 
-  const list = useCustomers(shop.id, {
-    limit: PAGE,
-    offset,
-    ...(search.trim() ? { q: search.trim() } : {}),
-  });
+  const list = useCustomers(shop.id, { limit: PAGE, offset, ...(search.trim() ? { q: search.trim() } : {}) });
 
   if (openId) {
     return (
@@ -86,17 +51,7 @@ function Customers({ shop, canWrite }: { shop: ShopMembership; canWrite: boolean
       />
     );
   }
-  if (adding)
-    return (
-      <AddCustomer
-        shop={shop}
-        onDone={(id) => {
-          setAdding(false);
-          setOpenId(id);
-        }}
-        onBack={() => setAdding(false)}
-      />
-    );
+  if (adding) return <AddCustomer shop={shop} onDone={(id) => { setAdding(false); setOpenId(id); }} onBack={() => setAdding(false)} />;
 
   return (
     <section className="mt-6 flex flex-col gap-3 text-sm">
@@ -124,46 +79,23 @@ function Customers({ shop, canWrite }: { shop: ShopMembership; canWrite: boolean
           {errorMessage(list.error)}
         </p>
       )}
-      {list.data && list.data.customers.length === 0 && (
-        <p className="text-slate-600">{t("customers.empty")}</p>
-      )}
+      {list.data && list.data.customers.length === 0 && <p className="text-slate-600">{t("customers.empty")}</p>}
       <ul className="flex flex-col divide-y divide-slate-200 rounded border border-slate-200">
         {list.data?.customers.map((c) => (
           <li key={c.id}>
-            <button
-              type="button"
-              onClick={() => setOpenId(c.id)}
-              className="flex w-full flex-col gap-1 p-3 text-start"
-            >
-              <span className="font-medium">
-                {customerTitle(
-                  { ...c },
-                  t(c.anonymized ? "customers.erased" : "customers.unknown"),
-                )}
-              </span>
-              <span className="text-slate-600">
-                {[c.phone_e164, c.email].filter(Boolean).join(" · ")}
-              </span>
+            <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full flex-col gap-1 p-3 text-start">
+              <span className="font-medium">{customerTitle({ ...c }, t(c.anonymized ? "customers.erased" : "customers.unknown"))}</span>
+              <span className="text-slate-600">{[c.phone_e164, c.email].filter(Boolean).join(" · ")}</span>
             </button>
           </li>
         ))}
       </ul>
       {list.data && list.data.total > list.data.limit && (
         <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE))}
-            className={plainButton}
-          >
+          <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className={plainButton}>
             ‹
           </button>
-          <button
-            type="button"
-            disabled={offset + PAGE >= list.data.total}
-            onClick={() => setOffset(offset + PAGE)}
-            className={plainButton}
-          >
+          <button type="button" disabled={offset + PAGE >= list.data.total} onClick={() => setOffset(offset + PAGE)} className={plainButton}>
             ›
           </button>
         </div>
@@ -172,48 +104,22 @@ function Customers({ shop, canWrite }: { shop: ShopMembership; canWrite: boolean
   );
 }
 
-function FieldsForm({
-  draft,
-  setDraft,
-  bad,
-}: {
-  draft: CustomerDraft;
-  setDraft: (d: CustomerDraft) => void;
-  bad: string | null;
-}) {
+function FieldsForm({ draft, setDraft, bad }: { draft: CustomerDraft; setDraft: (d: CustomerDraft) => void; bad: string | null }) {
   const { t } = useTranslation();
   return (
     <>
       <label className="flex flex-col gap-1">
         {t("customers.name")}
-        <input
-          value={draft.displayName}
-          maxLength={120}
-          onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
-          aria-invalid={bad === "display_name"}
-          className={input}
-        />
+        <input value={draft.displayName} maxLength={120} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} aria-invalid={bad === "display_name"} className={input} />
       </label>
       <label className="flex flex-col gap-1">
         {t("customers.phone")}
-        <input
-          value={draft.phone}
-          inputMode="tel"
-          onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
-          aria-invalid={bad === "phone"}
-          className={input}
-        />
+        <input value={draft.phone} inputMode="tel" onChange={(e) => setDraft({ ...draft, phone: e.target.value })} aria-invalid={bad === "phone"} className={input} />
       </label>
       <p className="text-xs text-slate-500">{t("customers.phoneHint")}</p>
       <label className="flex flex-col gap-1">
         {t("customers.email")}
-        <input
-          value={draft.email}
-          inputMode="email"
-          onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-          aria-invalid={bad === "email"}
-          className={input}
-        />
+        <input value={draft.email} inputMode="email" onChange={(e) => setDraft({ ...draft, email: e.target.value })} aria-invalid={bad === "email"} className={input} />
       </label>
       {bad && (
         <p role="alert" className="text-red-700">
@@ -224,15 +130,7 @@ function FieldsForm({
   );
 }
 
-function AddCustomer({
-  shop,
-  onDone,
-  onBack,
-}: {
-  shop: ShopMembership;
-  onDone: (id: string) => void;
-  onBack: () => void;
-}) {
+function AddCustomer({ shop, onDone, onBack }: { shop: ShopMembership; onDone: (id: string) => void; onBack: () => void }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const create = useCreateCustomer(shop.id);
@@ -272,17 +170,7 @@ function AddCustomer({
   );
 }
 
-function CustomerDetailView({
-  shop,
-  customerId,
-  canWrite,
-  onBack,
-}: {
-  shop: ShopMembership;
-  customerId: string;
-  canWrite: boolean;
-  onBack: () => void;
-}) {
+function CustomerDetailView({ shop, customerId, canWrite, onBack }: { shop: ShopMembership; customerId: string; canWrite: boolean; onBack: () => void }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const customer = useCustomer(shop.id, customerId);
@@ -303,17 +191,7 @@ function CustomerDetailView({
   return <Detail shop={shop} customer={customer.data} canWrite={canWrite} onBack={onBack} />;
 }
 
-function Detail({
-  shop,
-  customer,
-  canWrite,
-  onBack,
-}: {
-  shop: ShopMembership;
-  customer: CustomerDetail;
-  canWrite: boolean;
-  onBack: () => void;
-}) {
+function Detail({ shop, customer, canWrite, onBack }: { shop: ShopMembership; customer: CustomerDetail; canWrite: boolean; onBack: () => void }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const update = useUpdateCustomer(shop.id, customer.id);
@@ -327,18 +205,11 @@ function Detail({
       <button type="button" onClick={onBack} className={plainButton}>
         {t("customers.back")}
       </button>
-      <h2 className="text-lg font-semibold">
-        {customerTitle(customer, t(customer.anonymized ? "customers.erased" : "customers.unknown"))}
-      </h2>
+      <h2 className="text-lg font-semibold">{customerTitle(customer, t(customer.anonymized ? "customers.erased" : "customers.unknown"))}</h2>
       <p className="text-slate-600">
-        {t(`customers.source.${customer.source}`)} ·{" "}
-        {t("customers.since", { date: new Date(customer.created_at).toLocaleDateString() })}
+        {t(`customers.source.${customer.source}`)} · {t("customers.since", { date: new Date(customer.created_at).toLocaleDateString() })}
       </p>
-      {customer.anonymized && (
-        <p className="rounded border border-slate-200 p-3 text-slate-700">
-          {t("customers.anonymized")}
-        </p>
-      )}
+      {customer.anonymized && <p className="rounded border border-slate-200 p-3 text-slate-700">{t("customers.anonymized")}</p>}
 
       {!customer.anonymized && (
         <form
@@ -352,12 +223,7 @@ function Detail({
               return;
             }
             setBad(null);
-            update.mutate(r.value, {
-              onSuccess: (c) => {
-                setSaved(true);
-                setDraft(draftFromCustomer(c));
-              },
-            });
+            update.mutate(r.value, { onSuccess: (c) => { setSaved(true); setDraft(draftFromCustomer(c)); } });
           }}
         >
           {editable ? (
@@ -418,15 +284,7 @@ function Detail({
   );
 }
 
-function Addresses({
-  shop,
-  customer,
-  canWrite,
-}: {
-  shop: ShopMembership;
-  customer: CustomerDetail;
-  canWrite: boolean;
-}) {
+function Addresses({ shop, customer, canWrite }: { shop: ShopMembership; customer: CustomerDetail; canWrite: boolean }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const { language } = useLanguage();
@@ -453,21 +311,11 @@ function Addresses({
       {canWrite && (
         <span className="flex gap-2">
           {!a.is_default && (
-            <button
-              type="button"
-              disabled={change.isPending}
-              onClick={() => change.mutate({ addressId: a.id, body: { is_default: true } })}
-              className={plainButton}
-            >
+            <button type="button" disabled={change.isPending} onClick={() => change.mutate({ addressId: a.id, body: { is_default: true } })} className={plainButton}>
               {t("customers.addresses.makeDefault")}
             </button>
           )}
-          <button
-            type="button"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate(a.id)}
-            className={plainButton}
-          >
+          <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(a.id)} className={plainButton}>
             {t("customers.addresses.delete")}
           </button>
         </span>
@@ -478,12 +326,8 @@ function Addresses({
   return (
     <div className="flex flex-col gap-2">
       <h3 className="font-semibold">{t("customers.addresses.title")}</h3>
-      {customer.addresses.length === 0 && (
-        <p className="text-slate-600">{t("customers.addresses.empty")}</p>
-      )}
-      <ul className="flex flex-col divide-y divide-slate-200 rounded border border-slate-200">
-        {customer.addresses.map(row)}
-      </ul>
+      {customer.addresses.length === 0 && <p className="text-slate-600">{t("customers.addresses.empty")}</p>}
+      <ul className="flex flex-col divide-y divide-slate-200 rounded border border-slate-200">{customer.addresses.map(row)}</ul>
       {(change.isError || remove.isError) && (
         <p role="alert" className="text-red-700">
           {errorMessage(change.error ?? remove.error)}
@@ -505,40 +349,17 @@ function Addresses({
               return;
             }
             setBad(null);
-            add.mutate(r.value, {
-              onSuccess: () => {
-                setOpen(false);
-                setDraft(emptyAddressDraft(shop.business_country));
-              },
-            });
+            add.mutate(r.value, { onSuccess: () => { setOpen(false); setDraft(emptyAddressDraft(shop.business_country)); } });
           }}
         >
           <label className="flex flex-col gap-1">
             {t("customers.addresses.label")}
-            <input
-              value={draft.label}
-              maxLength={40}
-              onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-              className={input}
-            />
+            <input value={draft.label} maxLength={40} onChange={(e) => setDraft({ ...draft, label: e.target.value })} className={input} />
           </label>
           <label className="flex flex-col gap-1">
             {t("customers.addresses.country")}
-            <select
-              value={draft.countryCode}
-              onChange={(e) => setDraft({ ...draft, countryCode: e.target.value })}
-              aria-invalid={bad === "country_code"}
-              className={input}
-            >
-              {(
-                countries.data?.countries ?? [
-                  {
-                    code: shop.business_country,
-                    nameEn: shop.business_country,
-                    nameNative: shop.business_country,
-                  },
-                ]
-              ).map((c) => (
+            <select value={draft.countryCode} onChange={(e) => setDraft({ ...draft, countryCode: e.target.value })} aria-invalid={bad === "country_code"} className={input}>
+              {(countries.data?.countries ?? [{ code: shop.business_country, nameEn: shop.business_country, nameNative: shop.business_country }]).map((c) => (
                 <option key={c.code} value={c.code}>
                   {language === "ur" || c.nameNative === c.nameEn ? c.nameNative : c.nameEn}
                 </option>
@@ -547,48 +368,22 @@ function Addresses({
           </label>
           <label className="flex flex-col gap-1">
             {t("customers.addresses.city")}
-            <input
-              value={draft.city}
-              maxLength={100}
-              onChange={(e) => setDraft({ ...draft, city: e.target.value })}
-              aria-invalid={bad === "city"}
-              className={input}
-            />
+            <input value={draft.city} maxLength={100} onChange={(e) => setDraft({ ...draft, city: e.target.value })} aria-invalid={bad === "city"} className={input} />
           </label>
           <label className="flex flex-col gap-1">
             {t("customers.addresses.line1")}
-            <input
-              value={draft.line1}
-              maxLength={200}
-              onChange={(e) => setDraft({ ...draft, line1: e.target.value })}
-              aria-invalid={bad === "line1"}
-              className={input}
-            />
+            <input value={draft.line1} maxLength={200} onChange={(e) => setDraft({ ...draft, line1: e.target.value })} aria-invalid={bad === "line1"} className={input} />
           </label>
           <label className="flex flex-col gap-1">
             {t("customers.addresses.line2")}
-            <input
-              value={draft.line2}
-              maxLength={200}
-              onChange={(e) => setDraft({ ...draft, line2: e.target.value })}
-              className={input}
-            />
+            <input value={draft.line2} maxLength={200} onChange={(e) => setDraft({ ...draft, line2: e.target.value })} className={input} />
           </label>
           <label className="flex flex-col gap-1">
             {t("customers.addresses.postal")}
-            <input
-              value={draft.postalCode}
-              maxLength={20}
-              onChange={(e) => setDraft({ ...draft, postalCode: e.target.value })}
-              className={input}
-            />
+            <input value={draft.postalCode} maxLength={20} onChange={(e) => setDraft({ ...draft, postalCode: e.target.value })} className={input} />
           </label>
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={draft.isDefault}
-              onChange={(e) => setDraft({ ...draft, isDefault: e.target.checked })}
-            />
+            <input type="checkbox" checked={draft.isDefault} onChange={(e) => setDraft({ ...draft, isDefault: e.target.checked })} />
             {t("customers.addresses.default")}
           </label>
           {bad && (

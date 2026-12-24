@@ -6,27 +6,15 @@ import { describe, expect, it } from "vitest";
 // new reads a table.
 const dir = new URL("./", import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
-const strip = (s: string): string =>
-  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const read = (f: string): string => strip(readFileSync(new URL(f, dir), "utf8"));
 
 describe("platform report job: what it may do", () => {
   it("only repo.ts runs SQL, and it calls exactly the worker-only functions of migrations 39 and 43", () => {
-    for (const f of files.filter((x) => x !== "repo.ts"))
-      expect(read(f), f).not.toMatch(/\.query\(|inJobTx|inShopTx|inUserTx|inAgentTx|db\/pool/);
-    const names = [
-      ...new Set([...read("repo.ts").matchAll(/private\.([a-z_]+)\(/g)].map((m) => m[1])),
-    ].sort();
-    expect(names).toEqual([
-      "mark_platform_report_delivered",
-      "platform_report_agent",
-      "platform_reports_to_deliver",
-      "purge_platform_ai_runs",
-      "purge_platform_reports",
-    ]);
-    expect(read("repo.ts")).not.toMatch(
-      /\b(insert into|update public|delete from|public\.platform_|public\.ai_)/i,
-    );
+    for (const f of files.filter((x) => x !== "repo.ts")) expect(read(f), f).not.toMatch(/\.query\(|inJobTx|inShopTx|inUserTx|inAgentTx|db\/pool/);
+    const names = [...new Set([...read("repo.ts").matchAll(/private\.([a-z_]+)\(/g)].map((m) => m[1]))].sort();
+    expect(names).toEqual(["mark_platform_report_delivered", "platform_report_agent", "platform_reports_to_deliver", "purge_platform_ai_runs", "purge_platform_reports"]);
+    expect(read("repo.ts")).not.toMatch(/\b(insert into|update public|delete from|public\.platform_|public\.ai_)/i);
   });
   it("the figures are read only after `set local role app_platform_ai`, in the same transaction, and the source SQL is the phase 91 text", () => {
     const r = read("repo.ts");
@@ -58,9 +46,7 @@ describe("platform report job: what it may do", () => {
   });
   it("a report is marked delivered only after the email was sent, and only the ones whose text was in it", () => {
     const run = read("run.ts");
-    expect(run.indexOf("email.send(deps.ownerEmail, { subject: digest.subject")).toBeLessThan(
-      run.indexOf("markDelivered("),
-    );
+    expect(run.indexOf("email.send(deps.ownerEmail, { subject: digest.subject")).toBeLessThan(run.indexOf("markDelivered("));
     expect(run).toContain("for (const id of digest.included)");
   });
   it("the email text holds no link and no markup, and cuts shop ids; the digest is size capped", () => {
@@ -72,9 +58,7 @@ describe("platform report job: what it may do", () => {
   });
   it("nothing here reads the environment, the random generator or the network, or sends anything but through the EmailSender it is given", () => {
     for (const f of files) {
-      expect(read(f), f).not.toMatch(
-        /process\.env|Date\.now|Math\.random|fetch\(|sendgrid|console\./i,
-      );
+      expect(read(f), f).not.toMatch(/process\.env|Date\.now|Math\.random|fetch\(|sendgrid|console\./i);
     }
   });
   it("every call of the job is a job transaction with no shop: no shop id appears anywhere", () => {

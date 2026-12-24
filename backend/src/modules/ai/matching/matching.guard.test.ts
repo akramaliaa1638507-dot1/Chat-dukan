@@ -2,21 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (f: string): string => readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
-const code = (f: string): string =>
-  read(f)
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^\s*\/\/.*$/gm, "");
-const sql = readFileSync(
-  new URL("../../../../../supabase/migrations/20261121140000_product_aliases.sql", import.meta.url),
-  "utf8",
-);
+const code = (f: string): string => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const sql = readFileSync(new URL("../../../../../supabase/migrations/20261121140000_product_aliases.sql", import.meta.url), "utf8");
 
 describe("matching guards (phase 27-1)", () => {
   it("the pure stages touch no database, network, provider or environment", () => {
-    for (const f of ["score.ts", "matcher.ts", "quote.ts", "resolve.ts"])
-      expect(code(f)).not.toMatch(
-        /db\/pool|\.query\(|fetch\(|provider\/|gateway\/|process\.env|Math\.random|Date\.now/,
-      );
+    for (const f of ["score.ts", "matcher.ts", "quote.ts", "resolve.ts"]) expect(code(f)).not.toMatch(/db\/pool|\.query\(|fetch\(|provider\/|gateway\/|process\.env|Math\.random|Date\.now/);
   });
   it("the repo only reads: no insert, update or delete, and every statement names the shop", () => {
     const t = code("repo.ts");

@@ -27,8 +27,7 @@ const secureStorage = {
     await secureStorage.removeItem(key);
     const parts: string[] = [];
     for (let i = 0; i < value.length; i += CHUNK_SIZE) parts.push(value.slice(i, i + CHUNK_SIZE));
-    for (let i = 0; i < parts.length; i++)
-      await SecureStore.setItemAsync(`${key}.${i}`, parts[i] ?? "");
+    for (let i = 0; i < parts.length; i++) await SecureStore.setItemAsync(`${key}.${i}`, parts[i] ?? "");
     await SecureStore.setItemAsync(`${key}.n`, String(parts.length));
   },
   async removeItem(key: string): Promise<void> {
@@ -78,15 +77,13 @@ const mfa = createMfaOps({
   listFactors: () => getSupabase().auth.mfa.listFactors(),
   getAuthenticatorAssuranceLevel: () => getSupabase().auth.mfa.getAuthenticatorAssuranceLevel(),
   enroll: (friendlyName) => getSupabase().auth.mfa.enroll({ factorType: "totp", friendlyName }),
-  challengeAndVerify: (factorId, code) =>
-    getSupabase().auth.mfa.challengeAndVerify({ factorId, code }),
+  challengeAndVerify: (factorId, code) => getSupabase().auth.mfa.challengeAndVerify({ factorId, code }),
   unenroll: (factorId) => getSupabase().auth.mfa.unenroll({ factorId }),
 });
 
 export const supabaseAuthAdapter: AuthAdapter = {
   async getAccessToken() {
-    if (!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
-      return null;
+    if (!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return null;
     const { data } = await getSupabase().auth.getSession();
     return data.session?.access_token ?? null;
   },

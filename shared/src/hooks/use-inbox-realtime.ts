@@ -25,10 +25,8 @@ export function useInboxRealtime(shopId: string | null, enabled: boolean): void 
     if (!adapter || !enabled || shopId === null || userId === null || status !== "signedIn") return;
     const key = liveKey(userId, shopId);
     const batcher = createSignalBatcher(SIGNAL_DELAY_MS, (targets) => {
-      if (targets.has("conversations"))
-        void queryClient.invalidateQueries({ queryKey: conversationsRoot(userId, shopId) });
-      if (targets.has("customers"))
-        void queryClient.invalidateQueries({ queryKey: customersRoot(userId, shopId) });
+      if (targets.has("conversations")) void queryClient.invalidateQueries({ queryKey: conversationsRoot(userId, shopId) });
+      if (targets.has("customers")) void queryClient.invalidateQueries({ queryKey: customersRoot(userId, shopId) });
     });
     const stop = adapter.subscribe(inboxTopic(shopId), {
       onSignal: (payload) => batcher.push(payload),

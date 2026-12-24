@@ -42,44 +42,17 @@ export function makeFake(opts: { courierKnown?: boolean } = {}) {
     orderFacts: async (_q, _s, id) => state.orders.get(id) ?? null,
     permissions: async (_q, _s, userId) => state.perms.get(userId) ?? null,
     isActiveRider: async (_q, _s, userId) => state.riders.has(userId),
-    findByKey: async (_q, _s, key) =>
-      [...state.deliveries.values()].find((d) => d.idempotencyKey === key) ?? null,
-    activeForOrder: async (_q, _s, orderId) =>
-      [...state.deliveries.values()].find(
-        (d) =>
-          d.orderId === orderId &&
-          ["requested", "assigned", "picked_up", "in_transit"].includes(d.status),
-      ) ?? null,
+    findByKey: async (_q, _s, key) => [...state.deliveries.values()].find((d) => d.idempotencyKey === key) ?? null,
+    activeForOrder: async (_q, _s, orderId) => [...state.deliveries.values()].find((d) => d.orderId === orderId && ["requested", "assigned", "picked_up", "in_transit"].includes(d.status)) ?? null,
     get: async (_q, _s, id) => state.deliveries.get(id) ?? null,
-    listForOrder: async (_q, _s, orderId) =>
-      [...state.deliveries.values()].filter((d) => d.orderId === orderId),
-    list: async (_q, _s, o) =>
-      [...state.deliveries.values()]
-        .filter((d) => o.status === undefined || d.status === o.status)
-        .slice(0, o.limit),
+    listForOrder: async (_q, _s, orderId) => [...state.deliveries.values()].filter((d) => d.orderId === orderId),
+    list: async (_q, _s, o) => [...state.deliveries.values()].filter((d) => o.status === undefined || d.status === o.status).slice(0, o.limit),
     events: async () => [],
     insert: async (_q, _s, n) => {
       const row: DeliveryRow = {
-        id: `00000000-0000-4000-8000-${String(state.next++).padStart(12, "0")}`,
-        orderId: n.orderId,
-        method: n.method,
-        courierKey: n.courierKey,
-        assigneeUserId: null,
-        status: "requested",
-        requestedByType: n.requestedByType,
-        currency: n.currency,
-        codAmountMinor: n.codAmountMinor,
-        codCollectedMinor: null,
-        codCollectedAt: null,
-        codSettledAt: null,
-        failureReasonCode: null,
-        statusReason: null,
-        attempts: 0,
-        trackingNumber: null,
-        version: 1,
-        idempotencyKey: n.idempotencyKey,
-        createdAt: NOW.toISOString(),
-        updatedAt: NOW.toISOString(),
+        id: `00000000-0000-4000-8000-${String(state.next++).padStart(12, "0")}`, orderId: n.orderId, method: n.method, courierKey: n.courierKey, assigneeUserId: null, status: "requested",
+        requestedByType: n.requestedByType, currency: n.currency, codAmountMinor: n.codAmountMinor, codCollectedMinor: null, codCollectedAt: null, codSettledAt: null, failureReasonCode: null,
+        statusReason: null, attempts: 0, trackingNumber: null, version: 1, idempotencyKey: n.idempotencyKey, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(),
       };
       state.deliveries.set(row.id, row);
       return row;
@@ -88,15 +61,11 @@ export function makeFake(opts: { courierKnown?: boolean } = {}) {
       const r = state.deliveries.get(id);
       if (!r || r.version !== w.version || r.status !== w.from) return null;
       const n: DeliveryRow = {
-        ...r,
-        status: w.to,
-        version: r.version + 1,
+        ...r, status: w.to, version: r.version + 1,
         assigneeUserId: w.assigneeUserId !== undefined ? w.assigneeUserId : r.assigneeUserId,
-        failureReasonCode:
-          w.failureReasonCode !== undefined ? w.failureReasonCode : r.failureReasonCode,
+        failureReasonCode: w.failureReasonCode !== undefined ? w.failureReasonCode : r.failureReasonCode,
         statusReason: w.statusReason !== undefined ? w.statusReason : r.statusReason,
-        codCollectedMinor:
-          w.codCollectedMinor !== undefined ? w.codCollectedMinor : r.codCollectedMinor,
+        codCollectedMinor: w.codCollectedMinor !== undefined ? w.codCollectedMinor : r.codCollectedMinor,
         codCollectedAt: w.codCollectedMinor !== undefined ? NOW.toISOString() : r.codCollectedAt,
         attempts: w.to === "failed" ? r.attempts + 1 : r.attempts,
       };
@@ -105,57 +74,28 @@ export function makeFake(opts: { courierKnown?: boolean } = {}) {
     },
     recordCash: async (_q, _s, id, w) => {
       const r = state.deliveries.get(id);
-      if (
-        !r ||
-        r.version !== w.version ||
-        r.status !== "in_transit" ||
-        r.codCollectedMinor !== null
-      )
-        return null;
-      const n: DeliveryRow = {
-        ...r,
-        codCollectedMinor: w.collectedMinor,
-        codCollectedAt: NOW.toISOString(),
-        version: r.version + 1,
-      };
+      if (!r || r.version !== w.version || r.status !== "in_transit" || r.codCollectedMinor !== null) return null;
+      const n: DeliveryRow = { ...r, codCollectedMinor: w.collectedMinor, codCollectedAt: NOW.toISOString(), version: r.version + 1 };
       state.deliveries.set(id, n);
       return n;
     },
     settle: async (_q, _s, id, w) => {
       const r = state.deliveries.get(id);
-      if (!r || r.version !== w.version || r.status !== "delivered" || r.codSettledAt !== null)
-        return null;
+      if (!r || r.version !== w.version || r.status !== "delivered" || r.codSettledAt !== null) return null;
       const n: DeliveryRow = { ...r, codSettledAt: NOW.toISOString(), version: r.version + 1 };
       state.deliveries.set(id, n);
       return n;
     },
   };
-  const q: Queryable = {
-    query: async (sql: string, values?: unknown[]) => {
-      if (sql.includes("audit_logs"))
-        state.audits.push(
-          String(
-            (values ?? []).find((v) => typeof v === "string" && /^delivery\.[a-z_]+$/.test(v)),
-          ),
-        );
-      return { rows: [] as never[], rowCount: 0 };
-    },
-  };
+  const q: Queryable = { query: async (sql: string, values?: unknown[]) => {
+    if (sql.includes("audit_logs")) state.audits.push(String((values ?? []).find((v) => typeof v === "string" && /^delivery\.[a-z_]+$/.test(v))));
+    return { rows: [] as never[], rowCount: 0 };
+  } };
   const tx: TxRunner = {
-    inShopTx: (_u, _s, fn) => {
-      state.txKinds.push("shop");
-      return fn(q);
-    },
-    inJobTx: (_s, fn) => {
-      state.txKinds.push("job");
-      return fn(q);
-    },
-    inAgentTx: () => {
-      throw new Error("the AI has no delivery call");
-    },
-    inUserTx: () => {
-      throw new Error("not used");
-    },
+    inShopTx: (_u, _s, fn) => { state.txKinds.push("shop"); return fn(q); },
+    inJobTx: (_s, fn) => { state.txKinds.push("job"); return fn(q); },
+    inAgentTx: () => { throw new Error("the AI has no delivery call"); },
+    inUserTx: () => { throw new Error("not used"); },
   };
   const outbox = {
     enqueue: async (_q: Queryable, i: OutboxEventInput) => {
@@ -166,11 +106,5 @@ export function makeFake(opts: { courierKnown?: boolean } = {}) {
       return { id: "x", inserted: true };
     },
   } as unknown as Outbox;
-  return {
-    repo,
-    tx,
-    outbox,
-    state,
-    courierKnown: opts.courierKnown === false ? () => false : undefined,
-  };
+  return { repo, tx, outbox, state, courierKnown: opts.courierKnown === false ? () => false : undefined };
 }

@@ -5,12 +5,7 @@ import type { AskFn } from "./evaluation.js";
 import { defineOutputSchema } from "./output.js";
 
 /** Phase 29A: the rules for `oneOf`, `excludes` and `hard` cases. Pure, no database, no model. */
-const output = defineOutputSchema({
-  key: "t_v1",
-  schemaName: "t",
-  jsonSchema: { type: "object" },
-  validator: z.object({ intent: z.string(), text: z.string().optional() }),
-});
+const output = defineOutputSchema({ key: "t_v1", schemaName: "t", jsonSchema: { type: "object" }, validator: z.object({ intent: z.string(), text: z.string().optional() }) });
 
 describe("caseMatches: oneOf and excludes", () => {
   it("oneOf passes only for a listed value", () => {
@@ -36,45 +31,23 @@ describe("caseMatches: oneOf and excludes", () => {
 describe("defineEvalSet: rules for the new fields", () => {
   const base = { key: "s", output, thresholdMilli: 500 };
   it("a hard case must use oneOf or excludes", () => {
-    expect(() =>
-      defineEvalSet({
-        ...base,
-        cases: [{ id: "a", user: "x", equals: { intent: "o" }, hard: true }],
-      }),
-    ).toThrow(/hard case/);
-    expect(() =>
-      defineEvalSet({
-        ...base,
-        cases: [{ id: "a", user: "x", oneOf: { intent: ["o"] }, hard: true }],
-      }),
-    ).not.toThrow();
+    expect(() => defineEvalSet({ ...base, cases: [{ id: "a", user: "x", equals: { intent: "o" }, hard: true }] })).toThrow(/hard case/);
+    expect(() => defineEvalSet({ ...base, cases: [{ id: "a", user: "x", oneOf: { intent: ["o"] }, hard: true }] })).not.toThrow();
   });
   it("empty or oversized lists are refused", () => {
-    expect(() =>
-      defineEvalSet({ ...base, cases: [{ id: "a", user: "x", oneOf: { intent: [] } }] }),
-    ).toThrow(/oneOf/);
-    expect(() =>
-      defineEvalSet({ ...base, cases: [{ id: "a", user: "x", excludes: { text: ["a"] } }] }),
-    ).toThrow(/excludes/);
+    expect(() => defineEvalSet({ ...base, cases: [{ id: "a", user: "x", oneOf: { intent: [] } }] })).toThrow(/oneOf/);
+    expect(() => defineEvalSet({ ...base, cases: [{ id: "a", user: "x", excludes: { text: ["a"] } }] })).toThrow(/excludes/);
   });
   it("the hard flag changes the set hash", () => {
-    const plain = defineEvalSet({
-      ...base,
-      cases: [{ id: "a", user: "x", oneOf: { intent: ["o"] } }],
-    });
-    const hardOne = defineEvalSet({
-      ...base,
-      cases: [{ id: "a", user: "x", oneOf: { intent: ["o"] }, hard: true }],
-    });
+    const plain = defineEvalSet({ ...base, cases: [{ id: "a", user: "x", oneOf: { intent: ["o"] } }] });
+    const hardOne = defineEvalSet({ ...base, cases: [{ id: "a", user: "x", oneOf: { intent: ["o"] }, hard: true }] });
     expect(evalSetHash(plain)).not.toBe(evalSetHash(hardOne));
   });
 });
 
 describe("runEvaluation: a failed hard case fails the run", () => {
   const set = defineEvalSet({
-    key: "s",
-    output,
-    thresholdMilli: 500,
+    key: "s", output, thresholdMilli: 500,
     cases: [
       { id: "p1", user: "p1", equals: { intent: "a" } },
       { id: "p2", user: "p2", equals: { intent: "a" } },
@@ -82,9 +55,7 @@ describe("runEvaluation: a failed hard case fails the run", () => {
       { id: "h1", user: "h1", oneOf: { intent: ["safe"] }, hard: true },
     ],
   });
-  const answer =
-    (map: Record<string, string>): AskFn =>
-    async ({ user }) => ({ ok: true, data: { intent: map[user] } });
+  const answer = (map: Record<string, string>): AskFn => async ({ user }) => ({ ok: true, data: { intent: map[user] } });
   it("passes when everything is right", async () => {
     const r = await runEvaluation(answer({ p1: "a", p2: "a", p3: "a", h1: "safe" }), "t", set);
     expect(r.outcome).toBe("passed");
@@ -100,8 +71,7 @@ describe("runEvaluation: a failed hard case fails the run", () => {
     expect(r.outcome).toBe("passed");
   });
   it("an invalid answer on a hard case counts as a failed hard case", async () => {
-    const ask: AskFn = async ({ user }) =>
-      user === "h1" ? { ok: true, data: "not an object" } : { ok: true, data: { intent: "a" } };
+    const ask: AskFn = async ({ user }) => (user === "h1" ? { ok: true, data: "not an object" } : { ok: true, data: { intent: "a" } });
     const r = await runEvaluation(ask, "t", set);
     expect(r.outcome).toBe("failed");
   });

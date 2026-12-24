@@ -3,12 +3,7 @@ import { createCircuitBreaker } from "./circuit-breaker.js";
 
 const make = (o: { threshold?: number } = {}) => {
   let t = 1_000_000;
-  const breaker = createCircuitBreaker({
-    threshold: o.threshold ?? 3,
-    windowMs: 60_000,
-    openMs: 30_000,
-    now: () => t,
-  });
+  const breaker = createCircuitBreaker({ threshold: o.threshold ?? 3, windowMs: 60_000, openMs: 30_000, now: () => t });
   return { breaker, advance: (ms: number) => void (t += ms) };
 };
 

@@ -6,13 +6,7 @@ import type { Cell, ReportTables } from "../platform-reports/index.js";
  * It does NOT prove the sentences are true (a right number can be put in a wrong sentence); it proves the model invented no number, no link,
  * no markup and no shop id. When it says no, the report goes out as tables only.
  */
-export type NarrativeVerdict =
-  | { ok: true }
-  | {
-      ok: false;
-      reason: "empty" | "too_long" | "markup" | "shop_id" | "figure_not_in_tables";
-      figure?: string;
-    };
+export type NarrativeVerdict = { ok: true } | { ok: false; reason: "empty" | "too_long" | "markup" | "shop_id" | "figure_not_in_tables"; figure?: string };
 
 export const MAX_NARRATIVE_CHARS = 4000;
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
@@ -67,9 +61,7 @@ export function checkNarrative(text: string, shown: ReportTables): NarrativeVerd
   if (UUID.test(body)) return { ok: false, reason: "shop_id" };
   const { figures, corpus } = allowedFromTables(shown);
   // A word such as `p95_duration_ms` may be named as it is written in the tables; its digits are then not a figure. Any other word with a digit is checked.
-  const cleaned = body.replace(WORD_WITH_DIGIT, (w) =>
-    corpus.includes(w.toLowerCase()) ? " " : w,
-  );
+  const cleaned = body.replace(WORD_WITH_DIGIT, (w) => (corpus.includes(w.toLowerCase()) ? " " : w));
   for (const raw of cleaned.match(NUMBER) ?? []) {
     const f = normalizeFigure(raw);
     if (!figures.has(f)) return { ok: false, reason: "figure_not_in_tables", figure: raw };

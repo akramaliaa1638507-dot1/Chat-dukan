@@ -12,9 +12,7 @@ const plainButton = "self-start rounded border border-slate-300 px-3 py-1 disabl
 export function CatalogPagePanel() {
   const { activeShop } = useActiveShop();
   if (!activeShop || !activeShop.permissions.includes("catalog.read")) return null;
-  return (
-    <CatalogPage shop={activeShop} canChange={activeShop.permissions.includes("catalog.write")} />
-  );
+  return <CatalogPage shop={activeShop} canChange={activeShop.permissions.includes("catalog.write")} />;
 }
 
 function CatalogPage({ shop, canChange }: { shop: ShopMembership; canChange: boolean }) {
@@ -26,12 +24,7 @@ function CatalogPage({ shop, canChange }: { shop: ShopMembership; canChange: boo
   const [copied, setCopied] = useState(false);
 
   if (state.isPending) return <p className="mt-6 text-sm">{t("catalogPage.loading")}</p>;
-  if (state.isError)
-    return (
-      <p role="alert" className="mt-6 text-sm text-red-700">
-        {errorMessage(state.error)}
-      </p>
-    );
+  if (state.isError) return <p role="alert" className="mt-6 text-sm text-red-700">{errorMessage(state.error)}</p>;
 
   const { enabled, slug, can_enable } = state.data;
   // The link is built from where this page is open, so it points at the same site the visitor will use.
@@ -40,21 +33,13 @@ function CatalogPage({ shop, canChange }: { shop: ShopMembership; canChange: boo
   return (
     <section className="mt-6 flex flex-col gap-3 text-sm">
       <p className="text-slate-600">{t("catalogPage.intro")}</p>
-      <p className="font-medium">
-        {enabled ? t("catalogPage.statusOn") : t("catalogPage.statusOff")}
-      </p>
+      <p className="font-medium">{enabled ? t("catalogPage.statusOn") : t("catalogPage.statusOff")}</p>
 
       {enabled && (
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1">
             {t("catalogPage.link")}
-            <input
-              readOnly
-              value={link}
-              dir="ltr"
-              className="rounded border border-slate-300 px-2 py-1"
-              onFocus={(e) => e.currentTarget.select()}
-            />
+            <input readOnly value={link} dir="ltr" className="rounded border border-slate-300 px-2 py-1" onFocus={(e) => e.currentTarget.select()} />
           </label>
           <div className="flex flex-wrap gap-2">
             <button
@@ -81,12 +66,7 @@ function CatalogPage({ shop, canChange }: { shop: ShopMembership; canChange: boo
           {!can_enable && <p>{t("catalogPage.notReady")}</p>}
           {can_enable && (
             <label className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                checked={understood}
-                onChange={(e) => setUnderstood(e.target.checked)}
-                className="mt-1"
-              />
+              <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-1" />
               {t("catalogPage.confirmOn")}
             </label>
           )}
@@ -103,26 +83,15 @@ function CatalogPage({ shop, canChange }: { shop: ShopMembership; canChange: boo
 
       {canChange && enabled && (
         <>
-          <button
-            type="button"
-            className={plainButton}
-            disabled={set.isPending}
-            onClick={() => set.mutate({ enabled: false })}
-          >
+          <button type="button" className={plainButton} disabled={set.isPending} onClick={() => set.mutate({ enabled: false })}>
             {set.isPending ? t("catalogPage.working") : t("catalogPage.turnOff")}
           </button>
           <p className="text-xs text-slate-500">{t("catalogPage.cacheNote")}</p>
         </>
       )}
 
-      {set.isError && (
-        <p role="alert" className="text-red-700">
-          {errorMessage(set.error)}
-        </p>
-      )}
-      {set.isSuccess && (
-        <p role="status">{enabled ? t("catalogPage.nowOn") : t("catalogPage.nowOff")}</p>
-      )}
+      {set.isError && <p role="alert" className="text-red-700">{errorMessage(set.error)}</p>}
+      {set.isSuccess && <p role="status">{enabled ? t("catalogPage.nowOn") : t("catalogPage.nowOff")}</p>}
     </section>
   );
 }

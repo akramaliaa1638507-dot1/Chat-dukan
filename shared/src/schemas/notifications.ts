@@ -5,23 +5,14 @@ import { z } from "zod";
  * `GET` and `PUT .../notifications/preferences` (shop.read: every member sets their own).
  * A notification holds ids and a kind only. The words of a customer are never copied into it.
  */
-export const NOTIFICATION_KINDS = [
-  "message_received",
-  "message_failed",
-  "template_status",
-  "handover",
-] as const;
+export const NOTIFICATION_KINDS = ["message_received", "message_failed", "template_status", "handover"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export const NOTIFICATION_CHANNELS = ["in_app", "email", "push"] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 
 /** What applies when a member never chose (the onboarding default: all on). In 23-1 only in_app has an effect. */
-export const NOTIFICATION_DEFAULTS: Readonly<Record<NotificationChannel, boolean>> = {
-  in_app: true,
-  email: true,
-  push: true,
-};
+export const NOTIFICATION_DEFAULTS: Readonly<Record<NotificationChannel, boolean>> = { in_app: true, email: true, push: true };
 
 export const NOTIFICATION_PAGE = { defaultLimit: 30, maxLimit: 100 } as const;
 
@@ -43,14 +34,7 @@ export const notificationsSchema = z.object({
 export type Notifications = z.infer<typeof notificationsSchema>;
 
 export const notificationsQuerySchema = z
-  .object({
-    limit: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(NOTIFICATION_PAGE.maxLimit)
-      .default(NOTIFICATION_PAGE.defaultLimit),
-  })
+  .object({ limit: z.coerce.number().int().min(1).max(NOTIFICATION_PAGE.maxLimit).default(NOTIFICATION_PAGE.defaultLimit) })
   .strict();
 export type NotificationsQuery = z.infer<typeof notificationsQuerySchema>;
 
@@ -63,27 +47,17 @@ export type NotificationPreferences = z.infer<typeof notificationPreferencesSche
 
 /** Strict: only the three switches, at least one. A member id or a shop id in the body is refused. */
 export const updateNotificationPreferencesRequestSchema = z
-  .object({
-    in_app: z.boolean().optional(),
-    email: z.boolean().optional(),
-    push: z.boolean().optional(),
-  })
+  .object({ in_app: z.boolean().optional(), email: z.boolean().optional(), push: z.boolean().optional() })
   .strict()
-  .refine((v) => v.in_app !== undefined || v.email !== undefined || v.push !== undefined, {
-    message: "Send at least one switch",
-  });
-export type UpdateNotificationPreferencesRequest = z.infer<
-  typeof updateNotificationPreferencesRequestSchema
->;
+  .refine((v) => v.in_app !== undefined || v.email !== undefined || v.push !== undefined, { message: "Send at least one switch" });
+export type UpdateNotificationPreferencesRequest = z.infer<typeof updateNotificationPreferencesRequestSchema>;
 
 export const markReadResultSchema = z.object({ unread_count: z.literal(0) });
 export type MarkReadResult = z.infer<typeof markReadResultSchema>;
 
 /** A phone push token from Expo, for example `ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]`. Registered for the signed-in member only (phase 23-3). */
 export const PUSH_TOKEN_PATTERN = /^(Exponent|Expo)PushToken\[[A-Za-z0-9_-]{10,200}\]$/;
-export const pushTokenRequestSchema = z
-  .object({ token: z.string().regex(PUSH_TOKEN_PATTERN) })
-  .strict();
+export const pushTokenRequestSchema = z.object({ token: z.string().regex(PUSH_TOKEN_PATTERN) }).strict();
 export type PushTokenRequest = z.infer<typeof pushTokenRequestSchema>;
 export const notificationAckSchema = z.object({ ok: z.literal(true) });
 export type NotificationAck = z.infer<typeof notificationAckSchema>;

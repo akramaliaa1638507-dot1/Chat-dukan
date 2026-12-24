@@ -28,19 +28,8 @@ export class NumberTakenError extends Error {
 export interface ConnectionRepo {
   list(q: Queryable, shopId: string): Promise<WhatsAppAccountRow[]>;
   /** A new pending account, or the same number of the same shop again (then it goes back to pending and its error is cleared). Returns the id. */
-  upsertPending(
-    q: Queryable,
-    shopId: string,
-    phoneNumberId: string,
-    caps: WhatsAppCapabilities,
-  ): Promise<string>;
-  setStatus(
-    q: Queryable,
-    shopId: string,
-    accountId: string,
-    status: "connected" | "error",
-    lastError: string | null,
-  ): Promise<void>;
+  upsertPending(q: Queryable, shopId: string, phoneNumberId: string, caps: WhatsAppCapabilities): Promise<string>;
+  setStatus(q: Queryable, shopId: string, accountId: string, status: "connected" | "error", lastError: string | null): Promise<void>;
 }
 
 export const pgConnectionRepo: ConnectionRepo = {
@@ -66,16 +55,12 @@ export const pgConnectionRepo: ConnectionRepo = {
       if (!id) throw new Error("integration account was not written");
       return id;
     } catch (err) {
-      if (typeof err === "object" && err !== null && (err as { code?: string }).code === "23505")
-        throw new NumberTakenError();
+      if (typeof err === "object" && err !== null && (err as { code?: string }).code === "23505") throw new NumberTakenError();
       throw err;
     }
   },
 
   async setStatus(q, shopId, accountId, status, lastError) {
-    await q.query(
-      "update public.integration_accounts set status = $3, last_error = $4, updated_at = now() where shop_id = $1 and id = $2",
-      [shopId, accountId, status, lastError],
-    );
+    await q.query("update public.integration_accounts set status = $3, last_error = $4, updated_at = now() where shop_id = $1 and id = $2", [shopId, accountId, status, lastError]);
   },
 };

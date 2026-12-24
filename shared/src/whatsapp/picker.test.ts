@@ -18,29 +18,17 @@ describe("needsTemplate", () => {
 
 describe("templateToRequest", () => {
   it("builds the body with trimmed values in order", () => {
-    expect(templateToRequest(T, [" Ayesha ", "A-17"], KEY)).toEqual({
-      ok: true,
-      value: { template_id: T.id, params: ["Ayesha", "A-17"], idempotency_key: KEY },
-    });
+    expect(templateToRequest(T, [" Ayesha ", "A-17"], KEY)).toEqual({ ok: true, value: { template_id: T.id, params: ["Ayesha", "A-17"], idempotency_key: KEY } });
   });
   it("names the first wrong value, or the missing choice", () => {
     expect(templateToRequest(T, ["Ayesha", "  "], KEY)).toEqual({ ok: false, field: "param_1" });
-    expect(templateToRequest(T, ["x".repeat(201), "b"], KEY)).toEqual({
-      ok: false,
-      field: "param_0",
-    });
+    expect(templateToRequest(T, ["x".repeat(201), "b"], KEY)).toEqual({ ok: false, field: "param_0" });
     expect(templateToRequest(null, [], KEY)).toEqual({ ok: false, field: "template" });
   });
   it("a template without placeholders needs no values", () => {
-    expect(templateToRequest({ id: T.id, variables: 0 }, [], KEY)).toMatchObject({
-      ok: true,
-      value: { params: [] },
-    });
+    expect(templateToRequest({ id: T.id, variables: 0 }, [], KEY)).toMatchObject({ ok: true, value: { params: [] } });
   });
   it("ignores extra values", () => {
-    expect(templateToRequest({ id: T.id, variables: 1 }, ["a", "b"], KEY)).toMatchObject({
-      ok: true,
-      value: { params: ["a"] },
-    });
+    expect(templateToRequest({ id: T.id, variables: 1 }, ["a", "b"], KEY)).toMatchObject({ ok: true, value: { params: ["a"] } });
   });
 });

@@ -31,10 +31,7 @@ export class MemoryRateLimitStore implements RateLimitStore {
 
   hit(key: string, windowMs: number, now: number): Promise<HitResult> {
     const old = this.map.get(key);
-    const entry: HitResult =
-      old && old.resetAt > now
-        ? { count: old.count + 1, resetAt: old.resetAt }
-        : { count: 1, resetAt: now + windowMs };
+    const entry: HitResult = old && old.resetAt > now ? { count: old.count + 1, resetAt: old.resetAt } : { count: 1, resetAt: now + windowMs };
     this.map.delete(key); // re-insert so the oldest keys come first when we must evict
     this.map.set(key, entry);
     if (this.map.size > this.maxKeys) this.shrink(now);

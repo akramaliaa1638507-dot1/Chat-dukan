@@ -1,10 +1,4 @@
-import {
-  buildDeleteWebhook,
-  buildGetMe,
-  buildSendMessage,
-  buildSetWebhook,
-  readResponse,
-} from "./api.js";
+import { buildDeleteWebhook, buildGetMe, buildSendMessage, buildSetWebhook, readResponse } from "./api.js";
 import type { TelegramOutcome, TelegramRequest } from "./api.js";
 
 /**
@@ -13,11 +7,7 @@ import type { TelegramOutcome, TelegramRequest } from "./api.js";
  */
 export class TelegramError extends Error {
   override readonly name = "TelegramError";
-  constructor(
-    readonly kind: "rejected" | "unavailable",
-    readonly reason: string,
-    readonly status: number | null,
-  ) {
+  constructor(readonly kind: "rejected" | "unavailable", readonly reason: string, readonly status: number | null) {
     super(`telegram ${kind}: ${reason}`);
   }
 }
@@ -36,22 +26,14 @@ export interface TelegramClient {
   sendText(token: string, chatId: string, text: string): Promise<TelegramOutcome>;
 }
 
-export function createTelegramClient(
-  opts: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
-): TelegramClient {
+export function createTelegramClient(opts: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}): TelegramClient {
   const doFetch = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 15_000;
 
   async function send(req: TelegramRequest): Promise<{ status: number; body: unknown }> {
     let res: Response;
     try {
-      res = await doFetch(req.url, {
-        method: req.method,
-        headers: req.headers,
-        body: req.body,
-        signal: AbortSignal.timeout(timeoutMs),
-        redirect: "error",
-      });
+      res = await doFetch(req.url, { method: req.method, headers: req.headers, body: req.body, signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
     } catch {
       throw new TelegramError("unavailable", "network", null);
     }
@@ -75,26 +57,13 @@ export function createTelegramClient(
     async getMe(token) {
       const { status, body } = await send(buildGetMe(token));
       check(status, body);
-      const r =
-        typeof body === "object" && body !== null ? (body as { result?: unknown }).result : null;
+      const r = typeof body === "object" && body !== null ? (body as { result?: unknown }).result : null;
       const o = typeof r === "object" && r !== null ? (r as Record<string, unknown>) : null;
       const id = o?.["id"];
-      if (
-        o === null ||
-        typeof id !== "number" ||
-        !Number.isSafeInteger(id) ||
-        id <= 0 ||
-        o["is_bot"] !== true
-      )
-        throw new TelegramError("rejected", "not_a_bot", status);
+      if (o === null || typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0 || o["is_bot"] !== true) throw new TelegramError("rejected", "not_a_bot", status);
       const username = o["username"];
       const first = o["first_name"];
-      return {
-        id: String(id),
-        username:
-          typeof username === "string" && /^[A-Za-z0-9_]{1,64}$/.test(username) ? username : null,
-        name: typeof first === "string" ? first.slice(0, 100) : "",
-      };
+      return { id: String(id), username: typeof username === "string" && /^[A-Za-z0-9_]{1,64}$/.test(username) ? username : null, name: typeof first === "string" ? first.slice(0, 100) : "" };
     },
     async setWebhook(token, url, secret) {
       const { status, body } = await send(buildSetWebhook({ token, url, secret }));

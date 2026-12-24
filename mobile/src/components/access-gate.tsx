@@ -25,8 +25,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const cooldown = useResendCooldown();
   const [message, setMessage] = useState<string | null>(null);
 
-  if (gate === "loading")
-    return centered(<Text className="text-sm text-slate-700">{t("auth.loading")}</Text>);
+  if (gate === "loading") return centered(<Text className="text-sm text-slate-700">{t("auth.loading")}</Text>);
   if (gate === "error") {
     return centered(
       <Text accessibilityRole="alert" className="text-sm text-red-700">
@@ -56,17 +55,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
           className={`mt-3 self-start rounded border border-slate-300 px-3 py-1 ${cooldown.secondsLeft > 0 ? "opacity-50" : ""}`}
         >
           <Text className="text-sm text-slate-900">
-            {cooldown.secondsLeft > 0
-              ? t("auth.resendWait", { seconds: cooldown.secondsLeft })
-              : t("auth.resendEmail")}
+            {cooldown.secondsLeft > 0 ? t("auth.resendWait", { seconds: cooldown.secondsLeft }) : t("auth.resendEmail")}
           </Text>
         </Pressable>
         {message && <Text className="mt-2 text-sm text-slate-700">{message}</Text>}
-        <Pressable
-          onPress={() => void signOut().catch(() => undefined)}
-          accessibilityRole="button"
-          className="mt-3"
-        >
+        <Pressable onPress={() => void signOut().catch(() => undefined)} accessibilityRole="button" className="mt-3">
           <Text className="text-sm text-slate-600 underline">{t("auth.signOut")}</Text>
         </Pressable>
       </View>,

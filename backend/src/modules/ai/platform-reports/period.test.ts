@@ -1,34 +1,14 @@
 import { describe, expect, it } from "vitest";
-import {
-  MAX_REPORT_DAYS,
-  lastSevenDaysPeriod,
-  monthStart,
-  parsePeriod,
-  utcToday,
-  yesterdayPeriod,
-} from "./period.js";
+import { MAX_REPORT_DAYS, lastSevenDaysPeriod, monthStart, parsePeriod, utcToday, yesterdayPeriod } from "./period.js";
 import type { ReportPeriodError } from "./period.js";
 
 const now = new Date("2026-12-05T10:30:00Z");
-const code = (f: () => unknown): string | undefined => {
-  try {
-    f();
-  } catch (e) {
-    return (e as ReportPeriodError).code;
-  }
-  return undefined;
-};
+const code = (f: () => unknown): string | undefined => { try { f(); } catch (e) { return (e as ReportPeriodError).code; } return undefined; };
 
 describe("report period", () => {
   it("accepts real UTC days, today included", () => {
-    expect(parsePeriod("2026-12-01", "2026-12-05", now)).toEqual({
-      start: "2026-12-01",
-      end: "2026-12-05",
-    });
-    expect(parsePeriod("2026-12-05", "2026-12-05", now)).toEqual({
-      start: "2026-12-05",
-      end: "2026-12-05",
-    });
+    expect(parsePeriod("2026-12-01", "2026-12-05", now)).toEqual({ start: "2026-12-01", end: "2026-12-05" });
+    expect(parsePeriod("2026-12-05", "2026-12-05", now)).toEqual({ start: "2026-12-05", end: "2026-12-05" });
   });
   it("refuses text that is not a real date", () => {
     expect(code(() => parsePeriod("2026-02-31", "2026-03-01", now))).toBe("bad_date");
@@ -46,12 +26,7 @@ describe("report period", () => {
     expect(utcToday(now)).toBe("2026-12-05");
     expect(yesterdayPeriod(now)).toEqual({ start: "2026-12-04", end: "2026-12-04" });
     expect(lastSevenDaysPeriod(now)).toEqual({ start: "2026-11-28", end: "2026-12-04" });
-    expect(yesterdayPeriod(new Date("2026-03-01T00:00:00Z"))).toEqual({
-      start: "2026-02-28",
-      end: "2026-02-28",
-    });
+    expect(yesterdayPeriod(new Date("2026-03-01T00:00:00Z"))).toEqual({ start: "2026-02-28", end: "2026-02-28" });
   });
-  it("finds the first day of a month", () => {
-    expect(monthStart("2026-12-05")).toBe("2026-12-01");
-  });
+  it("finds the first day of a month", () => { expect(monthStart("2026-12-05")).toBe("2026-12-01"); });
 });

@@ -1,18 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  canMovePrompt,
-  evalRunPassesGate,
-  PROMPT_STATUSES,
-  PROMPT_TRANSITIONS,
-  promptTextIsEditable,
-  scoreMilli,
-} from "./prompts.js";
+import { canMovePrompt, evalRunPassesGate, PROMPT_STATUSES, PROMPT_TRANSITIONS, promptTextIsEditable, scoreMilli } from "./prompts.js";
 
 describe("prompt states", () => {
   it("lists every state once and every move goes between known states", () => {
     expect(new Set(PROMPT_STATUSES).size).toBe(PROMPT_STATUSES.length);
-    for (const from of PROMPT_STATUSES)
-      for (const to of PROMPT_TRANSITIONS[from]) expect(PROMPT_STATUSES).toContain(to);
+    for (const from of PROMPT_STATUSES) for (const to of PROMPT_TRANSITIONS[from]) expect(PROMPT_STATUSES).toContain(to);
     expect(Object.keys(PROMPT_TRANSITIONS).sort()).toEqual([...PROMPT_STATUSES].sort());
   });
 
@@ -44,36 +36,11 @@ describe("prompt states", () => {
 describe("evaluation gate", () => {
   const version = { id: "v1", contentHash: "a".repeat(64) };
   it("passes only for a passed run of the same version and the same text", () => {
-    expect(
-      evalRunPassesGate(
-        { promptVersionId: "v1", contentHash: version.contentHash, outcome: "passed" },
-        version,
-      ),
-    ).toBe(true);
-    expect(
-      evalRunPassesGate(
-        { promptVersionId: "v1", contentHash: version.contentHash, outcome: "failed" },
-        version,
-      ),
-    ).toBe(false);
-    expect(
-      evalRunPassesGate(
-        { promptVersionId: "v1", contentHash: version.contentHash, outcome: "pending" },
-        version,
-      ),
-    ).toBe(false);
-    expect(
-      evalRunPassesGate(
-        { promptVersionId: "v2", contentHash: version.contentHash, outcome: "passed" },
-        version,
-      ),
-    ).toBe(false);
-    expect(
-      evalRunPassesGate(
-        { promptVersionId: "v1", contentHash: "b".repeat(64), outcome: "passed" },
-        version,
-      ),
-    ).toBe(false);
+    expect(evalRunPassesGate({ promptVersionId: "v1", contentHash: version.contentHash, outcome: "passed" }, version)).toBe(true);
+    expect(evalRunPassesGate({ promptVersionId: "v1", contentHash: version.contentHash, outcome: "failed" }, version)).toBe(false);
+    expect(evalRunPassesGate({ promptVersionId: "v1", contentHash: version.contentHash, outcome: "pending" }, version)).toBe(false);
+    expect(evalRunPassesGate({ promptVersionId: "v2", contentHash: version.contentHash, outcome: "passed" }, version)).toBe(false);
+    expect(evalRunPassesGate({ promptVersionId: "v1", contentHash: "b".repeat(64), outcome: "passed" }, version)).toBe(false);
   });
 });
 

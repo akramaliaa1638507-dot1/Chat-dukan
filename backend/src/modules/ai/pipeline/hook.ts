@@ -9,11 +9,7 @@ import { CUSTOMER_TURN_EVENT } from "./events.js";
  * message write one event. The thread key is the one the WhatsApp send uses (`conv:<id>`), so the turn and its send never overlap
  * and two messages of one conversation are answered one after the other.
  */
-export function customerTurnEvent(
-  shopId: string,
-  conversationId: string,
-  messageId: string,
-): OutboxEventInput {
+export function customerTurnEvent(shopId: string, conversationId: string, messageId: string): OutboxEventInput {
   return {
     shopId,
     eventType: CUSTOMER_TURN_EVENT,
@@ -31,12 +27,7 @@ export function customerTurnEvent(
  * note cannot be read (`unreadable` true: the reply turn then stores the fixed text and hands the conversation to a person). Its own key,
  * so the first event's key never blocks it; the reply is keyed by the message, so a second answer is impossible.
  */
-export function voiceTurnEvent(
-  shopId: string,
-  conversationId: string,
-  messageId: string,
-  unreadable: boolean,
-): OutboxEventInput {
+export function voiceTurnEvent(shopId: string, conversationId: string, messageId: string, unreadable: boolean): OutboxEventInput {
   return {
     shopId,
     eventType: CUSTOMER_TURN_EVENT,
@@ -53,12 +44,7 @@ export function voiceTurnEvent(
  * the analysis job writes this one after the analysis is stored (`unreadable` false) or when the picture cannot be read (`unreadable`
  * true: the reply turn then stores the fixed text and hands the conversation to a person). Its own key.
  */
-export function imageTurnEvent(
-  shopId: string,
-  conversationId: string,
-  messageId: string,
-  unreadable: boolean,
-): OutboxEventInput {
+export function imageTurnEvent(shopId: string, conversationId: string, messageId: string, unreadable: boolean): OutboxEventInput {
   return {
     shopId,
     eventType: CUSTOMER_TURN_EVENT,
@@ -71,9 +57,7 @@ export function imageTurnEvent(
 }
 
 /** Hook for `createInboundService({ afterStore })`. Writes nothing for a throttled sender or a conversation whose AI is not `on` (`aiAllowed` false). */
-export function aiTurnOnStoredMessage(outbox: {
-  enqueue(q: Queryable, input: OutboxEventInput): Promise<unknown>;
-}): AfterStore {
+export function aiTurnOnStoredMessage(outbox: { enqueue(q: Queryable, input: OutboxEventInput): Promise<unknown> }): AfterStore {
   return async (q, e) => {
     if (!e.aiAllowed) return;
     await outbox.enqueue(q, customerTurnEvent(e.shopId, e.conversationId, e.messageId));

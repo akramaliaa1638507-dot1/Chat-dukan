@@ -9,16 +9,11 @@ export const MAX_PAGE = 100;
 /** Reading audit rows. Writing is writeAudit(), always inside the transaction of the change. */
 export interface AuditStore {
   /** Newest first. `before` is an id from a previous page (exclusive). The shop must already be authorized. */
-  listForShop(
-    userId: string,
-    shopId: string,
-    opts: { limit: number; before: string | null },
-  ): Promise<AuditPage>;
+  listForShop(userId: string, shopId: string, opts: { limit: number; before: string | null }): Promise<AuditPage>;
 }
 
 export const unavailableAuditStore: AuditStore = {
-  listForShop: () =>
-    Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  listForShop: () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
 };
 
 /** Shared by the SQL store and the test fake: turns `limit + 1` rows into a page. */
@@ -45,10 +40,7 @@ export function pgAuditStore(tx: TxRunner): AuditStore {
         const parsed = rows.map((r) =>
           auditEntrySchema.parse({
             ...r,
-            created_at:
-              r["created_at"] instanceof Date
-                ? (r["created_at"] as Date).toISOString()
-                : r["created_at"],
+            created_at: r["created_at"] instanceof Date ? (r["created_at"] as Date).toISOString() : r["created_at"],
           }),
         );
         return toPage(parsed, opts.limit);

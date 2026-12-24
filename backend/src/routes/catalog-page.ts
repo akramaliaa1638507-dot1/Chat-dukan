@@ -20,43 +20,17 @@ export function catalogPageRouter(
   const router = Router({ mergeParams: true });
   const shopOf = (req: Request): CatalogPageShop => ({ id: getShop(req).id });
 
-  router.get(
-    "/",
-    requireShop(identity, "catalog.read"),
-    limits.shop,
-    limits.catalog,
-    async (req, res) => {
-      res.json(catalogPageStateSchema.parse(await pages.get(getAuth(req).userId, shopOf(req))));
-    },
-  );
+  router.get("/", requireShop(identity, "catalog.read"), limits.shop, limits.catalog, async (req, res) => {
+    res.json(catalogPageStateSchema.parse(await pages.get(getAuth(req).userId, shopOf(req))));
+  });
 
-  router.put(
-    "/",
-    requireShop(identity, "catalog.write"),
-    limits.shop,
-    limits.catalog,
-    async (req, res) => {
-      const parsed = setCatalogPageRequestSchema.safeParse(req.body);
-      if (!parsed.success) {
-        throw new HttpError(
-          422,
-          "validation_error",
-          "Validation failed",
-          undefined,
-          {},
-          parsed.error.issues.map((i) => ({
-            path: i.path.map(String).join("."),
-            message: i.message,
-          })),
-        );
-      }
-      res.json(
-        catalogPageStateSchema.parse(
-          await pages.set(getAuth(req).userId, shopOf(req), parsed.data, req.requestId),
-        ),
-      );
-    },
-  );
+  router.put("/", requireShop(identity, "catalog.write"), limits.shop, limits.catalog, async (req, res) => {
+    const parsed = setCatalogPageRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, parsed.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
+    }
+    res.json(catalogPageStateSchema.parse(await pages.set(getAuth(req).userId, shopOf(req), parsed.data, req.requestId)));
+  });
 
   return router;
 }

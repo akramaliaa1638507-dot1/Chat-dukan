@@ -1,31 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  isProposalSignal,
-  proposalsTopic,
-  INBOX_LIVE_SAFETY_MS,
-  INBOX_REFRESH_MS,
-  SIGNAL_DELAY_MS,
-  createSignalBatcher,
-  inboxRefreshMs,
-  inboxTopic,
-  isLive,
-  liveKey,
-  setLive,
-  targetsOf,
-} from "./index.js";
+import { isProposalSignal, proposalsTopic, INBOX_LIVE_SAFETY_MS, INBOX_REFRESH_MS, SIGNAL_DELAY_MS, createSignalBatcher, inboxRefreshMs, inboxTopic, isLive, liveKey, setLive, targetsOf } from "./index.js";
 
 const id = "a0000000-0000-4000-8000-0000000000d1";
 /** The sorted targets of one call of a mocked flush function. */
-const called = (f: { mock: { calls: unknown[][] } }, n = 0): unknown[] =>
-  [...((f.mock.calls[n]?.[0] as ReadonlySet<string> | undefined) ?? [])].sort();
+const called = (f: { mock: { calls: unknown[][] } }, n = 0): unknown[] => [...((f.mock.calls[n]?.[0] as ReadonlySet<string> | undefined) ?? [])].sort();
 
 describe("inboxTopic", () => {
   it("is shop:<id>:inbox, the exact shape the database policy accepts", () => {
     const shop = "11111111-2222-4333-8444-555555555555";
     expect(inboxTopic(shop)).toBe(`shop:${shop}:inbox`);
-    expect(inboxTopic(shop)).toMatch(
-      /^shop:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:inbox$/,
-    );
+    expect(inboxTopic(shop)).toMatch(/^shop:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:inbox$/);
   });
 });
 
@@ -38,20 +22,8 @@ describe("targetsOf", () => {
     expect([...targetsOf({ kind: "customer", id })].sort()).toEqual(["conversations", "customers"]);
   });
   it("a signal that does not look right refreshes everything instead of being ignored or trusted", () => {
-    for (const bad of [
-      null,
-      undefined,
-      "x",
-      5,
-      {},
-      { kind: "other", id },
-      { kind: "message" },
-      { kind: "message", id: "not-a-uuid" },
-    ]) {
-      expect([...targetsOf(bad)].sort(), JSON.stringify(bad)).toEqual([
-        "conversations",
-        "customers",
-      ]);
+    for (const bad of [null, undefined, "x", 5, {}, { kind: "other", id }, { kind: "message" }, { kind: "message", id: "not-a-uuid" }]) {
+      expect([...targetsOf(bad)].sort(), JSON.stringify(bad)).toEqual(["conversations", "customers"]);
     }
   });
 });
@@ -140,22 +112,10 @@ describe("proposal signals (phase 86)", () => {
   it("the topic is shop:<id>:proposals, the exact shape the database policy accepts", () => {
     const shop = "11111111-2222-4333-8444-555555555555";
     expect(proposalsTopic(shop)).toBe(`shop:${shop}:proposals`);
-    expect(proposalsTopic(shop)).toMatch(
-      /^shop:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:proposals$/,
-    );
+    expect(proposalsTopic(shop)).toMatch(/^shop:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:proposals$/);
   });
   it("accepts only a kind and a uuid", () => {
     expect(isProposalSignal({ kind: "proposal", id })).toBe(true);
-    for (const bad of [
-      null,
-      undefined,
-      "x",
-      5,
-      {},
-      { kind: "message", id },
-      { kind: "proposal" },
-      { kind: "proposal", id: "no" },
-    ])
-      expect(isProposalSignal(bad), JSON.stringify(bad)).toBe(false);
+    for (const bad of [null, undefined, "x", 5, {}, { kind: "message", id }, { kind: "proposal" }, { kind: "proposal", id: "no" }]) expect(isProposalSignal(bad), JSON.stringify(bad)).toBe(false);
   });
 });

@@ -1,9 +1,4 @@
-import {
-  getCountry,
-  newIdempotencyKey,
-  timezoneChoices,
-  validateCreateShopForm,
-} from "@chatdukan/shared";
+import { getCountry, newIdempotencyKey, timezoneChoices, validateCreateShopForm } from "@chatdukan/shared";
 import { useActiveShop, useCountries, useCreateShop } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import { useRef, useState } from "react";
@@ -29,10 +24,7 @@ export function ShopPanel() {
             const isActive = activeShop?.id === shop.id;
             const country = getCountry(shop.business_country);
             return (
-              <View
-                key={shop.id}
-                className="flex-row items-center justify-between gap-3 border-b border-slate-200 p-3"
-              >
+              <View key={shop.id} className="flex-row items-center justify-between gap-3 border-b border-slate-200 p-3">
                 <View className="flex-1">
                   <Text className="text-sm text-slate-900">
                     <Text className="font-medium">{shop.name}</Text>
@@ -40,9 +32,7 @@ export function ShopPanel() {
                     <Text className="text-slate-500">{t(`shops.status.${shop.status}`)}</Text>
                   </Text>
                   <Text className="mt-1 text-sm text-slate-600">
-                    {t("shops.role", {
-                      role: t(`shops.roles.${shop.role_key}`, { defaultValue: shop.role_key }),
-                    })}
+                    {t("shops.role", { role: t(`shops.roles.${shop.role_key}`, { defaultValue: shop.role_key }) })}
                     {" · "}
                     {language === "ur" ? country?.nameNative : country?.nameEn}
                   </Text>
@@ -107,16 +97,13 @@ function CreateShopForm() {
       return;
     }
     setFieldError(null);
-    create.mutate(
-      { body: result.value, idempotencyKey: idempotencyKey.current },
-      {
-        onSuccess: (shop) => {
-          idempotencyKey.current = newIdempotencyKey();
-          setActiveShopId(shop.id);
-          setName("");
-        },
+    create.mutate({ body: result.value, idempotencyKey: idempotencyKey.current }, {
+      onSuccess: (shop) => {
+        idempotencyKey.current = newIdempotencyKey();
+        setActiveShopId(shop.id);
+        setName("");
       },
-    );
+    });
   }
 
   return (
@@ -128,12 +115,10 @@ function CreateShopForm() {
           value={name}
           onChangeText={setName}
           maxLength={80}
-
+         
           className="mt-1 rounded border border-slate-300 p-2 text-slate-900"
         />
-        {fieldError === "name" && (
-          <Text className="text-sm text-red-700">{t("shops.nameRule")}</Text>
-        )}
+        {fieldError === "name" && <Text className="text-sm text-red-700">{t("shops.nameRule")}</Text>}
       </View>
       <View>
         <Text className="text-sm text-slate-600">{t("shops.country")}</Text>
@@ -153,9 +138,7 @@ function CreateShopForm() {
             />
           ))}
         </View>
-        {fieldError === "country" && (
-          <Text className="text-sm text-red-700">{t("shops.countryRule")}</Text>
-        )}
+        {fieldError === "country" && <Text className="text-sm text-red-700">{t("shops.countryRule")}</Text>}
       </View>
       {zones && zones.defaultZone === null && zones.zones.length > 1 && (
         <View>
@@ -165,9 +148,7 @@ function CreateShopForm() {
               <Choice key={z} label={z} selected={timezone === z} onPress={() => setTimezone(z)} />
             ))}
           </View>
-          {fieldError === "timezone" && (
-            <Text className="text-sm text-red-700">{t("errors.timezone_required")}</Text>
-          )}
+          {fieldError === "timezone" && <Text className="text-sm text-red-700">{t("errors.timezone_required")}</Text>}
         </View>
       )}
       {create.isError && <Text className="text-sm text-red-700">{errorMessage(create.error)}</Text>}
@@ -177,9 +158,7 @@ function CreateShopForm() {
         accessibilityRole="button"
         className={`self-start rounded border border-slate-300 px-3 py-2 ${create.isPending ? "opacity-50" : ""}`}
       >
-        <Text className="text-sm text-slate-900">
-          {create.isPending ? t("shops.creating") : t("shops.create")}
-        </Text>
+        <Text className="text-sm text-slate-900">{create.isPending ? t("shops.creating") : t("shops.create")}</Text>
       </Pressable>
     </View>
   );

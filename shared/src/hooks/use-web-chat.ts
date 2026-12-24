@@ -4,8 +4,7 @@ import type { SetWebChatRequest } from "../schemas/web-chat.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
-const stateKey = (userId: string | null, shopId: string | null) =>
-  ["me", userId, "shops", shopId, "web-chat"] as const;
+const stateKey = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "web-chat"] as const;
 
 export function useWebChat(shopId: string | null) {
   const client = useApiClient();

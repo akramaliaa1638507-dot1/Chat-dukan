@@ -23,12 +23,7 @@ export interface ImageReads {
   /** One message of the shop by id (row level security), with its file row when there is one. Null when the message does not exist. */
   readImage(q: Queryable, shopId: string, messageId: string): Promise<ImageRow | null>;
   /** Writes the analysis once (only while it is empty, and only while the file is still stored: a person erased in the meantime keeps nothing). Returns false when nothing was written. */
-  saveAnalysis(
-    q: Queryable,
-    shopId: string,
-    mediaId: string,
-    analysis: SettledImage,
-  ): Promise<boolean>;
+  saveAnalysis(q: Queryable, shopId: string, mediaId: string, analysis: SettledImage): Promise<boolean>;
 }
 
 export const pgImageReads: ImageReads = {
@@ -45,10 +40,7 @@ export const pgImageReads: ImageReads = {
   },
 
   async saveAnalysis(q, shopId, mediaId, analysis) {
-    const res = await q.query(
-      "update public.message_media set analysis = $3::jsonb where shop_id = $1 and id = $2 and analysis is null and file_state = 'stored'",
-      [shopId, mediaId, JSON.stringify(analysis)],
-    );
+    const res = await q.query("update public.message_media set analysis = $3::jsonb where shop_id = $1 and id = $2 and analysis is null and file_state = 'stored'", [shopId, mediaId, JSON.stringify(analysis)]);
     return (res.rowCount ?? 0) === 1;
   },
 };

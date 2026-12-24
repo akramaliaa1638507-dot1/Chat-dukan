@@ -23,82 +23,43 @@ export const REFUND_REQUEST_LIMITS = ["max_amount_minor"] as const;
 
 const requestIn = z.object({ recommendation_id: z.string().uuid() }).strict();
 const requestOut = z.object({
-  refund_id: z.string(),
-  created: z.boolean(),
-  status: z.literal("requested"),
-  amount_minor: z.number().int().min(1),
-  currency: z.string(),
-  payment_id: z.string(),
+  refund_id: z.string(), created: z.boolean(), status: z.literal("requested"), amount_minor: z.number().int().min(1), currency: z.string(), payment_id: z.string(),
 });
 
 /** The refusals of the refund service as short reasons a person can read in the call record; anything else is a plain tool error. */
 export function refundRequestFailure(err: unknown): ToolFailure | unknown {
   if (!(err instanceof HttpError)) return err;
   switch (err.code) {
-    case "ai_refund_limit":
-      return new ToolFailure("daily_limit");
-    case "payment_not_found":
-      return new ToolFailure("payment_not_found");
-    case "payment_not_paid":
-      return new ToolFailure("payment_not_confirmed");
-    case "exceeds_payment":
-      return new ToolFailure("nothing_to_refund");
-    case "idempotency_conflict":
-      return new ToolFailure("different_request_exists");
-    case "validation_error":
-      return new ToolFailure("invalid_request");
-    default:
-      return err;
+    case "ai_refund_limit": return new ToolFailure("daily_limit");
+    case "payment_not_found": return new ToolFailure("payment_not_found");
+    case "payment_not_paid": return new ToolFailure("payment_not_confirmed");
+    case "exceeds_payment": return new ToolFailure("nothing_to_refund");
+    case "idempotency_conflict": return new ToolFailure("different_request_exists");
+    case "validation_error": return new ToolFailure("invalid_request");
+    default: return err;
   }
 }
 
-export function createRefundRequestTools(deps: {
-  recommendations: Pick<RecommendationsRepo, "get">;
-  refunds: Pick<RefundsService, "openIn">;
-}): ToolDefinition[] {
+export function createRefundRequestTools(deps: { recommendations: Pick<RecommendationsRepo, "get">; refunds: Pick<RefundsService, "openIn"> }): ToolDefinition[] {
   const { recommendations, refunds } = deps;
   return [
     {
-      key: "refund.request_create",
-      scope: "shop",
-      riskClass: "bounded_write",
-      limits: REFUND_REQUEST_LIMITS,
-      idempotency: "run_and_call_index",
-      requiredPermission: "refunds.approve",
-      description:
-        "Turn one of your open refund recommendations into a refund request for a person to approve. The amount and reason are the recommendation's; nothing is refunded or sent.",
-      inputSchema: requestIn,
-      outputSchema: requestOut,
+      key: "refund.request_create", scope: "shop", riskClass: "bounded_write", limits: REFUND_REQUEST_LIMITS, idempotency: "run_and_call_index", requiredPermission: "refunds.approve",
+      description: "Turn one of your open refund recommendations into a refund request for a person to approve. The amount and reason are the recommendation's; nothing is refunded or sent.",
+      inputSchema: requestIn, outputSchema: requestOut,
       execute: async (ctx, input) => {
         const i = requestIn.parse(input);
         const max = ctx.limits["max_amount_minor"];
-        if (typeof max !== "number" || !Number.isInteger(max) || max < 1)
-          throw new ToolFailure("limit_not_set");
+        if (typeof max !== "number" || !Number.isInteger(max) || max < 1) throw new ToolFailure("limit_not_set");
         const rec = await recommendations.get(ctx.q, ctx.shopId, i.recommendation_id);
         if (!rec) throw new ToolFailure("recommendation_not_found");
-        if (rec.status !== "open" || rec.kind !== "refund" || rec.paymentId === null)
-          throw new ToolFailure("recommendation_not_open");
+        if (rec.status !== "open" || rec.kind !== "refund" || rec.paymentId === null) throw new ToolFailure("recommendation_not_open");
         if (rec.suggestedAmountMinor > max) throw new ToolFailure("over_limit");
         try {
-          const r = await refunds.openIn(
-            ctx.q,
-            { kind: "ai", agentId: ctx.agentId, runId: ctx.runId },
-            ctx.shopId,
-            rec.paymentId,
-            {
-              amountMinor: rec.suggestedAmountMinor,
-              reasonCode: rec.reasonCode,
-              idempotencyKey: `refund_req:${rec.paymentId}`,
-            },
-          );
-          return {
-            refund_id: r.refund.id,
-            created: r.created,
-            status: "requested",
-            amount_minor: r.refund.amountMinor,
-            currency: r.refund.currency,
-            payment_id: r.refund.paymentId,
-          };
+          const r = await refunds.openIn(ctx.q, { kind: "ai", agentId: ctx.agentId, runId: ctx.runId }, ctx.shopId, rec.paymentId, {
+            amountMinor: rec.suggestedAmountMinor, reasonCode: rec.reasonCode, idempotencyKey: `refund_req:${rec.paymentId}`,
+          });
+          return { refund_id: r.refund.id, created: r.created, status: "requested", amount_minor: r.refund.amountMinor, currency: r.refund.currency, payment_id: r.refund.paymentId };
         } catch (err) {
           throw refundRequestFailure(err);
         }
@@ -109,26 +70,16 @@ export function createRefundRequestTools(deps: {
 
 /** The refund service for the tool needs no transaction runner of its own: `openIn` works on the transaction of the call. */
 const noTx: TxRunner = {
-  inShopTx: () =>
-    Promise.reject(new Error("the refund request tool never opens its own transaction")),
-  inJobTx: () =>
-    Promise.reject(new Error("the refund request tool never opens its own transaction")),
-  inAgentTx: () =>
-    Promise.reject(new Error("the refund request tool never opens its own transaction")),
-  inUserTx: () =>
-    Promise.reject(new Error("the refund request tool never opens its own transaction")),
+  inShopTx: () => Promise.reject(new Error("the refund request tool never opens its own transaction")),
+  inJobTx: () => Promise.reject(new Error("the refund request tool never opens its own transaction")),
+  inAgentTx: () => Promise.reject(new Error("the refund request tool never opens its own transaction")),
+  inUserTx: () => Promise.reject(new Error("the refund request tool never opens its own transaction")),
 };
 
 /** Registers the tool. Called once at startup of the worker. */
 export function registerRefundRequestTools(
   registry: ToolRegistry,
-  deps: {
-    recommendations: Pick<RecommendationsRepo, "get">;
-    refunds: Pick<RefundsService, "openIn">;
-  } = {
-    recommendations: pgRecommendationsRepo,
-    refunds: createRefundsService({ tx: noTx, repo: pgRefundsRepo }),
-  },
+  deps: { recommendations: Pick<RecommendationsRepo, "get">; refunds: Pick<RefundsService, "openIn"> } = { recommendations: pgRecommendationsRepo, refunds: createRefundsService({ tx: noTx, repo: pgRefundsRepo }) },
 ): void {
   for (const tool of createRefundRequestTools(deps)) registry.register(tool);
 }

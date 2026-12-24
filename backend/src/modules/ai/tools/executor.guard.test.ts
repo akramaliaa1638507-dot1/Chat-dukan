@@ -28,15 +28,9 @@ describe("tool executor (phase 33A-2)", () => {
   it("checks the idempotency key before anything else and the run before the tool", () => {
     expect(executor.indexOf("store.findCall(")).toBeLessThan(executor.indexOf("store.loadRun("));
     expect(executor.indexOf("store.loadRun(")).toBeLessThan(executor.indexOf("deps.registry.get("));
-    expect(executor.indexOf("deps.registry.get(")).toBeLessThan(
-      executor.indexOf("tool.inputSchema.safeParse("),
-    );
-    expect(executor.indexOf("tool.inputSchema.safeParse(")).toBeLessThan(
-      executor.indexOf("evaluateToolAccess({ registry: deps.registry, toolKey: tool.key"),
-    );
-    expect(
-      executor.indexOf("evaluateToolAccess({ registry: deps.registry, toolKey: tool.key"),
-    ).toBeLessThan(executor.indexOf("tool.execute("));
+    expect(executor.indexOf("deps.registry.get(")).toBeLessThan(executor.indexOf("tool.inputSchema.safeParse("));
+    expect(executor.indexOf("tool.inputSchema.safeParse(")).toBeLessThan(executor.indexOf("evaluateToolAccess({ registry: deps.registry, toolKey: tool.key"));
+    expect(executor.indexOf("evaluateToolAccess({ registry: deps.registry, toolKey: tool.key")).toBeLessThan(executor.indexOf("tool.execute("));
   });
   it("never stores the raw input or the tool's error text", () => {
     expect(executor).toContain("inputRedacted: redactToolInput(req.input)");
@@ -47,12 +41,7 @@ describe("tool executor (phase 33A-2)", () => {
     expect(store).toContain("deps.tx.inAgentTx(");
     expect(store).not.toMatch(/inUserTx|inShopTx|inJobTx/);
     const tables = [...store.matchAll(/(?:from|into|update) public\.([a-z_]+)/g)].map((m) => m[1]);
-    expect([...new Set(tables)].sort()).toEqual([
-      "ai_agent_runs",
-      "ai_agents",
-      "ai_tool_calls",
-      "ai_tool_grants",
-    ]);
+    expect([...new Set(tables)].sort()).toEqual(["ai_agent_runs", "ai_agents", "ai_tool_calls", "ai_tool_grants"]);
     expect(store).not.toMatch(/\bdelete\b/i);
   });
   it("the real registry is still empty, and the worker uses the executor only inside the agent.run registration", () => {
@@ -60,8 +49,6 @@ describe("tool executor (phase 33A-2)", () => {
     expect(registry).not.toMatch(/toolRegistry\.register\(/);
     expect(worker.match(/createPgToolExecutor\(/g)).toHaveLength(1);
     expect(worker).not.toMatch(/createToolExecutor\(/);
-    expect(worker).toMatch(
-      /AGENT_RUN_EVENT_TYPE[^\n]*pgAgentRunHandler\(\{ executor: createPgToolExecutor\(/,
-    );
+    expect(worker).toMatch(/AGENT_RUN_EVENT_TYPE[^\n]*pgAgentRunHandler\(\{ executor: createPgToolExecutor\(/);
   });
 });

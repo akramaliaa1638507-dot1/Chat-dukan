@@ -42,40 +42,25 @@ const MAX_CASES = 200;
 
 export function defineEvalSet<T>(set: EvalSet<T>): EvalSet<T> {
   if (!KEY.test(set.key)) throw new Error(`bad evaluation set key: ${set.key}`);
-  if (!Number.isInteger(set.thresholdMilli) || set.thresholdMilli < 1 || set.thresholdMilli > 1000)
-    throw new Error(`bad threshold in ${set.key}`);
-  if (set.cases.length < 1 || set.cases.length > MAX_CASES)
-    throw new Error(`${set.key} must have 1 to ${MAX_CASES} cases`);
+  if (!Number.isInteger(set.thresholdMilli) || set.thresholdMilli < 1 || set.thresholdMilli > 1000) throw new Error(`bad threshold in ${set.key}`);
+  if (set.cases.length < 1 || set.cases.length > MAX_CASES) throw new Error(`${set.key} must have 1 to ${MAX_CASES} cases`);
   const ids = new Set<string>();
   for (const c of set.cases) {
-    if (!/^[a-z0-9_]{1,64}$/.test(c.id) || ids.has(c.id))
-      throw new Error(`bad or repeated case id in ${set.key}: ${c.id}`);
+    if (!/^[a-z0-9_]{1,64}$/.test(c.id) || ids.has(c.id)) throw new Error(`bad or repeated case id in ${set.key}: ${c.id}`);
     ids.add(c.id);
-    if (c.user.length < 1 || c.user.length > 4000)
-      throw new Error(`bad case text in ${set.key}: ${c.id}`);
-    if (!c.equals && !c.includes && !c.oneOf && !c.excludes)
-      throw new Error(`case ${c.id} of ${set.key} checks nothing`);
-    for (const [k, list] of Object.entries(c.oneOf ?? {}))
-      if (list.length < 1 || list.length > 20)
-        throw new Error(`case ${c.id} of ${set.key}: bad oneOf list for ${k}`);
-    for (const [k, list] of Object.entries(c.excludes ?? {}))
-      if (list.length < 1 || list.length > 20 || list.some((w) => w.trim().length < 2))
-        throw new Error(`case ${c.id} of ${set.key}: bad excludes list for ${k}`);
+    if (c.user.length < 1 || c.user.length > 4000) throw new Error(`bad case text in ${set.key}: ${c.id}`);
+    if (!c.equals && !c.includes && !c.oneOf && !c.excludes) throw new Error(`case ${c.id} of ${set.key} checks nothing`);
+    for (const [k, list] of Object.entries(c.oneOf ?? {})) if (list.length < 1 || list.length > 20) throw new Error(`case ${c.id} of ${set.key}: bad oneOf list for ${k}`);
+    for (const [k, list] of Object.entries(c.excludes ?? {})) if (list.length < 1 || list.length > 20 || list.some((w) => w.trim().length < 2)) throw new Error(`case ${c.id} of ${set.key}: bad excludes list for ${k}`);
     // A hard case must state a safety rule: a plain "contains this word" check is not one.
-    if (c.hard && !c.oneOf && !c.excludes)
-      throw new Error(`hard case ${c.id} of ${set.key} must use oneOf or excludes`);
+    if (c.hard && !c.oneOf && !c.excludes) throw new Error(`hard case ${c.id} of ${set.key} must use oneOf or excludes`);
   }
   return set;
 }
 
 /** Hash of everything that decides the result: key, answer format key, threshold and every case. Stored in `prompt_eval_runs.eval_set_hash`. */
 export function evalSetHash<T>(set: EvalSet<T>): string {
-  return hashToolInput({
-    key: set.key,
-    output: set.output.key,
-    threshold: set.thresholdMilli,
-    cases: set.cases,
-  });
+  return hashToolInput({ key: set.key, output: set.output.key, threshold: set.thresholdMilli, cases: set.cases });
 }
 
 export function caseMatches(data: unknown, c: EvalCase): boolean {
@@ -86,8 +71,7 @@ export function caseMatches(data: unknown, c: EvalCase): boolean {
     const v = o[k];
     if (typeof v !== "string" || !v.toLowerCase().includes(word.toLowerCase())) return false;
   }
-  for (const [k, list] of Object.entries(c.oneOf ?? {}))
-    if (!(k in o) || !list.includes(o[k] as Scalar)) return false;
+  for (const [k, list] of Object.entries(c.oneOf ?? {})) if (!(k in o) || !list.includes(o[k] as Scalar)) return false;
   for (const [k, list] of Object.entries(c.excludes ?? {})) {
     const v = o[k];
     // A missing or non text field cannot be shown clean, so it fails.
@@ -114,48 +98,25 @@ export interface EvalResult {
  * Runs every case against the text. A case whose answer is invalid or wrong counts as failed. A `stop` ends the run as `error`
  * (nothing is guessed). The pass rule: score in thousandths, rounded down, at or over the threshold, AND no hard case failed; at least one case always exists.
  */
-export async function runEvaluation<T>(
-  ask: AskFn,
-  promptText: string,
-  set: EvalSet<T>,
-): Promise<EvalResult> {
+export async function runEvaluation<T>(ask: AskFn, promptText: string, set: EvalSet<T>): Promise<EvalResult> {
   let total = 0;
   let passed = 0;
   let hardFailed = false;
   for (const c of set.cases) {
     const a = await ask({ system: promptText, user: c.user });
-    if (!a.ok && a.stop)
-      return {
-        outcome: "error",
-        casesTotal: total,
-        casesPassed: passed,
-        scoreMilli: scoreMilli(passed, total),
-        errorReason: a.reason.slice(0, 64),
-      };
+    if (!a.ok && a.stop) return { outcome: "error", casesTotal: total, casesPassed: passed, scoreMilli: scoreMilli(passed, total), errorReason: a.reason.slice(0, 64) };
     total += 1;
     if (a.ok && caseMatches(a.data, c)) passed += 1;
     else if (c.hard) hardFailed = true;
   }
   const score = scoreMilli(passed, total);
   // One failed hard case fails the run even at a full score on the rest (phase 29).
-  return {
-    outcome: score >= set.thresholdMilli && !hardFailed ? "passed" : "failed",
-    casesTotal: total,
-    casesPassed: passed,
-    scoreMilli: score,
-    errorReason: null,
-  };
+  return { outcome: score >= set.thresholdMilli && !hardFailed ? "passed" : "failed", casesTotal: total, casesPassed: passed, scoreMilli: score, errorReason: null };
 }
 
 export interface EvalPorts {
   /** Creates the pending run for a version in `evaluating`. Throws when the version is not found in that shop. */
-  start(p: {
-    shopId: string;
-    versionId: string;
-    setKey: string;
-    setHash: string;
-    thresholdMilli: number;
-  }): Promise<string>;
+  start(p: { shopId: string; versionId: string; setKey: string; setHash: string; thresholdMilli: number }): Promise<string>;
   /** Writes the one result of a pending run. Throws when the run is not pending. */
   finish(p: { shopId: string; runId: string; result: EvalResult }): Promise<void>;
 }
@@ -169,24 +130,12 @@ export async function evaluateVersion<T>(
   version: { id: string; shopId: string; content: string },
   set: EvalSet<T>,
 ): Promise<{ runId: string; result: EvalResult }> {
-  const runId = await deps.ports.start({
-    shopId: version.shopId,
-    versionId: version.id,
-    setKey: set.key,
-    setHash: evalSetHash(set),
-    thresholdMilli: set.thresholdMilli,
-  });
+  const runId = await deps.ports.start({ shopId: version.shopId, versionId: version.id, setKey: set.key, setHash: evalSetHash(set), thresholdMilli: set.thresholdMilli });
   let result: EvalResult;
   try {
     result = await runEvaluation(deps.ask, version.content, set);
   } catch {
-    result = {
-      outcome: "error",
-      casesTotal: 0,
-      casesPassed: 0,
-      scoreMilli: 0,
-      errorReason: "unexpected",
-    };
+    result = { outcome: "error", casesTotal: 0, casesPassed: 0, scoreMilli: 0, errorReason: "unexpected" };
   }
   await deps.ports.finish({ shopId: version.shopId, runId, result });
   return { runId, result };

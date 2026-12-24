@@ -16,10 +16,7 @@ export const CAPTION_MAX_CHARS = 300;
 const MIMES = { "image/jpeg": true, "image/png": true, "image/webp": true } as const;
 type ImageMime = keyof typeof MIMES;
 
-export interface ImageToSend {
-  mime: ImageMime;
-  base64: string;
-}
+export interface ImageToSend { mime: ImageMime; base64: string }
 
 /** Null for a type the providers do not take (gif, heic, a sticker as webp is fine) or a file over the limit: no call, no cost. */
 export function toImageToSend(mime: string, bytes: Uint8Array): ImageToSend | null {
@@ -31,12 +28,7 @@ export function toImageToSend(mime: string, bytes: Uint8Array): ImageToSend | nu
 /** The user text of the call: a fixed line, plus the customer's caption as UNTRUSTED text in one labelled block (same rule as the message). */
 export function buildImageUser(caption: string | null): string {
   const c = normalizeText(caption ?? "").text.slice(0, CAPTION_MAX_CHARS);
-  return [
-    "Describe the attached picture in the required format.",
-    "<customer_caption>",
-    defang(c),
-    "</customer_caption>",
-  ].join("\n");
+  return ["Describe the attached picture in the required format.", "<customer_caption>", defang(c), "</customer_caption>"].join("\n");
 }
 
 export interface ImageInput {
@@ -57,20 +49,11 @@ export type ImageOutcome =
  * the system text. Never throws: a refusal, a provider failure or a bad answer returns the safe `unreadable` result with the gateway
  * status as the reason, and the caller then hands the picture to the shop. The picture and its text are not logged or stored here.
  */
-export async function analyzeImage(
-  gateway: Pick<AiGateway, "callPrompt">,
-  input: ImageInput,
-): Promise<ImageOutcome> {
+export async function analyzeImage(gateway: Pick<AiGateway, "callPrompt">, input: ImageInput): Promise<ImageOutcome> {
   try {
     const out = await gateway.callPrompt({
-      ctx: input.ctx,
-      route: IMAGE_ROUTE,
-      kind: "image",
-      task: IMAGE_TASK,
-      output: IMAGE_ANALYSIS_OUTPUT,
-      user: buildImageUser(input.caption),
-      maxOutputTokens: IMAGE_MAX_OUTPUT_TOKENS,
-      image: input.image,
+      ctx: input.ctx, route: IMAGE_ROUTE, kind: "image", task: IMAGE_TASK, output: IMAGE_ANALYSIS_OUTPUT,
+      user: buildImageUser(input.caption), maxOutputTokens: IMAGE_MAX_OUTPUT_TOKENS, image: input.image,
     });
     if (!out.ok) return { ok: false, status: out.status, result: UNREADABLE_IMAGE };
     return { ok: true, result: settleImage(out.data) };

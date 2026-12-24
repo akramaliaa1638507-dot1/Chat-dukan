@@ -11,10 +11,7 @@ import { NARRATIVE_OUTPUT, NARRATIVE_ROUTE, NARRATIVE_TASK, composeNarrative } f
 export type NarrativeOutcome = { narrative: string } | { narrative: null; reason: string };
 
 export interface Narrator {
-  narrate(
-    tables: ReportTables,
-    who: { agentId: string; correlationId: string },
-  ): Promise<NarrativeOutcome>;
+  narrate(tables: ReportTables, who: { agentId: string; correlationId: string }): Promise<NarrativeOutcome>;
 }
 
 export const NARRATIVE_MAX_OUTPUT_TOKENS = 1200;
@@ -23,30 +20,13 @@ export function createNarrator(deps: { gateway: Pick<AiGateway, "callPrompt"> })
   return {
     async narrate(tables, who): Promise<NarrativeOutcome> {
       let shown: ReportTables;
-      try {
-        shown = tablesForModel(tables);
-      } catch (e) {
-        return {
-          narrative: null,
-          reason: e instanceof NarrativeInputTooLarge ? "input_too_large" : "input_failed",
-        };
-      }
+      try { shown = tablesForModel(tables); } catch (e) { return { narrative: null, reason: e instanceof NarrativeInputTooLarge ? "input_too_large" : "input_failed" }; }
       let out;
       try {
         out = await deps.gateway.callPrompt({
-          ctx: {
-            scope: "platform",
-            agentKind: "company_assistant",
-            agentId: who.agentId,
-            shopId: null,
-            correlationId: who.correlationId,
-          },
-          route: NARRATIVE_ROUTE,
-          kind: "structured",
-          task: NARRATIVE_TASK,
-          output: NARRATIVE_OUTPUT,
-          user: narrativeUserText(shown),
-          maxOutputTokens: NARRATIVE_MAX_OUTPUT_TOKENS,
+          ctx: { scope: "platform", agentKind: "company_assistant", agentId: who.agentId, shopId: null, correlationId: who.correlationId },
+          route: NARRATIVE_ROUTE, kind: "structured", task: NARRATIVE_TASK, output: NARRATIVE_OUTPUT,
+          user: narrativeUserText(shown), maxOutputTokens: NARRATIVE_MAX_OUTPUT_TOKENS,
         });
       } catch {
         return { narrative: null, reason: "gateway_error" };

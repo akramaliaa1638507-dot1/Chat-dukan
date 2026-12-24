@@ -28,46 +28,26 @@ export interface ContextCheck {
 }
 
 /** Stage 4 for the address side of one order, PURE over the facts it is given. Order of questions: address, then delivery, then payment. */
-export function checkOrderContext(
-  draft: AddressDraft,
-  rules: AddressRules,
-  facts: DeliveryFacts,
-): ContextCheck {
+export function checkOrderContext(draft: AddressDraft, rules: AddressRules, facts: DeliveryFacts): ContextCheck {
   const address = checkAddress(draft, rules);
   const clarifications: ContextClarification[] = [];
-  if (address.missing.length > 0)
-    clarifications.push({ kind: "address_missing", fields: address.missing });
-  if (address.tooShort.length > 0)
-    clarifications.push({ kind: "address_too_short", fields: address.tooShort });
-  if (address.tooLong.length > 0)
-    clarifications.push({ kind: "address_too_long", fields: address.tooLong });
+  if (address.missing.length > 0) clarifications.push({ kind: "address_missing", fields: address.missing });
+  if (address.tooShort.length > 0) clarifications.push({ kind: "address_too_short", fields: address.tooShort });
+  if (address.tooLong.length > 0) clarifications.push({ kind: "address_too_long", fields: address.tooLong });
 
   let handover = false;
   if (facts.methods.length === 0) {
     handover = true;
     clarifications.push({ kind: "no_delivery_method" });
   }
-  const cityOk =
-    !address.missing.includes("city") &&
-    !address.tooShort.includes("city") &&
-    !address.tooLong.includes("city");
+  const cityOk = !address.missing.includes("city") && !address.tooShort.includes("city") && !address.tooLong.includes("city");
   const city = (draft.city ?? "").replace(/\s+/g, " ").trim();
   const delivery = cityOk && facts.methods.length > 0 ? checkDelivery(city, facts) : null;
   if (delivery && !delivery.covered) clarifications.push({ kind: "delivery_not_covered", city });
   const payments = delivery ? availablePayments(delivery) : [];
   if (delivery && delivery.covered && payments.length === 0) {
     handover = true;
-    clarifications.push({
-      kind: "no_payment_method",
-      reason: facts.codAllowed ? "cod_not_possible_here" : "cod_not_allowed",
-    });
+    clarifications.push({ kind: "no_payment_method", reason: facts.codAllowed ? "cod_not_possible_here" : "cod_not_allowed" });
   }
-  return {
-    address,
-    delivery,
-    payments,
-    clarifications,
-    handover,
-    ready: address.complete && delivery !== null && delivery.covered && payments.length > 0,
-  };
+  return { address, delivery, payments, clarifications, handover, ready: address.complete && delivery !== null && delivery.covered && payments.length > 0 };
 }

@@ -20,12 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 /** The customer message the turn answers, as stored. */
 export interface InboundRow {
-  id: string;
-  conversation_id: string;
-  direction: "in" | "out";
-  sender_type: string;
-  content_type: string;
-  text: string | null;
+  id: string; conversation_id: string; direction: "in" | "out"; sender_type: string; content_type: string; text: string | null;
   /** Phase 31B: the transcript of a voice note (the text of an audio message is only the marker "[audio]"). Absent or null when there is none. */
   transcript?: string | null;
   /** Phase 32B: the stored analysis of a picture (`message_media.analysis`, the text of an image message is "[image]" or "[image] <caption>"). Absent or null when there is none. */
@@ -66,28 +61,15 @@ export function replyClientKey(messageId: string): string {
 }
 
 /** The saved address the pipeline starts from: the default one, else the first. Only the fields the check reads. */
-export function pickAddress(
-  rows: readonly {
-    is_default: boolean;
-    city: string;
-    line1: string;
-    line2: string | null;
-    postal_code: string | null;
-  }[],
-): AddressDraft | undefined {
+export function pickAddress(rows: readonly { is_default: boolean; city: string; line1: string; line2: string | null; postal_code: string | null }[]): AddressDraft | undefined {
   const a = rows.find((r) => r.is_default) ?? rows[0];
-  return a
-    ? { city: a.city, line1: a.line1, line2: a.line2, postal_code: a.postal_code }
-    : undefined;
+  return a ? { city: a.city, line1: a.line1, line2: a.line2, postal_code: a.postal_code } : undefined;
 }
 
 export interface CustomerTurnDeps {
   turn: TurnDeps;
   reads: TurnReads;
-  conversations: Pick<
-    ConversationsRepo,
-    "get" | "lock" | "update" | "findMessageByClientKey" | "insertMessage"
-  >;
+  conversations: Pick<ConversationsRepo, "get" | "lock" | "update" | "findMessageByClientKey" | "insertMessage">;
   customers: Pick<CustomersRepo, "addresses">;
   agents: Pick<PromptsRepo, "agentOf">;
   /** Phase 28B-3b: writes the `handover` notification (only `insert` is used). */
@@ -111,12 +93,7 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
   return async (ctx) => {
     const messageId = ctx.event.payload["messageId"];
     const conversationId = ctx.event.payload["conversationId"];
-    if (
-      typeof messageId !== "string" ||
-      !UUID.test(messageId) ||
-      typeof conversationId !== "string" ||
-      !UUID.test(conversationId)
-    ) {
+    if (typeof messageId !== "string" || !UUID.test(messageId) || typeof conversationId !== "string" || !UUID.test(conversationId)) {
       throw new PermanentJobError("ai.customer_turn event without valid ids");
     }
     const shopId = ctx.shopId;
@@ -124,13 +101,7 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
 
     const snap = await ctx.inTx(async (q) => {
       const m = await deps.reads.readInbound(q, shopId, messageId);
-      if (
-        !m ||
-        m.direction !== "in" ||
-        m.sender_type !== "customer" ||
-        m.conversation_id !== conversationId
-      )
-        return null;
+      if (!m || m.direction !== "in" || m.sender_type !== "customer" || m.conversation_id !== conversationId) return null;
       // A voice note is answered from its transcript (phase 31B); the marker text "[audio]" is never answered. `unreadable` comes from the
       // transcription job, which could not make a transcript: the fixed text and a hand-over follow. A PICTURE (phase 32B) is answered only
       // after its analysis is stored (or the job says `unreadable`): a payment screenshot, a document, an unreadable or doubtful picture
@@ -149,11 +120,8 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
         const seen = parseStoredImage(m.analysis);
         if (unreadable) hold = "image_unreadable";
         else if (m.analysis === null || m.analysis === undefined) return null;
-        else if (seen === null || seen.needs_merchant)
-          hold = seen?.kind === "payment_screenshot" ? "image_payment" : "image_needs_shop";
-        text = [caption, seen && seen.summary !== "" ? `[photo: ${seen.summary}]` : ""]
-          .filter((t) => t !== "")
-          .join("\n");
+        else if (seen === null || seen.needs_merchant) hold = seen?.kind === "payment_screenshot" ? "image_payment" : "image_needs_shop";
+        text = [caption, seen && seen.summary !== "" ? `[photo: ${seen.summary}]` : ""].filter((t) => t !== "").join("\n");
         if (hold === null && text === "") hold = "image_needs_shop";
       } else {
         text = (m.text ?? "").trim();
@@ -161,8 +129,7 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
       }
       const conv = await deps.conversations.get(q, shopId, conversationId);
       if (!conv || conv.ai_mode !== "on") return null;
-      if (await deps.conversations.findMessageByClientKey(q, shopId, conversationId, key))
-        return null;
+      if (await deps.conversations.findMessageByClientKey(q, shopId, conversationId, key)) return null;
       const agentId = await deps.agents.agentOf(q, shopId, "customer_chat");
       const address = pickAddress(await deps.customers.addresses(q, shopId, conv.customer_id));
       return { text, agentId, address, hold };
@@ -171,41 +138,14 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
 
     const result: TurnResult =
       snap.agentId === null
-        ? {
-            intent: "unclear",
-            extractionStatus: "no_agent",
-            mode: "fixed",
-            reply: {
-              text: fixedText("en"),
-              source: "fixed",
-              needsMerchant: true,
-              reason: "no_agent",
-            },
-          }
+        ? { intent: "unclear", extractionStatus: "no_agent", mode: "fixed", reply: { text: fixedText("en"), source: "fixed", needsMerchant: true, reason: "no_agent" } }
         : snap.hold
-          ? {
-              intent: "unclear",
-              extractionStatus: null,
-              mode: "fixed",
-              reply: {
-                text: fixedText("en"),
-                source: "fixed",
-                needsMerchant: true,
-                reason: snap.hold,
-              },
-            }
+          ? { intent: "unclear", extractionStatus: null, mode: "fixed", reply: { text: fixedText("en"), source: "fixed", needsMerchant: true, reason: snap.hold } }
           : await runReplyTurn(deps.turn, {
-              ctx: {
-                scope: "shop",
-                agentKind: "customer_chat",
-                agentId: snap.agentId,
-                shopId,
-                correlationId: `${ctx.event.eventType}:${messageId}`,
-                conversationId,
-              },
-              text: snap.text,
-              ...(snap.address ? { address: snap.address } : {}),
-            });
+            ctx: { scope: "shop", agentKind: "customer_chat", agentId: snap.agentId, shopId, correlationId: `${ctx.event.eventType}:${messageId}`, conversationId },
+            text: snap.text,
+            ...(snap.address ? { address: snap.address } : {}),
+          });
 
     await ctx.inTx(async (q) => {
       if (!(await deps.conversations.lock(q, shopId, conversationId))) return;
@@ -215,18 +155,8 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
       let stored;
       try {
         stored = await deps.conversations.insertMessage(q, shopId, {
-          conversationId,
-          direction: "out",
-          senderType: "ai",
-          senderMembershipId: null,
-          externalMessageId: null,
-          clientKey: key,
-          contentType: "text",
-          text: result.reply.text,
-          mediaId: null,
-          languageCode: null,
-          deliveryStatus: "queued",
-          throttled: false,
+          conversationId, direction: "out", senderType: "ai", senderMembershipId: null, externalMessageId: null, clientKey: key, contentType: "text",
+          text: result.reply.text, mediaId: null, languageCode: null, deliveryStatus: "queued", throttled: false,
         });
       } catch (err) {
         if (err instanceof DuplicateMessageError && err.which === "client") return;
@@ -234,34 +164,14 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
       }
       if (result.reply.needsMerchant) {
         await deps.conversations.update(q, shopId, conversationId, { aiMode: "human" });
-        await writeHandoverNotification(
-          q,
-          { repo: deps.notifications, outbox: ctx.outbox },
-          { shopId, conversationId, messageId },
-        );
+        await writeHandoverNotification(q, { repo: deps.notifications, outbox: ctx.outbox }, { shopId, conversationId, messageId });
       }
       if (conv.channel_key === "whatsapp") {
-        await ctx.outbox.enqueue(q, {
-          shopId,
-          eventType: WHATSAPP_SEND_EVENT,
-          idempotencyKey: `whatsapp.send:${stored.id}`,
-          aggregateType: "message",
-          aggregateId: stored.id,
-          threadKey: `conv:${conversationId}`,
-          payload: { messageId: stored.id },
-        });
+        await ctx.outbox.enqueue(q, { shopId, eventType: WHATSAPP_SEND_EVENT, idempotencyKey: `whatsapp.send:${stored.id}`, aggregateType: "message", aggregateId: stored.id, threadKey: `conv:${conversationId}`, payload: { messageId: stored.id } });
       }
       // Phase 168: an AI reply on a Telegram conversation.
       if (conv.channel_key === "telegram") {
-        await ctx.outbox.enqueue(q, {
-          shopId,
-          eventType: TELEGRAM_SEND_EVENT,
-          idempotencyKey: `telegram.send:${stored.id}`,
-          aggregateType: "message",
-          aggregateId: stored.id,
-          threadKey: `conv:${conversationId}`,
-          payload: { messageId: stored.id },
-        });
+        await ctx.outbox.enqueue(q, { shopId, eventType: TELEGRAM_SEND_EVENT, idempotencyKey: `telegram.send:${stored.id}`, aggregateType: "message", aggregateId: stored.id, threadKey: `conv:${conversationId}`, payload: { messageId: stored.id } });
       }
     });
   };

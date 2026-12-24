@@ -7,12 +7,7 @@ import type { ContextRepo } from "./repo.js";
 import type { Queryable, TxRunner } from "../../../db/pool.js";
 
 const rules = addressRulesFor("PK");
-const facts = (over: Partial<DeliveryFacts> = {}): DeliveryFacts => ({
-  methods: ["couriers"],
-  coverage: [{ courierKey: "c1", city: "karachi", codSupported: true }],
-  codAllowed: true,
-  ...over,
-});
+const facts = (over: Partial<DeliveryFacts> = {}): DeliveryFacts => ({ methods: ["couriers"], coverage: [{ courierKey: "c1", city: "karachi", codSupported: true }], codAllowed: true, ...over });
 const full = { city: "Karachi", line1: "House 12, Street 4, Gulshan" };
 
 describe("checkOrderContext", () => {
@@ -31,10 +26,7 @@ describe("checkOrderContext", () => {
   });
   it("a city with a missing street still checks delivery for that city", () => {
     const r = checkOrderContext({ city: "Gwadar" }, rules, facts());
-    expect(r.clarifications.map((c) => c.kind)).toEqual([
-      "address_missing",
-      "delivery_not_covered",
-    ]);
+    expect(r.clarifications.map((c) => c.kind)).toEqual(["address_missing", "delivery_not_covered"]);
     expect(r.clarifications[1]).toEqual({ kind: "delivery_not_covered", city: "Gwadar" });
   });
   it("no delivery method at all is a hand-over, not a question", () => {
@@ -47,14 +39,8 @@ describe("checkOrderContext", () => {
     const a = checkOrderContext(full, rules, facts({ codAllowed: false }));
     expect(a.handover).toBe(true);
     expect(a.clarifications).toEqual([{ kind: "no_payment_method", reason: "cod_not_allowed" }]);
-    const b = checkOrderContext(
-      full,
-      rules,
-      facts({ coverage: [{ courierKey: "c1", city: "karachi", codSupported: false }] }),
-    );
-    expect(b.clarifications).toEqual([
-      { kind: "no_payment_method", reason: "cod_not_possible_here" },
-    ]);
+    const b = checkOrderContext(full, rules, facts({ coverage: [{ courierKey: "c1", city: "karachi", codSupported: false }] }));
+    expect(b.clarifications).toEqual([{ kind: "no_payment_method", reason: "cod_not_possible_here" }]);
   });
   it("a too short or too long line is a question and the answer carries no customer text", () => {
     const r = checkOrderContext({ city: "Karachi", line1: "ghar" }, rules, facts());
@@ -69,19 +55,8 @@ describe("order context service", () => {
   const mk = (row: Awaited<ReturnType<ContextRepo["load"]>>) => {
     const seen: string[] = [];
     const tx: TxRunner = {
-      inUserTx: () => {
-        throw new Error("no");
-      },
-      inShopTx: () => {
-        throw new Error("no");
-      },
-      inJobTx: () => {
-        throw new Error("no");
-      },
-      inAgentTx: async (shopId, fn) => {
-        seen.push(`agent ${shopId}`);
-        return fn(q);
-      },
+      inUserTx: () => { throw new Error("no"); }, inShopTx: () => { throw new Error("no"); }, inJobTx: () => { throw new Error("no"); },
+      inAgentTx: async (shopId, fn) => { seen.push(`agent ${shopId}`); return fn(q); },
     };
     return { svc: createOrderContextService({ tx, repo: { load: async () => row } }), seen };
   };

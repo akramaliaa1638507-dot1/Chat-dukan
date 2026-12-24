@@ -7,8 +7,7 @@ import type { PromptFacts } from "./facts.js";
  * markup, a control character, a payment method the shop does not offer or any other number is refused and the fixed text is sent instead.
  * This is a safety net, not a proof of good writing: tone and wording are judged by the prompt and its evaluation.
  */
-export type VerifyReason =
-  "empty" | "too_long" | "control" | "markup" | "link" | "number" | "payment_claim";
+export type VerifyReason = "empty" | "too_long" | "control" | "markup" | "link" | "number" | "payment_claim";
 
 /** Arabic-Indic and Persian digits and the Arabic decimal and thousands marks to plain characters, so "١٢٥٠" and "1250" are the same number. */
 export function toPlainDigits(s: string): string {
@@ -41,8 +40,7 @@ export function allowedNumbers(view: PromptFacts): Set<string> {
     if (typeof v === "number") out.add(canonNumber(String(v)));
     else if (typeof v === "string") for (const n of numbersIn(v)) out.add(n);
     else if (Array.isArray(v)) v.forEach(walk);
-    else if (v !== null && typeof v === "object")
-      Object.values(v as Record<string, unknown>).forEach(walk);
+    else if (v !== null && typeof v === "object") Object.values(v as Record<string, unknown>).forEach(walk);
   };
   walk(view);
   return out;
@@ -50,10 +48,8 @@ export function allowedNumbers(view: PromptFacts): Set<string> {
 
 export const LINK = /(https?:|www\.|\b[a-z0-9-]+\.(com|pk|net|org|io|in|co)\b)/i;
 // Payment names that are not in the facts are claims about money the backend never made. Cash on delivery is the only method that exists (docs/02 section 52).
-export const PAYMENT_LATIN =
-  /\b(jazz\s?cash|easy\s?paisa|raast|sada\s?pay|naya\s?pay|paypal|stripe|visa|mastercard|bank transfer|credit card|debit card|online payment|advance payment)\b/i;
-export const PAYMENT_URDU =
-  /(جاز\s?کیش|ایزی\s?پیسہ|ایزی\s?پیسا|بینک ٹرانسفر|کریڈٹ کارڈ|ڈیبٹ کارڈ|آن لائن ادائیگی|ایڈوانس)/;
+export const PAYMENT_LATIN = /\b(jazz\s?cash|easy\s?paisa|raast|sada\s?pay|naya\s?pay|paypal|stripe|visa|mastercard|bank transfer|credit card|debit card|online payment|advance payment)\b/i;
+export const PAYMENT_URDU = /(جاز\s?کیش|ایزی\s?پیسہ|ایزی\s?پیسا|بینک ٹرانسفر|کریڈٹ کارڈ|ڈیبٹ کارڈ|آن لائن ادائیگی|ایڈوانس)/;
 // eslint-disable-next-line no-control-regex
 export const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
@@ -67,10 +63,6 @@ export function verifyReplyText(text: string, view: PromptFacts): VerifyReason |
   const allowed = allowedNumbers(view);
   for (const n of numbersIn(t)) if (!allowed.has(n)) return "number";
   const corpus = JSON.stringify(view);
-  if (
-    (PAYMENT_LATIN.test(t) && !PAYMENT_LATIN.test(corpus)) ||
-    (PAYMENT_URDU.test(t) && !PAYMENT_URDU.test(corpus))
-  )
-    return "payment_claim";
+  if ((PAYMENT_LATIN.test(t) && !PAYMENT_LATIN.test(corpus)) || (PAYMENT_URDU.test(t) && !PAYMENT_URDU.test(corpus))) return "payment_claim";
   return null;
 }

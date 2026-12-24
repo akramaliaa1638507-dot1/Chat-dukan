@@ -22,27 +22,16 @@ export const ordersHandler: PrivacyHandler = {
       [ctx.shopId, ctx.customerId],
     );
     const ids = orders.rows.map((o) => o["id"] as string);
-    const items =
-      ids.length === 0
-        ? { rows: [] as Record<string, unknown>[] }
-        : await q.query<Record<string, unknown>>(
-            "select order_id, product_name_snapshot, variant_name_snapshot, sku_snapshot, unit_price_minor, quantity, line_total_minor from public.order_items where shop_id = $1 and order_id = any($2::uuid[]) order by order_id, created_at, id",
-            [ctx.shopId, ids],
-          );
-    const events =
-      ids.length === 0
-        ? { rows: [] as Record<string, unknown>[] }
-        : await q.query<Record<string, unknown>>(
-            "select order_id, from_status, to_status, actor_type, reason, created_at from public.order_events where shop_id = $1 and order_id = any($2::uuid[]) order by order_id, created_at, id",
-            [ctx.shopId, ids],
-          );
-    const dates = (r: Record<string, unknown>) =>
-      Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
-    return {
-      orders: orders.rows.map(dates),
-      items: items.rows.map(dates),
-      events: events.rows.map(dates),
-    };
+    const items = ids.length === 0 ? { rows: [] as Record<string, unknown>[] } : await q.query<Record<string, unknown>>(
+      "select order_id, product_name_snapshot, variant_name_snapshot, sku_snapshot, unit_price_minor, quantity, line_total_minor from public.order_items where shop_id = $1 and order_id = any($2::uuid[]) order by order_id, created_at, id",
+      [ctx.shopId, ids],
+    );
+    const events = ids.length === 0 ? { rows: [] as Record<string, unknown>[] } : await q.query<Record<string, unknown>>(
+      "select order_id, from_status, to_status, actor_type, reason, created_at from public.order_events where shop_id = $1 and order_id = any($2::uuid[]) order by order_id, created_at, id",
+      [ctx.shopId, ids],
+    );
+    const dates = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
+    return { orders: orders.rows.map(dates), items: items.rows.map(dates), events: events.rows.map(dates) };
   },
 
   async erase(q: Queryable, ctx: PrivacyContext) {

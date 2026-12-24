@@ -6,11 +6,7 @@ import { z } from "zod";
  *     Every answer is an allow list: no shop id, no customer id, no merchant name, no internal status.
  *  2. The MERCHANT switch (`GET` and `PUT /v1/shops/:shopId/web-chat`, permission integrations.manage).
  */
-export const WEB_CHAT_LIMITS = {
-  maxTextLength: 2000,
-  maxNameLength: 40,
-  historyLength: 50,
-} as const;
+export const WEB_CHAT_LIMITS = { maxTextLength: 2000, maxNameLength: 40, historyLength: 50 } as const;
 
 export const publicChatConfigSchema = z.object({
   shop: z.object({ name: z.string(), language: z.string() }),

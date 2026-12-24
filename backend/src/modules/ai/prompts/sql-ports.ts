@@ -22,28 +22,15 @@ const taskName = /^[a-z0-9_]{1,64}$/;
 function toPrompt(r: z.infer<typeof row>): ActivePrompt | null {
   // The text must still be the text that was evaluated and approved.
   if (hashPromptText(r.content) !== r.content_hash) return null;
-  return {
-    id: r.id,
-    version: r.version,
-    content: r.content,
-    contentHash: r.content_hash,
-    outputSchemaKey: r.output_schema_key,
-  };
+  return { id: r.id, version: r.version, content: r.content, contentHash: r.content_hash, outputSchemaKey: r.output_schema_key };
 }
 
-export async function getActivePrompts(
-  tx: TxRunner,
-  query: ActivePromptQuery,
-): Promise<ActivePrompts | null> {
+export async function getActivePrompts(tx: TxRunner, query: ActivePromptQuery): Promise<ActivePrompts | null> {
   if (!taskName.test(query.task) || !AGENT_KINDS.includes(query.agentKind)) return null;
   if ((query.agentKind === "company_assistant") !== (query.shopId === null)) return null;
   try {
     const { rows } = await tx.inJobTx(query.shopId, (q) =>
-      q.query<{ p: unknown }>("select private.ai_get_active_prompts($1, $2, $3) as p", [
-        query.shopId,
-        query.task,
-        query.agentKind,
-      ]),
+      q.query<{ p: unknown }>("select private.ai_get_active_prompts($1, $2, $3) as p", [query.shopId, query.task, query.agentKind]),
     );
     const raw = rows[0]?.p;
     if (raw === null || raw === undefined) return null;

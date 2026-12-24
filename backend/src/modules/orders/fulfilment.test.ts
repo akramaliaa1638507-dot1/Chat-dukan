@@ -8,71 +8,21 @@ import type { OrderRow, OrdersRepo } from "./repo.js";
 // Phase 119: the reaction of an order to its delivery, with in-memory stand-ins. The SQL and the order trigger are tested elsewhere (supabase/tests).
 const SHOP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORDER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const code = async (p: Promise<unknown>): Promise<string> => {
-  try {
-    await p;
-    return "ok";
-  } catch (e) {
-    return e instanceof HttpError ? e.code : "other";
-  }
-};
+const code = async (p: Promise<unknown>): Promise<string> => { try { await p; return "ok"; } catch (e) { return e instanceof HttpError ? e.code : "other"; } };
 
 function setup(status: string, o: { paid?: boolean; holds?: number; stale?: boolean } = {}) {
-  const st = {
-    order: { id: ORDER, status, version: 3 } as Pick<OrderRow, "id" | "status" | "version">,
-    audits: [] as string[],
-    commits: 0,
-    txKinds: [] as string[],
-  };
+  const st = { order: { id: ORDER, status, version: 3 } as Pick<OrderRow, "id" | "status" | "version">, audits: [] as string[], commits: 0, txKinds: [] as string[] };
   const repo = {
-    get: async () => st.order as OrderRow,
-    transition: async (
-      _q: Queryable,
-      _s: string,
-      _id: string,
-      t: { version: number; from: string; to: string; cancelReason: string | null },
-    ) => {
-      if (
-        o.stale ||
-        t.version !== st.order.version ||
-        t.from !== st.order.status ||
-        t.cancelReason !== null
-      )
-        return null;
+    get: async () => (st.order as OrderRow),
+    transition: async (_q: Queryable, _s: string, _id: string, t: { version: number; from: string; to: string; cancelReason: string | null }) => {
+      if (o.stale || t.version !== st.order.version || t.from !== st.order.status || t.cancelReason !== null) return null;
       st.order = { ...st.order, status: t.to, version: st.order.version + 1 };
       return st.order as OrderRow;
     },
   } as unknown as OrdersRepo;
-  const stock = {
-    commit: async () => {
-      st.commits += 1;
-      return Array.from({ length: o.holds ?? 1 }, () => ({}) as never);
-    },
-  } as unknown as StockOps;
-  const q: Queryable = {
-    query: async (sql: string, values?: unknown[]) => {
-      if (sql.includes("audit_logs"))
-        st.audits.push(
-          String((values ?? []).find((v) => typeof v === "string" && /^order\.[a-z_]+$/.test(v))),
-        );
-      return { rows: [] as never[], rowCount: 0 };
-    },
-  };
-  const tx = {
-    inJobTx: (_s: string, fn: (q: Queryable) => Promise<unknown>) => {
-      st.txKinds.push("job");
-      return fn(q);
-    },
-    inShopTx: () => {
-      throw new Error("no");
-    },
-    inAgentTx: () => {
-      throw new Error("no");
-    },
-    inUserTx: () => {
-      throw new Error("no");
-    },
-  } as unknown as TxRunner;
+  const stock = { commit: async () => { st.commits += 1; return Array.from({ length: o.holds ?? 1 }, () => ({}) as never); } } as unknown as StockOps;
+  const q: Queryable = { query: async (sql: string, values?: unknown[]) => { if (sql.includes("audit_logs")) st.audits.push(String((values ?? []).find((v) => typeof v === "string" && /^order\.[a-z_]+$/.test(v)))); return { rows: [] as never[], rowCount: 0 }; } };
+  const tx = { inJobTx: (_s: string, fn: (q: Queryable) => Promise<unknown>) => { st.txKinds.push("job"); return fn(q); }, inShopTx: () => { throw new Error("no"); }, inAgentTx: () => { throw new Error("no"); }, inUserTx: () => { throw new Error("no"); } } as unknown as TxRunner;
   const svc = createFulfilmentService({ tx, repo, stock, paid: async () => o.paid === true });
   return { st, svc };
 }
@@ -96,9 +46,7 @@ describe("startFulfilling", () => {
     expect(await svc.startFulfilling(SHOP, ORDER)).toEqual({ moved: false });
   });
   it("a changed version is a 409 version_conflict (the handler tries again later)", async () => {
-    expect(await code(setup("confirmed", { stale: true }).svc.startFulfilling(SHOP, ORDER))).toBe(
-      "version_conflict",
-    );
+    expect(await code(setup("confirmed", { stale: true }).svc.startFulfilling(SHOP, ORDER))).toBe("version_conflict");
   });
 });
 
@@ -134,10 +82,6 @@ describe("completeIfPaid", () => {
     expect(st.order.status).toBe("fulfilling");
   });
   it("leaves an order that is not fulfilling alone, a cancelled one included", async () => {
-    for (const status of ["confirmed", "completed", "cancelled"])
-      expect(await setup(status, { paid: true }).svc.completeIfPaid(SHOP, ORDER)).toEqual({
-        completed: false,
-        reason: "not_fulfilling",
-      });
+    for (const status of ["confirmed", "completed", "cancelled"]) expect(await setup(status, { paid: true }).svc.completeIfPaid(SHOP, ORDER)).toEqual({ completed: false, reason: "not_fulfilling" });
   });
 });

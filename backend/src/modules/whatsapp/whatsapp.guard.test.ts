@@ -4,9 +4,7 @@ import { describe, expect, it } from "vitest";
 /** Plain text checks over the files of phase 22A (receive side). They fail when somebody weakens the rules without saying so. */
 const src = new URL("../../", import.meta.url);
 const read = (rel: string) => readFileSync(new URL(rel, src), "utf8");
-const own = readdirSync(new URL("modules/whatsapp/", src)).filter(
-  (f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "fixtures.ts",
-);
+const own = readdirSync(new URL("modules/whatsapp/", src)).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "fixtures.ts");
 
 describe("whatsapp receive side (phase 22A)", () => {
   it("the API registers the provider and the worker registers the handler under the same key", () => {
@@ -22,9 +20,7 @@ describe("whatsapp receive side (phase 22A)", () => {
   it("no file here calls the outside itself: sending goes through the Graph client, from send.ts only", () => {
     for (const f of own) {
       const text = read(`modules/whatsapp/${f}`);
-      expect(text, f).not.toMatch(
-        /\bfetch\(|graph\.facebook|axios|https?\.request|access_token|accessToken/i,
-      );
+      expect(text, f).not.toMatch(/\bfetch\(|graph\.facebook|axios|https?\.request|access_token|accessToken/i);
       if (f !== "send.ts") expect(text, f).not.toMatch(/sendText/);
     }
   });
@@ -65,14 +61,10 @@ describe("whatsapp receive side (phase 22A)", () => {
   });
 
   it("migration 21 lets the worker set the external id once, on an outgoing message, and nobody else", () => {
-    const sql = readFileSync(
-      new URL("../../supabase/migrations/20261118120000_whatsapp_send.sql", src),
-      "utf8",
-    );
+    const sql = readFileSync(new URL("../../supabase/migrations/20261118120000_whatsapp_send.sql", src), "utf8");
     expect(sql).toContain("grant update (external_message_id) on public.messages to app_worker;");
     expect(sql).not.toMatch(/to app_api/);
-    expect(sql).toContain(
-      "old.direction <> 'out' or old.external_message_id is not null or new.external_message_id is null",
-    );
+    expect(sql).toContain("old.direction <> 'out' or old.external_message_id is not null or new.external_message_id is null");
   });
 });
+

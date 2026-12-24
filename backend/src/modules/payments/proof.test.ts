@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  claimFromReading,
-  confidenceBand,
-  normalizeCurrency,
-  normalizeReference,
-  parseReceiptTime,
-  readStoredPayment,
-} from "./proof.js";
+import { claimFromReading, confidenceBand, normalizeCurrency, normalizeReference, parseReceiptTime, readStoredPayment } from "./proof.js";
 
 // Phase 105: the pure helpers that turn a picture's reading into the facts of the layered checks.
 const KHI = "Asia/Karachi";
@@ -18,29 +11,14 @@ describe("parseReceiptTime", () => {
     expect(iso(parseReceiptTime("2026-12-06T15:45:10", KHI))).toBe("2026-12-06T10:45:10.000Z");
     expect(iso(parseReceiptTime("06 Dec 2026 03:45 PM", KHI))).toBe("2026-12-06T10:45:00.000Z");
     expect(iso(parseReceiptTime("Dec 6, 2026 15:45", KHI))).toBe("2026-12-06T10:45:00.000Z");
-    expect(iso(parseReceiptTime("12 December 2026 12:05 AM", KHI))).toBe(
-      "2026-12-11T19:05:00.000Z",
-    );
+    expect(iso(parseReceiptTime("12 December 2026 12:05 AM", KHI))).toBe("2026-12-11T19:05:00.000Z");
   });
   it("honours an explicit offset and does not apply the zone twice", () => {
-    expect(iso(parseReceiptTime("2026-12-06T15:45:10+05:00", "America/New_York"))).toBe(
-      "2026-12-06T10:45:10.000Z",
-    );
+    expect(iso(parseReceiptTime("2026-12-06T15:45:10+05:00", "America/New_York"))).toBe("2026-12-06T10:45:10.000Z");
     expect(iso(parseReceiptTime("2026-12-06 10:45Z", KHI))).toBe("2026-12-06T10:45:00.000Z");
   });
   it("gives null for anything it does not understand or that cannot exist", () => {
-    for (const t of [
-      "yesterday",
-      "12:00 PM 6th Dec",
-      "2026-02-31 10:00",
-      "06 Dec 2026 13:45 PM",
-      "06 Foo 2026 10:00",
-      "2026-12-06 25:00",
-      "",
-      null,
-      undefined,
-    ])
-      expect(parseReceiptTime(t, KHI), String(t)).toBeNull();
+    for (const t of ["yesterday", "12:00 PM 6th Dec", "2026-02-31 10:00", "06 Dec 2026 13:45 PM", "06 Foo 2026 10:00", "2026-12-06 25:00", "", null, undefined]) expect(parseReceiptTime(t, KHI), String(t)).toBeNull();
   });
   it("an unknown zone gives null, never a guess", () => {
     expect(parseReceiptTime("2026-12-06 15:45", "Not/AZone")).toBeNull();
@@ -62,8 +40,7 @@ describe("normalizeReference and normalizeCurrency", () => {
   });
   it("a currency is three letters, else null", () => {
     expect(normalizeCurrency(" pkr ")).toBe("PKR");
-    for (const t of ["Rs", "Rs.", "₨", "PKRS", "", null, undefined])
-      expect(normalizeCurrency(t as string | null | undefined)).toBeNull();
+    for (const t of ["Rs", "Rs.", "₨", "PKRS", "", null, undefined]) expect(normalizeCurrency(t as string | null | undefined)).toBeNull();
   });
 });
 
@@ -79,56 +56,21 @@ describe("confidenceBand", () => {
 });
 
 describe("readStoredPayment and claimFromReading", () => {
-  const stored = {
-    kind: "payment_screenshot",
-    confidence_milli: 900,
-    legible: true,
-    summary: "x",
-    needs_merchant: true,
-    amount_minor: 5300,
-    payment: {
-      amount_text: "Rs 53.00",
-      currency: "PKR",
-      transaction_id: "TXN 998877",
-      paid_at_text: "2026-12-06 15:45",
-      sender_text: "A",
-      receiver_text: "B",
-      channel_text: "easypaisa",
-    },
-  };
+  const stored = { kind: "payment_screenshot", confidence_milli: 900, legible: true, summary: "x", needs_merchant: true, amount_minor: 5300, payment: { amount_text: "Rs 53.00", currency: "PKR", transaction_id: "TXN 998877", paid_at_text: "2026-12-06 15:45", sender_text: "A", receiver_text: "B", channel_text: "easypaisa" } };
   it("turns a stored reading into a claim in the shop's zone; the sender is never matched", () => {
     const r = readStoredPayment(stored);
     expect(r).not.toBeNull();
-    expect(claimFromReading(r!, KHI)).toEqual({
-      claimedAmountMinor: 5300,
-      claimedCurrency: "PKR",
-      transactionId: "TXN998877",
-      paidAt: new Date("2026-12-06T10:45:00.000Z"),
-      senderMatches: null,
-      extractionConfidence: "high",
-    });
+    expect(claimFromReading(r!, KHI)).toEqual({ claimedAmountMinor: 5300, claimedCurrency: "PKR", transactionId: "TXN998877", paidAt: new Date("2026-12-06T10:45:00.000Z"), senderMatches: null, extractionConfidence: "high" });
   });
   it("a picture that is not a payment screenshot gives no claim", () => {
-    expect(
-      claimFromReading(readStoredPayment({ ...stored, kind: "product_photo" })!, KHI),
-    ).toBeNull();
+    expect(claimFromReading(readStoredPayment({ ...stored, kind: "product_photo" })!, KHI)).toBeNull();
   });
   it("odd fields become null, so the checks flag them; an amount must be a whole safe number", () => {
-    const r = readStoredPayment({
-      ...stored,
-      amount_minor: 53.5,
-      payment: { currency: 5, transaction_id: null, paid_at_text: "soon" },
-    })!;
-    expect(claimFromReading(r, KHI)).toMatchObject({
-      claimedAmountMinor: null,
-      claimedCurrency: null,
-      transactionId: null,
-      paidAt: null,
-    });
+    const r = readStoredPayment({ ...stored, amount_minor: 53.5, payment: { currency: 5, transaction_id: null, paid_at_text: "soon" } })!;
+    expect(claimFromReading(r, KHI)).toMatchObject({ claimedAmountMinor: null, claimedCurrency: null, transactionId: null, paidAt: null });
     expect(readStoredPayment({ ...stored, amount_minor: -1 })!.amount_minor).toBeNull();
   });
   it("something that is not a reading gives null", () => {
-    for (const v of [null, undefined, "text", 5, [], {}, { kind: 3 }])
-      expect(readStoredPayment(v)).toBeNull();
+    for (const v of [null, undefined, "text", 5, [], {}, { kind: 3 }]) expect(readStoredPayment(v)).toBeNull();
   });
 });

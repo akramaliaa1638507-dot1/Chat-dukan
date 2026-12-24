@@ -19,10 +19,7 @@ describe("admin flags screen (phase 149)", () => {
     expect(panel).not.toContain("dangerouslySetInnerHTML");
   });
   it("a change is sent only after a written reason, and the reason is checked before the call", () => {
-    const confirm = panel.slice(
-      panel.indexOf("const confirm = () => {"),
-      panel.indexOf("const unknownRows"),
-    );
+    const confirm = panel.slice(panel.indexOf("const confirm = () => {"), panel.indexOf("const unknownRows"));
     expect(confirm.indexOf("reasonNeeded")).toBeGreaterThan(-1);
     expect(confirm.indexOf("reasonNeeded")).toBeLessThan(confirm.indexOf("setFlag.mutate"));
     expect(confirm.indexOf("reasonTooLong")).toBeLessThan(confirm.indexOf("clearFlag.mutate"));

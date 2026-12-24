@@ -7,52 +7,18 @@ import type { Queryable } from "../../db/pool.js";
  * of defense.
  */
 export interface ReturnRow {
-  id: string;
-  orderId: string;
-  status: ReturnStatus;
-  requestedByType: RefundRequester;
-  reasonCode: RefundReason;
-  outcome: ReturnOutcome | null;
-  statusReason: string | null;
-  decidedAt: string | null;
-  receivedAt: string | null;
-  closedAt: string | null;
-  version: number;
-  idempotencyKey: string;
-  createdAt: string;
+  id: string; orderId: string; status: ReturnStatus; requestedByType: RefundRequester; reasonCode: RefundReason; outcome: ReturnOutcome | null; statusReason: string | null;
+  decidedAt: string | null; receivedAt: string | null; closedAt: string | null; version: number; idempotencyKey: string; createdAt: string;
 }
-export interface ReturnItemRow {
-  orderItemId: string;
-  quantity: number;
-}
-export interface OrderForReturn {
-  id: string;
-  status: string;
-  /** when the order became `completed` (the start of the return window), or null */ completedAt:
-    string | null;
-}
-export interface NewReturn {
-  orderId: string;
-  requestedByType: RefundRequester;
-  reasonCode: RefundReason;
-  idempotencyKey: string;
-}
-export interface ReturnTransitionWrite {
-  version: number;
-  from: ReturnStatus;
-  to: ReturnStatus;
-  reason: string | null;
-  outcome: ReturnOutcome | null;
-}
+export interface ReturnItemRow { orderItemId: string; quantity: number }
+export interface OrderForReturn { id: string; status: string; /** when the order became `completed` (the start of the return window), or null */ completedAt: string | null }
+export interface NewReturn { orderId: string; requestedByType: RefundRequester; reasonCode: RefundReason; idempotencyKey: string }
+export interface ReturnTransitionWrite { version: number; from: ReturnStatus; to: ReturnStatus; reason: string | null; outcome: ReturnOutcome | null }
 
 export interface ReturnsRepo {
   order(q: Queryable, shopId: string, orderId: string): Promise<OrderForReturn | null>;
   /** The lines of the order with the number ordered. */
-  orderItems(
-    q: Queryable,
-    shopId: string,
-    orderId: string,
-  ): Promise<{ id: string; quantity: number }[]>;
+  orderItems(q: Queryable, shopId: string, orderId: string): Promise<{ id: string; quantity: number }[]>;
   /** The shop's return window in days (0 = no returns), or null when the shop has no settings row (the default applies). */
   windowDays(q: Queryable, shopId: string): Promise<number | null>;
   /** How many of each line are already claimed by other returns of the order: not rejected, and not closed without the item. */
@@ -64,12 +30,7 @@ export interface ReturnsRepo {
   items(q: Queryable, shopId: string, returnId: string): Promise<ReturnItemRow[]>;
   insert(q: Queryable, shopId: string, r: NewReturn): Promise<ReturnRow>;
   insertItem(q: Queryable, shopId: string, returnId: string, item: ReturnItemRow): Promise<void>;
-  transition(
-    q: Queryable,
-    shopId: string,
-    id: string,
-    w: ReturnTransitionWrite,
-  ): Promise<ReturnRow | null>;
+  transition(q: Queryable, shopId: string, id: string, w: ReturnTransitionWrite): Promise<ReturnRow | null>;
   /** Approved returns whose item did not come before `before`, oldest first, locked (`skip locked`). */
   staleApproved(q: Queryable, shopId: string, before: Date, limit: number): Promise<ReturnRow[]>;
 }
@@ -78,45 +39,18 @@ const num = (v: string | number): number => Number(v);
 const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
 const isoOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : iso(v));
 interface ReturnDb {
-  id: string;
-  order_id: string;
-  status: ReturnStatus;
-  requested_by_type: RefundRequester;
-  reason_code: RefundReason;
-  outcome: ReturnOutcome | null;
-  status_reason: string | null;
-  decided_at: Date | string | null;
-  received_at: Date | string | null;
-  closed_at: Date | string | null;
-  version: number;
-  idempotency_key: string;
-  created_at: Date | string;
+  id: string; order_id: string; status: ReturnStatus; requested_by_type: RefundRequester; reason_code: RefundReason; outcome: ReturnOutcome | null; status_reason: string | null;
+  decided_at: Date | string | null; received_at: Date | string | null; closed_at: Date | string | null; version: number; idempotency_key: string; created_at: Date | string;
 }
-const COLS =
-  "id, order_id, status, requested_by_type, reason_code, outcome, status_reason, decided_at, received_at, closed_at, version, idempotency_key, created_at";
+const COLS = "id, order_id, status, requested_by_type, reason_code, outcome, status_reason, decided_at, received_at, closed_at, version, idempotency_key, created_at";
 const toReturn = (r: ReturnDb): ReturnRow => ({
-  id: r.id,
-  orderId: r.order_id,
-  status: r.status,
-  requestedByType: r.requested_by_type,
-  reasonCode: r.reason_code,
-  outcome: r.outcome,
-  statusReason: r.status_reason,
-  decidedAt: isoOrNull(r.decided_at),
-  receivedAt: isoOrNull(r.received_at),
-  closedAt: isoOrNull(r.closed_at),
-  version: r.version,
-  idempotencyKey: r.idempotency_key,
-  createdAt: iso(r.created_at),
+  id: r.id, orderId: r.order_id, status: r.status, requestedByType: r.requested_by_type, reasonCode: r.reason_code, outcome: r.outcome, statusReason: r.status_reason,
+  decidedAt: isoOrNull(r.decided_at), receivedAt: isoOrNull(r.received_at), closedAt: isoOrNull(r.closed_at), version: r.version, idempotencyKey: r.idempotency_key, createdAt: iso(r.created_at),
 });
 
 export const pgReturnsRepo: ReturnsRepo = {
   async order(q, shopId, orderId) {
-    const { rows } = await q.query<{
-      id: string;
-      status: string;
-      completed_at: Date | string | null;
-    }>(
+    const { rows } = await q.query<{ id: string; status: string; completed_at: Date | string | null }>(
       `select o.id, o.status,
               (select max(e.created_at) from public.order_events e where e.shop_id = o.shop_id and e.order_id = o.id and e.to_status = 'completed') as completed_at
          from public.orders o where o.shop_id = $1 and o.id = $2`,
@@ -126,17 +60,11 @@ export const pgReturnsRepo: ReturnsRepo = {
     return r ? { id: r.id, status: r.status, completedAt: isoOrNull(r.completed_at) } : null;
   },
   async orderItems(q, shopId, orderId) {
-    const { rows } = await q.query<{ id: string; quantity: string | number }>(
-      "select id, quantity from public.order_items where shop_id = $1 and order_id = $2 order by id",
-      [shopId, orderId],
-    );
+    const { rows } = await q.query<{ id: string; quantity: string | number }>("select id, quantity from public.order_items where shop_id = $1 and order_id = $2 order by id", [shopId, orderId]);
     return rows.map((r) => ({ id: r.id, quantity: num(r.quantity) }));
   },
   async windowDays(q, shopId) {
-    const { rows } = await q.query<{ return_window_days: string | number }>(
-      "select return_window_days from public.shop_settings where shop_id = $1",
-      [shopId],
-    );
+    const { rows } = await q.query<{ return_window_days: string | number }>("select return_window_days from public.shop_settings where shop_id = $1", [shopId]);
     return rows[0] ? num(rows[0].return_window_days) : null;
   },
   async claimedQuantities(q, shopId, orderId) {
@@ -157,24 +85,15 @@ export const pgReturnsRepo: ReturnsRepo = {
     return rows[0]?.found === true;
   },
   async findByKey(q, shopId, key) {
-    const { rows } = await q.query<ReturnDb>(
-      `select ${COLS} from public.returns where shop_id = $1 and idempotency_key = $2`,
-      [shopId, key],
-    );
+    const { rows } = await q.query<ReturnDb>(`select ${COLS} from public.returns where shop_id = $1 and idempotency_key = $2`, [shopId, key]);
     return rows[0] ? toReturn(rows[0]) : null;
   },
   async get(q, shopId, id, lock) {
-    const { rows } = await q.query<ReturnDb>(
-      `select ${COLS} from public.returns where shop_id = $1 and id = $2${lock ? " for update" : ""}`,
-      [shopId, id],
-    );
+    const { rows } = await q.query<ReturnDb>(`select ${COLS} from public.returns where shop_id = $1 and id = $2${lock ? " for update" : ""}`, [shopId, id]);
     return rows[0] ? toReturn(rows[0]) : null;
   },
   async listByOrder(q, shopId, orderId) {
-    const { rows } = await q.query<ReturnDb>(
-      `select ${COLS} from public.returns where shop_id = $1 and order_id = $2 order by created_at, id`,
-      [shopId, orderId],
-    );
+    const { rows } = await q.query<ReturnDb>(`select ${COLS} from public.returns where shop_id = $1 and order_id = $2 order by created_at, id`, [shopId, orderId]);
     return rows.map(toReturn);
   },
   async items(q, shopId, returnId) {
@@ -192,10 +111,7 @@ export const pgReturnsRepo: ReturnsRepo = {
     return toReturn(rows[0] as ReturnDb);
   },
   async insertItem(q, shopId, returnId, item) {
-    await q.query(
-      "insert into public.return_items (shop_id, return_id, order_item_id, quantity) values ($1, $2, $3, $4)",
-      [shopId, returnId, item.orderItemId, item.quantity],
-    );
+    await q.query("insert into public.return_items (shop_id, return_id, order_item_id, quantity) values ($1, $2, $3, $4)", [shopId, returnId, item.orderItemId, item.quantity]);
   },
   async transition(q, shopId, id, w) {
     const { rows } = await q.query<ReturnDb>(

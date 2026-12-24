@@ -40,27 +40,16 @@ export interface WhatsAppExtract {
   statuses: WhatsAppStatusReport[];
 }
 
-const EMPTY: WhatsAppExtract = {
-  phoneNumberIds: [],
-  hasMessages: false,
-  hasStatuses: false,
-  firstField: null,
-  messages: [],
-  statuses: [],
-};
+const EMPTY: WhatsAppExtract = { phoneNumberIds: [], hasMessages: false, hasStatuses: false, firstField: null, messages: [], statuses: [] };
 
-const rec = (v: unknown): Record<string, unknown> | null =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const rec = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
 const TYPE_NAME = /^[a-z_]{1,30}$/;
 const DIGITS = /^[0-9]{5,20}$/;
 
-function mapMessage(
-  m: Record<string, unknown>,
-  names: Map<string, string>,
-): WhatsAppMessage | null {
+function mapMessage(m: Record<string, unknown>, names: Map<string, string>): WhatsAppMessage | null {
   const id = str(m["id"]);
   const from = str(m["from"]);
   const type = str(m["type"]);
@@ -74,10 +63,7 @@ function mapMessage(
       break;
     case "interactive": {
       const i = rec(m["interactive"]);
-      text =
-        str(rec(i?.["button_reply"])?.["title"]) ??
-        str(rec(i?.["list_reply"])?.["title"]) ??
-        "[interactive]";
+      text = str(rec(i?.["button_reply"])?.["title"]) ?? str(rec(i?.["list_reply"])?.["title"]) ?? "[interactive]";
       break;
     }
     case "button":
@@ -117,12 +103,7 @@ function mapStatus(s: Record<string, unknown>): WhatsAppStatusReport | null {
   const name = STATUS_NAMES.find((n) => n === s["status"]);
   if (!id || id.length > 200 || !name) return null;
   const code = rec(arr(s["errors"])[0])?.["code"];
-  const reason =
-    name === "failed"
-      ? typeof code === "number" && Number.isInteger(code) && code >= 0 && code < 10_000_000
-        ? `meta_${code}`
-        : "meta_error"
-      : null;
+  const reason = name === "failed" ? (typeof code === "number" && Number.isInteger(code) && code >= 0 && code < 10_000_000 ? `meta_${code}` : "meta_error") : null;
   return { externalMessageId: id, status: name, reason };
 }
 

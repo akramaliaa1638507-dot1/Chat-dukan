@@ -51,8 +51,7 @@ export interface StorageOptions {
   uploadTimeoutMs?: number;
 }
 
-const rec = (v: unknown): Record<string, unknown> | null =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const rec = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
 export function createMediaStorage(opts: StorageOptions): MediaStorage & MediaReader {
   const doFetch = opts.fetchImpl ?? fetch;
@@ -60,10 +59,7 @@ export function createMediaStorage(opts: StorageOptions): MediaStorage & MediaRe
   const root = `${base}/storage/v1`;
   const timeoutMs = opts.timeoutMs ?? 15_000;
   const uploadTimeoutMs = opts.uploadTimeoutMs ?? 120_000;
-  const auth: Record<string, string> = {
-    Authorization: `Bearer ${opts.serviceKey}`,
-    apikey: opts.serviceKey,
-  };
+  const auth: Record<string, string> = { Authorization: `Bearer ${opts.serviceKey}`, apikey: opts.serviceKey };
   const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
   async function send(url: string, init: RequestInit, ms: number): Promise<Response> {
@@ -74,8 +70,7 @@ export function createMediaStorage(opts: StorageOptions): MediaStorage & MediaRe
     }
   }
   // Too many requests (429) is "try later", like a server error; every other 4xx is a final no.
-  const kindOf = (status: number): "rejected" | "unavailable" =>
-    status >= 400 && status < 500 && status !== 429 ? "rejected" : "unavailable";
+  const kindOf = (status: number): "rejected" | "unavailable" => (status >= 400 && status < 500 && status !== 429 ? "rejected" : "unavailable");
 
   /** Some Supabase versions put the real status in the body of a 400. */
   async function hasStatus(res: Response, want: number): Promise<boolean> {
@@ -90,15 +85,7 @@ export function createMediaStorage(opts: StorageOptions): MediaStorage & MediaRe
 
   return {
     async ensureBucket() {
-      const res = await send(
-        `${root}/bucket`,
-        {
-          method: "POST",
-          headers: { ...auth, "Content-Type": "application/json" },
-          body: JSON.stringify({ id: MEDIA_BUCKET, name: MEDIA_BUCKET, public: false }),
-        },
-        timeoutMs,
-      );
+      const res = await send(`${root}/bucket`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ id: MEDIA_BUCKET, name: MEDIA_BUCKET, public: false }) }, timeoutMs);
       if (res.ok || (await hasStatus(res, 409))) return;
       throw new StorageError(kindOf(res.status), res.status);
     },
@@ -106,36 +93,23 @@ export function createMediaStorage(opts: StorageOptions): MediaStorage & MediaRe
     async upload(path, bytes, mime) {
       const res = await send(
         `${root}/object/${MEDIA_BUCKET}/${encode(path)}`,
-        {
-          method: "POST",
-          headers: { ...auth, "Content-Type": mime, "x-upsert": "true" },
-          body: bytes as unknown as RequestInit["body"],
-        },
+        { method: "POST", headers: { ...auth, "Content-Type": mime, "x-upsert": "true" }, body: bytes as unknown as RequestInit["body"] },
         uploadTimeoutMs,
       );
       if (!res.ok) throw new StorageError(kindOf(res.status), res.status);
     },
 
     async remove(path) {
-      const res = await send(
-        `${root}/object/${MEDIA_BUCKET}/${encode(path)}`,
-        { method: "DELETE", headers: auth },
-        timeoutMs,
-      );
+      const res = await send(`${root}/object/${MEDIA_BUCKET}/${encode(path)}`, { method: "DELETE", headers: auth }, timeoutMs);
       if (res.ok || (await hasStatus(res, 404))) return;
       throw new StorageError(kindOf(res.status), res.status);
     },
 
     async download(path, maxBytes) {
-      const res = await send(
-        `${root}/object/authenticated/${MEDIA_BUCKET}/${encode(path)}`,
-        { method: "GET", headers: auth },
-        uploadTimeoutMs,
-      );
+      const res = await send(`${root}/object/authenticated/${MEDIA_BUCKET}/${encode(path)}`, { method: "GET", headers: auth }, uploadTimeoutMs);
       if (!res.ok) throw new StorageError(kindOf(res.status), res.status);
       const declared = Number(res.headers.get("content-length"));
-      if (Number.isFinite(declared) && declared > maxBytes)
-        throw new StorageError("rejected", res.status);
+      if (Number.isFinite(declared) && declared > maxBytes) throw new StorageError("rejected", res.status);
       let bytes: Uint8Array;
       try {
         bytes = new Uint8Array(await res.arrayBuffer());
@@ -149,11 +123,7 @@ export function createMediaStorage(opts: StorageOptions): MediaStorage & MediaRe
     async signedUrl(path, expiresInSeconds, downloadName) {
       const res = await send(
         `${root}/object/sign/${MEDIA_BUCKET}/${encode(path)}`,
-        {
-          method: "POST",
-          headers: { ...auth, "Content-Type": "application/json" },
-          body: JSON.stringify({ expiresIn: expiresInSeconds }),
-        },
+        { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ expiresIn: expiresInSeconds }) },
         timeoutMs,
       );
       if (!res.ok) throw new StorageError(kindOf(res.status), res.status);
@@ -164,11 +134,8 @@ export function createMediaStorage(opts: StorageOptions): MediaStorage & MediaRe
         throw new StorageError("unavailable", res.status);
       }
       const raw = rec(body)?.["signedURL"];
-      if (typeof raw !== "string" || raw.length === 0)
-        throw new StorageError("unavailable", res.status);
-      const rel = raw.startsWith("/storage/v1")
-        ? raw
-        : `/storage/v1${raw.startsWith("/") ? "" : "/"}${raw}`;
+      if (typeof raw !== "string" || raw.length === 0) throw new StorageError("unavailable", res.status);
+      const rel = raw.startsWith("/storage/v1") ? raw : `/storage/v1${raw.startsWith("/") ? "" : "/"}${raw}`;
       const full = new URL(`${base}${rel}`);
       // The answer is data: a link to any other host is refused.
       if (full.origin !== new URL(base).origin) throw new StorageError("unavailable", res.status);

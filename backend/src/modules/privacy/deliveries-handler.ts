@@ -25,15 +25,11 @@ export const deliveriesHandler: PrivacyHandler = {
       [ctx.shopId, ctx.customerId],
     );
     const ids = deliveries.rows.map((r) => r["id"] as string);
-    const events =
-      ids.length === 0
-        ? { rows: [] as Record<string, unknown>[] }
-        : await q.query<Record<string, unknown>>(
-            "select delivery_id, from_status, to_status, actor_type, reason_code, reason, created_at from public.delivery_events where shop_id = $1 and delivery_id = any($2::uuid[]) order by delivery_id, created_at, id",
-            [ctx.shopId, ids],
-          );
-    const dates = (r: Record<string, unknown>) =>
-      Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
+    const events = ids.length === 0 ? { rows: [] as Record<string, unknown>[] } : await q.query<Record<string, unknown>>(
+      "select delivery_id, from_status, to_status, actor_type, reason_code, reason, created_at from public.delivery_events where shop_id = $1 and delivery_id = any($2::uuid[]) order by delivery_id, created_at, id",
+      [ctx.shopId, ids],
+    );
+    const dates = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
     return { deliveries: deliveries.rows.map(dates), delivery_events: events.rows.map(dates) };
   },
 };

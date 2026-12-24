@@ -29,20 +29,11 @@ export interface PendingRow {
 /** The statements of phase 22F-2 (migration 23 made them possible). Every one runs inside a transaction of ONE shop (row level security). */
 export interface MediaRepo {
   /** An incoming message of this shop: does it already have its file? Null when there is no such message. */
-  findInbound(
-    q: Queryable,
-    shopId: string,
-    messageId: string,
-  ): Promise<{ media_id: string | null } | null>;
+  findInbound(q: Queryable, shopId: string, messageId: string): Promise<{ media_id: string | null } | null>;
   /** Writes the media row and points the message at it, once. Throws MediaAlreadyAttachedError when the message already has a file. */
   attach(q: Queryable, shopId: string, messageId: string, media: NewMessageMedia): Promise<string>;
   /** The file of one message of one conversation, for a link. Null when there is none. */
-  forLink(
-    q: Queryable,
-    shopId: string,
-    conversationId: string,
-    messageId: string,
-  ): Promise<LinkRow | null>;
+  forLink(q: Queryable, shopId: string, conversationId: string, messageId: string): Promise<LinkRow | null>;
   listPending(q: Queryable, shopId: string, limit: number): Promise<PendingRow[]>;
   /** pending_delete to deleted (the system only; the database refuses anyone else). */
   markDeleted(q: Queryable, shopId: string, id: string): Promise<boolean>;
@@ -54,10 +45,7 @@ export interface MediaRepo {
 
 export const pgMediaRepo: MediaRepo = {
   async findInbound(q, shopId, messageId) {
-    const { rows } = await q.query<{ media_id: string | null }>(
-      "select media_id from public.messages where shop_id = $1 and id = $2 and direction = 'in'",
-      [shopId, messageId],
-    );
+    const { rows } = await q.query<{ media_id: string | null }>("select media_id from public.messages where shop_id = $1 and id = $2 and direction = 'in'", [shopId, messageId]);
     return rows[0] ?? null;
   },
 
@@ -69,12 +57,8 @@ export const pgMediaRepo: MediaRepo = {
     );
     const id = ins.rows[0]?.id;
     if (!id) throw new Error("media row was not written");
-    const upd = await q.query(
-      "update public.messages set media_id = $3 where shop_id = $1 and id = $2 and media_id is null and direction = 'in'",
-      [shopId, messageId, id],
-    );
-    if ((upd.rowCount ?? 0) !== 1)
-      throw new MediaAlreadyAttachedError("the message already has a file");
+    const upd = await q.query("update public.messages set media_id = $3 where shop_id = $1 and id = $2 and media_id is null and direction = 'in'", [shopId, messageId, id]);
+    if ((upd.rowCount ?? 0) !== 1) throw new MediaAlreadyAttachedError("the message already has a file");
     return id;
   },
 
@@ -98,10 +82,7 @@ export const pgMediaRepo: MediaRepo = {
   },
 
   async markDeleted(q, shopId, id) {
-    const res = await q.query(
-      "update public.message_media set file_state = 'deleted' where shop_id = $1 and id = $2 and file_state = 'pending_delete'",
-      [shopId, id],
-    );
+    const res = await q.query("update public.message_media set file_state = 'deleted' where shop_id = $1 and id = $2 and file_state = 'pending_delete'", [shopId, id]);
     return (res.rowCount ?? 0) === 1;
   },
 
@@ -117,10 +98,7 @@ export const pgMediaRepo: MediaRepo = {
   },
 
   async shopsWithPending(q, after, limit) {
-    const { rows } = await q.query<{ shop_id: string }>(
-      "select shop_id from private.list_shops_with_pending_media($1, $2)",
-      [after, limit],
-    );
+    const { rows } = await q.query<{ shop_id: string }>("select shop_id from private.list_shops_with_pending_media($1, $2)", [after, limit]);
     return rows.map((r) => r.shop_id);
   },
 };

@@ -17,29 +17,15 @@ export interface NewNotification {
 /** Runs on the Queryable of a shop transaction: row level security shows this shop's rows only. */
 export interface NotificationsRepo {
   /** The caller's active membership and when it began, or null. */
-  membershipOf(
-    q: Queryable,
-    shopId: string,
-    userId: string,
-  ): Promise<{ id: string; created_at: Date | string } | null>;
+  membershipOf(q: Queryable, shopId: string, userId: string): Promise<{ id: string; created_at: Date | string } | null>;
   list(q: Queryable, shopId: string, limit: number): Promise<NotificationRow[]>;
   /** Notifications of the shop newer than `since`. */
   countSince(q: Queryable, shopId: string, since: Date | string): Promise<number>;
   readMark(q: Queryable, shopId: string, membershipId: string): Promise<Date | string | null>;
   /** Sets the mark to the database clock. */
   setReadMark(q: Queryable, shopId: string, membershipId: string): Promise<void>;
-  preferences(
-    q: Queryable,
-    shopId: string,
-    membershipId: string,
-  ): Promise<{ channel: NotificationChannel; enabled: boolean }[]>;
-  setPreference(
-    q: Queryable,
-    shopId: string,
-    membershipId: string,
-    channel: NotificationChannel,
-    enabled: boolean,
-  ): Promise<void>;
+  preferences(q: Queryable, shopId: string, membershipId: string): Promise<{ channel: NotificationChannel; enabled: boolean }[]>;
+  setPreference(q: Queryable, shopId: string, membershipId: string, channel: NotificationChannel, enabled: boolean): Promise<void>;
   /** Worker only. The new id, or null when the key already exists (a repeated job) or the conversation is gone. */
   insert(q: Queryable, shopId: string, n: NewNotification): Promise<string | null>;
   /** Saves a phone push token for this member (phase 23-3). Safe to repeat; a token that was switched off is switched on again. */
@@ -49,34 +35,22 @@ export interface NotificationsRepo {
 
 export const pgNotificationsRepo: NotificationsRepo = {
   async membershipOf(q, shopId, userId) {
-    const { rows } = await q.query<{ id: string; created_at: Date | string }>(
-      "select id, created_at from public.memberships where shop_id = $1 and user_id = $2 and status = 'active'",
-      [shopId, userId],
-    );
+    const { rows } = await q.query<{ id: string; created_at: Date | string }>("select id, created_at from public.memberships where shop_id = $1 and user_id = $2 and status = 'active'", [shopId, userId]);
     return rows[0] ?? null;
   },
 
   async list(q, shopId, limit) {
-    const { rows } = await q.query<NotificationRow>(
-      "select id, kind, conversation_id, created_at from public.notifications where shop_id = $1 order by created_at desc, id desc limit $2",
-      [shopId, limit],
-    );
+    const { rows } = await q.query<NotificationRow>("select id, kind, conversation_id, created_at from public.notifications where shop_id = $1 order by created_at desc, id desc limit $2", [shopId, limit]);
     return rows;
   },
 
   async countSince(q, shopId, since) {
-    const { rows } = await q.query<{ n: string }>(
-      "select count(*)::text as n from public.notifications where shop_id = $1 and created_at > $2",
-      [shopId, since],
-    );
+    const { rows } = await q.query<{ n: string }>("select count(*)::text as n from public.notifications where shop_id = $1 and created_at > $2", [shopId, since]);
     return Number(rows[0]?.n ?? "0");
   },
 
   async readMark(q, shopId, membershipId) {
-    const { rows } = await q.query<{ read_up_to: Date | string }>(
-      "select read_up_to from public.notification_read_marks where shop_id = $1 and membership_id = $2",
-      [shopId, membershipId],
-    );
+    const { rows } = await q.query<{ read_up_to: Date | string }>("select read_up_to from public.notification_read_marks where shop_id = $1 and membership_id = $2", [shopId, membershipId]);
     return rows[0]?.read_up_to ?? null;
   },
 
@@ -89,10 +63,7 @@ export const pgNotificationsRepo: NotificationsRepo = {
   },
 
   async preferences(q, shopId, membershipId) {
-    const { rows } = await q.query<{ channel: NotificationChannel; enabled: boolean }>(
-      "select channel, enabled from public.notification_preferences where shop_id = $1 and membership_id = $2",
-      [shopId, membershipId],
-    );
+    const { rows } = await q.query<{ channel: NotificationChannel; enabled: boolean }>("select channel, enabled from public.notification_preferences where shop_id = $1 and membership_id = $2", [shopId, membershipId]);
     return rows;
   },
 
@@ -125,9 +96,6 @@ export const pgNotificationsRepo: NotificationsRepo = {
   },
 
   async removeToken(q, shopId, membershipId, token) {
-    await q.query(
-      "delete from public.notification_endpoints where shop_id = $1 and membership_id = $2 and channel = 'push' and token = $3",
-      [shopId, membershipId, token],
-    );
+    await q.query("delete from public.notification_endpoints where shop_id = $1 and membership_id = $2 and channel = 'push' and token = $3", [shopId, membershipId, token]);
   },
 };

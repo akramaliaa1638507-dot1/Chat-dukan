@@ -14,19 +14,11 @@ const payload = z.object({ proposalId: z.string().uuid() });
  * tool's effect and the state change must be written as the agent. A repeat of the event does nothing (see `runApprovedProposal`). Only ids are
  * logged.
  */
-export function createProposalExecuteHandler(deps: {
-  tx: TxRunner;
-  disabledScopes: readonly string[];
-  registry?: ToolRegistry;
-}): OutboxHandler {
+export function createProposalExecuteHandler(deps: { tx: TxRunner; disabledScopes: readonly string[]; registry?: ToolRegistry }): OutboxHandler {
   return async (ctx) => {
     const { proposalId } = payload.parse(ctx.event.payload);
     const outcome = await runApprovedProposal(
-      {
-        registry: deps.registry ?? toolRegistry,
-        tx: deps.tx,
-        portFor: (q) => pgExecPort(q, deps.disabledScopes),
-      },
+      { registry: deps.registry ?? toolRegistry, tx: deps.tx, portFor: (q) => pgExecPort(q, deps.disabledScopes) },
       { shopId: ctx.shopId, proposalId },
     );
     ctx.logger.info({ proposalId, outcome: outcome.status }, "proposal execution finished");

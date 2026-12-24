@@ -47,57 +47,29 @@ describe("api client", () => {
   });
 
   it("put sends a JSON body with the PUT method and the token, and parses the answer", async () => {
-    const seen: { method?: string; body?: unknown; auth?: string | null; type?: string | null }[] =
-      [];
+    const seen: { method?: string; body?: unknown; auth?: string | null; type?: string | null }[] = [];
     const fetchImpl = (async (_url: string, init: RequestInit) => {
       const h = new Headers(init.headers);
-      seen.push({
-        method: init.method,
-        body: init.body,
-        auth: h.get("Authorization"),
-        type: h.get("Content-Type"),
-      });
-      return new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
+      seen.push({ method: init.method, body: init.body, auth: h.get("Authorization"), type: h.get("Content-Type") });
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
     }) as unknown as typeof fetch;
-    const client = createApiClient({
-      baseUrl: "http://x/",
-      getAccessToken: () => "tok",
-      fetchImpl,
-    });
+    const client = createApiClient({ baseUrl: "http://x/", getAccessToken: () => "tok", fetchImpl });
     const { z } = await import("zod");
     const out = await client.put("/v1/thing", { a: 1 }, z.object({ ok: z.boolean() }));
     expect(out.ok).toBe(true);
-    expect(seen[0]).toEqual({
-      method: "PUT",
-      body: '{"a":1}',
-      auth: "Bearer tok",
-      type: "application/json",
-    });
+    expect(seen[0]).toEqual({ method: "PUT", body: '{"a":1}', auth: "Bearer tok", type: "application/json" });
   });
 });
 
 describe("DELETE", () => {
   it("sends the DELETE method and the token, and an answer with no body reaches the schema as null", async () => {
-    const seen: { method?: string; body?: unknown; auth?: string | null; type?: string | null }[] =
-      [];
+    const seen: { method?: string; body?: unknown; auth?: string | null; type?: string | null }[] = [];
     const fetchImpl = (async (_url: string, init: RequestInit) => {
       const h = new Headers(init.headers);
-      seen.push({
-        method: init.method,
-        body: init.body,
-        auth: h.get("Authorization"),
-        type: h.get("Content-Type"),
-      });
+      seen.push({ method: init.method, body: init.body, auth: h.get("Authorization"), type: h.get("Content-Type") });
       return new Response(null, { status: 204 });
     }) as unknown as typeof fetch;
-    const client = createApiClient({
-      baseUrl: "http://x/",
-      getAccessToken: () => "tok",
-      fetchImpl,
-    });
+    const client = createApiClient({ baseUrl: "http://x/", getAccessToken: () => "tok", fetchImpl });
     const { z } = await import("zod");
     expect(await client.delete("/v1/thing/1", z.null())).toBeNull();
     expect(seen[0]).toEqual({ method: "DELETE", body: undefined, auth: "Bearer tok", type: null });
@@ -105,21 +77,9 @@ describe("DELETE", () => {
 
   it("a problem answer is an ApiError, as for every other method", async () => {
     const fetchImpl = (async () =>
-      new Response(
-        JSON.stringify({
-          type: "about:blank",
-          title: "Not found",
-          status: 404,
-          code: "address_not_found",
-          request_id: "r1",
-        }),
-        { status: 404, headers: { "content-type": "application/problem+json" } },
-      )) as unknown as typeof fetch;
+      new Response(JSON.stringify({ type: "about:blank", title: "Not found", status: 404, code: "address_not_found", request_id: "r1" }), { status: 404, headers: { "content-type": "application/problem+json" } })) as unknown as typeof fetch;
     const client = createApiClient({ baseUrl: "http://x", fetchImpl });
     const { z } = await import("zod");
-    await expect(client.delete("/v1/thing/1", z.null())).rejects.toMatchObject({
-      status: 404,
-      code: "address_not_found",
-    });
+    await expect(client.delete("/v1/thing/1", z.null())).rejects.toMatchObject({ status: 404, code: "address_not_found" });
   });
 });

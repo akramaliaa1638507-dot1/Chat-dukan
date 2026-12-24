@@ -31,10 +31,7 @@ export function lastSeq(messages: readonly AssistantMessage[]): number {
 }
 
 /** Adds the messages of a poll to the ones held: by `id`, in `seq` order, no duplicate. */
-export function mergeMessages(
-  held: readonly AssistantMessage[],
-  incoming: readonly AssistantMessage[],
-): AssistantMessage[] {
+export function mergeMessages(held: readonly AssistantMessage[], incoming: readonly AssistantMessage[]): AssistantMessage[] {
   const byId = new Map<string, AssistantMessage>();
   for (const m of held) byId.set(m.id, m);
   for (const m of incoming) byId.set(m.id, m);

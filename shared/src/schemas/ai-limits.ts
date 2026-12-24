@@ -22,10 +22,7 @@ export const setBudgetRequestSchema = z
     max_steps: z.number().int().min(1).max(50),
   })
   .strict()
-  .refine((b) => b.max_run_micros <= b.limit_micros, {
-    path: ["max_run_micros"],
-    message: "max_run_micros must not exceed limit_micros",
-  });
+  .refine((b) => b.max_run_micros <= b.limit_micros, { path: ["max_run_micros"], message: "max_run_micros must not exceed limit_micros" });
 export type SetBudgetRequest = z.infer<typeof setBudgetRequestSchema>;
 
 export const budgetSchema = z.object({
@@ -40,10 +37,7 @@ export const budgetSchema = z.object({
 });
 export type Budget = z.infer<typeof budgetSchema>;
 
-export const budgetListSchema = z.object({
-  currency: z.string().length(3).nullable(),
-  budgets: z.array(budgetSchema),
-});
+export const budgetListSchema = z.object({ currency: z.string().length(3).nullable(), budgets: z.array(budgetSchema) });
 export type BudgetList = z.infer<typeof budgetListSchema>;
 
 export const setKillSwitchRequestSchema = z
@@ -67,9 +61,7 @@ export type KillSwitch = z.infer<typeof killSwitchSchema>;
 export const killSwitchListSchema = z.object({ switches: z.array(killSwitchSchema) });
 export type KillSwitchList = z.infer<typeof killSwitchListSchema>;
 
-export const usageQuerySchema = z
-  .object({ days: z.coerce.number().int().min(1).max(USAGE_DAYS_MAX).default(USAGE_DAYS_DEFAULT) })
-  .strict();
+export const usageQuerySchema = z.object({ days: z.coerce.number().int().min(1).max(USAGE_DAYS_MAX).default(USAGE_DAYS_DEFAULT) }).strict();
 export type UsageQuery = z.infer<typeof usageQuerySchema>;
 
 export const usageSchema = z.object({
@@ -77,18 +69,8 @@ export const usageSchema = z.object({
   currency: z.string().length(3).nullable(),
   total_cost_micro: micro,
   total_runs: z.number().int().nonnegative(),
-  by_kind: z.array(
-    z.object({
-      agent_kind: z.string(),
-      runs: z.number().int().nonnegative(),
-      cost_micro: micro,
-      input_tokens: z.number().int().nonnegative(),
-      output_tokens: z.number().int().nonnegative(),
-    }),
-  ),
+  by_kind: z.array(z.object({ agent_kind: z.string(), runs: z.number().int().nonnegative(), cost_micro: micro, input_tokens: z.number().int().nonnegative(), output_tokens: z.number().int().nonnegative() })),
   by_status: z.array(z.object({ status: z.string(), runs: z.number().int().nonnegative() })),
-  by_day: z.array(
-    z.object({ day: z.string(), runs: z.number().int().nonnegative(), cost_micro: micro }),
-  ),
+  by_day: z.array(z.object({ day: z.string(), runs: z.number().int().nonnegative(), cost_micro: micro })),
 });
 export type Usage = z.infer<typeof usageSchema>;

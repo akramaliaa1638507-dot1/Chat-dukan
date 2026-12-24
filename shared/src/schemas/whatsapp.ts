@@ -4,13 +4,7 @@ import { z } from "zod";
  * Connecting a shop's WhatsApp number (phase 22B): `GET /v1/shops/:shopId/whatsapp` and `POST /v1/shops/:shopId/whatsapp/connect`
  * (permission integrations.manage). The token Meta gives is kept on the server only and never appears in any answer.
  */
-export const WHATSAPP_ACCOUNT_STATUSES = [
-  "pending",
-  "connected",
-  "error",
-  "disabled",
-  "revoked",
-] as const;
+export const WHATSAPP_ACCOUNT_STATUSES = ["pending", "connected", "error", "disabled", "revoked"] as const;
 export type WhatsAppAccountStatus = (typeof WHATSAPP_ACCOUNT_STATUSES)[number];
 
 export const whatsAppAccountSchema = z.object({
@@ -29,9 +23,7 @@ export const whatsAppConnectionStateSchema = z.object({
   /** False when this server has no Meta app settings: the connect button must stay hidden. */
   configured: z.boolean(),
   /** Public values for opening Meta's sign-up window in the browser. Null when not configured. */
-  signup: z
-    .object({ app_id: z.string(), config_id: z.string(), graph_version: z.string() })
-    .nullable(),
+  signup: z.object({ app_id: z.string(), config_id: z.string(), graph_version: z.string() }).nullable(),
   accounts: z.array(whatsAppAccountSchema),
 });
 export type WhatsAppConnectionState = z.infer<typeof whatsAppConnectionStateSchema>;

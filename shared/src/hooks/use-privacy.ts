@@ -5,8 +5,7 @@ import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
 /** The query key always names the user and the shop, so switching shop or account never shows another shop's data. */
-const key = (userId: string | null, shopId: string | null, part: string) =>
-  ["me", userId, "shops", shopId, "privacy", part] as const;
+const key = (userId: string | null, shopId: string | null, part: string) => ["me", userId, "shops", shopId, "privacy", part] as const;
 
 export function usePrivacySettings(shopId: string | null) {
   const client = useApiClient();

@@ -5,8 +5,7 @@ import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
 // Phase 126: the shop's set-up of its merchant assistant. `enabled` is false for a person without ai.manage (the server would answer 403).
-const root = (userId: string | null, shopId: string | null) =>
-  ["me", userId, "shops", shopId, "assistant-setup"] as const;
+const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "assistant-setup"] as const;
 
 export function useAssistantSetup(shopId: string | null, enabled = true) {
   const client = useApiClient();
@@ -19,14 +18,7 @@ export function useAssistantSetup(shopId: string | null, enabled = true) {
 }
 
 /** Every change answers with the whole set-up, which replaces the cached one, so the screen always shows what the server holds. */
-function useSetupMutation<V>(
-  shopId: string | null,
-  run: (
-    client: ReturnType<typeof useApiClient>,
-    shopId: string,
-    v: V,
-  ) => ReturnType<typeof setAssistant>,
-) {
+function useSetupMutation<V>(shopId: string | null, run: (client: ReturnType<typeof useApiClient>, shopId: string, v: V) => ReturnType<typeof setAssistant>) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -43,9 +35,5 @@ export function useSetAssistant(shopId: string | null) {
   return useSetupMutation(shopId, (c, s, body: SetAssistantRequest) => setAssistant(c, s, body));
 }
 export function useSetAssistantTool(shopId: string | null) {
-  return useSetupMutation(
-    shopId,
-    (c, s, v: { toolKey: string; enabled: boolean; limits?: Readonly<Record<string, number>> }) =>
-      setAssistantTool(c, s, v.toolKey, v.enabled, v.limits),
-  );
+  return useSetupMutation(shopId, (c, s, v: { toolKey: string; enabled: boolean; limits?: Readonly<Record<string, number>> }) => setAssistantTool(c, s, v.toolKey, v.enabled, v.limits));
 }

@@ -20,16 +20,8 @@ describe("enqueue", () => {
   });
   it("refuses a shop other than the shop of the transaction", async () => {
     const t = makeJobEnv();
-    await expect(
-      t.env.tx.inJobTx(SHOP_A, (q) =>
-        t.outbox.enqueue(q, { shopId: SHOP_B, eventType: "a.b", idempotencyKey: "x" }),
-      ),
-    ).rejects.toMatchObject({ code: "42501" });
-    await expect(
-      t.env.tx.inJobTx(null, (q) =>
-        t.outbox.enqueue(q, { shopId: SHOP_A, eventType: "a.b", idempotencyKey: "x" }),
-      ),
-    ).rejects.toMatchObject({ code: "42501" });
+    await expect(t.env.tx.inJobTx(SHOP_A, (q) => t.outbox.enqueue(q, { shopId: SHOP_B, eventType: "a.b", idempotencyKey: "x" }))).rejects.toMatchObject({ code: "42501" });
+    await expect(t.env.tx.inJobTx(null, (q) => t.outbox.enqueue(q, { shopId: SHOP_A, eventType: "a.b", idempotencyKey: "x" }))).rejects.toMatchObject({ code: "42501" });
     expect(t.outboxRepo.events).toHaveLength(0);
   });
   it("is rolled back with the business change: a failing transaction leaves no event", async () => {
@@ -45,9 +37,7 @@ describe("enqueue", () => {
   it("refuses message text, nested data and bad names, and never echoes the value", async () => {
     const t = makeJobEnv();
     const secret = "hello customer, my number is private ".repeat(5);
-    const err = await t
-      .write(SHOP_A, "a.b", "k", { payload: { text: secret } })
-      .catch((e: unknown) => e);
+    const err = await t.write(SHOP_A, "a.b", "k", { payload: { text: secret } }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(OutboxInputError);
     expect((err as Error).message).not.toContain("hello");
     await expect(t.write(SHOP_A, "Bad Type", "k")).rejects.toBeInstanceOf(OutboxInputError);
@@ -76,9 +66,7 @@ describe("claim", () => {
     expect(await t.outbox.claim({ limit: 20, perShop: 3 })).toHaveLength(0);
     const first = got.find((g) => g.shopId === SHOP_A);
     await t.outbox.complete(SHOP_A, first!.id);
-    expect(
-      (await t.outbox.claim({ limit: 20, perShop: 3 })).filter((g) => g.shopId === SHOP_A),
-    ).toHaveLength(1);
+    expect((await t.outbox.claim({ limit: 20, perShop: 3 })).filter((g) => g.shopId === SHOP_A)).toHaveLength(1);
   });
   it("round robin: with a small limit every shop gets its oldest row before any shop gets a second", async () => {
     const t = makeJobEnv();
@@ -111,9 +99,7 @@ describe("claim", () => {
     const t = makeJobEnv();
     await t.write(SHOP_A, "agent.run", "r1");
     await t.write(SHOP_A, "a.b", "x1");
-    expect((await t.outbox.claim({ excludeTypes: ["agent.run"] })).map((g) => g.eventType)).toEqual(
-      ["a.b"],
-    );
+    expect((await t.outbox.claim({ excludeTypes: ["agent.run"] })).map((g) => g.eventType)).toEqual(["a.b"]);
     expect(t.outboxRepo.byKey(SHOP_A, "r1")?.status).toBe("pending");
     expect((await t.outbox.claim()).map((g) => g.eventType)).toEqual(["agent.run"]);
   });
@@ -158,18 +144,13 @@ describe("complete and fail", () => {
 
     await t.write(SHOP_A, "a.b", "y");
     const [r3] = await t.outbox.claim();
-    expect(
-      await t.outbox.fail(SHOP_A, r3!, "bad data", { policy: DEFAULT_RETRY, permanent: true }),
-    ).toBe("dead");
+    expect(await t.outbox.fail(SHOP_A, r3!, "bad data", { policy: DEFAULT_RETRY, permanent: true })).toBe("dead");
   });
   it("an explicit wait from the handler wins over the backoff, within one day", async () => {
     const t = makeJobEnv();
     await t.write(SHOP_A, "a.b", "x");
     const [r] = await t.outbox.claim();
-    await t.outbox.fail(SHOP_A, r!, "slow down", {
-      policy: DEFAULT_RETRY,
-      retryAfterSeconds: 999_999,
-    });
+    await t.outbox.fail(SHOP_A, r!, "slow down", { policy: DEFAULT_RETRY, retryAfterSeconds: 999_999 });
     expect(t.outboxRepo.byKey(SHOP_A, "x")?.available_at).toBe(t.clock.now + 86_400_000);
   });
 });
@@ -184,9 +165,7 @@ describe("purge", () => {
     await t.write(SHOP_A, "a.b", "fresh");
     await t.write(SHOP_A, "a.b", "dead");
     const claimed = await t.outbox.claim();
-    const dead = claimed.find(
-      (c) => t.outboxRepo.events.find((e) => e.id === c.id)?.idempotency_key === "dead",
-    )!;
+    const dead = claimed.find((c) => t.outboxRepo.events.find((e) => e.id === c.id)?.idempotency_key === "dead")!;
     await t.outbox.fail(SHOP_A, dead, "x", { policy: DEFAULT_RETRY, permanent: true });
     expect(await t.outbox.purge()).toBe(1);
     expect(t.outboxRepo.events.map((e) => e.idempotency_key).sort()).toEqual(["dead", "fresh"]);

@@ -24,10 +24,7 @@ export const MAX_SCHEMA_CHARS = 1500;
 
 function jsonSchemaOf(schema: z.ZodType): Record<string, unknown> | null {
   try {
-    const j = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Record<
-      string,
-      unknown
-    >;
+    const j = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
     delete j["$schema"];
     return JSON.stringify(j).length <= MAX_SCHEMA_CHARS ? j : null;
   } catch {
@@ -35,23 +32,12 @@ function jsonSchemaOf(schema: z.ZodType): Record<string, unknown> | null {
   }
 }
 
-export function buildToolOffers(
-  registry: Pick<ToolRegistry, "get">,
-  grantedKeys: readonly string[],
-  scope: AgentScope,
-): ToolOffer[] {
+export function buildToolOffers(registry: Pick<ToolRegistry, "get">, grantedKeys: readonly string[], scope: AgentScope): ToolOffer[] {
   const out: ToolOffer[] = [];
   for (const key of [...new Set(grantedKeys)].sort()) {
     if (out.length >= MAX_OFFERED_TOOLS) break;
     const def = registry.get(key);
-    if (
-      !def ||
-      def.scope !== scope ||
-      !def.execute ||
-      (def.riskClass === "sensitive" && !def.summarize) ||
-      !def.description
-    )
-      continue;
+    if (!def || def.scope !== scope || !def.execute || (def.riskClass === "sensitive" && !def.summarize) || !def.description) continue;
     const inputSchema = jsonSchemaOf(def.inputSchema);
     if (inputSchema === null) continue;
     out.push({ key: def.key, description: def.description, inputSchema });

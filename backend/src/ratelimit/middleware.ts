@@ -79,12 +79,7 @@ export function limitAuthFailures(limiter: RateLimiter, policy: Policy): Request
  * Like limitAuthFailures, for any "refused" signal: refuses early when this client already caused too many refusals, and counts a new
  * one when the response ends with `res.locals[flag] === true`. Requests that were accepted are never counted.
  */
-export function limitRejections(
-  limiter: RateLimiter,
-  policy: Policy,
-  flag: string,
-  keyOf: (req: Request) => string | null,
-): RequestHandler {
+export function limitRejections(limiter: RateLimiter, policy: Policy, flag: string, keyOf: (req: Request) => string | null): RequestHandler {
   return async (req, res, next) => {
     try {
       const key = keyOf(req);
@@ -143,29 +138,7 @@ export function createRateLimitHandlers(
   enabled: boolean,
   policies: Policies = DEFAULT_POLICIES,
 ): RateLimitHandlers {
-  if (!enabled)
-    return {
-      ip: pass,
-      authFailures: pass,
-      user: pass,
-      shop: pass,
-      createShop: pass,
-      auditRead: pass,
-      privacy: pass,
-      onboarding: pass,
-      settings: pass,
-      catalog: pass,
-      catalogImport: pass,
-      publicCatalog: pass,
-      publicWebChat: pass,
-      publicWebChatSend: pass,
-      webhook: pass,
-      webhookFailures: pass,
-      privacyRequest: pass,
-      conversations: pass,
-      customers: pass,
-      aiAssistant: pass,
-    };
+  if (!enabled) return { ip: pass, authFailures: pass, user: pass, shop: pass, createShop: pass, auditRead: pass, privacy: pass, onboarding: pass, settings: pass, catalog: pass, catalogImport: pass, publicCatalog: pass, publicWebChat: pass, publicWebChatSend: pass, webhook: pass, webhookFailures: pass, privacyRequest: pass, conversations: pass, customers: pass, aiAssistant: pass };
   return {
     ip: limitBy(limiter, policies.ip, ipKey),
     authFailures: limitAuthFailures(limiter, policies.authFailures),

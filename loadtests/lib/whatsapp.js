@@ -17,15 +17,7 @@ export function messageBody({ phoneNumberId, sender, messageId, text }) {
               messaging_product: "whatsapp",
               metadata: { display_phone_number: "15550000000", phone_number_id: phoneNumberId },
               contacts: [{ profile: { name: "Load test" }, wa_id: sender }],
-              messages: [
-                {
-                  from: sender,
-                  id: messageId,
-                  timestamp: String(Math.floor(Date.now() / 1000)),
-                  type: "text",
-                  text: { body: text },
-                },
-              ],
+              messages: [{ from: sender, id: messageId, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }],
             },
           },
         ],

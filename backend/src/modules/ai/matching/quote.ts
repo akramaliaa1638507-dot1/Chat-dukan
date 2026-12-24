@@ -5,8 +5,7 @@ import type { MatchVariant } from "./matcher.js";
  * checks the stock from the stock row. The AI never supplies either. Money is integer minor units; quantity is checked in
  * ten-thousandths so a step of 0.25 or 0.0001 is exact. A variant without a stock row has UNKNOWN stock: nothing is promised.
  */
-export type LineIssue =
-  "quantity_missing" | "below_minimum" | "bad_step" | "out_of_stock" | "stock_unknown";
+export type LineIssue = "quantity_missing" | "below_minimum" | "bad_step" | "out_of_stock" | "stock_unknown";
 
 export interface QuotedLine {
   variantId: string;
@@ -19,8 +18,7 @@ export interface QuotedLine {
   available: number;
 }
 
-export type QuoteResult =
-  { ok: true; line: QuotedLine } | { ok: false; issue: LineIssue; available: number | null };
+export type QuoteResult = { ok: true; line: QuotedLine } | { ok: false; issue: LineIssue; available: number | null };
 
 const SCALE = 10_000;
 const scaled = (n: number): number => Math.round(n * SCALE);
@@ -32,8 +30,7 @@ export function labelOf(v: Pick<MatchVariant, "productName" | "variantName">): s
 }
 
 export function quoteLine(v: MatchVariant, quantity: number | null): QuoteResult {
-  if (quantity === null || !Number.isFinite(quantity) || quantity <= 0)
-    return { ok: false, issue: "quantity_missing", available: null };
+  if (quantity === null || !Number.isFinite(quantity) || quantity <= 0) return { ok: false, issue: "quantity_missing", available: null };
   const q4 = scaled(quantity);
   if (q4 < scaled(v.minQuantity)) return { ok: false, issue: "below_minimum", available: null };
   const step4 = scaled(v.quantityStep);
@@ -45,16 +42,7 @@ export function quoteLine(v: MatchVariant, quantity: number | null): QuoteResult
   if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("quote: line total out of range");
   return {
     ok: true,
-    line: {
-      variantId: v.variantId,
-      productId: v.productId,
-      name: labelOf(v),
-      unitCode: v.unitCode,
-      quantity,
-      unitPriceMinor: v.priceMinor,
-      lineTotalMinor: Number(total),
-      available: v.available,
-    },
+    line: { variantId: v.variantId, productId: v.productId, name: labelOf(v), unitCode: v.unitCode, quantity, unitPriceMinor: v.priceMinor, lineTotalMinor: Number(total), available: v.available },
   };
 }
 

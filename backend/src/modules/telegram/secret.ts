@@ -13,10 +13,7 @@ export const TELEGRAM_SECRET_HEADER = "x-telegram-bot-api-secret-token";
 const SECRET_SHAPE = /^([0-9]{5,20})_([0-9a-f]{48})$/;
 
 /** A new secret for the bot with this id (the number before the colon in the bot token). 48 hex characters are 192 bits of randomness. */
-export function generateWebhookSecret(
-  botId: string,
-  random: (n: number) => Buffer = randomBytes,
-): string {
+export function generateWebhookSecret(botId: string, random: (n: number) => Buffer = randomBytes): string {
   if (!/^[0-9]{5,20}$/.test(botId)) throw new Error("bot id must be 5 to 20 digits");
   return `${botId}_${random(24).toString("hex")}`;
 }
@@ -34,10 +31,7 @@ export function peekBotId(headers: IncomingHttpHeaders): string | null {
 }
 
 /** Exact comparison of the header with every stored secret (a secret can be replaced while old requests are still in flight, so more than one may be valid). No early exit. */
-export function verifyTelegramSecret(
-  headers: IncomingHttpHeaders,
-  secrets: readonly Buffer[],
-): VerifyOutcome {
+export function verifyTelegramSecret(headers: IncomingHttpHeaders, secrets: readonly Buffer[]): VerifyOutcome {
   const h = header(headers);
   if (h === null) return "bad_signature";
   const given = Buffer.from(h, "utf8");

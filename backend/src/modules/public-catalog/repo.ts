@@ -43,16 +43,8 @@ export interface PublicListFilter {
  */
 export interface PublicCatalogRepo {
   resolveShop(q: Queryable, slug: string): Promise<PublicShopRow | null>;
-  listRows(
-    q: Queryable,
-    shopId: string,
-    filter: PublicListFilter,
-  ): Promise<{ rows: PublicRow[]; total: number }>;
-  listCategories(
-    q: Queryable,
-    shopId: string,
-    language: string,
-  ): Promise<{ key: string; label: string }[]>;
+  listRows(q: Queryable, shopId: string, filter: PublicListFilter): Promise<{ rows: PublicRow[]; total: number }>;
+  listCategories(q: Queryable, shopId: string, language: string): Promise<{ key: string; label: string }[]>;
 }
 
 // A product is offered when it is active and has at least one active variant. The same predicate counts, lists and groups.
@@ -77,14 +69,9 @@ interface RawRow {
 
 export const pgPublicCatalogRepo: PublicCatalogRepo = {
   async resolveShop(q, slug) {
-    const { rows } = await q.query<PublicShopRow>(
-      "select shop_id, name, currency, language from private.public_catalog_shop($1)",
-      [slug],
-    );
+    const { rows } = await q.query<PublicShopRow>("select shop_id, name, currency, language from private.public_catalog_shop($1)", [slug]);
     const r = rows[0];
-    return r
-      ? { shop_id: r.shop_id, name: r.name, currency: r.currency, language: r.language }
-      : null;
+    return r ? { shop_id: r.shop_id, name: r.name, currency: r.currency, language: r.language } : null;
   },
 
   async listRows(q, shopId, f) {
@@ -183,10 +170,7 @@ export const pgCatalogPageRepo: CatalogPageRepo = {
 
   async setEnabled(q, shopId, enabled) {
     try {
-      const { rows } = await q.query<{ previous: boolean }>(
-        "select private.set_catalog_enabled($1, $2) as previous",
-        [shopId, enabled],
-      );
+      const { rows } = await q.query<{ previous: boolean }>("select private.set_catalog_enabled($1, $2) as previous", [shopId, enabled]);
       return rows[0]?.previous === true;
     } catch (err) {
       if (code(err) === "CD042") throw new CatalogPageNotActiveError();

@@ -20,9 +20,7 @@ describe("AI provider layer (phase 24A)", () => {
   it("uses no provider SDK and no database: raw fetch only", () => {
     for (const f of files) {
       const t = text(f);
-      expect(t, f).not.toMatch(
-        /from "(openai|@anthropic-ai\/sdk|@google\/generative-ai|@google\/genai|ai|@ai-sdk\/[a-z-]+)"/,
-      );
+      expect(t, f).not.toMatch(/from "(openai|@anthropic-ai\/sdk|@google\/generative-ai|@google\/genai|ai|@ai-sdk\/[a-z-]+)"/);
       expect(t, f).not.toMatch(/db\/pool|\bQueryable\b|\.query\(|process\.env/);
     }
   });
@@ -39,8 +37,7 @@ describe("AI provider layer (phase 24A)", () => {
 
   it("the key goes only in a header: never in a URL or a body", () => {
     expect(text("gemini.ts")).not.toMatch(/\?key=|key=\$\{/);
-    for (const f of ["openai.ts", "anthropic.ts", "gemini.ts"])
-      expect(text(f), f).not.toMatch(/apiKey[^,}\n]*(body|JSON\.stringify)/);
+    for (const f of ["openai.ts", "anthropic.ts", "gemini.ts"]) expect(text(f), f).not.toMatch(/apiKey[^,}\n]*(body|JSON\.stringify)/);
   });
 
   it("every outside call goes through the one error classifier", () => {
@@ -66,9 +63,7 @@ describe("AI provider layer (phase 24A)", () => {
     const config = readFileSync(new URL("config.ts", src), "utf8");
     const env = readFileSync(new URL("../.env.example", src), "utf8");
     for (const k of ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"]) {
-      expect(config).toMatch(
-        new RegExp(`${k}: emptyToUndefined\\(z\\.string\\(\\)\\.min\\(20\\)\\.optional\\(\\)\\)`),
-      );
+      expect(config).toMatch(new RegExp(`${k}: emptyToUndefined\\(z\\.string\\(\\)\\.min\\(20\\)\\.optional\\(\\)\\)`));
       expect(env).toContain(`${k}=`);
     }
   });

@@ -8,8 +8,7 @@ export function env(name, fallback) {
 
 export function envNumber(name, fallback) {
   const n = Number(env(name, String(fallback)));
-  if (!Number.isFinite(n) || n < 0)
-    throw new Error(`Setting ${name} must be a number of 0 or more`);
+  if (!Number.isFinite(n) || n < 0) throw new Error(`Setting ${name} must be a number of 0 or more`);
   return n;
 }
 
@@ -17,10 +16,7 @@ export function envNumber(name, fallback) {
 // RUN_ID is required (not made up here): every virtual user runs this file on its own, so a made-up value would differ between them.
 export function runId() {
   const id = env("RUN_ID");
-  if (!/^[0-9A-Za-z]{4,20}$/.test(id))
-    throw new Error(
-      "RUN_ID must be 4 to 20 letters or digits, for example the output of: date +%s",
-    );
+  if (!/^[0-9A-Za-z]{4,20}$/.test(id)) throw new Error("RUN_ID must be 4 to 20 letters or digits, for example the output of: date +%s");
   return id;
 }
 

@@ -6,11 +6,7 @@ import { principalKey } from "../../ratelimit/keys.js";
 import type { Policy } from "../../ratelimit/limiter.js";
 import { DuplicatePhoneError } from "../customers/repo.js";
 import type { CustomersRepo } from "../customers/repo.js";
-import {
-  DuplicateConversationError,
-  DuplicateIdentityError,
-  DuplicateMessageError,
-} from "./repo.js";
+import { DuplicateConversationError, DuplicateIdentityError, DuplicateMessageError } from "./repo.js";
 import type { ConversationsRepo } from "./repo.js";
 
 /** What a channel adapter (phases 21 and 22) hands over for ONE incoming message. The adapter has already verified the sender. */
@@ -23,14 +19,7 @@ export interface InboundInput {
   externalMessageId: string;
   contentType: MessageContentType;
   text?: string;
-  media?: {
-    kind: "image" | "audio" | "video" | "document" | "sticker";
-    mime: string;
-    sizeBytes: number;
-    sha256?: string;
-    storagePath: string;
-    transcript?: string;
-  };
+  media?: { kind: "image" | "audio" | "video" | "document" | "sticker"; mime: string; sizeBytes: number; sha256?: string; storagePath: string; transcript?: string };
   /** The name shown on the channel. Used as the customer's name when the customer is new. */
   handle?: string;
   /** E.164, only when the channel really proves it (WhatsApp, SMS). Lets a new identity join a customer the merchant typed in. */
@@ -58,10 +47,7 @@ export type InboundResult =
     };
 
 export class InboundError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
+  constructor(readonly code: string, message: string) {
     super(message);
     this.name = "InboundError";
   }
@@ -72,17 +58,7 @@ export interface InboundLimiter {
 }
 
 /** Called inside the transaction of a STORED message (not a duplicate). Used for follow-up work that must exist if and only if the message does (phase 23-1). Since phase 28B-2 the event also says whether the AI may answer (`aiAllowed`). */
-export type AfterStore = (
-  q: Queryable,
-  e: {
-    shopId: string;
-    customerId: string;
-    conversationId: string;
-    messageId: string;
-    throttled: boolean;
-    aiAllowed: boolean;
-  },
-) => Promise<void>;
+export type AfterStore = (q: Queryable, e: { shopId: string; customerId: string; conversationId: string; messageId: string; throttled: boolean; aiAllowed: boolean }) => Promise<void>;
 
 export interface InboundService {
   recordInbound(shopId: string, input: InboundInput): Promise<InboundResult>;
@@ -104,36 +80,23 @@ function validate(i: InboundInput): void {
   const bad = (m: string) => new InboundError("invalid_inbound", m);
   if (!CHANNEL_KEY.test(i.channelKey)) throw bad("channelKey");
   if (i.externalId.length < 1 || i.externalId.length > 200) throw bad("externalId");
-  if (i.externalMessageId.length < 1 || i.externalMessageId.length > 200)
-    throw bad("externalMessageId");
-  if (!(MESSAGE_CONTENT_TYPES as readonly string[]).includes(i.contentType))
-    throw bad("contentType");
+  if (i.externalMessageId.length < 1 || i.externalMessageId.length > 200) throw bad("externalMessageId");
+  if (!(MESSAGE_CONTENT_TYPES as readonly string[]).includes(i.contentType)) throw bad("contentType");
   if (i.phone !== undefined && !E164.test(i.phone)) throw bad("phone");
   if (i.webhookEventId !== undefined && !UUID.test(i.webhookEventId)) throw bad("webhookEventId");
-  if (i.integrationAccountId !== undefined && !UUID.test(i.integrationAccountId))
-    throw bad("integrationAccountId");
+  if (i.integrationAccountId !== undefined && !UUID.test(i.integrationAccountId)) throw bad("integrationAccountId");
   const hasText = i.text !== undefined && cleanText(i.text).trim().length > 0;
   if (!hasText && !i.media) throw bad("a message needs text or media");
-  if (i.media && (i.media.sizeBytes < 0 || i.media.sizeBytes > 104_857_600))
-    throw bad("media size");
+  if (i.media && (i.media.sizeBytes < 0 || i.media.sizeBytes > 104_857_600)) throw bad("media size");
 }
 
 /** One key per person and channel. A hash, so the number or handle never sits in the limiter store. */
 export function inboundLimitKey(shopId: string, channelKey: string, externalId: string): string {
-  return principalKey(
-    "customer",
-    createHash("sha256")
-      .update(`${shopId}\u0000${channelKey}\u0000${externalId}`)
-      .digest("hex")
-      .slice(0, 32),
-  );
+  return principalKey("customer", createHash("sha256").update(`${shopId}\u0000${channelKey}\u0000${externalId}`).digest("hex").slice(0, 32));
 }
 
 const isRace = (err: unknown): boolean =>
-  err instanceof DuplicateIdentityError ||
-  err instanceof DuplicateConversationError ||
-  err instanceof DuplicateMessageError ||
-  err instanceof DuplicatePhoneError;
+  err instanceof DuplicateIdentityError || err instanceof DuplicateConversationError || err instanceof DuplicateMessageError || err instanceof DuplicatePhoneError;
 
 /**
  * The one door for an incoming customer message (docs/02 section 37). It runs as a job (no signed-in person) in the transaction of the
@@ -159,19 +122,13 @@ export function createInboundService(deps: {
 }): InboundService {
   const { tx, conversations, customers, limiter, policies, afterStore } = deps;
 
-  async function run(
-    q: Queryable,
-    shopId: string,
-    input: InboundInput,
-    throttled: boolean,
-  ): Promise<InboundResult> {
+  async function run(q: Queryable, shopId: string, input: InboundInput, throttled: boolean): Promise<InboundResult> {
     const handle = input.handle ? input.handle.trim().slice(0, 120) || null : null;
     let newCustomer = false;
     let identity = await conversations.findIdentity(q, shopId, input.channelKey, input.externalId);
     if (!identity) {
       let customerId: string | null = null;
-      if (input.phone)
-        customerId = (await customers.findByPhone(q, shopId, input.phone))?.id ?? null;
+      if (input.phone) customerId = (await customers.findByPhone(q, shopId, input.phone))?.id ?? null;
       if (!customerId) {
         const created = await customers.insert(q, shopId, {
           displayName: handle,
@@ -184,14 +141,7 @@ export function createInboundService(deps: {
         customerId = created.id;
         newCustomer = true;
       }
-      identity = await conversations.insertIdentity(
-        q,
-        shopId,
-        customerId,
-        input.channelKey,
-        input.externalId,
-        handle,
-      );
+      identity = await conversations.insertIdentity(q, shopId, customerId, input.channelKey, input.externalId, handle);
     } else if (handle) {
       await conversations.updateIdentityHandle(q, shopId, identity.id, handle);
     }
@@ -209,44 +159,22 @@ export function createInboundService(deps: {
       newConversation = true;
     } else if (input.integrationAccountId !== undefined || input.languageCode !== undefined) {
       await conversations.update(q, shopId, conversationId, {
-        ...(input.integrationAccountId !== undefined
-          ? { integrationAccountId: input.integrationAccountId }
-          : {}),
+        ...(input.integrationAccountId !== undefined ? { integrationAccountId: input.integrationAccountId } : {}),
         ...(input.languageCode !== undefined ? { languageCode: input.languageCode } : {}),
       });
     }
 
     const link = async () => {
-      if (
-        input.webhookEventId !== undefined &&
-        !(await conversations.linkWebhookEvent(q, input.webhookEventId, identity.customer_id))
-      ) {
+      if (input.webhookEventId !== undefined && !(await conversations.linkWebhookEvent(q, input.webhookEventId, identity.customer_id))) {
         // The event is not this shop's, or it already names another customer: a bug in the caller. Roll everything back.
-        throw new InboundError(
-          "webhook_event_not_linkable",
-          "The provider event could not be linked to the customer",
-        );
+        throw new InboundError("webhook_event_not_linkable", "The provider event could not be linked to the customer");
       }
     };
 
-    const earlier = await conversations.findMessageByExternalId(
-      q,
-      shopId,
-      conversationId,
-      input.externalMessageId,
-    );
+    const earlier = await conversations.findMessageByExternalId(q, shopId, conversationId, input.externalMessageId);
     if (earlier) {
       await link();
-      return {
-        status: "duplicate",
-        customerId: identity.customer_id,
-        conversationId,
-        messageId: earlier.id,
-        newCustomer,
-        newConversation,
-        throttled: false,
-        aiAllowed: false,
-      };
+      return { status: "duplicate", customerId: identity.customer_id, conversationId, messageId: earlier.id, newCustomer, newConversation, throttled: false, aiAllowed: false };
     }
 
     const mediaId = input.media
@@ -256,15 +184,10 @@ export function createInboundService(deps: {
           sizeBytes: input.media.sizeBytes,
           sha256: input.media.sha256 ?? null,
           storagePath: input.media.storagePath,
-          transcript: input.media.transcript
-            ? cleanText(input.media.transcript).slice(0, 8000)
-            : null,
+          transcript: input.media.transcript ? cleanText(input.media.transcript).slice(0, 8000) : null,
         })
       : null;
-    const text =
-      input.text !== undefined && cleanText(input.text).trim().length > 0
-        ? cleanText(input.text)
-        : null;
+    const text = input.text !== undefined && cleanText(input.text).trim().length > 0 ? cleanText(input.text) : null;
     const message = await conversations.insertMessage(q, shopId, {
       conversationId,
       direction: "in",
@@ -282,15 +205,7 @@ export function createInboundService(deps: {
     await link();
     const conv = await conversations.get(q, shopId, conversationId);
     const aiAllowed = !throttled && conv?.ai_mode === "on";
-    if (afterStore)
-      await afterStore(q, {
-        shopId,
-        customerId: identity.customer_id,
-        conversationId,
-        messageId: message.id,
-        throttled,
-        aiAllowed,
-      });
+    if (afterStore) await afterStore(q, { shopId, customerId: identity.customer_id, conversationId, messageId: message.id, throttled, aiAllowed });
     return {
       status: "stored",
       customerId: identity.customer_id,
@@ -307,8 +222,7 @@ export function createInboundService(deps: {
     async recordInbound(shopId, input) {
       validate(input);
       const key = inboundLimitKey(shopId, input.channelKey, input.externalId);
-      if (!(await limiter.check(policies.hard, key)).allowed)
-        return { status: "dropped", reason: "rate_limited" };
+      if (!(await limiter.check(policies.hard, key)).allowed) return { status: "dropped", reason: "rate_limited" };
       const throttled = !(await limiter.check(policies.soft, key)).allowed;
       for (let attempt = 1; ; attempt++) {
         try {

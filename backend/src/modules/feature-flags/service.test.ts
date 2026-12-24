@@ -7,16 +7,9 @@ const SHOP = "11111111-1111-4111-8111-111111111111";
 const tx = (): TxRunner => {
   const q = {} as Queryable;
   const run = <T>(_s: unknown, fn: (q: Queryable) => Promise<T>) => fn(q);
-  return {
-    inUserTx: (_u, fn) => fn(q),
-    inShopTx: (_u, _s, fn) => fn(q),
-    inJobTx: run,
-    inAgentTx: run,
-  };
+  return { inUserTx: (_u, fn) => fn(q), inShopTx: (_u, _s, fn) => fn(q), inJobTx: run, inAgentTx: run };
 };
-const rowsA: FlagRow[] = [
-  { flag_key: "country.enabled", scope: "country", scope_value: "PK", enabled: true },
-];
+const rowsA: FlagRow[] = [{ flag_key: "country.enabled", scope: "country", scope_value: "PK", enabled: true }];
 
 describe("feature flags service", () => {
   it("answers from the rows and keeps them for the ttl (one read for many questions)", async () => {
@@ -35,29 +28,14 @@ describe("feature flags service", () => {
     let reads = 0;
     const repo: FlagsRepo = { readAll: async () => (reads++, await Promise.resolve(rowsA)) };
     const s = createFeatureFlagsService({ tx: tx(), repo });
-    await Promise.all([
-      s.check("country.enabled"),
-      s.check("country.enabled"),
-      s.check("ai.merchant_assistant.enabled", { shopId: SHOP }),
-    ]);
+    await Promise.all([s.check("country.enabled"), s.check("country.enabled"), s.check("ai.merchant_assistant.enabled", { shopId: SHOP })]);
     expect(reads).toBe(1);
   });
   it("a failed read uses the older rows for a while, then goes up; with no older rows it goes up at once", async () => {
     let fail = false;
     let t = 0;
-    const repo: FlagsRepo = {
-      readAll: async () => {
-        if (fail) throw new Error("db down");
-        return rowsA;
-      },
-    };
-    const s = createFeatureFlagsService({
-      tx: tx(),
-      repo,
-      ttlMs: 1000,
-      staleMs: 5000,
-      now: () => t,
-    });
+    const repo: FlagsRepo = { readAll: async () => { if (fail) throw new Error("db down"); return rowsA; } };
+    const s = createFeatureFlagsService({ tx: tx(), repo, ttlMs: 1000, staleMs: 5000, now: () => t });
     await s.check("country.enabled");
     fail = true;
     t = 2000;
@@ -79,21 +57,10 @@ describe("feature flags service", () => {
   it("the database reader skips a row the schema does not accept and asks only the one function", async () => {
     const asked: string[] = [];
     const q = {
-      query: async (text: string) => (
-        asked.push(text),
-        {
-          rows: [
-            { flag_key: "a.b", scope: "global", scope_value: null, enabled: true },
-            { flag_key: "a.b", scope: "planet", scope_value: null, enabled: true },
-          ],
-          rowCount: 2,
-        }
-      ),
+      query: async (text: string) => (asked.push(text), { rows: [{ flag_key: "a.b", scope: "global", scope_value: null, enabled: true }, { flag_key: "a.b", scope: "planet", scope_value: null, enabled: true }], rowCount: 2 }),
     } as unknown as Queryable;
     const out = await pgFlagsRepo.readAll(q);
     expect(out).toHaveLength(1);
-    expect(asked).toEqual([
-      "select flag_key, scope, scope_value, enabled from private.feature_flags_read()",
-    ]);
+    expect(asked).toEqual(["select flag_key, scope, scope_value, enabled from private.feature_flags_read()"]);
   });
 });

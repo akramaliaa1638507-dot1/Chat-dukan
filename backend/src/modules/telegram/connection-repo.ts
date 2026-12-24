@@ -22,19 +22,8 @@ export interface TelegramConnectionRepo {
   /** The shop's Telegram accounts that are not revoked, oldest first. */
   list(q: Queryable, shopId: string): Promise<TelegramAccountRow[]>;
   /** A new pending account, or the same bot of the same shop again (then it goes back to pending and its error is cleared). Returns the id. */
-  upsertPending(
-    q: Queryable,
-    shopId: string,
-    botId: string,
-    caps: { bot_username: string | null; bot_name: string },
-  ): Promise<string>;
-  setStatus(
-    q: Queryable,
-    shopId: string,
-    accountId: string,
-    status: "connected" | "error" | "revoked",
-    lastError: string | null,
-  ): Promise<void>;
+  upsertPending(q: Queryable, shopId: string, botId: string, caps: { bot_username: string | null; bot_name: string }): Promise<string>;
+  setStatus(q: Queryable, shopId: string, accountId: string, status: "connected" | "error" | "revoked", lastError: string | null): Promise<void>;
 }
 
 export const pgTelegramConnectionRepo: TelegramConnectionRepo = {
@@ -59,15 +48,11 @@ export const pgTelegramConnectionRepo: TelegramConnectionRepo = {
       if (!id) throw new Error("integration account was not written");
       return id;
     } catch (err) {
-      if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === "23505")
-        throw new BotTakenError();
+      if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === "23505") throw new BotTakenError();
       throw err;
     }
   },
   async setStatus(q, shopId, accountId, status, lastError) {
-    await q.query(
-      "update public.integration_accounts set status = $3, last_error = $4, updated_at = now() where shop_id = $1 and id = $2 and provider_key = 'telegram'",
-      [shopId, accountId, status, lastError],
-    );
+    await q.query("update public.integration_accounts set status = $3, last_error = $4, updated_at = now() where shop_id = $1 and id = $2 and provider_key = 'telegram'", [shopId, accountId, status, lastError]);
   },
 };

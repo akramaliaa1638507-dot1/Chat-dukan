@@ -44,19 +44,14 @@ export function createWhatsAppHandler(deps: {
     if (x.messages.length > 0) await storeMessages(ctx, x);
     if (x.statuses.length > 0) {
       await ctx.inTx(async (q) => {
-        for (const s of x.statuses)
-          await deps.statuses.applyStatus(q, ctx.shopId, s.externalMessageId, s.status, s.reason);
+        for (const s of x.statuses) await deps.statuses.applyStatus(q, ctx.shopId, s.externalMessageId, s.status, s.reason);
       });
     }
   };
 
-  async function storeMessages(
-    ctx: WebhookJobContext,
-    x: ReturnType<typeof extractWhatsApp>,
-  ): Promise<void> {
+  async function storeMessages(ctx: WebhookJobContext, x: ReturnType<typeof extractWhatsApp>): Promise<void> {
     const phoneNumberId = x.phoneNumberIds.length === 1 ? x.phoneNumberIds[0] : undefined;
-    if (!phoneNumberId)
-      throw new PermanentJobError("whatsapp event does not name exactly one phone number");
+    if (!phoneNumberId) throw new PermanentJobError("whatsapp event does not name exactly one phone number");
 
     const accountId = await ctx.inTx(async (q) => {
       const { rows } = await q.query<{ id: string }>(
@@ -92,25 +87,14 @@ export function createWhatsAppHandler(deps: {
         if (result.status === "dropped") dropped += 1;
         else {
           const ref = mediaRefs?.get(m.externalMessageId);
-          const builder =
-            m.contentType === "audio"
-              ? deps.voice
-              : m.contentType === "image"
-                ? deps.image
-                : undefined;
+          const builder = m.contentType === "audio" ? deps.voice : m.contentType === "image" ? deps.image : undefined;
           let mediaDue = builder !== undefined;
           if (ref && deps.media) {
-            const outcome = await deps.media.fetchAndStore(
-              ctx.shopId,
-              accountId,
-              result.messageId,
-              ref,
-            );
+            const outcome = await deps.media.fetchAndStore(ctx.shopId, accountId, result.messageId, ref);
             if (outcome.status === "retry") {
               mediaRetry = true;
               mediaDue = ctx.event.attempts >= MEDIA_EVENT_ATTEMPTS;
-            } else if (outcome.status === "skipped")
-              ctx.logger.info({ reason: outcome.reason }, "whatsapp file not stored");
+            } else if (outcome.status === "skipped") ctx.logger.info({ reason: outcome.reason }, "whatsapp file not stored");
           }
           if (mediaDue && builder) {
             const event = builder(ctx.shopId, result.conversationId, result.messageId);
@@ -124,16 +108,9 @@ export function createWhatsAppHandler(deps: {
       }
     }
     if (mediaRetry) {
-      if (ctx.event.attempts < MEDIA_EVENT_ATTEMPTS)
-        throw new RetryLaterError("whatsapp file download is tried again", 30);
-      ctx.logger.warn(
-        "whatsapp file was not stored after several tries; the message keeps its text marker",
-      );
+      if (ctx.event.attempts < MEDIA_EVENT_ATTEMPTS) throw new RetryLaterError("whatsapp file download is tried again", 30);
+      ctx.logger.warn("whatsapp file was not stored after several tries; the message keeps its text marker");
     }
-    if (skipped > 0 || dropped > 0)
-      ctx.logger.warn(
-        { skipped, dropped, total: x.messages.length },
-        "some whatsapp messages were not stored",
-      );
+    if (skipped > 0 || dropped > 0) ctx.logger.warn({ skipped, dropped, total: x.messages.length }, "some whatsapp messages were not stored");
   }
 }

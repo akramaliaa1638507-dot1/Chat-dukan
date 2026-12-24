@@ -34,11 +34,7 @@ beforeAll(async () => {
   sign = (sub) =>
     new SignJWT({ role: "authenticated", email: "a@example.com" })
       .setProtectedHeader({ alg: "ES256", kid: "k1" })
-      .setIssuedAt()
-      .setIssuer(ISSUER)
-      .setAudience("authenticated")
-      .setExpirationTime("5m")
-      .setSubject(sub)
+      .setIssuedAt().setIssuer(ISSUER).setAudience("authenticated").setExpirationTime("5m").setSubject(sub)
       .sign(privateKey);
 });
 
@@ -55,32 +51,19 @@ beforeEach(() => {
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: verifier,
     identityStore: ids,
-    proposalsService: createProposalsService({
-      tx: new FakePrivacyEnv().tx,
-      repo,
-      registry,
-      outbox: { enqueue: async () => ({ id: "e", inserted: true }) },
-    }),
+    proposalsService: createProposalsService({ tx: new FakePrivacyEnv().tx, repo, registry, outbox: { enqueue: async () => ({ id: "e", inserted: true }) } }),
   });
 });
 
 const base = `/v1/shops/${SHOP}/ai/proposals`;
 const as = async (user: string, method: "get" | "post", path = "", body?: unknown) => {
-  const r = request(app)
-    [method](base + path)
-    .set("Authorization", `Bearer ${await sign(user)}`);
+  const r = request(app)[method](base + path).set("Authorization", `Bearer ${await sign(user)}`);
   return body === undefined ? r : r.send(body as object);
 };
 
 describe("action proposal routes", () => {
   it("a member without ai.use gets 403 on every route", async () => {
-    for (const [m, p] of [
-      ["get", ""],
-      ["get", `/${MISSING}`],
-      ["post", `/${MISSING}/approve`],
-      ["post", `/${MISSING}/reject`],
-      ["post", `/${MISSING}/cancel`],
-    ] as const) {
+    for (const [m, p] of [["get", ""], ["get", `/${MISSING}`], ["post", `/${MISSING}/approve`], ["post", `/${MISSING}/reject`], ["post", `/${MISSING}/cancel`]] as const) {
       expect((await as(STAFF, m, p, m === "post" ? {} : undefined)).status).toBe(403);
     }
   });
@@ -88,16 +71,13 @@ describe("action proposal routes", () => {
     const id = repo.seed(SHOP);
     expect(proposalListSchema.parse((await as(READER, "get")).body).items).toHaveLength(1);
     expect(proposalItemSchema.parse((await as(READER, "get", `/${id}`)).body).id).toBe(id);
-    for (const d of ["approve", "reject", "cancel"])
-      expect((await as(READER, "post", `/${id}/${d}`, {})).status).toBe(403);
+    for (const d of ["approve", "reject", "cancel"]) expect((await as(READER, "post", `/${id}/${d}`, {})).status).toBe(403);
     expect(repo.items[0]!.status).toBe("proposed");
   });
   it("the list can be filtered by status, and an unknown status or query key is 422", async () => {
     repo.seed(SHOP);
     repo.seed(SHOP, { status: "rejected" });
-    expect(
-      proposalListSchema.parse((await as(READER, "get", "?status=rejected")).body).items,
-    ).toHaveLength(1);
+    expect(proposalListSchema.parse((await as(READER, "get", "?status=rejected")).body).items).toHaveLength(1);
     expect((await as(READER, "get", "?status=bogus")).status).toBe(422);
     expect((await as(READER, "get", "?shop_id=x")).status).toBe(422);
   });
@@ -105,12 +85,8 @@ describe("action proposal routes", () => {
     const a = repo.seed(SHOP);
     const b = repo.seed(SHOP);
     const c = repo.seed(SHOP);
-    expect(
-      proposalItemSchema.parse((await as(APPROVER, "post", `/${a}/reject`, {})).body),
-    ).toMatchObject({ status: "rejected", decided_by: APPROVER });
-    expect(
-      proposalItemSchema.parse((await as(APPROVER, "post", `/${b}/cancel`, {})).body).status,
-    ).toBe("cancelled");
+    expect(proposalItemSchema.parse((await as(APPROVER, "post", `/${a}/reject`, {})).body)).toMatchObject({ status: "rejected", decided_by: APPROVER });
+    expect(proposalItemSchema.parse((await as(APPROVER, "post", `/${b}/cancel`, {})).body).status).toBe("cancelled");
     expect((await as(APPROVER, "post", `/${c}/approve`, {})).status).toBe(403);
     expect(repo.items.find((i) => i.id === c)!.status).toBe("proposed");
   });
@@ -118,10 +94,7 @@ describe("action proposal routes", () => {
     const id = repo.seed(SHOP);
     const ok = await as(OWNER, "post", `/${id}/approve`, {});
     expect(ok.status).toBe(200);
-    expect(proposalItemSchema.parse(ok.body)).toMatchObject({
-      status: "approved",
-      decided_by: OWNER,
-    });
+    expect(proposalItemSchema.parse(ok.body)).toMatchObject({ status: "approved", decided_by: OWNER });
     const again = await as(OWNER, "post", `/${id}/reject`, {});
     expect(again.status).toBe(409);
     expect(again.body.code).toBe("proposal_not_waiting");

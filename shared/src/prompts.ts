@@ -48,22 +48,11 @@ export function evalRunPassesGate(
   run: { promptVersionId: string; contentHash: string; outcome: EvalOutcome },
   version: { id: string; contentHash: string },
 ): boolean {
-  return (
-    run.outcome === "passed" &&
-    run.promptVersionId === version.id &&
-    run.contentHash === version.contentHash
-  );
+  return run.outcome === "passed" && run.promptVersionId === version.id && run.contentHash === version.contentHash;
 }
 
 /** Score as thousandths (integers, no float): 0.95 is 950. Rounds down, so a near miss never rounds up into a pass. */
 export function scoreMilli(casesPassed: number, casesTotal: number): number {
-  if (
-    !Number.isInteger(casesPassed) ||
-    !Number.isInteger(casesTotal) ||
-    casesTotal <= 0 ||
-    casesPassed < 0 ||
-    casesPassed > casesTotal
-  )
-    return 0;
+  if (!Number.isInteger(casesPassed) || !Number.isInteger(casesTotal) || casesTotal <= 0 || casesPassed < 0 || casesPassed > casesTotal) return 0;
   return Math.floor((casesPassed * 1000) / casesTotal);
 }

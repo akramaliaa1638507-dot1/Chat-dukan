@@ -25,9 +25,7 @@ export function CountryList() {
                 {"  "}
                 <Text className="text-slate-500">{t(`countries.rollout.${c.rollout}`)}</Text>
               </Text>
-              <Text
-                className={`text-sm ${c.enabled ? "font-medium text-green-700" : "text-slate-500"}`}
-              >
+              <Text className={`text-sm ${c.enabled ? "font-medium text-green-700" : "text-slate-500"}`}>
                 {c.enabled ? t("countries.enabled") : t("countries.notEnabled")}
               </Text>
             </View>

@@ -4,18 +4,10 @@ import { z } from "zod";
  * Phase 167: the Telegram connection API of one shop (`/v1/shops/:shopId/telegram`, docs/14). Snake case on the wire. Requests are strict.
  * The bot token is a password: it is only ever SENT by the merchant (connect) and never returned, so no answer schema has a token or a secret.
  */
-export const connectTelegramRequestSchema = z
-  .object({ bot_token: z.string().trim().min(20).max(120) })
-  .strict();
+export const connectTelegramRequestSchema = z.object({ bot_token: z.string().trim().min(20).max(120) }).strict();
 export type ConnectTelegramRequest = z.infer<typeof connectTelegramRequestSchema>;
 
-export const telegramAccountStatusSchema = z.enum([
-  "pending",
-  "connected",
-  "error",
-  "disabled",
-  "revoked",
-]);
+export const telegramAccountStatusSchema = z.enum(["pending", "connected", "error", "disabled", "revoked"]);
 
 export const telegramConnectionStateSchema = z
   .object({

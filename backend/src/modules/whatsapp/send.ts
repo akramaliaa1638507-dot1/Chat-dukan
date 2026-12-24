@@ -21,29 +21,20 @@ import type { SendRepo } from "./send-repo.js";
  * A message that is no longer `queued` (already sent, failed or edited by a retry) is left alone. Known gap (brief item 213): if the worker
  * dies between steps 3 and 5 the retry sends the text again, because Meta's send call has no way to say "this is a repeat".
  */
-export function createWhatsAppSendHandler(deps: {
-  repo: SendRepo;
-  graph: GraphClient;
-  credentials: CredentialStore;
-  now?: () => Date;
-}): OutboxHandler {
+export function createWhatsAppSendHandler(deps: { repo: SendRepo; graph: GraphClient; credentials: CredentialStore; now?: () => Date }): OutboxHandler {
   const { repo, graph, credentials } = deps;
   const now = deps.now ?? (() => new Date());
 
   return async (ctx) => {
     const messageId = ctx.event.payload["messageId"];
-    if (typeof messageId !== "string" || messageId.length === 0)
-      throw new PermanentJobError("whatsapp.send event without a message id");
+    if (typeof messageId !== "string" || messageId.length === 0) throw new PermanentJobError("whatsapp.send event without a message id");
 
     const job = await ctx.inTx((q) => repo.load(q, ctx.shopId, messageId));
     if (!job) {
       ctx.logger.warn("message to send was not found for this shop");
       return;
     }
-    if (job.channel_key !== WHATSAPP_PROVIDER_KEY || job.direction !== "out")
-      throw new PermanentJobError(
-        "whatsapp.send event for a message that is not an outgoing WhatsApp message",
-      );
+    if (job.channel_key !== WHATSAPP_PROVIDER_KEY || job.direction !== "out") throw new PermanentJobError("whatsapp.send event for a message that is not an outgoing WhatsApp message");
     if (job.delivery_status !== "queued" || job.external_message_id !== null) return;
 
     const fail = async (reason: string): Promise<void> => {
@@ -53,15 +44,13 @@ export function createWhatsAppSendHandler(deps: {
 
     const isTemplate = job.content_type === "template";
     if (isTemplate) {
-      if (!job.template_name || !job.template_language || !job.template_params)
-        return fail("unsupported_content");
+      if (!job.template_name || !job.template_language || !job.template_params) return fail("unsupported_content");
       if (job.template_status !== "approved") return fail("template_not_approved");
     } else {
       if (job.content_type !== "text" || !job.text) return fail("unsupported_content");
       if (!whatsAppWindow(job.last_inbound_at, now()).open) return fail("window_closed");
     }
-    if (!job.integration_account_id || !job.phone_number_id || job.account_status !== "connected")
-      return fail("not_connected");
+    if (!job.integration_account_id || !job.phone_number_id || job.account_status !== "connected") return fail("not_connected");
 
     const token = await credentials.get(ctx.shopId, job.integration_account_id, { type: "system" });
     if (!token) return fail("no_credential");
@@ -70,17 +59,12 @@ export function createWhatsAppSendHandler(deps: {
     try {
       externalId =
         isTemplate && job.template_name && job.template_language && job.template_params
-          ? await graph.sendTemplate(token, job.phone_number_id, job.recipient, {
-              name: job.template_name,
-              language: job.template_language,
-              params: job.template_params,
-            })
+          ? await graph.sendTemplate(token, job.phone_number_id, job.recipient, { name: job.template_name, language: job.template_language, params: job.template_params })
           : await graph.sendText(token, job.phone_number_id, job.recipient, job.text ?? "");
     } catch (err) {
       if (err instanceof GraphError && err.kind === "rejected") return fail("rejected");
       throw new RetryLaterError("whatsapp send could not be completed");
     }
-    if (!(await ctx.inTx((q) => repo.markSent(q, ctx.shopId, messageId, externalId))))
-      ctx.logger.warn("message was no longer queued after it was sent");
+    if (!(await ctx.inTx((q) => repo.markSent(q, ctx.shopId, messageId, externalId)))) ctx.logger.warn("message was no longer queued after it was sent");
   };
 }

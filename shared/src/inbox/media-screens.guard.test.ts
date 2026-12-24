@@ -5,38 +5,20 @@ import { ur } from "../i18n/resources/ur.js";
 import { mediaLinkSchema } from "../schemas/conversations.js";
 
 // Text checks over the file screens of phase 22F-3 (no browser, no device). They fail when somebody weakens the rules.
-const web = readFileSync(
-  new URL("../../../frontend/app/message-media.tsx", import.meta.url),
-  "utf8",
-);
-const mobile = readFileSync(
-  new URL("../../../mobile/src/components/message-media.tsx", import.meta.url),
-  "utf8",
-);
-const webPanel = readFileSync(
-  new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url),
-  "utf8",
-);
-const mobilePanel = readFileSync(
-  new URL("../../../mobile/src/components/conversations-panel.tsx", import.meta.url),
-  "utf8",
-);
-const get = (obj: unknown, path: string) =>
-  path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], obj);
-const keysOf = (src: string) =>
-  [...src.matchAll(/\bt\(\s*(?:"([^"]+)"|`([^`$]+))/g)].map((m) => m[1] ?? m[2] ?? "");
+const web = readFileSync(new URL("../../../frontend/app/message-media.tsx", import.meta.url), "utf8");
+const mobile = readFileSync(new URL("../../../mobile/src/components/message-media.tsx", import.meta.url), "utf8");
+const webPanel = readFileSync(new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url), "utf8");
+const mobilePanel = readFileSync(new URL("../../../mobile/src/components/conversations-panel.tsx", import.meta.url), "utf8");
+const get = (obj: unknown, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], obj);
+const keysOf = (src: string) => [...src.matchAll(/\bt\(\s*(?:"([^"]+)"|`([^`$]+))/g)].map((m) => m[1] ?? m[2] ?? "");
 
 describe("file screens of phase 22F-3", () => {
   it("both inbox panels show the file control, with the shop from the active shop and the conversation of the thread", () => {
     expect(webPanel).toContain('import { MessageMedia } from "./message-media"');
-    expect(webPanel).toContain(
-      "<MessageMedia shopId={shopId} conversationId={conversationId} message={m} />",
-    );
+    expect(webPanel).toContain("<MessageMedia shopId={shopId} conversationId={conversationId} message={m} />");
     expect(webPanel).toContain("shopId={shop.id} conversationId={conversationId}");
     expect(mobilePanel).toContain('import { MessageMedia } from "./message-media"');
-    expect(mobilePanel).toContain(
-      "<MessageMedia shopId={shopId} conversationId={conversationId} message={m} />",
-    );
+    expect(mobilePanel).toContain("<MessageMedia shopId={shopId} conversationId={conversationId} message={m} />");
     expect(mobilePanel).toContain("shopId={shop.id} conversationId={conversationId}");
   });
 
@@ -50,9 +32,7 @@ describe("file screens of phase 22F-3", () => {
   });
 
   it("the web screen never writes markup, keeps nothing in the browser and opens a document only with noopener", () => {
-    expect(web).not.toMatch(
-      /dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document\.write|eval\(/,
-    );
+    expect(web).not.toMatch(/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document\.write|eval\(/);
     expect(web).not.toMatch(/localStorage|sessionStorage|document\.cookie|window\.open/);
     expect(web).toContain('rel="noopener noreferrer"');
     expect(web).toContain('referrerPolicy="no-referrer"');
@@ -82,21 +62,12 @@ describe("file screens of phase 22F-3", () => {
         }
       }
     }
-    for (const code of ["media_not_found", "media_unavailable"])
-      for (const lang of [en, ur]) expect(typeof get(lang, `errors.${code}`), code).toBe("string");
-    for (const kind of ["image", "audio", "video", "document", "sticker"])
-      for (const lang of [en, ur])
-        expect(typeof get(lang, `conversations.media.${kind}`), kind).toBe("string");
+    for (const code of ["media_not_found", "media_unavailable"]) for (const lang of [en, ur]) expect(typeof get(lang, `errors.${code}`), code).toBe("string");
+    for (const kind of ["image", "audio", "video", "document", "sticker"]) for (const lang of [en, ur]) expect(typeof get(lang, `conversations.media.${kind}`), kind).toBe("string");
   });
 
   it("the link answer of the server is understood", () => {
-    const ok = {
-      url: "https://abc.supabase.co/storage/v1/object/sign/customer-media/x?token=T",
-      expires_in_seconds: 300,
-      kind: "image",
-      mime: "image/jpeg",
-      size_bytes: 10,
-    };
+    const ok = { url: "https://abc.supabase.co/storage/v1/object/sign/customer-media/x?token=T", expires_in_seconds: 300, kind: "image", mime: "image/jpeg", size_bytes: 10 };
     expect(mediaLinkSchema.safeParse(ok).success).toBe(true);
     expect(mediaLinkSchema.safeParse({ ...ok, url: "not a url" }).success).toBe(false);
     expect(mediaLinkSchema.safeParse({ ...ok, kind: "html" }).success).toBe(false);

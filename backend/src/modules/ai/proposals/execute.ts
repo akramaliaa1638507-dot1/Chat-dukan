@@ -32,11 +32,7 @@ export interface ExecRow {
   callSeq: number | null;
 }
 
-export type ExecAudit = {
-  action: "ai.proposal.execute" | "ai.proposal.fail" | "ai.proposal.expire";
-  row: ExecRow;
-  reason: string | null;
-};
+export type ExecAudit = { action: "ai.proposal.execute" | "ai.proposal.fail" | "ai.proposal.expire"; row: ExecRow; reason: string | null };
 
 /** The database side, on the one transaction of a phase. The pg version is in exec-repo.ts. */
 export interface ExecPort {
@@ -44,19 +40,11 @@ export interface ExecPort {
   /** The row of this shop, locked for the rest of the transaction. Null when it is not in this shop. */
   lock(shopId: string, proposalId: string): Promise<ExecRow | null>;
   agent(agentId: string): Promise<AgentState | null>;
-  grant(
-    agentId: string,
-    toolKey: string,
-  ): Promise<{ enabled: boolean; limits: Record<string, unknown> } | null>;
+  grant(agentId: string, toolKey: string): Promise<{ enabled: boolean; limits: Record<string, unknown> } | null>;
   blocked(agent: AgentState, shopId: string, toolKey: string): Promise<boolean>;
   /** The permissions of an ACTIVE member of the shop, or null when the person is not one. */
   memberPermissions(shopId: string, userId: string): Promise<string[] | null>;
-  move(
-    shopId: string,
-    proposalId: string,
-    to: "executing" | "executed" | "failed" | "expired",
-    reason: string | null,
-  ): Promise<void>;
+  move(shopId: string, proposalId: string, to: "executing" | "executed" | "failed" | "expired", reason: string | null): Promise<void>;
   savepoint(): Promise<void>;
   rollbackToSavepoint(): Promise<void>;
   releaseSavepoint(): Promise<void>;
@@ -76,70 +64,46 @@ class ToolFailure extends Error {
 }
 
 export async function runApprovedProposal(
-  deps: {
-    registry: Pick<ToolRegistry, "get">;
-    tx: Pick<TxRunner, "inAgentTx">;
-    portFor: (q: Queryable) => ExecPort;
-  },
+  deps: { registry: Pick<ToolRegistry, "get">; tx: Pick<TxRunner, "inAgentTx">; portFor: (q: Queryable) => ExecPort },
   call: { shopId: string; proposalId: string },
 ): Promise<ExecOutcome> {
   const { shopId, proposalId } = call;
 
   type Ready = { kind: "ready"; row: ExecRow; input: unknown; limits: Record<string, unknown> };
-  const a = await deps.tx.inAgentTx(
-    shopId,
-    async (q): Promise<Ready | { kind: "done"; outcome: ExecOutcome }> => {
-      const port = deps.portFor(q);
-      const row = await port.lock(shopId, proposalId);
-      if (!row) return { kind: "done", outcome: { status: "skipped", why: "not_found" } };
-      if (row.status !== "approved")
-        return { kind: "done", outcome: { status: "skipped", why: "not_approved" } };
-      if (row.pastExpiry) {
-        await port.move(shopId, proposalId, "expired", null);
-        await port.audit({ action: "ai.proposal.expire", row, reason: null });
-        return { kind: "done", outcome: { status: "expired" } };
-      }
-      const fail = async (reason: string): Promise<{ kind: "done"; outcome: ExecOutcome }> => {
-        await port.move(shopId, proposalId, "failed", reason);
-        await port.audit({ action: "ai.proposal.fail", row, reason });
-        return { kind: "done", outcome: { status: "failed", reason } };
-      };
+  const a = await deps.tx.inAgentTx(shopId, async (q): Promise<Ready | { kind: "done"; outcome: ExecOutcome }> => {
+    const port = deps.portFor(q);
+    const row = await port.lock(shopId, proposalId);
+    if (!row) return { kind: "done", outcome: { status: "skipped", why: "not_found" } };
+    if (row.status !== "approved") return { kind: "done", outcome: { status: "skipped", why: "not_approved" } };
+    if (row.pastExpiry) {
+      await port.move(shopId, proposalId, "expired", null);
+      await port.audit({ action: "ai.proposal.expire", row, reason: null });
+      return { kind: "done", outcome: { status: "expired" } };
+    }
+    const fail = async (reason: string): Promise<{ kind: "done"; outcome: ExecOutcome }> => {
+      await port.move(shopId, proposalId, "failed", reason);
+      await port.audit({ action: "ai.proposal.fail", row, reason });
+      return { kind: "done", outcome: { status: "failed", reason } };
+    };
 
-      const tool = deps.registry.get(row.toolKey);
-      if (
-        !tool ||
-        tool.riskClass !== "sensitive" ||
-        !tool.execute ||
-        proposableToolProblem(tool) !== null
-      )
-        return fail("tool_unavailable");
-      const parsed = tool.inputSchema.safeParse(row.input);
-      if (!parsed.success || proposalInputValueProblem(parsed.data) !== null)
-        return fail("input_invalid");
-      if (row.decidedBy === null) return fail("approver_unknown");
-      const permissions = await port.memberPermissions(shopId, row.decidedBy);
-      if (!permissions || !permissions.includes("ai.approve"))
-        return fail("approver_lost_permission");
-      const agent = await port.agent(row.agentId);
-      if (!agent) return fail("agent_unavailable");
-      const grant = await port.grant(row.agentId, row.toolKey);
-      const blocked = await port.blocked(agent, shopId, row.toolKey);
-      // The same rule as the call itself, now with the APPROVER as the person: scope, agent active, kill switch, grant, autonomy, permission.
-      const access = evaluateToolAccess({
-        registry: deps.registry as ToolRegistry,
-        toolKey: row.toolKey,
-        agent,
-        runShopId: shopId,
-        grant,
-        blocked,
-        principal: { kind: "human", permissions },
-      });
-      if (!access.allowed) return fail(access.reason);
+    const tool = deps.registry.get(row.toolKey);
+    if (!tool || tool.riskClass !== "sensitive" || !tool.execute || proposableToolProblem(tool) !== null) return fail("tool_unavailable");
+    const parsed = tool.inputSchema.safeParse(row.input);
+    if (!parsed.success || proposalInputValueProblem(parsed.data) !== null) return fail("input_invalid");
+    if (row.decidedBy === null) return fail("approver_unknown");
+    const permissions = await port.memberPermissions(shopId, row.decidedBy);
+    if (!permissions || !permissions.includes("ai.approve")) return fail("approver_lost_permission");
+    const agent = await port.agent(row.agentId);
+    if (!agent) return fail("agent_unavailable");
+    const grant = await port.grant(row.agentId, row.toolKey);
+    const blocked = await port.blocked(agent, shopId, row.toolKey);
+    // The same rule as the call itself, now with the APPROVER as the person: scope, agent active, kill switch, grant, autonomy, permission.
+    const access = evaluateToolAccess({ registry: deps.registry as ToolRegistry, toolKey: row.toolKey, agent, runShopId: shopId, grant, blocked, principal: { kind: "human", permissions } });
+    if (!access.allowed) return fail(access.reason);
 
-      await port.move(shopId, proposalId, "executing", null);
-      return { kind: "ready", row, input: parsed.data, limits: grant?.limits ?? {} };
-    },
-  );
+    await port.move(shopId, proposalId, "executing", null);
+    return { kind: "ready", row, input: parsed.data, limits: grant?.limits ?? {} };
+  });
   if (a.kind === "done") return a.outcome;
 
   return deps.tx.inAgentTx(shopId, async (q): Promise<ExecOutcome> => {
@@ -155,15 +119,7 @@ export async function runApprovedProposal(
     await port.savepoint();
     try {
       const raw = await tool.execute(
-        {
-          q,
-          shopId,
-          agentId: row.agentId,
-          runId: row.runId,
-          callIndex: row.callSeq ?? 1,
-          effectKey: `proposal:${proposalId}`,
-          limits: a.limits,
-        },
+        { q, shopId, agentId: row.agentId, runId: row.runId, callIndex: row.callSeq ?? 1, effectKey: `proposal:${proposalId}`, limits: a.limits },
         a.input,
       );
       if (!tool.outputSchema.safeParse(raw).success) throw new ToolFailure("bad_output");

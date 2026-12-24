@@ -60,10 +60,7 @@ const runRow = z.object({
   attempts: num,
 });
 const callRow = z.object({ seq: num, tool_key: z.string(), outcome: z.string() });
-const boundsRow = z.object({
-  max_run: z.coerce.number().int().min(0).nullable(),
-  max_steps: z.coerce.number().int().min(1).nullable(),
-});
+const boundsRow = z.object({ max_run: z.coerce.number().int().min(0).nullable(), max_steps: z.coerce.number().int().min(1).nullable() });
 
 export const pgRunStore: RunStore = {
   async load(q, runId) {
@@ -78,33 +75,13 @@ export const pgRunStore: RunStore = {
     const r = runRow.parse(rows[0]);
     if (r.shop_id === null) return null;
     return {
-      id: r.id,
-      agentId: r.agent_id,
-      shopId: r.shop_id,
-      agentKind: r.agent_kind,
-      agentStatus: r.agent_status,
-      status: r.status,
-      triggerType: r.trigger_type,
-      triggerRef: r.trigger_ref,
-      threadKey: r.thread_key,
-      principalUserId: r.principal_user_id,
-      attempts: r.attempts,
+      id: r.id, agentId: r.agent_id, shopId: r.shop_id, agentKind: r.agent_kind, agentStatus: r.agent_status, status: r.status, triggerType: r.trigger_type, triggerRef: r.trigger_ref, threadKey: r.thread_key, principalUserId: r.principal_user_id, attempts: r.attempts,
       // Attempts of earlier tries are not stored one by one; the recorded calls are the best lower bound of what was asked for.
-      counters: {
-        steps: r.steps,
-        toolCalls: r.tool_calls,
-        toolAttempts: r.tool_calls,
-        inputTokens: r.input_tokens,
-        outputTokens: r.output_tokens,
-        costMicros: r.cost_micros,
-      },
+      counters: { steps: r.steps, toolCalls: r.tool_calls, toolAttempts: r.tool_calls, inputTokens: r.input_tokens, outputTokens: r.output_tokens, costMicros: r.cost_micros },
     };
   },
   async markAttempt(q, runId) {
-    await q.query(
-      "update public.ai_agent_runs set attempts = attempts + 1, last_attempt_at = now() where id = $1 and status = 'running'",
-      [runId],
-    );
+    await q.query("update public.ai_agent_runs set attempts = attempts + 1, last_attempt_at = now() where id = $1 and status = 'running'", [runId]);
   },
   async progress(q, runId, c) {
     await q.query(
@@ -119,23 +96,11 @@ export const pgRunStore: RunStore = {
       `update public.ai_agent_runs set status = $2, end_reason = $3, ended_at = now(), steps = greatest(steps, $4), tool_calls = greatest(tool_calls, $5),
               input_tokens = greatest(input_tokens, $6), output_tokens = greatest(output_tokens, $7), cost_micros = greatest(cost_micros, $8)
         where id = $1 and status = 'running'`,
-      [
-        runId,
-        r.status,
-        r.endReason,
-        r.steps,
-        r.toolCalls,
-        r.inputTokens,
-        r.outputTokens,
-        r.costMicros,
-      ],
+      [runId, r.status, r.endReason, r.steps, r.toolCalls, r.inputTokens, r.outputTokens, r.costMicros],
     );
   },
   async calls(q, runId) {
-    const { rows } = await q.query(
-      "select seq, tool_key, outcome from public.ai_tool_calls where run_id = $1 order by seq",
-      [runId],
-    );
+    const { rows } = await q.query("select seq, tool_key, outcome from public.ai_tool_calls where run_id = $1 order by seq", [runId]);
     return rows.map((r) => {
       const c = callRow.parse(r);
       return { seq: c.seq, toolKey: c.tool_key, outcome: c.outcome };
@@ -149,9 +114,6 @@ export const pgRunStore: RunStore = {
       [shopId, agentKind],
     );
     const b = boundsRow.parse(rows[0] ?? { max_run: null, max_steps: null });
-    return resolveBounds({
-      maxCostMicros: b.max_run ?? 0,
-      ...(b.max_steps !== null ? { maxSteps: b.max_steps } : {}),
-    });
+    return resolveBounds({ maxCostMicros: b.max_run ?? 0, ...(b.max_steps !== null ? { maxSteps: b.max_steps } : {}) });
   },
 };

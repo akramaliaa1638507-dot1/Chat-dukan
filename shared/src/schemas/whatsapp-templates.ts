@@ -1,24 +1,11 @@
 import { z } from "zod";
-import {
-  TEMPLATE_BODY_MAX,
-  TEMPLATE_LANGUAGE_PATTERN,
-  TEMPLATE_MAX_VARIABLES,
-  TEMPLATE_NAME_PATTERN,
-  TEMPLATE_VALUE_MAX,
-  templateVariableCount,
-} from "../whatsapp/template.js";
+import { TEMPLATE_BODY_MAX, TEMPLATE_LANGUAGE_PATTERN, TEMPLATE_MAX_VARIABLES, TEMPLATE_NAME_PATTERN, TEMPLATE_VALUE_MAX, templateVariableCount } from "../whatsapp/template.js";
 
 /**
  * WhatsApp templates (phase 22D): `GET /v1/shops/:shopId/whatsapp/templates`, `POST .../templates`, `POST .../templates/sync`
  * (integrations.manage) and `POST .../whatsapp/conversations/:conversationId/template` (messages.send).
  */
-export const WHATSAPP_TEMPLATE_STATUSES = [
-  "pending",
-  "approved",
-  "rejected",
-  "paused",
-  "disabled",
-] as const;
+export const WHATSAPP_TEMPLATE_STATUSES = ["pending", "approved", "rejected", "paused", "disabled"] as const;
 export const WHATSAPP_TEMPLATE_CATEGORIES = ["utility", "marketing", "authentication"] as const;
 
 export const whatsAppTemplateSchema = z.object({
@@ -51,18 +38,8 @@ export const createWhatsAppTemplateRequestSchema = z
   .strict()
   .superRefine((v, ctx) => {
     const n = templateVariableCount(v.body);
-    if (n === null)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["body"],
-        message: "placeholders must be {{1}}, {{2}} ... in order",
-      });
-    else if (v.examples.length !== n)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["examples"],
-        message: "one example per placeholder",
-      });
+    if (n === null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["body"], message: "placeholders must be {{1}}, {{2}} ... in order" });
+    else if (v.examples.length !== n) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["examples"], message: "one example per placeholder" });
   });
 export type CreateWhatsAppTemplateRequest = z.infer<typeof createWhatsAppTemplateRequestSchema>;
 

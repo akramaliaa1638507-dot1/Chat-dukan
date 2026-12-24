@@ -6,11 +6,7 @@ import type { PromptVersionSummary } from "../schemas/prompts.js";
  * switch on and off). Web and phone use this one file, so both screens offer the same moves in the same cases.
  * The text is added AFTER our own rules and can never change them (`composeSystemText`, backend); the screens say so in plain words.
  */
-export const INSTRUCTION_BOX = {
-  task: "customer_reply",
-  agentKind: "customer_chat",
-  outputSchemaKey: "reply_v1",
-} as const;
+export const INSTRUCTION_BOX = { task: "customer_reply", agentKind: "customer_chat", outputSchemaKey: "reply_v1" } as const;
 export const INSTRUCTION_MAX = 20000;
 
 export interface InstructionBoxState {
@@ -22,20 +18,13 @@ export interface InstructionBoxState {
   rollback: PromptVersionSummary | null;
 }
 
-const ofBox = (p: PromptVersionSummary): boolean =>
-  p.task === INSTRUCTION_BOX.task && p.agent_kind === INSTRUCTION_BOX.agentKind;
+const ofBox = (p: PromptVersionSummary): boolean => p.task === INSTRUCTION_BOX.task && p.agent_kind === INSTRUCTION_BOX.agentKind;
 
 export function instructionBoxState(all: readonly PromptVersionSummary[]): InstructionBoxState {
   const mine = all.filter(ofBox).sort((a, b) => b.version - a.version);
   const active = mine.find((p) => p.status === "active") ?? null;
-  const working =
-    mine.find(
-      (p) => p.status === "draft" || p.status === "evaluating" || p.status === "approved",
-    ) ?? null;
-  const rollback =
-    active === null
-      ? (mine.find((p) => p.status === "retired" && p.approved_at !== null) ?? null)
-      : null;
+  const working = mine.find((p) => p.status === "draft" || p.status === "evaluating" || p.status === "approved") ?? null;
+  const rollback = active === null ? (mine.find((p) => p.status === "retired" && p.approved_at !== null) ?? null) : null;
   return { active, working, rollback };
 }
 
@@ -46,15 +35,7 @@ export interface InstructionPermissions {
   canApprove: boolean;
 }
 
-export type InstructionMove =
-  | "save"
-  | "send_for_check"
-  | "back_to_editing"
-  | "approve"
-  | "switch_on"
-  | "switch_off"
-  | "start_new"
-  | "roll_back";
+export type InstructionMove = "save" | "send_for_check" | "back_to_editing" | "approve" | "switch_on" | "switch_off" | "start_new" | "roll_back";
 
 /** The latest evaluation outcome of the working version (from its detail), or null when there is none yet. */
 export type LastCheck = "pending" | "passed" | "failed" | "error" | null;
@@ -65,11 +46,7 @@ export type LastCheck = "pending" | "passed" | "failed" | "error" | null;
  *  draft: save, send for check. evaluating: back to editing (any time), approve only after a PASSED check. approved: switch on.
  *  active: switch off, and start a new version (a new draft written from the active text). Nothing active and nothing in work: start new.
  */
-export function instructionMoves(
-  state: InstructionBoxState,
-  who: InstructionPermissions,
-  lastCheck: LastCheck,
-): InstructionMove[] {
+export function instructionMoves(state: InstructionBoxState, who: InstructionPermissions, lastCheck: LastCheck): InstructionMove[] {
   const moves: InstructionMove[] = [];
   const w = state.working;
   if (w !== null) {
@@ -88,14 +65,6 @@ export function instructionMoves(
 }
 
 /** The text counter: characters used and whether the limit is reached. The server limit is the same number. */
-export function instructionLength(text: string): {
-  used: number;
-  tooLong: boolean;
-  empty: boolean;
-} {
-  return {
-    used: text.length,
-    tooLong: text.length > INSTRUCTION_MAX,
-    empty: text.trim().length === 0,
-  };
+export function instructionLength(text: string): { used: number; tooLong: boolean; empty: boolean } {
+  return { used: text.length, tooLong: text.length > INSTRUCTION_MAX, empty: text.trim().length === 0 };
 }

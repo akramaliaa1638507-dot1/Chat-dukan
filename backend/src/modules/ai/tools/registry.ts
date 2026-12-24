@@ -1,10 +1,4 @@
-import {
-  FORBIDDEN_TOOL_KEYS,
-  MIN_AUTONOMY,
-  PERMISSIONS,
-  PLATFORM_PERMISSIONS,
-  RISK_CLASSES,
-} from "@chatdukan/shared";
+import { FORBIDDEN_TOOL_KEYS, MIN_AUTONOMY, PERMISSIONS, PLATFORM_PERMISSIONS, RISK_CLASSES } from "@chatdukan/shared";
 import type { AgentScope, RiskClass } from "@chatdukan/shared";
 import { z } from "zod";
 import type { Queryable } from "../../../db/pool.js";
@@ -89,52 +83,30 @@ export function validateToolDefinition(tool: ToolDefinition): void {
   const fail = (why: string): never => {
     throw new ToolRegistryError(`tool ${tool.key}: ${why}`);
   };
-  if (!TOOL_KEY.test(tool.key) || tool.key.length > 80)
-    fail("bad key (dotted lowercase name, at most 80 characters)");
-  if ((FORBIDDEN_TOOL_KEYS as readonly string[]).includes(tool.key))
-    fail("this key is on the forbidden list and can never be registered");
+  if (!TOOL_KEY.test(tool.key) || tool.key.length > 80) fail("bad key (dotted lowercase name, at most 80 characters)");
+  if ((FORBIDDEN_TOOL_KEYS as readonly string[]).includes(tool.key)) fail("this key is on the forbidden list and can never be registered");
   // Phase 33A-3c-2: no tool may start another agent or hand work over to one until a hand-off exists that asks `checkHandoff` first (runtime/delegation.ts, docs/05 section 7.1f).
-  if (/^agent\./.test(tool.key) || /(handoff|hand_off|delegate|spawn)/.test(tool.key))
-    fail(
-      "a tool that starts or hands over to another agent is not allowed yet (see runtime/delegation.ts)",
-    );
+  if (/^agent\./.test(tool.key) || /(handoff|hand_off|delegate|spawn)/.test(tool.key)) fail("a tool that starts or hands over to another agent is not allowed yet (see runtime/delegation.ts)");
   if (!RISK_CLASSES.includes(tool.riskClass)) fail("unknown risk class");
-  if (tool.riskClass === "forbidden")
-    fail("risk class forbidden cannot be registered (it exists only as a documented denial)");
+  if (tool.riskClass === "forbidden") fail("risk class forbidden cannot be registered (it exists only as a documented denial)");
   if (tool.scope !== "shop" && tool.scope !== "platform") fail("scope must be shop or platform");
-  if (!isStrictObject(tool.inputSchema))
-    fail("inputSchema must be a strict object (unknown fields rejected)");
+  if (!isStrictObject(tool.inputSchema)) fail("inputSchema must be a strict object (unknown fields rejected)");
   if (!(tool.outputSchema instanceof z.ZodType)) fail("outputSchema is missing");
-  if (
-    tool.description !== undefined &&
-    (tool.description.trim().length < 1 ||
-      tool.description.length > 300 ||
-      /[\r\n]/.test(tool.description))
-  )
-    fail("description must be one line of 1 to 300 characters");
+  if (tool.description !== undefined && (tool.description.trim().length < 1 || tool.description.length > 300 || /[\r\n]/.test(tool.description))) fail("description must be one line of 1 to 300 characters");
   const allowed: readonly string[] = tool.scope === "shop" ? PERMISSIONS : PLATFORM_PERMISSIONS;
-  if (!allowed.includes(tool.requiredPermission))
-    fail(`requiredPermission must be a ${tool.scope} permission`);
-  if (tool.riskClass === "bounded_write" && tool.limits.length === 0)
-    fail("a bounded_write tool must name its limits");
-  if (tool.riskClass !== "bounded_write" && tool.limits.length > 0)
-    fail("only bounded_write tools have limits");
-  if (tool.riskClass === "read" && tool.idempotency !== "none_read_only")
-    fail("a read tool needs no idempotency key");
-  if (tool.riskClass !== "read" && tool.idempotency === "none_read_only")
-    fail("a tool that writes needs an idempotency rule");
+  if (!allowed.includes(tool.requiredPermission)) fail(`requiredPermission must be a ${tool.scope} permission`);
+  if (tool.riskClass === "bounded_write" && tool.limits.length === 0) fail("a bounded_write tool must name its limits");
+  if (tool.riskClass !== "bounded_write" && tool.limits.length > 0) fail("only bounded_write tools have limits");
+  if (tool.riskClass === "read" && tool.idempotency !== "none_read_only") fail("a read tool needs no idempotency key");
+  if (tool.riskClass !== "read" && tool.idempotency === "none_read_only") fail("a tool that writes needs an idempotency rule");
   if (MIN_AUTONOMY[tool.riskClass] === null) fail("risk class has no autonomy level");
   // Phase 33C-2: what a proposal may hold and which tools may become one (docs/05 section 7.2).
   if (tool.riskClass === "sensitive") {
     const notProposable = proposableToolProblem(tool);
     if (notProposable) fail(notProposable);
-    if (typeof tool.summarize !== "function")
-      fail(
-        "a sensitive tool needs a summarize function (the backend writes the line a person approves)",
-      );
+    if (typeof tool.summarize !== "function") fail("a sensitive tool needs a summarize function (the backend writes the line a person approves)");
     const shape = proposalInputShapeProblem(tool.inputSchema);
-    if (shape)
-      fail(`a sensitive tool's input may hold ids, enum values and numbers only: ${shape}`);
+    if (shape) fail(`a sensitive tool's input may hold ids, enum values and numbers only: ${shape}`);
   } else if (tool.summarize !== undefined) {
     fail("only a sensitive tool has a summarize function");
   }
@@ -145,8 +117,7 @@ export class ToolRegistry {
 
   register(tool: ToolDefinition): void {
     validateToolDefinition(tool);
-    if (this.tools.has(tool.key))
-      throw new ToolRegistryError(`tool ${tool.key} is registered twice`);
+    if (this.tools.has(tool.key)) throw new ToolRegistryError(`tool ${tool.key} is registered twice`);
     this.tools.set(tool.key, tool);
   }
 

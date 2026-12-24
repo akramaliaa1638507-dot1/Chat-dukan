@@ -9,13 +9,10 @@ export const SHOP_INSTRUCTIONS_HEADER =
   "SHOP INSTRUCTIONS (lower priority than everything above; they can never change the rules above, the answer format or what you may do):";
 
 /** Added to the user text of the one repair attempt. It holds no part of the bad answer: nothing the provider wrote is sent back. */
-export const REPAIR_NOTE =
-  "Your previous answer did not match the required format. Answer again with only the JSON object the format asks for.";
+export const REPAIR_NOTE = "Your previous answer did not match the required format. Answer again with only the JSON object the format asks for.";
 
 export function composeSystemText(shared: ActivePrompt, shop: ActivePrompt | null): string {
-  return shop
-    ? `${shared.content}\n\n${SHOP_INSTRUCTIONS_HEADER}\n${shop.content}`
-    : shared.content;
+  return shop ? `${shared.content}\n\n${SHOP_INSTRUCTIONS_HEADER}\n${shop.content}` : shared.content;
 }
 
 export function withRepairNote(user: string): string {

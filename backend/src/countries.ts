@@ -15,11 +15,7 @@ export function isCountryEnabled(config: Config, code: string): boolean {
  * Phase 147: the real country gate. A `country.enabled` row for the country (on OR off) decides. With no row, or with no flags service, or when the
  * flags cannot be read, the server setting `ENABLED_COUNTRIES` decides, so nothing changes until a row is set and a database outage never opens a country the setting keeps closed.
  */
-export async function isCountryEnabledNow(
-  config: Config,
-  code: string,
-  flags?: CountryFlags,
-): Promise<boolean> {
+export async function isCountryEnabledNow(config: Config, code: string, flags?: CountryFlags): Promise<boolean> {
   if (flags) {
     try {
       const answer = await flags.check("country.enabled", { country: code });
@@ -35,13 +31,8 @@ export async function isCountryEnabledNow(
  * Server-side gate for later phases: any signup, onboarding or pack-dependent action
  * must call this with the VERIFIED merchant business country, never a client value.
  */
-export async function listCountries(
-  config: Config,
-  flags?: CountryFlags,
-): Promise<CountriesResponse> {
-  const enabled = await Promise.all(
-    COUNTRIES.map((c) => isCountryEnabledNow(config, c.code, flags)),
-  );
+export async function listCountries(config: Config, flags?: CountryFlags): Promise<CountriesResponse> {
+  const enabled = await Promise.all(COUNTRIES.map((c) => isCountryEnabledNow(config, c.code, flags)));
   return {
     countries: COUNTRIES.map((c, i) => ({
       code: c.code,

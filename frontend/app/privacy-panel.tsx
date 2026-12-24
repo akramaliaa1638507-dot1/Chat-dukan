@@ -2,12 +2,7 @@
 
 import { AI_MEMORY_DAYS, RETENTION_CHAT_DAYS, RETENTION_MEDIA_DAYS } from "@chatdukan/shared";
 import type { RetentionSettings } from "@chatdukan/shared";
-import {
-  useActiveShop,
-  useDataRequests,
-  usePrivacySettings,
-  useUpdatePrivacySettings,
-} from "@chatdukan/shared/hooks";
+import { useActiveShop, useDataRequests, usePrivacySettings, useUpdatePrivacySettings } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -71,9 +66,7 @@ function PrivacyForm({ shopId }: { shopId: string }) {
   return (
     <section className="mt-6 rounded border border-slate-200 p-4 text-sm">
       <h2 className="font-medium">{t("privacy.title")}</h2>
-      {!settings.data.customized && (
-        <p className="mt-1 text-slate-600">{t("privacy.defaultsNote")}</p>
-      )}
+      {!settings.data.customized && <p className="mt-1 text-slate-600">{t("privacy.defaultsNote")}</p>}
       <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
         {fields.map(({ field, label, options }) => (
           <label key={field} className="flex flex-col gap-1">
@@ -98,29 +91,21 @@ function PrivacyForm({ shopId }: { shopId: string }) {
           </p>
         )}
         {saved && <p className="text-green-700">{t("privacy.saved")}</p>}
-        <button
-          type="submit"
-          disabled={save.isPending || draft === null}
-          className="self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50"
-        >
+        <button type="submit" disabled={save.isPending || draft === null} className="self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50">
           {save.isPending ? t("privacy.saving") : t("privacy.save")}
         </button>
       </form>
 
       <h3 className="mt-5 font-medium">{t("privacy.requestsTitle")}</h3>
       {requests.isError && <p className="mt-1 text-red-700">{errorMessage(requests.error)}</p>}
-      {requests.isSuccess && requests.data.requests.length === 0 && (
-        <p className="mt-1 text-slate-600">{t("privacy.noRequests")}</p>
-      )}
+      {requests.isSuccess && requests.data.requests.length === 0 && <p className="mt-1 text-slate-600">{t("privacy.noRequests")}</p>}
       {requests.isSuccess && requests.data.requests.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-200 rounded border border-slate-200">
           {requests.data.requests.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 p-2">
               <span>{t(`privacy.type.${r.type}`)}</span>
               <span className="text-slate-600">{t(`privacy.status.${r.status}`)}</span>
-              <span className="text-slate-500">
-                {new Date(r.requested_at).toLocaleDateString()}
-              </span>
+              <span className="text-slate-500">{new Date(r.requested_at).toLocaleDateString()}</span>
             </li>
           ))}
         </ul>

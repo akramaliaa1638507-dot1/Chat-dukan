@@ -40,8 +40,7 @@ describe("CI workflow", () => {
     for (const f of readdirSync(new URL(".github/workflows/", root))) {
       const text = read(`.github/workflows/${f}`);
       expect(text, f).toMatch(/^permissions:/m);
-      for (const [name, job] of Object.entries(jobsOf(text)))
-        expect(job, `${f} ${name}`).toMatch(/timeout-minutes:\s*\d+/);
+      for (const [name, job] of Object.entries(jobsOf(text))) expect(job, `${f} ${name}`).toMatch(/timeout-minutes:\s*\d+/);
     }
   });
 
@@ -84,10 +83,7 @@ describe("CI branches and extra checks", () => {
     expect(existsSync(new URL("frontend/playwright.config.ts", root))).toBe(true);
     const specs = readdirSync(new URL("frontend/e2e/", root)).filter((f) => f.endsWith(".spec.ts"));
     expect(specs.length).toBeGreaterThan(0);
-    for (const f of specs)
-      expect(read(`frontend/e2e/${f}`), f).not.toMatch(
-        /\b(?:test|describe)\.(?:skip|only|fixme)\b/,
-      );
+    for (const f of specs) expect(read(`frontend/e2e/${f}`), f).not.toMatch(/\b(?:test|describe)\.(?:skip|only|fixme)\b/);
   });
 });
 
@@ -97,17 +93,11 @@ describe("test scripts cannot pass by doing nothing", () => {
   const hasTests = (dir: string): boolean =>
     ["src", "app", "lib"]
       .filter((sub) => existsSync(new URL(`${dir}/${sub}/`, root)))
-      .some((sub) =>
-        readdirSync(new URL(`${dir}/${sub}/`, root), { recursive: true, withFileTypes: false })
-          .map(String)
-          .some((f) => /\.test\.tsx?$/.test(f)),
-      );
+      .some((sub) => readdirSync(new URL(`${dir}/${sub}/`, root), { recursive: true, withFileTypes: false }).map(String).some((f) => /\.test\.tsx?$/.test(f)));
 
   for (const pkg of packages) {
     it(pkg, () => {
-      const scripts = (
-        JSON.parse(read(`${pkg}/package.json`)) as { scripts: Record<string, string> }
-      ).scripts;
+      const scripts = (JSON.parse(read(`${pkg}/package.json`)) as { scripts: Record<string, string> }).scripts;
       const test = scripts["test"];
       if (test === undefined) {
         // A package without a test script must really have no tests (its tests would never run).
@@ -122,18 +112,14 @@ describe("test scripts cannot pass by doing nothing", () => {
   it("no test is skipped or focused, except the database test that the database job forces", () => {
     const dirs = ["shared/src", "backend/src"];
     for (const dir of dirs) {
-      const files = readdirSync(new URL(`${dir}/`, root), { recursive: true, withFileTypes: false })
-        .map(String)
-        .filter((f) => /\.test\.tsx?$/.test(f));
+      const files = readdirSync(new URL(`${dir}/`, root), { recursive: true, withFileTypes: false }).map(String).filter((f) => /\.test\.tsx?$/.test(f));
       for (const f of files) {
         const text = read(`${dir}/${f}`);
         if (f.endsWith("stock.concurrency.test.ts")) {
           expect(text, f).toContain("REQUIRE_TEST_DATABASE");
           continue;
         }
-        expect(text, f).not.toMatch(
-          /\b(?:describe|it|test)\.(?:skip|only|todo)\b|\bx(?:it|describe)\(|\bfit\(|\bfdescribe\(/,
-        );
+        expect(text, f).not.toMatch(/\b(?:describe|it|test)\.(?:skip|only|todo)\b|\bx(?:it|describe)\(|\bfit\(|\bfdescribe\(/);
       }
     }
   });
@@ -148,9 +134,7 @@ describe("database checks", () => {
   });
 
   it("migrations have unique, ordered 14-digit timestamps, and the local Supabase config exists", () => {
-    const files = readdirSync(new URL("supabase/migrations/", root)).filter((f) =>
-      f.endsWith(".sql"),
-    );
+    const files = readdirSync(new URL("supabase/migrations/", root)).filter((f) => f.endsWith(".sql"));
     const stamps = files.map((f) => f.slice(0, 14));
     for (const f of files) expect(f, f).toMatch(/^\d{14}_[a-z0-9_]+\.sql$/);
     expect(new Set(stamps).size).toBe(stamps.length);

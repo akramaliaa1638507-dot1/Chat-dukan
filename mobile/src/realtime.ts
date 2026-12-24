@@ -19,9 +19,7 @@ export const supabaseRealtimeAdapter: RealtimeAdapter = {
         if (stopped) return;
         channel = sb
           .channel(topic, { config: { private: true } })
-          .on("broadcast", { event: "changed" }, (message: { payload?: unknown }) =>
-            onSignal(message.payload),
-          )
+          .on("broadcast", { event: "changed" }, (message: { payload?: unknown }) => onSignal(message.payload))
           .subscribe((status: string) => onStatus(status === "SUBSCRIBED" ? "live" : "down"));
       } catch {
         onStatus("down");

@@ -12,34 +12,13 @@ const SECTIONS: Section[] = ["languages", "ordering", "delivery", "ai", "notific
 /** Shop settings for people with settings.write. While the shop is still in setup the wizard is shown instead. */
 export function SettingsPanel() {
   const { activeShop } = useActiveShop();
-  if (
-    !activeShop ||
-    activeShop.status === "onboarding" ||
-    !activeShop.permissions.includes("settings.write")
-  )
-    return null;
+  if (!activeShop || activeShop.status === "onboarding" || !activeShop.permissions.includes("settings.write")) return null;
   return <SettingsForm shop={activeShop} />;
 }
 
-function SaveButton({
-  busy,
-  onPress,
-  label,
-  busyLabel,
-}: {
-  busy: boolean;
-  onPress: () => void;
-  label: string;
-  busyLabel: string;
-}) {
+function SaveButton({ busy, onPress, label, busyLabel }: { busy: boolean; onPress: () => void; label: string; busyLabel: string }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={busy}
-      onPress={onPress}
-      className="self-start rounded bg-slate-900 px-3 py-2"
-      style={{ opacity: busy ? 0.5 : 1 }}
-    >
+    <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} className="self-start rounded bg-slate-900 px-3 py-2" style={{ opacity: busy ? 0.5 : 1 }}>
       <Text className="text-sm text-white">{busy ? busyLabel : label}</Text>
     </Pressable>
   );
@@ -57,16 +36,10 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
   const [saved, setSaved] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (settings.isPending)
-    return <Text className="mt-6 text-sm text-slate-700">{t("settings.loading")}</Text>;
-  if (settings.isError)
-    return <Text className="mt-6 text-sm text-red-700">{errorMessage(settings.error)}</Text>;
+  if (settings.isPending) return <Text className="mt-6 text-sm text-slate-700">{t("settings.loading")}</Text>;
+  if (settings.isError) return <Text className="mt-6 text-sm text-red-700">{errorMessage(settings.error)}</Text>;
   const data = settings.data;
-  const ctx = {
-    country: shop.business_country,
-    currency: data.business.currency,
-    language: shop.default_language,
-  };
+  const ctx = { country: shop.business_country, currency: data.business.currency, language: shop.default_language };
 
   function send(key: string, body: UpdateSettingsRequest, after: () => void) {
     setProblem(null);
@@ -83,11 +56,7 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
     const draft = drafts[section] ?? (data[section] as unknown as Record<string, unknown>);
     let answer: unknown = draft;
     if (section === "ordering") {
-      const o = orderingFromDraft(
-        draft as { mode?: unknown; auto_limit_minor?: unknown },
-        amount,
-        data.business.currency,
-      );
+      const o = orderingFromDraft(draft as { mode?: unknown; auto_limit_minor?: unknown }, amount, data.business.currency);
       if (!o.ok) {
         setProblem(t("onboarding.amountInvalid"));
         return;
@@ -125,70 +94,39 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
   return (
     <View className="mt-6 gap-5 rounded border border-slate-200 p-4">
       <Text className="text-lg font-semibold text-slate-900">{t("settings.title")}</Text>
-      {!data.customized && (
-        <Text className="text-sm text-slate-600">{t("settings.defaultsNote")}</Text>
-      )}
+      {!data.customized && <Text className="text-sm text-slate-600">{t("settings.defaultsNote")}</Text>}
 
       <View className="gap-2">
-        <Text className="text-sm font-medium text-slate-900">
-          {t("settings.sections.business")}
-        </Text>
+        <Text className="text-sm font-medium text-slate-900">{t("settings.sections.business")}</Text>
         <Text className="text-sm text-slate-600">{t("settings.fields.name")}</Text>
-        <TextInput
-          value={name ?? data.business.name}
-          onChangeText={setName}
-          maxLength={80}
-          className="rounded border border-slate-300 p-2 text-slate-900"
-        />
+        <TextInput value={name ?? data.business.name} onChangeText={setName} maxLength={80} className="rounded border border-slate-300 p-2 text-slate-900" />
         <Text className="text-sm text-slate-900">
-          {t("settings.fields.country")}: {data.business.business_country} (
-          {t("settings.fields.countryNote")})
+          {t("settings.fields.country")}: {data.business.business_country} ({t("settings.fields.countryNote")})
         </Text>
         <Text className="text-sm text-slate-600">{t("settings.fields.timezone")}</Text>
         <View className="flex-row flex-wrap gap-2">
           {zones.map((z) => {
             const selected = (timezone ?? data.business.timezone) === z;
             return (
-              <Pressable
-                key={z}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                onPress={() => setTimezone(z)}
-                className={`rounded border px-3 py-2 ${selected ? "border-slate-900 bg-slate-100" : "border-slate-300"}`}
-              >
+              <Pressable key={z} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setTimezone(z)} className={`rounded border px-3 py-2 ${selected ? "border-slate-900 bg-slate-100" : "border-slate-300"}`}>
                 <Text className="text-sm text-slate-900">{z}</Text>
               </Pressable>
             );
           })}
         </View>
         <Text className="text-sm text-slate-900">
-          {t("settings.fields.currency")}: {data.business.currency}{" "}
-          {!data.editable.currency ? `(${t("settings.fields.currencyLocked")})` : ""}
+          {t("settings.fields.currency")}: {data.business.currency} {!data.editable.currency ? `(${t("settings.fields.currencyLocked")})` : ""}
         </Text>
-        <SaveButton
-          busy={busy}
-          onPress={saveBusiness}
-          label={t("settings.save")}
-          busyLabel={t("settings.saving")}
-        />
-        {saved === "business" && (
-          <Text className="text-sm text-green-700">{t("settings.saved")}</Text>
-        )}
+        <SaveButton busy={busy} onPress={saveBusiness} label={t("settings.save")} busyLabel={t("settings.saving")} />
+        {saved === "business" && <Text className="text-sm text-green-700">{t("settings.saved")}</Text>}
       </View>
 
       {SECTIONS.map((section) => (
         <View key={section} className="gap-2">
-          <Text className="text-sm font-medium text-slate-900">
-            {t(`onboarding.steps.${section}.title`)}
-          </Text>
+          <Text className="text-sm font-medium text-slate-900">{t(`onboarding.steps.${section}.title`)}</Text>
           <StepFields
             step={section}
-            value={
-              (drafts[section] ?? (data[section] as unknown as Record<string, unknown>)) as Record<
-                string,
-                unknown
-              >
-            }
+            value={(drafts[section] ?? (data[section] as unknown as Record<string, unknown>)) as Record<string, unknown>}
             setValue={(v) => {
               setSaved(null);
               setProblem(null);
@@ -202,20 +140,11 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
               setAmount(v);
             }}
           />
-          <SaveButton
-            busy={busy}
-            onPress={() => saveSection(section)}
-            label={t("settings.save")}
-            busyLabel={t("settings.saving")}
-          />
-          {saved === section && (
-            <Text className="text-sm text-green-700">{t("settings.saved")}</Text>
-          )}
+          <SaveButton busy={busy} onPress={() => saveSection(section)} label={t("settings.save")} busyLabel={t("settings.saving")} />
+          {saved === section && <Text className="text-sm text-green-700">{t("settings.saved")}</Text>}
           {section === "ai" && (
             <View className="rounded border border-dashed border-slate-300 p-2">
-              <Text className="text-sm font-medium text-slate-600">
-                {t("settings.assistant.title")}
-              </Text>
+              <Text className="text-sm font-medium text-slate-600">{t("settings.assistant.title")}</Text>
               <Text className="text-sm text-slate-600">{t("settings.assistant.reserved")}</Text>
             </View>
           )}

@@ -1,12 +1,7 @@
 import { z } from "zod";
 import type { TxRunner } from "../../../db/pool.js";
 import { REPORT_KINDS, createPlatformOpsSource } from "../platform-reports/index.js";
-import type {
-  Period,
-  PlatformOpsSource,
-  ReportKind,
-  ReportTables,
-} from "../platform-reports/index.js";
+import type { Period, PlatformOpsSource, ReportKind, ReportTables } from "../platform-reports/index.js";
 
 /**
  * Phase 95: everything the report job reads from or writes to the database, in one place. All of it runs in a job transaction with NO shop, and every
@@ -46,34 +41,20 @@ const tablesSchema = z.object({
   period: z.object({ start: z.string(), end: z.string() }),
   generated_at: z.string(),
   notes: z.array(z.string()),
-  sections: z.array(
-    z.object({
-      key: z.string(),
-      title: z.string(),
-      basis: z.enum(["period_figures", "estimate", "entered_by_hand", "snapshot_now"]),
-      columns: z.array(z.string()),
-      rows: z.array(z.array(cell)),
-      truncated: z.boolean(),
-    }),
-  ),
+  sections: z.array(z.object({
+    key: z.string(), title: z.string(), basis: z.enum(["period_figures", "estimate", "entered_by_hand", "snapshot_now"]),
+    columns: z.array(z.string()), rows: z.array(z.array(cell)), truncated: z.boolean(),
+  })),
 });
 const rowSchema = z.object({
-  report_id: z.string().uuid(),
-  kind: z.enum(REPORT_KINDS),
-  period_start: z.string(),
-  period_end: z.string(),
-  tables: tablesSchema,
-  narrative: z.string().nullable(),
-  narrative_checked: z.boolean(),
-  created_at: z.string(),
+  report_id: z.string().uuid(), kind: z.enum(REPORT_KINDS), period_start: z.string(), period_end: z.string(),
+  tables: tablesSchema, narrative: z.string().nullable(), narrative_checked: z.boolean(), created_at: z.string(),
 });
 
 export function createPlatformJobRepo(tx: TxRunner): PlatformJobRepo {
   return {
     async agentId() {
-      const { rows } = await tx.inJobTx(null, (q) =>
-        q.query<{ id: string | null }>("select private.platform_report_agent() as id"),
-      );
+      const { rows } = await tx.inJobTx(null, (q) => q.query<{ id: string | null }>("select private.platform_report_agent() as id"));
       const id = rows[0]?.id ?? null;
       return typeof id === "string" ? id : null;
     },
@@ -86,21 +67,11 @@ export function createPlatformJobRepo(tx: TxRunner): PlatformJobRepo {
       );
       return rows.map((r) => {
         const p = rowSchema.parse(r);
-        return {
-          reportId: p.report_id,
-          kind: p.kind,
-          period: { start: p.period_start, end: p.period_end },
-          tables: p.tables,
-          narrative: p.narrative,
-          narrativeChecked: p.narrative_checked,
-          createdAt: p.created_at,
-        };
+        return { reportId: p.report_id, kind: p.kind, period: { start: p.period_start, end: p.period_end }, tables: p.tables, narrative: p.narrative, narrativeChecked: p.narrative_checked, createdAt: p.created_at };
       });
     },
     async markDelivered(reportId) {
-      await tx.inJobTx(null, (q) =>
-        q.query("select private.mark_platform_report_delivered($1::uuid)", [reportId]),
-      );
+      await tx.inJobTx(null, (q) => q.query("select private.mark_platform_report_delivered($1::uuid)", [reportId]));
     },
     async purge() {
       return tx.inJobTx(null, async (q) => {
@@ -117,7 +88,7 @@ export function createPlatformJobRepo(tx: TxRunner): PlatformJobRepo {
  * transactions (not one snapshot): the `snapshot_now` sections say what they are, and the period sections are whole past days.
  */
 export function createRoleScopedSource(tx: TxRunner): PlatformOpsSource {
-  const inRole = <T>(read: (s: PlatformOpsSource) => Promise<T>): Promise<T> =>
+  const inRole = <T,>(read: (s: PlatformOpsSource) => Promise<T>): Promise<T> =>
     tx.inJobTx(null, async (q) => {
       await q.query(`set local role ${PLATFORM_ROLE}`);
       return read(createPlatformOpsSource(q));

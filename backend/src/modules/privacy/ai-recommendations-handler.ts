@@ -22,11 +22,7 @@ export const aiRecommendationsHandler: PrivacyHandler = {
         order by a.created_at, a.id`,
       [ctx.shopId, ctx.customerId],
     );
-    return {
-      ai_recommendations: rows.map((r) =>
-        Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)])),
-      ),
-    };
+    return { ai_recommendations: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]))) };
   },
 
   async erase(q: Queryable, ctx: PrivacyContext) {

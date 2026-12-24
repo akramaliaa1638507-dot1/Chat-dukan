@@ -1,17 +1,9 @@
 import type { EvalSet } from "./evaluation.js";
 import { EXTRACTION_EVAL_SET } from "../understanding/eval-set.js";
-import {
-  EXTRACTION_MAX_OUTPUT_TOKENS,
-  EXTRACTION_ROUTE,
-  EXTRACTION_TASK,
-} from "../understanding/extract.js";
+import { EXTRACTION_MAX_OUTPUT_TOKENS, EXTRACTION_ROUTE, EXTRACTION_TASK } from "../understanding/extract.js";
 import { REPLY_EVAL_SET } from "../reply/eval-set.js";
 import { REPLY_MAX_OUTPUT_TOKENS, REPLY_ROUTE, REPLY_TASK } from "../reply/generate.js";
-import {
-  AGENT_STEP_MAX_OUTPUT_TOKENS,
-  AGENT_STEP_ROUTE,
-  AGENT_STEP_TASK,
-} from "../runtime/agent-step.js";
+import { AGENT_STEP_MAX_OUTPUT_TOKENS, AGENT_STEP_ROUTE, AGENT_STEP_TASK } from "../runtime/agent-step.js";
 import { AGENT_STEP_EVAL_SET } from "../runtime/eval-set.js";
 
 /**
@@ -28,23 +20,11 @@ export interface EvalTask {
 
 const TASKS: Readonly<Record<string, EvalTask>> = {
   // Phase 26: intent and entity extraction.
-  [EXTRACTION_TASK]: {
-    set: EXTRACTION_EVAL_SET as EvalSet<unknown>,
-    route: EXTRACTION_ROUTE,
-    maxOutputTokens: EXTRACTION_MAX_OUTPUT_TOKENS,
-  },
+  [EXTRACTION_TASK]: { set: EXTRACTION_EVAL_SET as EvalSet<unknown>, route: EXTRACTION_ROUTE, maxOutputTokens: EXTRACTION_MAX_OUTPUT_TOKENS },
   // Phase 28A: customer reply.
-  [REPLY_TASK]: {
-    set: REPLY_EVAL_SET as EvalSet<unknown>,
-    route: REPLY_ROUTE,
-    maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS,
-  },
+  [REPLY_TASK]: { set: REPLY_EVAL_SET as EvalSet<unknown>, route: REPLY_ROUTE, maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS },
   // Phase 33A-3b-2: one step of an agent run (tool or final answer).
-  [AGENT_STEP_TASK]: {
-    set: AGENT_STEP_EVAL_SET as EvalSet<unknown>,
-    route: AGENT_STEP_ROUTE,
-    maxOutputTokens: AGENT_STEP_MAX_OUTPUT_TOKENS,
-  },
+  [AGENT_STEP_TASK]: { set: AGENT_STEP_EVAL_SET as EvalSet<unknown>, route: AGENT_STEP_ROUTE, maxOutputTokens: AGENT_STEP_MAX_OUTPUT_TOKENS },
 };
 
 export function evalTaskFor(task: string): EvalTask | undefined {

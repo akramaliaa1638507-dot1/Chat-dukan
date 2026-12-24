@@ -16,10 +16,6 @@ export const consentHandler: PrivacyHandler = {
        order by id`,
       [ctx.shopId, ctx.customerId],
     );
-    return rows.map((r) => ({
-      ...r,
-      created_at:
-        r["created_at"] instanceof Date ? (r["created_at"] as Date).toISOString() : r["created_at"],
-    }));
+    return rows.map((r) => ({ ...r, created_at: r["created_at"] instanceof Date ? (r["created_at"] as Date).toISOString() : r["created_at"] }));
   },
 };

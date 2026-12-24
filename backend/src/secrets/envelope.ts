@@ -54,10 +54,7 @@ function decrypt(key: Buffer, nonce: Buffer, aad: Buffer, sealed: Buffer): Buffe
     const decipher = createDecipheriv("aes-256-gcm", key, nonce);
     decipher.setAAD(aad);
     decipher.setAuthTag(sealed.subarray(sealed.length - TAG));
-    return Buffer.concat([
-      decipher.update(sealed.subarray(0, sealed.length - TAG)),
-      decipher.final(),
-    ]);
+    return Buffer.concat([decipher.update(sealed.subarray(0, sealed.length - TAG)), decipher.final()]);
   } catch {
     // One message for every cause (wrong key, wrong context, tampering): nothing to learn from it.
     throw new SecretsError("decrypt_failed", "decryption failed");
@@ -67,22 +64,13 @@ function decrypt(key: Buffer, nonce: Buffer, aad: Buffer, sealed: Buffer): Buffe
 function wrapDataKey(ring: KeyRing, dek: Buffer, context: string): Wrapping {
   const master = ring.active;
   const wrapNonce = randomBytes(12);
-  const wrappedKey = encrypt(
-    master.key,
-    wrapNonce,
-    wrapAad(master.id, master.version, context),
-    dek,
-  );
+  const wrappedKey = encrypt(master.key, wrapNonce, wrapAad(master.id, master.version, context), dek);
   return { wrappedKey, wrapNonce, keyId: master.id, keyVersion: master.version };
 }
 
 function unwrapDataKey(ring: KeyRing, w: Wrapping, context: string): Buffer {
   const master = ring.find(w.keyId, w.keyVersion);
-  if (!master)
-    throw new SecretsError(
-      "unknown_key",
-      `master key ${w.keyId}:${w.keyVersion} is not in the key ring`,
-    );
+  if (!master) throw new SecretsError("unknown_key", `master key ${w.keyId}:${w.keyVersion} is not in the key ring`);
   return decrypt(master.key, w.wrapNonce, wrapAad(w.keyId, w.keyVersion, context), w.wrappedKey);
 }
 

@@ -11,17 +11,11 @@ describe("dispatchOnce", () => {
     const r = await t.dispatcher.dispatchOnce();
     expect(r).toMatchObject({ outbox: 1, webhook: 0, sendFailed: 0, backpressure: false });
     expect(t.queue.sent).toHaveLength(1);
-    expect(t.queue.sent[0]).toMatchObject({
-      queue: "outbox.deliver",
-      data: { eventId: w.id, shopId: SHOP_A },
-      opts: { singletonKey: `row:${w.id}` },
-    });
+    expect(t.queue.sent[0]).toMatchObject({ queue: "outbox.deliver", data: { eventId: w.id, shopId: SHOP_A }, opts: { singletonKey: `row:${w.id}` } });
     expect(Object.keys(t.queue.sent[0]!.data).sort()).toEqual(["eventId", "shopId"]);
   });
   it("routes an event type to the queue its handler names, and unknown types to outbox.deliver", async () => {
-    const t = makeJobEnv({
-      outboxEntries: [{ eventType: "agent.run", queue: "agent.run", ai: true, handler: noop }],
-    });
+    const t = makeJobEnv({ outboxEntries: [{ eventType: "agent.run", queue: "agent.run", ai: true, handler: noop }] });
     await t.write(SHOP_A, "agent.run", "r1");
     await t.write(SHOP_A, "never.heard", "r2");
     await t.dispatcher.dispatchOnce();

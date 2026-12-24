@@ -8,29 +8,10 @@ import type { DeliveryStatus } from "./states.js";
  * (`checkDeliveryTransition`, `canSettleCod`), so a screen never offers a move the server would refuse for the person's role. The menu and the buttons are a convenience,
  * never the protection: the server and the database check every move again.
  */
-export type DeliveryAction =
-  | "assign"
-  | "pickUp"
-  | "startTransit"
-  | "recordCash"
-  | "deliver"
-  | "fail"
-  | "returnBack"
-  | "cancel"
-  | "settle";
+export type DeliveryAction = "assign" | "pickUp" | "startTransit" | "recordCash" | "deliver" | "fail" | "returnBack" | "cancel" | "settle";
 
 /** The order the buttons are shown in: the next step first, the way out last. */
-const ORDER: readonly DeliveryAction[] = [
-  "assign",
-  "pickUp",
-  "startTransit",
-  "recordCash",
-  "deliver",
-  "settle",
-  "fail",
-  "returnBack",
-  "cancel",
-];
+const ORDER: readonly DeliveryAction[] = ["assign", "pickUp", "startTransit", "recordCash", "deliver", "settle", "fail", "returnBack", "cancel"];
 
 const MOVES: { action: Exclude<DeliveryAction, "recordCash" | "settle">; to: DeliveryStatus }[] = [
   { action: "assign", to: "assigned" },
@@ -43,53 +24,22 @@ const MOVES: { action: Exclude<DeliveryAction, "recordCash" | "settle">; to: Del
 ];
 
 /** `isMerchant`: the person may assign (`delivery.assign`); otherwise he is a rider (`delivery.update`). A rider is offered only the steps of his own delivery. */
-export function deliveryActions(
-  d: Pick<
-    DeliveryResponse,
-    | "status"
-    | "method"
-    | "assignee_user_id"
-    | "cod_amount_minor"
-    | "cod_collected_minor"
-    | "cod_settled_at"
-  >,
-  who: { isMerchant: boolean; userId: string },
-): DeliveryAction[] {
+export function deliveryActions(d: Pick<DeliveryResponse, "status" | "method" | "assignee_user_id" | "cod_amount_minor" | "cod_collected_minor" | "cod_settled_at">, who: { isMerchant: boolean; userId: string }): DeliveryAction[] {
   const actor = who.isMerchant ? "merchant" : "rider";
   const out: DeliveryAction[] = [];
   for (const m of MOVES) {
     const v = checkDeliveryTransition({
-      from: d.status,
-      to: m.to,
-      actor,
-      method: d.method,
-      facts: {
-        assigneeIsRider: true,
-        actorIsAssignee: actor === "rider" ? d.assignee_user_id === who.userId : undefined,
-        codDue: d.cod_amount_minor !== null,
-        codRecorded: d.cod_collected_minor !== null,
-      },
-      ...(m.to === "failed" ? { reasonCode: "other" as const } : {}),
-      ...(m.to === "cancelled" ? { reason: "x" } : {}),
+      from: d.status, to: m.to, actor, method: d.method,
+      facts: { assigneeIsRider: true, actorIsAssignee: actor === "rider" ? d.assignee_user_id === who.userId : undefined, codDue: d.cod_amount_minor !== null, codRecorded: d.cod_collected_minor !== null },
+      ...(m.to === "failed" ? { reasonCode: "other" as const } : {}), ...(m.to === "cancelled" ? { reason: "x" } : {}),
     });
     if (v.ok) out.push(m.action);
   }
   const mine = who.isMerchant || d.assignee_user_id === who.userId;
   // Cash is recorded while the goods are on the way, once, by the rider of an own rider delivery (or the merchant). A courier reports its cash itself.
-  if (
-    d.method === "own_rider" &&
-    d.status === "in_transit" &&
-    d.cod_amount_minor !== null &&
-    d.cod_collected_minor === null &&
-    mine
-  )
-    out.push("recordCash");
+  if (d.method === "own_rider" && d.status === "in_transit" && d.cod_amount_minor !== null && d.cod_collected_minor === null && mine) out.push("recordCash");
   // With cash due, `deliver` is offered only after the cash is recorded (the rules already say so).
-  if (
-    who.isMerchant &&
-    canSettleCod(d.status, d.cod_collected_minor ?? 0, d.cod_settled_at !== null)
-  )
-    out.push("settle");
+  if (who.isMerchant && canSettleCod(d.status, d.cod_collected_minor ?? 0, d.cod_settled_at !== null)) out.push("settle");
   return ORDER.filter((a) => out.includes(a));
 }
 
@@ -105,16 +55,10 @@ export function parseCashText(text: string, currency: string): number | null {
 }
 
 /** Cash short or over, from the figures of a delivery; `null` before the cash is recorded or when there is no cash due. */
-export function cashGap(
-  d: Pick<DeliveryResponse, "cod_amount_minor" | "cod_collected_minor">,
-): { shortMinor: number; overMinor: number } | null {
+export function cashGap(d: Pick<DeliveryResponse, "cod_amount_minor" | "cod_collected_minor">): { shortMinor: number; overMinor: number } | null {
   if (d.cod_amount_minor === null || d.cod_collected_minor === null) return null;
-  return {
-    shortMinor: Math.max(0, d.cod_amount_minor - d.cod_collected_minor),
-    overMinor: Math.max(0, d.cod_collected_minor - d.cod_amount_minor),
-  };
+  return { shortMinor: Math.max(0, d.cod_amount_minor - d.cod_collected_minor), overMinor: Math.max(0, d.cod_collected_minor - d.cod_amount_minor) };
 }
 
 /** A delivery that is over: nothing more to do on it (the end states of the rules). */
-export const isFinishedDelivery = (s: DeliveryStatus): boolean =>
-  s === "delivered" || s === "failed" || s === "returned" || s === "cancelled";
+export const isFinishedDelivery = (s: DeliveryStatus): boolean => s === "delivered" || s === "failed" || s === "returned" || s === "cancelled";

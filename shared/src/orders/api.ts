@@ -7,69 +7,33 @@ import { ORDER_STATUSES } from "./states.js";
  */
 const uuid = z.string().uuid();
 
-export const createOrderRequestSchema = z
-  .object({
-    customer_id: uuid,
-    idempotency_key: z.string().min(8).max(100),
-    lines: z
-      .array(
-        z.object({ variant_id: uuid, quantity: z.number().int().min(1).max(100_000) }).strict(),
-      )
-      .min(1)
-      .max(100),
-    address_id: uuid.nullable().optional(),
-    pickup: z.boolean().optional(),
-    discount_minor: z.number().int().min(0).max(1_000_000_000_000).optional(),
-    delivery_fee_minor: z.number().int().min(0).max(1_000_000_000_000).optional(),
-    source_channel_key: z.string().min(1).max(40).nullable().optional(),
-  })
-  .strict();
+export const createOrderRequestSchema = z.object({
+  customer_id: uuid,
+  idempotency_key: z.string().min(8).max(100),
+  lines: z.array(z.object({ variant_id: uuid, quantity: z.number().int().min(1).max(100_000) }).strict()).min(1).max(100),
+  address_id: uuid.nullable().optional(),
+  pickup: z.boolean().optional(),
+  discount_minor: z.number().int().min(0).max(1_000_000_000_000).optional(),
+  delivery_fee_minor: z.number().int().min(0).max(1_000_000_000_000).optional(),
+  source_channel_key: z.string().min(1).max(40).nullable().optional(),
+}).strict();
 export type CreateOrderRequest = z.infer<typeof createOrderRequestSchema>;
 
 /** Submit and approve: the version the caller saw (optimistic concurrency). */
-export const orderVersionRequestSchema = z
-  .object({ expected_version: z.number().int().min(1) })
-  .strict();
-export const cancelOrderRequestSchema = z
-  .object({ expected_version: z.number().int().min(1), reason: z.string().trim().min(1).max(500) })
-  .strict();
+export const orderVersionRequestSchema = z.object({ expected_version: z.number().int().min(1) }).strict();
+export const cancelOrderRequestSchema = z.object({ expected_version: z.number().int().min(1), reason: z.string().trim().min(1).max(500) }).strict();
 
 export const orderItemSchema = z.object({
-  variant_id: uuid.nullable(),
-  product_name: z.string(),
-  variant_name: z.string().nullable(),
-  sku: z.string().nullable(),
-  unit_price_minor: z.number().int().min(0),
-  quantity: z.number().int().min(1),
-  line_total_minor: z.number().int().min(0),
+  variant_id: uuid.nullable(), product_name: z.string(), variant_name: z.string().nullable(), sku: z.string().nullable(),
+  unit_price_minor: z.number().int().min(0), quantity: z.number().int().min(1), line_total_minor: z.number().int().min(0),
 });
 export const orderSchema = z.object({
-  id: uuid,
-  order_number: z.number().int().min(1),
-  status: z.enum(ORDER_STATUSES),
-  currency: z.string(),
-  customer_id: uuid,
-  version: z.number().int().min(1),
-  placed_by_type: z.string(),
-  created_at: z.string(),
-  subtotal_minor: z.number().int().min(0),
-  discount_minor: z.number().int().min(0),
-  delivery_fee_minor: z.number().int().min(0),
-  tax_minor: z.number().int().min(0),
-  total_minor: z.number().int().min(0),
-  shipping_address: z.record(z.string(), z.unknown()),
-  customer_snapshot: z.record(z.string(), z.unknown()),
-  items: z.array(orderItemSchema),
+  id: uuid, order_number: z.number().int().min(1), status: z.enum(ORDER_STATUSES), currency: z.string(), customer_id: uuid, version: z.number().int().min(1), placed_by_type: z.string(), created_at: z.string(),
+  subtotal_minor: z.number().int().min(0), discount_minor: z.number().int().min(0), delivery_fee_minor: z.number().int().min(0), tax_minor: z.number().int().min(0), total_minor: z.number().int().min(0),
+  shipping_address: z.record(z.string(), z.unknown()), customer_snapshot: z.record(z.string(), z.unknown()), items: z.array(orderItemSchema),
 });
 export type OrderResponse = z.infer<typeof orderSchema>;
 
 export const createOrderResponseSchema = z.object({ order: orderSchema, created: z.boolean() });
-export const submitOrderResponseSchema = z.object({
-  order: orderSchema,
-  price_changed: z.boolean(),
-  confirmation_path: z.enum(["accepted", "awaiting_approval"]),
-});
-export const acceptanceResponseSchema = z.object({
-  order: orderSchema,
-  held_lines: z.number().int().min(0),
-});
+export const submitOrderResponseSchema = z.object({ order: orderSchema, price_changed: z.boolean(), confirmation_path: z.enum(["accepted", "awaiting_approval"]) });
+export const acceptanceResponseSchema = z.object({ order: orderSchema, held_lines: z.number().int().min(0) });

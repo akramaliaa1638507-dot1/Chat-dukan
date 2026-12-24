@@ -25,15 +25,11 @@ const policies = (over: Partial<Policies>): Policies => ({ ...DEFAULT_POLICIES, 
 const WIDE = { limit: 1000, windowMs: 60_000 };
 
 function makeApp(over: Partial<Policies>, env: Record<string, string> = {}) {
-  return createApp(
-    loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", ...env }),
-    createLogger("silent"),
-    {
-      tokenVerifier: verifier,
-      identityStore: ids,
-      rateLimitPolicies: policies(over),
-    },
-  );
+  return createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", ...env }), createLogger("silent"), {
+    tokenVerifier: verifier,
+    identityStore: ids,
+    rateLimitPolicies: policies(over),
+  });
 }
 
 beforeAll(async () => {
@@ -55,15 +51,8 @@ beforeAll(async () => {
       .sign(privateKey);
 });
 
-const as = async (
-  app: ReturnType<typeof makeApp>,
-  user: string,
-  path: string,
-  claims?: Record<string, unknown>,
-) =>
-  request(app)
-    .get(path)
-    .set("Authorization", `Bearer ${await sign(user, claims)}`);
+const as = async (app: ReturnType<typeof makeApp>, user: string, path: string, claims?: Record<string, unknown>) =>
+  request(app).get(path).set("Authorization", `Bearer ${await sign(user, claims)}`);
 
 describe("per user", () => {
   it("answers 429 rate_limited with Retry-After after the limit, and only for that user", async () => {
@@ -85,8 +74,7 @@ describe("per user", () => {
 describe("per IP", () => {
   it("limits everything except /health", async () => {
     const app = makeApp({ ip: { name: "ip", limit: 3, windowMs: 60_000 } });
-    for (let i = 0; i < 3; i += 1)
-      expect((await request(app).get("/v1/config/countries")).status).toBe(200);
+    for (let i = 0; i < 3; i += 1) expect((await request(app).get("/v1/config/countries")).status).toBe(200);
     expect((await request(app).get("/v1/config/countries")).status).toBe(429);
     for (let i = 0; i < 10; i += 1) expect((await request(app).get("/health")).status).toBe(200);
   });
@@ -94,22 +82,15 @@ describe("per IP", () => {
 
 describe("per shop", () => {
   it("is shared by the members of a shop", async () => {
-    const app = makeApp({
-      shop: { name: "shop", limit: 2, windowMs: 60_000 },
-      user: { name: "user", ...WIDE },
-    });
+    const app = makeApp({ shop: { name: "shop", limit: 2, windowMs: 60_000 }, user: { name: "user", ...WIDE } });
     expect((await as(app, OWNER, `/v1/shops/${SHOP_A}`)).status).toBe(200);
     expect((await as(app, STAFF, `/v1/shops/${SHOP_A}`)).status).toBe(200);
     expect((await as(app, OWNER, `/v1/shops/${SHOP_A}`)).status).toBe(429);
   });
 
   it("a stranger cannot use up another shop's budget", async () => {
-    const app = makeApp({
-      shop: { name: "shop", limit: 2, windowMs: 60_000 },
-      user: { name: "user", ...WIDE },
-    });
-    for (let i = 0; i < 10; i += 1)
-      expect((await as(app, STRANGER, `/v1/shops/${SHOP_A}`)).status).toBe(404);
+    const app = makeApp({ shop: { name: "shop", limit: 2, windowMs: 60_000 }, user: { name: "user", ...WIDE } });
+    for (let i = 0; i < 10; i += 1) expect((await as(app, STRANGER, `/v1/shops/${SHOP_A}`)).status).toBe(404);
     const owner = await as(app, OWNER, `/v1/shops/${SHOP_A}`);
     expect(owner.status).toBe(200);
     expect(owner.headers["ratelimit-remaining"]).toBe("1");
@@ -119,11 +100,7 @@ describe("per shop", () => {
 describe("token failures", () => {
   it("counts refused tokens, then refuses the client", async () => {
     const app = makeApp({ authFailures: { name: "authfail", limit: 3, windowMs: 60_000 } });
-    for (let i = 0; i < 4; i += 1)
-      expect(
-        (await request(app).get("/v1/me/shops").set("Authorization", "Bearer garbage.token.value"))
-          .status,
-      ).toBe(401);
+    for (let i = 0; i < 4; i += 1) expect((await request(app).get("/v1/me/shops").set("Authorization", "Bearer garbage.token.value")).status).toBe(401);
     expect((await as(app, OWNER, "/v1/me/shops")).status).toBe(429);
   });
 
@@ -174,21 +151,8 @@ describe("hardening", () => {
   });
 
   it("turns the limits off only when told to (never in production)", async () => {
-    const off = makeApp(
-      { ip: { name: "ip", limit: 1, windowMs: 60_000 } },
-      { RATE_LIMIT_ENABLED: "false" },
-    );
-    for (let i = 0; i < 5; i += 1)
-      expect((await request(off).get("/v1/config/countries")).status).toBe(200);
-    expect(() =>
-      loadConfig({
-        NODE_ENV: "production",
-        RATE_LIMIT_ENABLED: "false",
-        SUPABASE_URL: "https://x.supabase.co",
-        DATABASE_URL: "postgres://u:p@h/db",
-        SECRETS_KEYS: "main:1:" + Buffer.alloc(32, 1).toString("base64"),
-        SECRETS_ACTIVE_KEY: "main:1",
-      }),
-    ).toThrow();
+    const off = makeApp({ ip: { name: "ip", limit: 1, windowMs: 60_000 } }, { RATE_LIMIT_ENABLED: "false" });
+    for (let i = 0; i < 5; i += 1) expect((await request(off).get("/v1/config/countries")).status).toBe(200);
+    expect(() => loadConfig({ NODE_ENV: "production", RATE_LIMIT_ENABLED: "false", SUPABASE_URL: "https://x.supabase.co", DATABASE_URL: "postgres://u:p@h/db", SECRETS_KEYS: "main:1:" + Buffer.alloc(32, 1).toString("base64"), SECRETS_ACTIVE_KEY: "main:1" })).toThrow();
   });
 });

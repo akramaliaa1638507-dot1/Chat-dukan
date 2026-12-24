@@ -17,47 +17,11 @@ const AGENT = "11111111-1111-4111-8111-111111111111";
 const NOTIFICATION = "70000000-0000-4000-8000-000000000001";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const line = {
-  variantId: "v1",
-  productId: "p1",
-  name: "Sugar 1kg",
-  unitCode: "kg",
-  quantity: 2,
-  unitPriceMinor: 15000,
-  lineTotalMinor: 30000,
-  available: 50,
-};
-const resolved: Resolution = {
-  currency: "PKR",
-  lines: [{ itemIndex: 0, itemText: "sugar", line }],
-  clarifications: [],
-  complete: true,
-  subtotalMinor: 30000,
-  catalogTruncated: false,
-};
-const address = {
-  complete: true,
-  missing: [],
-  tooShort: [],
-  tooLong: [],
-} as ContextCheck["address"];
-const ready: ContextCheck = {
-  address,
-  delivery: { covered: true, via: ["own_riders"], codPossible: true },
-  payments: ["cash_on_delivery"],
-  clarifications: [],
-  handover: false,
-  ready: true,
-};
-const okOut = (data: unknown): GatewayOutcome<unknown> => ({
-  ok: true,
-  data,
-  usage: { input_tokens: 1, output_tokens: 1 },
-  costMicro: 1,
-  provider: "openai",
-  model: "m",
-  routeUsed: "primary",
-});
+const line = { variantId: "v1", productId: "p1", name: "Sugar 1kg", unitCode: "kg", quantity: 2, unitPriceMinor: 15000, lineTotalMinor: 30000, available: 50 };
+const resolved: Resolution = { currency: "PKR", lines: [{ itemIndex: 0, itemText: "sugar", line }], clarifications: [], complete: true, subtotalMinor: 30000, catalogTruncated: false };
+const address = { complete: true, missing: [], tooShort: [], tooLong: [] } as ContextCheck["address"];
+const ready: ContextCheck = { address, delivery: { covered: true, via: ["own_riders"], codPossible: true }, payments: ["cash_on_delivery"], clarifications: [], handover: false, ready: true };
+const okOut = (data: unknown): GatewayOutcome<unknown> => ({ ok: true, data, usage: { input_tokens: 1, output_tokens: 1 }, costMicro: 1, provider: "openai", model: "m", routeUsed: "primary" });
 
 interface Opts {
   inbound?: InboundRow | null;
@@ -70,13 +34,7 @@ interface Opts {
   duplicate?: boolean;
   /** The notification key was already used (a repeated job): `insert` returns null. */
   notifyRepeat?: boolean;
-  addresses?: {
-    is_default: boolean;
-    city: string;
-    line1: string;
-    line2: string | null;
-    postal_code: string | null;
-  }[];
+  addresses?: { is_default: boolean; city: string; line1: string; line2: string | null; postal_code: string | null }[];
 }
 
 function setup(o: Opts = {}) {
@@ -85,12 +43,7 @@ function setup(o: Opts = {}) {
   const enqueued: OutboxEventInput[] = [];
   const tasks: string[] = [];
   const checks: unknown[] = [];
-  const notified: {
-    shopId: string;
-    kind: string;
-    conversationId: string | null;
-    dedupeKey: string;
-  }[] = [];
+  const notified: { shopId: string; kind: string; conversationId: string | null; dedupeKey: string }[] = [];
   let gets = 0;
   const modes = o.aiModes ?? ["on", "on"];
   const deps: CustomerTurnDeps = {
@@ -98,103 +51,29 @@ function setup(o: Opts = {}) {
       gateway: {
         callPrompt: async <T>(input: PromptCallInput<T>) => {
           tasks.push(input.task);
-          if (input.task === "intent_extraction")
-            return okOut({
-              intent: o.intent ?? "order",
-              confidence_milli: 900,
-              language: "en",
-              items: [{ name_text: "sugar", quantity: 2, unit: "kg" }],
-              address_fragments: [],
-              needs_clarification: false,
-            }) as unknown as GatewayOutcome<T>;
-          return okOut({
-            text: o.reply ?? "Sugar 1kg x 2 = 300.00. Cash on delivery. Reply yes to confirm.",
-          }) as unknown as GatewayOutcome<T>;
+          if (input.task === "intent_extraction") return okOut({ intent: o.intent ?? "order", confidence_milli: 900, language: "en", items: [{ name_text: "sugar", quantity: 2, unit: "kg" }], address_fragments: [], needs_clarification: false }) as unknown as GatewayOutcome<T>;
+          return okOut({ text: o.reply ?? "Sugar 1kg x 2 = 300.00. Cash on delivery. Reply yes to confirm." }) as unknown as GatewayOutcome<T>;
         },
       },
       matching: { resolve: async () => resolved },
-      context: {
-        check: async (_s, draft) => {
-          checks.push(draft);
-          return ready;
-        },
-      },
+      context: { check: async (_s, draft) => { checks.push(draft); return ready; } },
     },
-    reads: {
-      readInbound: async () =>
-        o.inbound === undefined
-          ? {
-              id: MSG,
-              conversation_id: CONV,
-              direction: "in",
-              sender_type: "customer",
-              content_type: "text",
-              text: "2 kilo sugar",
-            }
-          : o.inbound,
-    },
+    reads: { readInbound: async () => (o.inbound === undefined ? { id: MSG, conversation_id: CONV, direction: "in", sender_type: "customer", content_type: "text", text: "2 kilo sugar" } : o.inbound) },
     conversations: {
-      get: async () =>
-        ({
-          id: CONV,
-          customer_id: "c1",
-          channel_key: o.channel ?? "whatsapp",
-          ai_mode: modes[Math.min(gets++, modes.length - 1)],
-        }) as never,
+      get: async () => ({ id: CONV, customer_id: "c1", channel_key: o.channel ?? "whatsapp", ai_mode: modes[Math.min(gets++, modes.length - 1)] }) as never,
       lock: async () => true,
-      update: async (_q, _s, _id, patch) => {
-        patches.push(patch as Record<string, unknown>);
-      },
+      update: async (_q, _s, _id, patch) => { patches.push(patch as Record<string, unknown>); },
       findMessageByClientKey: async () => (o.exists ? ({ id: "old" } as never) : null),
-      insertMessage: async (_q, _s, m) => {
-        if (o.duplicate) throw new DuplicateMessageError("client");
-        inserted.push(m as unknown as Record<string, unknown>);
-        return { id: "out1" } as never;
-      },
+      insertMessage: async (_q, _s, m) => { if (o.duplicate) throw new DuplicateMessageError("client"); inserted.push(m as unknown as Record<string, unknown>); return { id: "out1" } as never; },
     },
     customers: { addresses: async () => (o.addresses ?? []) as never },
     agents: { agentOf: async () => (o.agent === undefined ? AGENT : o.agent) },
-    notifications: {
-      insert: async (_q, shopId, n) => {
-        notified.push({ shopId, ...n });
-        return o.notifyRepeat ? null : NOTIFICATION;
-      },
-    },
+    notifications: { insert: async (_q, shopId, n) => { notified.push({ shopId, ...n }); return o.notifyRepeat ? null : NOTIFICATION; } },
   };
-  const ctx = (
-    payload: Record<string, unknown> = { messageId: MSG, conversationId: CONV },
-  ): OutboxJobContext =>
-    ({
-      shopId: SHOP,
-      inTx: async (fn: (q: never) => Promise<unknown>) => fn({} as never),
-      outbox: {
-        enqueue: async (_q: unknown, e: OutboxEventInput) => {
-          enqueued.push(e);
-          return { id: "e", inserted: true };
-        },
-      },
-      signal: new AbortController().signal,
-      logger: {} as never,
-      event: {
-        id: "e1",
-        eventType: "ai.customer_turn",
-        aggregateType: "message",
-        aggregateId: MSG,
-        threadKey: `conv:${CONV}`,
-        payload,
-        attempts: 1,
-      },
-    }) as unknown as OutboxJobContext;
-  return {
-    handler: createCustomerTurnHandler(deps),
-    ctx,
-    inserted,
-    patches,
-    enqueued,
-    tasks,
-    checks,
-    notified,
-  };
+  const ctx = (payload: Record<string, unknown> = { messageId: MSG, conversationId: CONV }): OutboxJobContext =>
+    ({ shopId: SHOP, inTx: async (fn: (q: never) => Promise<unknown>) => fn({} as never), outbox: { enqueue: async (_q: unknown, e: OutboxEventInput) => { enqueued.push(e); return { id: "e", inserted: true }; } }, signal: new AbortController().signal, logger: {} as never,
+      event: { id: "e1", eventType: "ai.customer_turn", aggregateType: "message", aggregateId: MSG, threadKey: `conv:${CONV}`, payload, attempts: 1 } }) as unknown as OutboxJobContext;
+  return { handler: createCustomerTurnHandler(deps), ctx, inserted, patches, enqueued, tasks, checks, notified };
 }
 
 describe("createCustomerTurnHandler: a reply is stored and sent", () => {
@@ -204,31 +83,11 @@ describe("createCustomerTurnHandler: a reply is stored and sent", () => {
     expect(t.tasks).toEqual(["intent_extraction", "customer_reply"]);
     expect(t.inserted).toHaveLength(1);
     expect(t.inserted[0]).toEqual({
-      conversationId: CONV,
-      direction: "out",
-      senderType: "ai",
-      senderMembershipId: null,
-      externalMessageId: null,
-      clientKey: replyClientKey(MSG),
-      contentType: "text",
-      text: "Sugar 1kg x 2 = 300.00. Cash on delivery. Reply yes to confirm.",
-      mediaId: null,
-      languageCode: null,
-      deliveryStatus: "queued",
-      throttled: false,
+      conversationId: CONV, direction: "out", senderType: "ai", senderMembershipId: null, externalMessageId: null, clientKey: replyClientKey(MSG), contentType: "text",
+      text: "Sugar 1kg x 2 = 300.00. Cash on delivery. Reply yes to confirm.", mediaId: null, languageCode: null, deliveryStatus: "queued", throttled: false,
     });
     expect(t.patches).toEqual([]);
-    expect(t.enqueued).toEqual([
-      {
-        shopId: SHOP,
-        eventType: "whatsapp.send",
-        idempotencyKey: "whatsapp.send:out1",
-        aggregateType: "message",
-        aggregateId: "out1",
-        threadKey: `conv:${CONV}`,
-        payload: { messageId: "out1" },
-      },
-    ]);
+    expect(t.enqueued).toEqual([{ shopId: SHOP, eventType: "whatsapp.send", idempotencyKey: "whatsapp.send:out1", aggregateType: "message", aggregateId: "out1", threadKey: `conv:${CONV}`, payload: { messageId: "out1" } }]);
   });
   it("writes no send event on a channel that does not need one (the web chat widget reads the stored message)", async () => {
     const t = setup({ channel: "web_chat" });
@@ -258,28 +117,9 @@ describe("createCustomerTurnHandler: a reply is stored and sent", () => {
     expect(t.patches).toEqual([{ aiMode: "human" }]);
   });
   it("uses the default saved address of the customer as the start of the address check", async () => {
-    const t = setup({
-      addresses: [
-        {
-          is_default: false,
-          city: "Lahore",
-          line1: "Street 1 Gulberg",
-          line2: null,
-          postal_code: null,
-        },
-        {
-          is_default: true,
-          city: "Karachi",
-          line1: "House 5 Block C",
-          line2: null,
-          postal_code: "75500",
-        },
-      ],
-    });
+    const t = setup({ addresses: [{ is_default: false, city: "Lahore", line1: "Street 1 Gulberg", line2: null, postal_code: null }, { is_default: true, city: "Karachi", line1: "House 5 Block C", line2: null, postal_code: "75500" }] });
     await t.handler(t.ctx());
-    expect(t.checks).toEqual([
-      { city: "Karachi", line1: "House 5 Block C", line2: null, postal_code: "75500" },
-    ]);
+    expect(t.checks).toEqual([{ city: "Karachi", line1: "House 5 Block C", line2: null, postal_code: "75500" }]);
   });
   it("sends the fixed text and hands over when the shop has no agent row, without any AI call", async () => {
     const t = setup({ agent: null });
@@ -301,46 +141,10 @@ describe("createCustomerTurnHandler: nothing to do", () => {
   };
   it("ends without a call when the message is gone, is not an inbound customer message or has no text", async () => {
     await none({ inbound: null });
-    await none({
-      inbound: {
-        id: MSG,
-        conversation_id: CONV,
-        direction: "out",
-        sender_type: "ai",
-        content_type: "text",
-        text: "x",
-      },
-    });
-    await none({
-      inbound: {
-        id: MSG,
-        conversation_id: "55555555-5555-4555-8555-555555555555",
-        direction: "in",
-        sender_type: "customer",
-        content_type: "text",
-        text: "x",
-      },
-    });
-    await none({
-      inbound: {
-        id: MSG,
-        conversation_id: CONV,
-        direction: "in",
-        sender_type: "customer",
-        content_type: "image",
-        text: null,
-      },
-    });
-    await none({
-      inbound: {
-        id: MSG,
-        conversation_id: CONV,
-        direction: "in",
-        sender_type: "customer",
-        content_type: "text",
-        text: "   ",
-      },
-    });
+    await none({ inbound: { id: MSG, conversation_id: CONV, direction: "out", sender_type: "ai", content_type: "text", text: "x" } });
+    await none({ inbound: { id: MSG, conversation_id: "55555555-5555-4555-8555-555555555555", direction: "in", sender_type: "customer", content_type: "text", text: "x" } });
+    await none({ inbound: { id: MSG, conversation_id: CONV, direction: "in", sender_type: "customer", content_type: "image", text: null } });
+    await none({ inbound: { id: MSG, conversation_id: CONV, direction: "in", sender_type: "customer", content_type: "text", text: "   " } });
   });
   it("ends without a call when the AI is no longer on for the conversation", async () => {
     await none({ aiModes: ["human"] });
@@ -369,11 +173,7 @@ describe("createCustomerTurnHandler: bad events", () => {
   it("refuses an event without valid ids for good (no retry)", async () => {
     const t = setup();
     let err: unknown;
-    try {
-      await t.handler(t.ctx({ messageId: "nope", conversationId: CONV }));
-    } catch (e) {
-      err = e;
-    }
+    try { await t.handler(t.ctx({ messageId: "nope", conversationId: CONV })); } catch (e) { err = e; }
     expect(err instanceof PermanentJobError).toBe(true);
   });
 });
@@ -387,37 +187,18 @@ describe("replyClientKey and pickAddress", () => {
   it("prefers the default address, else the first, else nothing", () => {
     const a = { is_default: false, city: "A", line1: "line a a", line2: null, postal_code: null };
     const b = { is_default: true, city: "B", line1: "line b b", line2: "x", postal_code: "1" };
-    expect(pickAddress([a, b])).toEqual({
-      city: "B",
-      line1: "line b b",
-      line2: "x",
-      postal_code: "1",
-    });
-    expect(pickAddress([a])).toEqual({
-      city: "A",
-      line1: "line a a",
-      line2: null,
-      postal_code: null,
-    });
+    expect(pickAddress([a, b])).toEqual({ city: "B", line1: "line b b", line2: "x", postal_code: "1" });
+    expect(pickAddress([a])).toEqual({ city: "A", line1: "line a a", line2: null, postal_code: null });
     expect(pickAddress([])).toBeUndefined();
   });
 });
 
 describe("createCustomerTurnHandler: the hand-over notification (phase 28B-3b)", () => {
-  const deliver = {
-    shopId: SHOP,
-    eventType: "notification.deliver",
-    idempotencyKey: `notify.deliver:${NOTIFICATION}`,
-    aggregateType: "notification",
-    aggregateId: NOTIFICATION,
-    payload: { notificationId: NOTIFICATION },
-  };
+  const deliver = { shopId: SHOP, eventType: "notification.deliver", idempotencyKey: `notify.deliver:${NOTIFICATION}`, aggregateType: "notification", aggregateId: NOTIFICATION, payload: { notificationId: NOTIFICATION } };
   it("a hand-over writes ONE handover notification (key per customer message, ids only) and the event that sends it outside the app", async () => {
     const t = setup({ intent: "confirmation" });
     await t.handler(t.ctx());
-    expect(t.notified).toEqual([
-      { shopId: SHOP, kind: "handover", conversationId: CONV, dedupeKey: `handover:${MSG}` },
-    ]);
+    expect(t.notified).toEqual([{ shopId: SHOP, kind: "handover", conversationId: CONV, dedupeKey: `handover:${MSG}` }]);
     expect(t.enqueued).toContainEqual(deliver);
     expect(JSON.stringify(t.notified)).not.toMatch(/kilo|sugar/);
   });
@@ -437,10 +218,7 @@ describe("createCustomerTurnHandler: the hand-over notification (phase 28B-3b)",
   });
   it("an answered message (an order summary, a greeting) writes no notification", async () => {
     for (const intent of ["order", "greeting"]) {
-      const t = setup({
-        intent,
-        reply: intent === "greeting" ? "Hello! How can we help?" : undefined,
-      });
+      const t = setup({ intent, reply: intent === "greeting" ? "Hello! How can we help?" : undefined });
       await t.handler(t.ctx());
       expect(t.notified).toEqual([]);
       expect(t.enqueued.map((e) => e.eventType)).toEqual(["whatsapp.send"]);
@@ -463,16 +241,7 @@ describe("createCustomerTurnHandler: the hand-over notification (phase 28B-3b)",
 });
 
 describe("createCustomerTurnHandler: voice notes (phase 31B)", () => {
-  const audio = (o: Partial<InboundRow> = {}): InboundRow => ({
-    id: MSG,
-    conversation_id: CONV,
-    direction: "in",
-    sender_type: "customer",
-    content_type: "audio",
-    text: "[audio]",
-    transcript: "2 kilo sugar",
-    ...o,
-  });
+  const audio = (o: Partial<InboundRow> = {}): InboundRow => ({ id: MSG, conversation_id: CONV, direction: "in", sender_type: "customer", content_type: "audio", text: "[audio]", transcript: "2 kilo sugar", ...o });
 
   it("answers from the transcript, never from the marker text", async () => {
     const t = setup({ inbound: audio() });
@@ -520,34 +289,8 @@ describe("createCustomerTurnHandler: voice notes (phase 31B)", () => {
 });
 
 describe("createCustomerTurnHandler: pictures (phase 32B)", () => {
-  const photo = (o: Partial<InboundRow> = {}): InboundRow => ({
-    id: MSG,
-    conversation_id: CONV,
-    direction: "in",
-    sender_type: "customer",
-    content_type: "image",
-    text: "[image] ye kitne ka hai",
-    analysis: {
-      kind: "product_photo",
-      confidence_milli: 900,
-      legible: true,
-      summary: "A red shirt",
-      needs_merchant: false,
-      payment: {},
-      amount_minor: null,
-    },
-    ...o,
-  });
-  const shot = (): InboundRow =>
-    photo({
-      analysis: {
-        kind: "payment_screenshot",
-        confidence_milli: 950,
-        legible: true,
-        summary: "Receipt",
-        needs_merchant: true,
-      },
-    });
+  const photo = (o: Partial<InboundRow> = {}): InboundRow => ({ id: MSG, conversation_id: CONV, direction: "in", sender_type: "customer", content_type: "image", text: "[image] ye kitne ka hai", analysis: { kind: "product_photo", confidence_milli: 900, legible: true, summary: "A red shirt", needs_merchant: false, payment: {}, amount_minor: null }, ...o });
+  const shot = (): InboundRow => photo({ analysis: { kind: "payment_screenshot", confidence_milli: 950, legible: true, summary: "Receipt", needs_merchant: true } });
 
   it("does nothing while the picture has no analysis (the first event, written when the message was stored)", async () => {
     for (const analysis of [null, undefined]) {
@@ -577,17 +320,7 @@ describe("createCustomerTurnHandler: pictures (phase 32B)", () => {
   });
 
   it("a doubtful picture, a stored analysis that cannot be read back, and the unreadable flag all go to the shop without a model call", async () => {
-    const doubtful = setup({
-      inbound: photo({
-        analysis: {
-          kind: "product_photo",
-          confidence_milli: 300,
-          legible: true,
-          summary: "?",
-          needs_merchant: true,
-        },
-      }),
-    });
+    const doubtful = setup({ inbound: photo({ analysis: { kind: "product_photo", confidence_milli: 300, legible: true, summary: "?", needs_merchant: true } }) });
     await doubtful.handler(doubtful.ctx());
     const broken = setup({ inbound: photo({ analysis: { kind: "weird" } }) });
     await broken.handler(broken.ctx());
@@ -601,18 +334,7 @@ describe("createCustomerTurnHandler: pictures (phase 32B)", () => {
   });
 
   it("a clear photo with no summary and no caption is a person's work", async () => {
-    const t = setup({
-      inbound: photo({
-        text: "[image]",
-        analysis: {
-          kind: "other",
-          confidence_milli: 900,
-          legible: true,
-          summary: "",
-          needs_merchant: false,
-        },
-      }),
-    });
+    const t = setup({ inbound: photo({ text: "[image]", analysis: { kind: "other", confidence_milli: 900, legible: true, summary: "", needs_merchant: false } }) });
     await t.handler(t.ctx());
     expect(t.tasks).toEqual([]);
     expect(t.patches).toEqual([{ aiMode: "human" }]);

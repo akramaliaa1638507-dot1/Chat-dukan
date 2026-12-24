@@ -36,24 +36,10 @@ export interface PromptsRepo {
   list(q: Queryable, shopId: string): Promise<PromptRow[]>;
   get(q: Queryable, shopId: string, id: string): Promise<PromptRow | null>;
   evalRuns(q: Queryable, shopId: string, versionId: string): Promise<EvalRunRow[]>;
-  create(
-    q: Queryable,
-    shopId: string,
-    b: { task: string; agentKind: string; content: string; outputSchemaKey: string },
-  ): Promise<PromptRow>;
-  updateDraft(
-    q: Queryable,
-    shopId: string,
-    id: string,
-    b: { content?: string; outputSchemaKey?: string },
-  ): Promise<PromptRow | null>;
+  create(q: Queryable, shopId: string, b: { task: string; agentKind: string; content: string; outputSchemaKey: string }): Promise<PromptRow>;
+  updateDraft(q: Queryable, shopId: string, id: string, b: { content?: string; outputSchemaKey?: string }): Promise<PromptRow | null>;
   setStatus(q: Queryable, shopId: string, id: string, status: string): Promise<PromptRow | null>;
-  approve(
-    q: Queryable,
-    shopId: string,
-    id: string,
-    b: { evalRunId: string; userId: string },
-  ): Promise<PromptRow | null>;
+  approve(q: Queryable, shopId: string, id: string, b: { evalRunId: string; userId: string }): Promise<PromptRow | null>;
   retire(q: Queryable, shopId: string, id: string, reason: string): Promise<PromptRow | null>;
   latestPassedRun(q: Queryable, shopId: string, versionId: string): Promise<string | null>;
   /** The agent row of the shop for a kind, for the evaluation job (it needs an identity for the gateway). */
@@ -62,17 +48,11 @@ export interface PromptsRepo {
 
 export const pgPromptsRepo: PromptsRepo = {
   async list(q, shopId) {
-    const { rows } = await q.query<PromptRow>(
-      `select ${COLS} from public.prompt_versions where shop_id = $1 and scope_type = 'shop' order by task, agent_kind, version desc limit 200`,
-      [shopId],
-    );
+    const { rows } = await q.query<PromptRow>(`select ${COLS} from public.prompt_versions where shop_id = $1 and scope_type = 'shop' order by task, agent_kind, version desc limit 200`, [shopId]);
     return rows;
   },
   async get(q, shopId, id) {
-    const { rows } = await q.query<PromptRow>(
-      `select ${COLS} from public.prompt_versions where id = $1 and shop_id = $2 and scope_type = 'shop'`,
-      [id, shopId],
-    );
+    const { rows } = await q.query<PromptRow>(`select ${COLS} from public.prompt_versions where id = $1 and shop_id = $2 and scope_type = 'shop'`, [id, shopId]);
     return rows[0] ?? null;
   },
   async evalRuns(q, shopId, versionId) {
@@ -100,10 +80,7 @@ export const pgPromptsRepo: PromptsRepo = {
     return rows[0] ?? null;
   },
   async setStatus(q, shopId, id, status) {
-    const { rows } = await q.query<PromptRow>(
-      `update public.prompt_versions set status = $3 where id = $1 and shop_id = $2 and scope_type = 'shop' returning ${COLS}`,
-      [id, shopId, status],
-    );
+    const { rows } = await q.query<PromptRow>(`update public.prompt_versions set status = $3 where id = $1 and shop_id = $2 and scope_type = 'shop' returning ${COLS}`, [id, shopId, status]);
     return rows[0] ?? null;
   },
   async approve(q, shopId, id, b) {
@@ -131,10 +108,7 @@ export const pgPromptsRepo: PromptsRepo = {
     return rows[0]?.id ?? null;
   },
   async agentOf(q, shopId, kind) {
-    const { rows } = await q.query<{ id: string }>(
-      `select id from public.ai_agents where shop_id = $1 and scope_type = 'shop' and kind = $2`,
-      [shopId, kind],
-    );
+    const { rows } = await q.query<{ id: string }>(`select id from public.ai_agents where shop_id = $1 and scope_type = 'shop' and kind = $2`, [shopId, kind]);
     return rows[0]?.id ?? null;
   },
 };

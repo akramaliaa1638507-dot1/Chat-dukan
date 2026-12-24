@@ -16,32 +16,21 @@ const MAX_ANSWER = 3990;
 
 export const MERCHANT_FAILED_TEXT = {
   en: "I could not finish this request. Please try again, or ask in a different way.",
-  ur_script:
-    "میں یہ درخواست مکمل نہیں کر سکا۔ براہ کرم دوبارہ کوشش کریں یا کسی اور طریقے سے پوچھیں۔",
+  ur_script: "میں یہ درخواست مکمل نہیں کر سکا۔ براہ کرم دوبارہ کوشش کریں یا کسی اور طریقے سے پوچھیں۔",
 } as const;
 
-export function createMerchantFinisher(deps: {
-  assistant: Pick<AssistantStore, "thread" | "message" | "answered" | "append">;
-}): NonNullable<AgentRunDeps["onFinished"]> {
+export function createMerchantFinisher(deps: { assistant: Pick<AssistantStore, "thread" | "message" | "answered" | "append"> }): NonNullable<AgentRunDeps["onFinished"]> {
   return async (q: Queryable, run, result) => {
     const threadId = threadIdOf(run.threadKey);
     const messageId = run.triggerRef;
-    if (
-      run.agentKind !== "merchant_assistant" ||
-      run.triggerType !== "merchant_message" ||
-      threadId === null ||
-      messageId === null
-    )
-      return;
+    if (run.agentKind !== "merchant_assistant" || run.triggerType !== "merchant_message" || threadId === null || messageId === null) return;
     const thread = await deps.assistant.thread(q, run.shopId, threadId);
     if (!thread || thread.status !== "open" || thread.agentId !== run.agentId) return;
     const m = await deps.assistant.message(q, run.shopId, messageId);
     if (!m || m.threadId !== threadId || m.role !== "user") return;
     if (await deps.assistant.answered(q, run.shopId, threadId, run.id)) return;
     const ok = result.status === "succeeded" && result.final !== null && result.final.trim() !== "";
-    const text = ok
-      ? (result.final as string).trim().slice(0, MAX_ANSWER)
-      : MERCHANT_FAILED_TEXT[URDU_SCRIPT.test(m.text) ? "ur_script" : "en"];
+    const text = ok ? (result.final as string).trim().slice(0, MAX_ANSWER) : MERCHANT_FAILED_TEXT[URDU_SCRIPT.test(m.text) ? "ur_script" : "en"];
     await deps.assistant.append(q, run.shopId, { threadId, runId: run.id, text });
   };
 }

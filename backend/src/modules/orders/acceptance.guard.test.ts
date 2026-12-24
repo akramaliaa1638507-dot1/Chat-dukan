@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // Phase 101: text checks over the acceptance service. They fail when stock is held outside the acceptance, when the order of the steps changes,
 // when the event leaves the transaction, or when a money figure or a person's data could reach the event or the audit row.
-const strip = (s: string): string =>
-  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const src = strip(readFileSync(new URL("./acceptance.ts", import.meta.url), "utf8"));
 
 describe("acceptance service", () => {
@@ -13,24 +12,18 @@ describe("acceptance service", () => {
     expect(src).toMatch(/import type \{ Queryable, TxRunner \} from "\.\.\/\.\.\/db\/pool\.js"/);
   });
   it("the customer and the system use a job transaction, the merchant a shop transaction as the verified person", () => {
-    expect(src).toContain(
-      'by.kind === "merchant" ? tx.inShopTx(by.userId, shopId, fn) : tx.inJobTx(shopId, fn)',
-    );
+    expect(src).toContain('by.kind === "merchant" ? tx.inShopTx(by.userId, shopId, fn) : tx.inJobTx(shopId, fn)');
     expect(src).not.toMatch(/inUserTx|inAgentTx/);
   });
   it("stock is held only by the two paths that accept an order, and the hold comes before the status change", () => {
     expect((src.match(/stock\.reserve\(/g) ?? []).length).toBe(1);
     expect((src.match(/await hold\(/g) ?? []).length).toBe(2);
-    expect(src.indexOf('await hold(q, shopId, order, lines, "system")')).toBeLessThan(
-      src.indexOf("return finish(", src.indexOf("confirm: (shopId")),
-    );
+    expect(src.indexOf("await hold(q, shopId, order, lines, \"system\")")).toBeLessThan(src.indexOf("return finish(", src.indexOf("confirm: (shopId")));
     expect(src).toContain('to === "accepted" ? await hold(');
   });
   it("stock is given back only in a cancellation of an order that was accepted, and before the status change", () => {
     expect((src.match(/stock\.release\(/g) ?? []).length).toBe(1);
-    expect(src).toContain(
-      'status === "accepted" || status === "confirmed" || status === "fulfilling"',
-    );
+    expect(src).toContain('status === "accepted" || status === "confirmed" || status === "fulfilling"');
     const cancel = src.slice(src.indexOf("cancel: (by,"));
     expect(cancel.indexOf("stock.release(")).toBeLessThan(cancel.indexOf("return finish("));
   });
@@ -50,9 +43,7 @@ describe("acceptance service", () => {
   it("the prices are re-checked before any stock is held, and a changed price is refused, never silently accepted", () => {
     expect(src).toContain('"price_changed"');
     expect((src.match(/await checkPrices\(/g) ?? []).length).toBe(2);
-    expect(
-      src.indexOf("await checkPrices(q, shopId, order, items);\n        const to ="),
-    ).toBeGreaterThan(-1);
+    expect(src.indexOf("await checkPrices(q, shopId, order, items);\n        const to =")).toBeGreaterThan(-1);
   });
   it("the move is decided by the shared state machine before anything is written", () => {
     expect((src.match(/verdict\(/g) ?? []).length).toBeGreaterThanOrEqual(4);

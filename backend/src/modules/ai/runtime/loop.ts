@@ -1,14 +1,6 @@
 import { toolResultForModel } from "../tools/executor.js";
 import type { ToolOutcome } from "../tools/executor.js";
-import type {
-  AgentMessage,
-  EndReason,
-  ModelTurn,
-  RunCounters,
-  RunInput,
-  RunResult,
-  RunStatus,
-} from "./types.js";
+import type { AgentMessage, EndReason, ModelTurn, RunCounters, RunInput, RunResult, RunStatus } from "./types.js";
 
 /**
  * Phase 33A-3a: the bounded agent loop (docs/05 section 7.1). Pure logic over ports: no database, no gateway, no job, no clock of its own.
@@ -25,22 +17,9 @@ export async function runAgentLoop(input: RunInput): Promise<RunResult> {
   const { bounds, model, executor, clock } = input;
   const startedAt = clock.now();
   const history: AgentMessage[] = [...input.history];
-  const c: RunCounters = input.resumeFrom
-    ? { ...input.resumeFrom }
-    : {
-        steps: 0,
-        toolCalls: input.recordedCalls ?? 0,
-        toolAttempts: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        costMicros: 0,
-      };
+  const c: RunCounters = input.resumeFrom ? { ...input.resumeFrom } : { steps: 0, toolCalls: input.recordedCalls ?? 0, toolAttempts: 0, inputTokens: 0, outputTokens: 0, costMicros: 0 };
 
-  const finish = (
-    status: RunStatus,
-    endReason: EndReason,
-    final: string | null = null,
-  ): RunResult => ({ ...c, status, endReason, final, needsHuman: status !== "succeeded" });
+  const finish = (status: RunStatus, endReason: EndReason, final: string | null = null): RunResult => ({ ...c, status, endReason, final, needsHuman: status !== "succeeded" });
   const progress = async (): Promise<boolean> => {
     if (!input.onProgress) return true;
     try {
@@ -51,11 +30,7 @@ export async function runAgentLoop(input: RunInput): Promise<RunResult> {
     }
   };
   const overBudget = (): EndReason | null =>
-    c.costMicros >= bounds.maxCostMicros
-      ? "max_cost"
-      : c.inputTokens + c.outputTokens >= bounds.maxTokens
-        ? "max_tokens"
-        : null;
+    c.costMicros >= bounds.maxCostMicros ? "max_cost" : c.inputTokens + c.outputTokens >= bounds.maxTokens ? "max_tokens" : null;
   const elapsed = (): number => clock.now() - startedAt;
 
   for (;;) {
@@ -78,21 +53,14 @@ export async function runAgentLoop(input: RunInput): Promise<RunResult> {
     c.steps += 1;
     let result;
     try {
-      result = await model.next({
-        history,
-        signal: AbortSignal.timeout(Math.max(1, bounds.maxWallMs - elapsed())),
-      });
+      result = await model.next({ history, signal: AbortSignal.timeout(Math.max(1, bounds.maxWallMs - elapsed())) });
     } catch {
       return finish("failed", "model_error");
     }
-    if (!result.ok)
-      return finish(result.status, result.status === "stopped" ? "model_stopped" : "model_error");
+    if (!result.ok) return finish(result.status, result.status === "stopped" ? "model_stopped" : "model_error");
     const turn: ModelTurn = result.turn;
     const u = turn.usage;
-    if (
-      ![u.inputTokens, u.outputTokens, u.costMicros].every((n) => Number.isSafeInteger(n) && n >= 0)
-    )
-      return finish("failed", "bad_model_output");
+    if (![u.inputTokens, u.outputTokens, u.costMicros].every((n) => Number.isSafeInteger(n) && n >= 0)) return finish("failed", "bad_model_output");
     c.inputTokens += u.inputTokens;
     c.outputTokens += u.outputTokens;
     c.costMicros += u.costMicros;
@@ -109,10 +77,7 @@ export async function runAgentLoop(input: RunInput): Promise<RunResult> {
     let ran = 0;
     for (const call of turn.calls) {
       if (ran >= bounds.maxCallsPerTurn) {
-        history.push({
-          role: "tool",
-          text: "TOOL RESULT (data from the system)\nThis call was skipped: too many tool calls in one step. Ask again in the next step if it is still needed.",
-        });
+        history.push({ role: "tool", text: "TOOL RESULT (data from the system)\nThis call was skipped: too many tool calls in one step. Ask again in the next step if it is still needed." });
         continue;
       }
       if (elapsed() >= bounds.maxWallMs) return finish("stopped", "max_wall_time");
@@ -123,13 +88,7 @@ export async function runAgentLoop(input: RunInput): Promise<RunResult> {
       let outcome: ToolOutcome;
       try {
         outcome = await executor.call({
-          shopId: input.shopId,
-          agentId: input.agentId,
-          runId: input.runId,
-          toolKey: call.toolKey,
-          input: call.input,
-          callIndex: c.toolCalls + 1,
-          principal: input.principal,
+          shopId: input.shopId, agentId: input.agentId, runId: input.runId, toolKey: call.toolKey, input: call.input, callIndex: c.toolCalls + 1, principal: input.principal,
         });
       } catch {
         return finish("failed", "tool_executor_error");
@@ -139,8 +98,7 @@ export async function runAgentLoop(input: RunInput): Promise<RunResult> {
       if (!(await progress())) return finish("failed", "record_failed");
 
       if (outcome.status === "refused") {
-        if (outcome.reason === "kill_switch" || outcome.reason === "agent_not_active")
-          return finish("stopped", "blocked");
+        if (outcome.reason === "kill_switch" || outcome.reason === "agent_not_active") return finish("stopped", "blocked");
         if (outcome.reason === "scope_mismatch") return finish("failed", "scope_violation");
       }
     }

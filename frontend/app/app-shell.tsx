@@ -1,12 +1,7 @@
 "use client";
 
 import { DASHBOARD_ROOT, PRODUCT_NAME, activeNavKey, visibleNavItems } from "@chatdukan/shared";
-import {
-  useActiveShop,
-  useAuth,
-  useInboxRealtime,
-  useNotifications,
-} from "@chatdukan/shared/hooks";
+import { useActiveShop, useAuth, useInboxRealtime, useNotifications } from "@chatdukan/shared/hooks";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -27,30 +22,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { activeShop, isLoading } = useActiveShop();
   const [open, setOpen] = useState(false);
   // Live signals for the inbox and customers (phase 20), only for a ready shop and a person who may read conversations.
-  useInboxRealtime(
-    activeShop?.id ?? null,
-    activeShop !== null &&
-      activeShop.status !== "onboarding" &&
-      activeShop.permissions.includes("conversations.read"),
-  );
+  useInboxRealtime(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read"));
   // The unread number beside "Notifications" (phase 23-2); asked again every 30 seconds.
-  const unread =
-    useNotifications(
-      activeShop?.id ?? null,
-      activeShop !== null &&
-        activeShop.status !== "onboarding" &&
-        activeShop.permissions.includes("conversations.read"),
-    ).data?.unread_count ?? 0;
+  const unread = useNotifications(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read")).data?.unread_count ?? 0;
   const menuButton = useRef<HTMLButtonElement>(null);
 
-  const settingUp =
-    activeShop?.status === "onboarding" && activeShop.permissions.includes("settings.write");
-  const items = visibleNavItems({
-    permissions: activeShop?.permissions ?? [],
-    settingUp,
-    hasShop: activeShop !== null,
-    platform: "web",
-  });
+  const settingUp = activeShop?.status === "onboarding" && activeShop.permissions.includes("settings.write");
+  const items = visibleNavItems({ permissions: activeShop?.permissions ?? [], settingUp, hasShop: activeShop !== null, platform: "web" });
   const current = activeNavKey(pathname);
   const allowed = current === null || items.some((i) => i.key === current);
 
@@ -77,10 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen md:flex">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow"
-      >
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">
         {t("nav.skipToContent")}
       </a>
 
@@ -99,15 +74,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </header>
 
-      <nav
-        id="primary-nav"
-        aria-label={t("nav.mainNavigation")}
-        className={`${open ? "block" : "hidden"} border-b border-slate-200 md:block md:w-60 md:shrink-0 md:border-b-0 md:border-e`}
-      >
+      <nav id="primary-nav" aria-label={t("nav.mainNavigation")} className={`${open ? "block" : "hidden"} border-b border-slate-200 md:block md:w-60 md:shrink-0 md:border-b-0 md:border-e`}>
         <div className="hidden p-4 text-lg font-semibold md:block">{PRODUCT_NAME}</div>
-        <p className="truncate px-4 pb-2 pt-3 text-sm text-slate-600 md:pt-0">
-          {activeShop?.name ?? t("nav.noShop")}
-        </p>
+        <p className="truncate px-4 pb-2 pt-3 text-sm text-slate-600 md:pt-0">{activeShop?.name ?? t("nav.noShop")}</p>
         <ul className="flex flex-col gap-1 px-2">
           {items.map((item) => (
             <li key={item.key}>
@@ -118,10 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 {t(item.labelKey)}
                 {item.key === "notifications" && unread > 0 && (
-                  <span
-                    aria-label={t("notifications.unreadCount", { n: unread })}
-                    className="ms-2 rounded-full bg-red-700 px-2 text-xs text-white"
-                  >
+                  <span aria-label={t("notifications.unreadCount", { n: unread })} className="ms-2 rounded-full bg-red-700 px-2 text-xs text-white">
                     {unread > 99 ? "99+" : unread}
                   </span>
                 )}
@@ -130,18 +96,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </ul>
         <div className="p-4">
-          <button
-            type="button"
-            onClick={() => void signOut().catch(() => undefined)}
-            className="text-sm text-slate-600 underline"
-          >
+          <button type="button" onClick={() => void signOut().catch(() => undefined)} className="text-sm text-slate-600 underline">
             {t("auth.signOut")}
           </button>
         </div>
       </nav>
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 text-start md:p-8">
-        {allowed ? showWizard ? <OnboardingGate /> : children : null}
+        {allowed ? (showWizard ? <OnboardingGate /> : children) : null}
       </main>
     </div>
   );

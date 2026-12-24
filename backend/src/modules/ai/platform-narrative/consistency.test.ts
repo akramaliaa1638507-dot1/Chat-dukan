@@ -5,10 +5,7 @@ import { SHOP_UUID, tables } from "./fixtures.test-support.js";
 // Phase 94: the consistency check. Every figure of the narrative must be a figure of the tables the model was shown.
 const t = tables();
 const ok = (s: string) => expect(checkNarrative(s, t)).toEqual({ ok: true });
-const bad = (s: string, reason: string, figure?: string) =>
-  expect(checkNarrative(s, t)).toEqual(
-    figure === undefined ? { ok: false, reason } : { ok: false, reason, figure },
-  );
+const bad = (s: string, reason: string, figure?: string) => expect(checkNarrative(s, t)).toEqual(figure === undefined ? { ok: false, reason } : { ok: false, reason, figure });
 
 describe("normalizeFigure", () => {
   it("one spelling for one figure", () => {
@@ -22,9 +19,7 @@ describe("normalizeFigure", () => {
 
 describe("checkNarrative: figures", () => {
   it("accepts figures repeated from the tables, with commas, a percent sign and a trailing zero", () => {
-    ok(
-      "Cost was 1,250,500 micro-units on 2026-12-01 over 120 runs.\n\n- 2.5% failed, a p95_duration_ms of 840.",
-    );
+    ok("Cost was 1,250,500 micro-units on 2026-12-01 over 120 runs.\n\n- 2.5% failed, a p95_duration_ms of 840.");
     ok("990000 on the second day, 98 runs, failure 0%, 2.50 percent on the first.");
   });
   it("accepts the dates of the period and the report", () => {
@@ -59,35 +54,14 @@ describe("checkNarrative: everything else", () => {
     ok("a".repeat(MAX_NARRATIVE_CHARS));
   });
   it("refuses markup and links", () => {
-    for (const s of [
-      "See <b>cost</b>.",
-      "Open https://example.com now.",
-      "Visit www.example.com.",
-      "A `code` word.",
-      "[click](x)",
-    ])
-      bad(s, "markup");
+    for (const s of ["See <b>cost</b>.", "Open https://example.com now.", "Visit www.example.com.", "A `code` word.", "[click](x)"]) bad(s, "markup");
   });
   it("refuses a shop id", () => {
     bad(`Shop ${SHOP_UUID} cost most.`, "shop_id");
   });
   it("judges against the tables it is given, not any others", () => {
-    const cut = tables({
-      sections: [
-        {
-          key: "cost_by_day",
-          title: "Cost by day",
-          basis: "estimate",
-          columns: ["day", "runs"],
-          truncated: true,
-          rows: [["2026-12-01", 120]],
-        },
-      ],
-    });
-    expect(checkNarrative("98 runs on the second day.", cut)).toMatchObject({
-      ok: false,
-      figure: "98",
-    });
+    const cut = tables({ sections: [{ key: "cost_by_day", title: "Cost by day", basis: "estimate", columns: ["day", "runs"], truncated: true, rows: [["2026-12-01", 120]] }] });
+    expect(checkNarrative("98 runs on the second day.", cut)).toMatchObject({ ok: false, figure: "98" });
     expect(checkNarrative("120 runs on the first day.", cut)).toEqual({ ok: true });
   });
 });

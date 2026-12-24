@@ -13,54 +13,18 @@ import type { DeliveryRequest, RateCardRow } from "./types.js";
 const SHOP = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", currency: "PKR" };
 const USER: LogisticsActor = { type: "user", userId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" };
 const NOW = new Date("2026-11-07T10:00:00.000Z");
-const req: DeliveryRequest = {
-  country: "PK",
-  city: "karachi",
-  pickupCity: "lahore",
-  weightKg: 2.5,
-  codAmountMinor: 0,
-  orderValueMinor: 500000,
-  currency: "PKR",
-  serviceLevel: "standard",
-};
+const req: DeliveryRequest = { country: "PK", city: "karachi", pickupCity: "lahore", weightKg: 2.5, codAmountMinor: 0, orderValueMinor: 500000, currency: "PKR", serviceLevel: "standard" };
 
 const courier = (key: string, over: Partial<CourierContext> = {}): CourierContext => ({
-  courierKey: key,
-  priority: 100,
-  adapterKey: null,
-  capabilities: {},
-  integrationAccountId: null,
-  quoteTtlSeconds: 600,
-  requestTimeoutMs: 30,
-  defaultReliabilityBp: 8000,
-  supportsBookingLookup: false,
-  supportsIdempotencyKey: false,
-  ...over,
+  courierKey: key, priority: 100, adapterKey: null, capabilities: {}, integrationAccountId: null, quoteTtlSeconds: 600, requestTimeoutMs: 30,
+  defaultReliabilityBp: 8000, supportsBookingLookup: false, supportsIdempotencyKey: false, ...over,
 });
 const card = (key: string, base: number, etaMax: number): RateCardRow => ({
-  source: "rate_card",
-  courier_key: key,
-  country_code: "PK",
-  service_level: "standard",
-  weight_from_kg: 1,
-  weight_to_kg: null,
-  currency: "PKR",
-  base_fee_minor: base,
-  per_kg_fee_minor: 0,
-  cod_fee_minor: 0,
-  cod_fee_bp: 0,
-  eta_min_minutes: 60,
-  eta_max_minutes: etaMax,
-  valid_from: "2026-01-01T00:00:00.000Z",
-  valid_to: null,
-  active: true,
+  source: "rate_card", courier_key: key, country_code: "PK", service_level: "standard", weight_from_kg: 1, weight_to_kg: null, currency: "PKR",
+  base_fee_minor: base, per_kg_fee_minor: 0, cod_fee_minor: 0, cod_fee_bp: 0, eta_min_minutes: 60, eta_max_minutes: etaMax,
+  valid_from: "2026-01-01T00:00:00.000Z", valid_to: null, active: true,
 });
-const serves = (key: string) => ({
-  courier_key: key,
-  city: null,
-  cod_supported: true,
-  max_weight_kg: null,
-});
+const serves = (key: string) => ({ courier_key: key, city: null, cod_supported: true, max_weight_kg: null });
 
 let env: FakePrivacyEnv;
 let repo: FakeLogisticsRepo;
@@ -69,12 +33,7 @@ beforeEach(() => {
   env = new FakePrivacyEnv();
   repo = new FakeLogisticsRepo();
   adapters = new CourierRegistry();
-  repo.context = {
-    ...emptyContext(),
-    couriers: [courier("a"), courier("b")],
-    serviceability: [serves("a"), serves("b")],
-    cards: [card("a", 30000, 2880), card("b", 20000, 2880)],
-  };
+  repo.context = { ...emptyContext(), couriers: [courier("a"), courier("b")], serviceability: [serves("a"), serves("b")], cards: [card("a", 30000, 2880), card("b", 20000, 2880)] };
 });
 const svc = () => createLogisticsService({ tx: env.tx, repo, adapters, now: () => NOW });
 
@@ -83,8 +42,7 @@ async function fail(p: Promise<unknown>): Promise<{ code: string; paths: string[
     await p;
     return { code: "no error", paths: [] };
   } catch (err) {
-    if (err instanceof HttpError)
-      return { code: err.code, paths: (err.errors ?? []).map((e) => e.path) };
+    if (err instanceof HttpError) return { code: err.code, paths: (err.errors ?? []).map((e) => e.path) };
     return { code: String(err), paths: [] };
   }
 }
@@ -104,12 +62,8 @@ describe("compare", () => {
   });
 
   it("refuses a request in another currency and a bad weight, without storing anything", async () => {
-    expect((await fail(svc().compare(USER, SHOP, { ...req, currency: "USD" }))).paths).toEqual([
-      "currency",
-    ]);
-    expect((await fail(svc().compare(USER, SHOP, { ...req, weightKg: 0 }))).paths).toEqual([
-      "weight_kg",
-    ]);
+    expect((await fail(svc().compare(USER, SHOP, { ...req, currency: "USD" }))).paths).toEqual(["currency"]);
+    expect((await fail(svc().compare(USER, SHOP, { ...req, weightKg: 0 }))).paths).toEqual(["weight_kg"]);
     expect(repo.quotes).toHaveLength(0);
     expect(repo.selections).toHaveLength(0);
   });
@@ -140,11 +94,7 @@ describe("compare", () => {
 
   it("after a failed booking it skips the provider already tried and links the earlier choice", async () => {
     const first = await svc().compare(USER, SHOP, req);
-    const next = await svc().compare({ type: "system" }, SHOP, req, {
-      exclude: ["b"],
-      afterFailure: true,
-      previousSelectionId: first.selectionId,
-    });
+    const next = await svc().compare({ type: "system" }, SHOP, req, { exclude: ["b"], afterFailure: true, previousSelectionId: first.selectionId });
     expect(next.chosen?.courierKey).toBe("a");
     expect(next.reason).toBe("alternative_after_failure");
     expect(repo.selections[1]?.previousSelectionId).toBe(first.selectionId);
@@ -162,50 +112,29 @@ describe("compare", () => {
 });
 
 describe("provider quotes", () => {
-  const fakeRide = (quote: CourierAdapter["quote"]): CourierAdapter => ({
-    key: "fake_ride",
-    capabilities: new Set(["quote"] as const),
-    ...(quote ? { quote } : {}),
-  });
+  const fakeRide = (quote: CourierAdapter["quote"]): CourierAdapter => ({ key: "fake_ride", capabilities: new Set(["quote"] as const), ...(quote ? { quote } : {}) });
 
   it("a provider that can quote overrides the rate card", async () => {
-    adapters.register(
-      fakeRide((_r: QuoteRequest) =>
-        Promise.resolve({ fee_minor: 10000, currency: "PKR", eta_minutes: 90 }),
-      ),
-    );
+    adapters.register(fakeRide((_r: QuoteRequest) => Promise.resolve({ fee_minor: 10000, currency: "PKR", eta_minutes: 90 })));
     repo.context.couriers = [courier("a", { adapterKey: "fake_ride" }), courier("b")];
     const r = await svc().compare(USER, SHOP, req);
     expect(r.chosen?.courierKey).toBe("a");
-    expect(r.candidates.find((c) => c.courierKey === "a")).toMatchObject({
-      feeMinor: 10000,
-      source: "provider_api",
-    });
+    expect(r.candidates.find((c) => c.courierKey === "a")).toMatchObject({ feeMinor: 10000, source: "provider_api" });
   });
 
   it("a slow provider falls back to the rate card and the comparison still answers", async () => {
     adapters.register(fakeRide(() => new Promise(() => undefined)));
-    repo.context.couriers = [
-      courier("a", { adapterKey: "fake_ride", requestTimeoutMs: 10 }),
-      courier("b"),
-    ];
+    repo.context.couriers = [courier("a", { adapterKey: "fake_ride", requestTimeoutMs: 10 }), courier("b")];
     const r = await svc().compare(USER, SHOP, req);
     const a = r.candidates.find((c) => c.courierKey === "a");
-    expect(a).toMatchObject({
-      feeMinor: 30000,
-      source: "rate_card",
-      note: "provider_quote_failed",
-    });
+    expect(a).toMatchObject({ feeMinor: 30000, source: "rate_card", note: "provider_quote_failed" });
   });
 
   it("a provider answer in the wrong currency is ignored", async () => {
     adapters.register(fakeRide(() => Promise.resolve({ fee_minor: 1, currency: "USD" })));
     repo.context.couriers = [courier("a", { adapterKey: "fake_ride" }), courier("b")];
     const r = await svc().compare(USER, SHOP, req);
-    expect(r.candidates.find((c) => c.courierKey === "a")).toMatchObject({
-      feeMinor: 30000,
-      note: "provider_quote_invalid",
-    });
+    expect(r.candidates.find((c) => c.courierKey === "a")).toMatchObject({ feeMinor: 30000, note: "provider_quote_invalid" });
   });
 });
 
@@ -214,12 +143,7 @@ describe("quotes are used once, before they expire", () => {
     const r = await svc().compare(USER, SHOP, req);
     const id = r.chosen?.quoteId as string;
     expect((await svc().getUsableQuote(USER, SHOP, id)).status).toBe("valid");
-    const later = createLogisticsService({
-      tx: env.tx,
-      repo,
-      adapters,
-      now: () => new Date(NOW.getTime() + 11 * 60_000),
-    });
+    const later = createLogisticsService({ tx: env.tx, repo, adapters, now: () => new Date(NOW.getTime() + 11 * 60_000) });
     expect((await fail(later.getUsableQuote(USER, SHOP, id))).code).toBe("quote_expired");
     expect(repo.quotes.find((q) => q.id === id)?.status).toBe("expired");
   });
@@ -231,34 +155,21 @@ describe("quotes are used once, before they expire", () => {
     const q = repo.quotes.find((x) => x.status === "valid");
     if (q) q.status = "used";
     expect((await fail(svc().getUsableQuote(USER, SHOP, q?.id ?? ""))).code).toBe("quote_used");
-    expect(
-      (await fail(svc().getUsableQuote(USER, SHOP, "00000000-0000-4000-8000-0000000000ff"))).code,
-    ).toBe("quote_not_found");
+    expect((await fail(svc().getUsableQuote(USER, SHOP, "00000000-0000-4000-8000-0000000000ff"))).code).toBe("quote_not_found");
   });
 });
 
 describe("delivery policy", () => {
   it("shows the safe defaults with the shop currency when nothing is saved", async () => {
     const p = await svc().getPolicy(USER.userId, SHOP);
-    expect(p).toMatchObject({
-      auto_dispatch: false,
-      weight_price: 50,
-      weight_eta: 30,
-      weight_reliability: 20,
-      currency: "PKR",
-    });
+    expect(p).toMatchObject({ auto_dispatch: false, weight_price: 50, weight_eta: 30, weight_reliability: 20, currency: "PKR" });
   });
   it("weights must add up to 100", async () => {
-    expect((await fail(svc().updatePolicy(USER.userId, SHOP, { weight_price: 60 }))).paths).toEqual(
-      ["weight_price"],
-    );
+    expect((await fail(svc().updatePolicy(USER.userId, SHOP, { weight_price: 60 }))).paths).toEqual(["weight_price"]);
     expect(repo.policy).toBeNull();
   });
   it("saves a change and audits before and after", async () => {
-    const p = await svc().updatePolicy(USER.userId, SHOP, {
-      auto_dispatch: true,
-      max_delivery_fee_minor: 50000,
-    });
+    const p = await svc().updatePolicy(USER.userId, SHOP, { auto_dispatch: true, max_delivery_fee_minor: 50000 });
     expect(p).toMatchObject({ auto_dispatch: true, max_delivery_fee_minor: 50000 });
     const a = env.audits.at(-1);
     expect(a?.action).toBe("delivery_policy.update");

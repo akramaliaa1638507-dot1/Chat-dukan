@@ -31,24 +31,15 @@ export const memoryItemSchema = z.object({
 });
 export type MemoryItem = z.infer<typeof memoryItemSchema>;
 
-export const memoryListSchema = z.object({
-  items: z.array(memoryItemSchema),
-  max_items: z.number().int().positive(),
-});
+export const memoryListSchema = z.object({ items: z.array(memoryItemSchema), max_items: z.number().int().positive() });
 export type MemoryList = z.infer<typeof memoryListSchema>;
 
-export const createMemoryRequestSchema = z
-  .object({ kind: memoryKindSchema, content: memoryText })
-  .strict();
+export const createMemoryRequestSchema = z.object({ kind: memoryKindSchema, content: memoryText }).strict();
 export type CreateMemoryRequest = z.infer<typeof createMemoryRequestSchema>;
 
 /** `renew: true` sets the expiry to 12 months from now. */
 export const updateMemoryRequestSchema = z
-  .object({
-    kind: memoryKindSchema.optional(),
-    content: memoryText.optional(),
-    renew: z.literal(true).optional(),
-  })
+  .object({ kind: memoryKindSchema.optional(), content: memoryText.optional(), renew: z.literal(true).optional() })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: "Nothing to change" });
 export type UpdateMemoryRequest = z.infer<typeof updateMemoryRequestSchema>;

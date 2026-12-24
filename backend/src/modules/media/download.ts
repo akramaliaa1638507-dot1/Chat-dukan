@@ -23,16 +23,10 @@ export interface InboundMediaRef {
  * skipped: final, nothing more to try (a type or size we do not store, no token, Meta said no). The message keeps its text marker.
  * retry: Meta or the storage could not be reached; the caller may try the whole event again.
  */
-export type MediaOutcome =
-  { status: "stored" } | { status: "skipped"; reason: string } | { status: "retry" };
+export type MediaOutcome = { status: "stored" } | { status: "skipped"; reason: string } | { status: "retry" };
 
 export interface MediaIntake {
-  fetchAndStore(
-    shopId: string,
-    accountId: string,
-    messageId: string,
-    ref: InboundMediaRef,
-  ): Promise<MediaOutcome>;
+  fetchAndStore(shopId: string, accountId: string, messageId: string, ref: InboundMediaRef): Promise<MediaOutcome>;
 }
 
 /**
@@ -46,13 +40,7 @@ export interface MediaIntake {
  * A crash between 4 and 5 leaves one file that the retry replaces. Known gap (brief item 231): if every retry fails after 4, that file
  * stays without a row; nothing lists such files yet.
  */
-export function createMediaDownloader(deps: {
-  tx: TxRunner;
-  repo: MediaRepo;
-  graph: GraphMedia;
-  storage: MediaStorage;
-  credentials: CredentialStore;
-}): MediaIntake {
+export function createMediaDownloader(deps: { tx: TxRunner; repo: MediaRepo; graph: GraphMedia; storage: MediaStorage; credentials: CredentialStore }): MediaIntake {
   const { tx, repo, graph, storage, credentials } = deps;
 
   return {
@@ -70,18 +58,13 @@ export function createMediaDownloader(deps: {
       try {
         const info = await graph.info(token, ref.mediaId);
         mime = normalizeMime(info.mimeType);
-        if (!isAllowedMime(ref.kind, mime))
-          return { status: "skipped", reason: "mime_not_allowed" };
-        if (info.fileSize !== null && info.fileSize > cap)
-          return { status: "skipped", reason: "too_large" };
+        if (!isAllowedMime(ref.kind, mime)) return { status: "skipped", reason: "mime_not_allowed" };
+        if (info.fileSize !== null && info.fileSize > cap) return { status: "skipped", reason: "too_large" };
         bytes = await graph.download(token, info.url, cap);
       } catch (err) {
         if (err instanceof MediaTooLargeError) return { status: "skipped", reason: "too_large" };
         if (err instanceof MediaAddressError) return { status: "skipped", reason: "bad_address" };
-        if (err instanceof GraphError)
-          return err.kind === "rejected"
-            ? { status: "skipped", reason: "rejected" }
-            : { status: "retry" };
+        if (err instanceof GraphError) return err.kind === "rejected" ? { status: "skipped", reason: "rejected" } : { status: "retry" };
         throw err;
       }
       if (bytes.byteLength === 0) return { status: "skipped", reason: "empty" };
@@ -103,15 +86,7 @@ export function createMediaDownloader(deps: {
 
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       try {
-        await tx.inJobTx(shopId, (q) =>
-          repo.attach(q, shopId, messageId, {
-            kind: ref.kind,
-            mime,
-            sizeBytes: bytes.byteLength,
-            sha256,
-            storagePath,
-          }),
-        );
+        await tx.inJobTx(shopId, (q) => repo.attach(q, shopId, messageId, { kind: ref.kind, mime, sizeBytes: bytes.byteLength, sha256, storagePath }));
       } catch (err) {
         if (err instanceof MediaAlreadyAttachedError) return { status: "stored" };
         throw err;

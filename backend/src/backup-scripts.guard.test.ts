@@ -7,22 +7,16 @@ import { describe, expect, it } from "vitest";
 // is removed, when the roles the restore creates drift from the migrations, when the manifest names a table that no migration creates, or when the document cites a file that does not exist.
 const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
-const migrations = readdirSync(resolve(root, "supabase/migrations"))
-  .filter((f) => f.endsWith(".sql"))
-  .map((f) => read(`supabase/migrations/${f}`))
-  .join("\n");
+const migrations = readdirSync(resolve(root, "supabase/migrations")).filter((f) => f.endsWith(".sql")).map((f) => read(`supabase/migrations/${f}`)).join("\n");
 
 describe("backup scripts (phase 154)", () => {
   it("both scripts stop on the first error; the backup is private to its owner", () => {
-    for (const f of ["backup.sh", "restore-drill.sh"])
-      expect(read(`scripts/backup/${f}`)).toContain("set -euo pipefail");
+    for (const f of ["backup.sh", "restore-drill.sh"]) expect(read(`scripts/backup/${f}`)).toContain("set -euo pipefail");
     expect(read("scripts/backup/backup.sh")).toContain("umask 077");
   });
   it("the backup saves the three schemas, in the custom format, encrypts when asked, and warns when it does not", () => {
     const s = read("scripts/backup/backup.sh");
-    expect(s).toContain(
-      "--format=custom --no-owner --schema=public --schema=private --schema=auth",
-    );
+    expect(s).toContain("--format=custom --no-owner --schema=public --schema=private --schema=auth");
     expect(s).toContain("BACKUP_GPG_RECIPIENT");
     expect(s).toContain("is NOT encrypted");
     expect(s).toContain("sha256sum");
@@ -33,13 +27,7 @@ describe("backup scripts (phase 154)", () => {
     expect(s).toContain('"$SOURCE_URL" == "$TARGET_URL"');
     expect(s).toContain("schemaname in ('public', 'private')");
     expect(s).toContain('[[ "$existing" != "0" ]]');
-    const order = [
-      '[[ "${CONFIRM_FRESH_TARGET:-}" == "yes" ]]',
-      'existing="$(psql',
-      "sha256sum -c",
-      '-f "$dir/create-roles.sql"',
-      "pg_restore --no-owner",
-    ].map((x) => s.indexOf(x));
+    const order = ['[[ "${CONFIRM_FRESH_TARGET:-}" == "yes" ]]', 'existing="$(psql', "sha256sum -c", '-f "$dir/create-roles.sql"', "pg_restore --no-owner"].map((x) => s.indexOf(x));
     expect(order.every((i) => i > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(s).not.toMatch(/drop (database|schema|table)|truncate|delete from/i);
@@ -52,9 +40,7 @@ describe("backup scripts (phase 154)", () => {
     expect(s).toContain("grep '^struct\\.'");
   });
   it("the roles created before a restore include every role the migrations create", () => {
-    const created = [...migrations.matchAll(/create role (\w+) nologin/g)].map(
-      (m) => m[1] as string,
-    );
+    const created = [...migrations.matchAll(/create role (\w+) nologin/g)].map((m) => m[1] as string);
     expect(created.length).toBeGreaterThanOrEqual(3);
     const roles = read("scripts/backup/create-roles.sql");
     for (const r of created) expect(roles, r).toContain(`'${r}'`);
@@ -62,35 +48,19 @@ describe("backup scripts (phase 154)", () => {
   });
   it("the manifest reads only tables that exist, and keeps its three kinds of line", () => {
     const sql = read("scripts/backup/manifest.sql");
-    for (const t of [
-      "customers",
-      "messages",
-      "orders",
-      "payments",
-      "inventory_levels",
-      "audit_logs",
-    ]) {
+    for (const t of ["customers", "messages", "orders", "payments", "inventory_levels", "audit_logs"]) {
       expect(sql, t).toContain(`public.${t}`);
       expect(migrations, t).toMatch(new RegExp(`create table public\\.${t}\\b`));
     }
     expect(sql).toContain("private.webhook_events");
     expect(migrations).toMatch(/create table private\.webhook_events\b/);
-    for (const k of [
-      "struct.public_tables_with_rls",
-      "struct.policies",
-      "struct.definer_functions",
-      "rows.orders",
-      "time.newest_message_at",
-    ])
-      expect(sql).toContain(`'${k}'`);
+    for (const k of ["struct.public_tables_with_rls", "struct.policies", "struct.definer_functions", "rows.orders", "time.newest_message_at"]) expect(sql).toContain(`'${k}'`);
   });
   it("the document and the drill log exist, cite only existing files, and say that nothing was run", () => {
     const doc = read("docs/10-backup-and-restore.md");
     expect(existsSync(resolve(root, "docs/runbooks/drill-log.md"))).toBe(true);
     expect(read("docs/runbooks/drill-log.md")).toContain("No drill has been run yet.");
-    const cited = [
-      ...doc.matchAll(/`((?:backend|shared|supabase|scripts|docs)\/[A-Za-z0-9_./-]+)`/g),
-    ].map((m) => m[1] as string);
+    const cited = [...doc.matchAll(/`((?:backend|shared|supabase|scripts|docs)\/[A-Za-z0-9_./-]+)`/g)].map((m) => m[1] as string);
     expect(cited.length).toBeGreaterThan(5);
     for (const p of cited) expect(existsSync(resolve(root, p)), p).toBe(true);
     expect(doc).toContain("Nothing here has been run");

@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // Phase 136: text checks over the assistant notes route, service, storage and screens. They fail when the route loses `conversations.read` or its rate limit, reads the shop or the person from
 // the request, writes anything, reaches the database directly, or when a screen shows a note as markup.
-const strip = (s: string): string =>
-  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), "utf8");
 const route = strip(read("./ai-notes.ts"));
 const service = strip(read("../modules/ai/notes/service.ts"));
@@ -36,9 +35,7 @@ describe("assistant notes route", () => {
   });
   it("the contract holds no agent, run or shop, and is mounted behind sign-in with its service wired in the server", () => {
     expect(contract).not.toMatch(/agent_id|run_id|shop_id/);
-    expect(app).toContain(
-      'api.use("/shops/:shopId/ai/notes", aiNotesRouter(store, deps.notesService ?? unavailableNotesService, limits));',
-    );
+    expect(app).toContain('api.use("/shops/:shopId/ai/notes", aiNotesRouter(store, deps.notesService ?? unavailableNotesService, limits));');
     expect(server).toContain("notesService: createNotesService({ tx, repo: pgNotesRepo })");
   });
   it("both screens show a note as plain text only", () => {

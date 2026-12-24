@@ -3,21 +3,8 @@ import { extractIntent } from "../understanding/index.js";
 import type { GlossaryEntry, Intent } from "../understanding/index.js";
 import type { ItemInput, MatchingService } from "../matching/index.js";
 import type { AddressDraft, OrderContextService } from "../validation/index.js";
-import {
-  buildItemInfoFacts,
-  buildReplyFacts,
-  buildShopInfoFacts,
-  fixedText,
-  generateReply,
-  replyLanguageOf,
-} from "../reply/index.js";
-import type {
-  HandoverReason,
-  InfoFocus,
-  ReplyFacts,
-  ReplyResult,
-  ShopInfoTopic,
-} from "../reply/index.js";
+import { buildItemInfoFacts, buildReplyFacts, buildShopInfoFacts, fixedText, generateReply, replyLanguageOf } from "../reply/index.js";
+import type { HandoverReason, InfoFocus, ReplyFacts, ReplyResult, ShopInfoTopic } from "../reply/index.js";
 
 /**
  * The reply pipeline for ONE inbound customer message (phase 28B-1, docs/02 section 14 stages 2, 3, 4 and 7). It only DECIDES and WRITES
@@ -56,48 +43,26 @@ export interface TurnResult {
 }
 
 const HUMAN_INTENTS: readonly Intent[] = ["complaint", "human_request"];
-const ITEM_QUESTIONS: Readonly<Partial<Record<Intent, InfoFocus>>> = {
-  product_question: "product",
-  price_question: "price",
-  stock_question: "stock",
-};
-const SHOP_QUESTIONS: Readonly<Partial<Record<Intent, ShopInfoTopic>>> = {
-  delivery_question: "delivery",
-  payment_question: "payment",
-};
+const ITEM_QUESTIONS: Readonly<Partial<Record<Intent, InfoFocus>>> = { product_question: "product", price_question: "price", stock_question: "stock" };
+const SHOP_QUESTIONS: Readonly<Partial<Record<Intent, ShopInfoTopic>>> = { delivery_question: "delivery", payment_question: "payment" };
 
 /** Never throws: any failure inside becomes the fixed English text with a reason, for the caller to send and flag. */
 export async function runReplyTurn(deps: TurnDeps, input: TurnInput): Promise<TurnResult> {
   try {
     return await run(deps, input);
   } catch {
-    return {
-      intent: "unclear",
-      extractionStatus: "error",
-      mode: "fixed",
-      reply: {
-        text: fixedText("en"),
-        source: "fixed",
-        needsMerchant: true,
-        reason: "pipeline_error",
-      },
-    };
+    return { intent: "unclear", extractionStatus: "error", mode: "fixed", reply: { text: fixedText("en"), source: "fixed", needsMerchant: true, reason: "pipeline_error" } };
   }
 }
 
 async function run(deps: TurnDeps, input: TurnInput): Promise<TurnResult> {
   const { ctx } = input;
   const shopId = ctx.shopId;
-  if (ctx.scope !== "shop" || shopId === null)
-    return handover(deps, input, "unclear", "other", null, "no_shop");
+  if (ctx.scope !== "shop" || shopId === null) return handover(deps, input, "unclear", "other", null, "no_shop");
 
   let glossary: readonly GlossaryEntry[] = [];
   if (deps.glossary) {
-    try {
-      glossary = await deps.glossary(shopId);
-    } catch {
-      glossary = [];
-    }
+    try { glossary = await deps.glossary(shopId); } catch { glossary = []; }
   }
   const ex = await extractIntent(deps.gateway, { ctx, text: input.text, glossary });
   const language = ex.result.language;
@@ -105,98 +70,42 @@ async function run(deps: TurnDeps, input: TurnInput): Promise<TurnResult> {
   if (!ex.ok) return handover(deps, input, ex.result.intent, language, status, "extraction_failed");
 
   const intent = ex.result.intent;
-  if (HUMAN_INTENTS.includes(intent))
-    return handover(deps, input, intent, language, status, "human_request");
-  if (intent === "order_status")
-    return handover(deps, input, intent, language, status, "order_status_unavailable");
-  if (intent === "greeting")
-    return say(deps, input, intent, language, status, { mode: "greeting" });
+  if (HUMAN_INTENTS.includes(intent)) return handover(deps, input, intent, language, status, "human_request");
+  if (intent === "order_status") return handover(deps, input, intent, language, status, "order_status_unavailable");
+  if (intent === "greeting") return say(deps, input, intent, language, status, { mode: "greeting" });
   const focus = ITEM_QUESTIONS[intent];
-  if (focus !== undefined)
-    return itemQuestion(deps, input, intent, language, status, focus, shopId, ex.result.items);
+  if (focus !== undefined) return itemQuestion(deps, input, intent, language, status, focus, shopId, ex.result.items);
   const topic = SHOP_QUESTIONS[intent];
-  if (topic !== undefined)
-    return shopQuestion(deps, input, intent, language, status, topic, shopId);
-  if (intent !== "order")
-    return handover(deps, input, intent, language, status, "intent_not_handled");
+  if (topic !== undefined) return shopQuestion(deps, input, intent, language, status, topic, shopId);
+  if (intent !== "order") return handover(deps, input, intent, language, status, "intent_not_handled");
 
   const resolution = await deps.matching.resolve(shopId, ex.result.items);
   const context = await deps.context.check(shopId, input.address ?? {});
   const facts = buildReplyFacts(resolution, context);
-  const reply = await generateReply(deps.gateway, {
-    ctx,
-    facts,
-    language: replyLanguageOf(language),
-  });
+  const reply = await generateReply(deps.gateway, { ctx, facts, language: replyLanguageOf(language) });
   return { intent, extractionStatus: status, mode: facts.mode, reply };
 }
 
-async function handover(
-  deps: TurnDeps,
-  input: TurnInput,
-  intent: Intent,
-  language: string,
-  extractionStatus: string | null,
-  reason: HandoverReason,
-): Promise<TurnResult> {
+async function handover(deps: TurnDeps, input: TurnInput, intent: Intent, language: string, extractionStatus: string | null, reason: HandoverReason): Promise<TurnResult> {
   const facts: ReplyFacts = { mode: "handover", reason };
-  const reply = await generateReply(deps.gateway, {
-    ctx: input.ctx,
-    facts,
-    language: replyLanguageOf(language),
-  });
+  const reply = await generateReply(deps.gateway, { ctx: input.ctx, facts, language: replyLanguageOf(language) });
   return { intent, extractionStatus, mode: "handover", reply };
 }
 
-async function say(
-  deps: TurnDeps,
-  input: TurnInput,
-  intent: Intent,
-  language: string,
-  extractionStatus: string | null,
-  facts: ReplyFacts,
-): Promise<TurnResult> {
-  const reply = await generateReply(deps.gateway, {
-    ctx: input.ctx,
-    facts,
-    language: replyLanguageOf(language),
-  });
+async function say(deps: TurnDeps, input: TurnInput, intent: Intent, language: string, extractionStatus: string | null, facts: ReplyFacts): Promise<TurnResult> {
+  const reply = await generateReply(deps.gateway, { ctx: input.ctx, facts, language: replyLanguageOf(language) });
   return { intent, extractionStatus, mode: facts.mode, reply };
 }
 
 /** Price, stock state or "do you have": the same matching as an order, no quantity, nothing promised. No item named means we ask which. */
-async function itemQuestion(
-  deps: TurnDeps,
-  input: TurnInput,
-  intent: Intent,
-  language: string,
-  status: string | null,
-  focus: InfoFocus,
-  shopId: string,
-  items: readonly ItemInput[],
-): Promise<TurnResult> {
+async function itemQuestion(deps: TurnDeps, input: TurnInput, intent: Intent, language: string, status: string | null, focus: InfoFocus, shopId: string, items: readonly ItemInput[]): Promise<TurnResult> {
   if (!deps.matching.lookup) return handover(deps, input, intent, language, status, "no_lookup");
   const found = await deps.matching.lookup(shopId, items);
   return say(deps, input, intent, language, status, buildItemInfoFacts(found, focus));
 }
 
 /** Delivery or payment: the stage 4 check with the address known so far; without a usable city the reply asks for the city. */
-async function shopQuestion(
-  deps: TurnDeps,
-  input: TurnInput,
-  intent: Intent,
-  language: string,
-  status: string | null,
-  topic: ShopInfoTopic,
-  shopId: string,
-): Promise<TurnResult> {
+async function shopQuestion(deps: TurnDeps, input: TurnInput, intent: Intent, language: string, status: string | null, topic: ShopInfoTopic, shopId: string): Promise<TurnResult> {
   const checked = await deps.context.check(shopId, input.address ?? {});
-  return say(
-    deps,
-    input,
-    intent,
-    language,
-    status,
-    buildShopInfoFacts(topic, checked, input.address?.city ?? null),
-  );
+  return say(deps, input, intent, language, status, buildShopInfoFacts(topic, checked, input.address?.city ?? null));
 }

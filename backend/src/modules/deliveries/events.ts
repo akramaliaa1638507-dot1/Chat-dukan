@@ -15,26 +15,12 @@ import type { PaymentsService } from "../payments/service.js";
  * Events carry ids and small facts only. Every step is safe to repeat. A version conflict is tried again later; any other refusal of a service ends the event with the
  * reason in the audit log.
  */
-export const DELIVERY_EVENT_TYPES = [
-  "delivery.requested",
-  "delivery.booked",
-  "delivery.status_changed",
-  "delivery.failed",
-  "delivery.delivered",
-  "delivery.cod_settled",
-] as const;
+export const DELIVERY_EVENT_TYPES = ["delivery.requested", "delivery.booked", "delivery.status_changed", "delivery.failed", "delivery.delivered", "delivery.cod_settled"] as const;
 
 /** Types that have a real listener since phase 119; they are not acknowledged here. */
-export const DELIVERY_EVENT_TYPES_WITH_LISTENER: readonly string[] = [
-  "delivery.booked",
-  "delivery.status_changed",
-  "delivery.delivered",
-  "delivery.cod_settled",
-];
+export const DELIVERY_EVENT_TYPES_WITH_LISTENER: readonly string[] = ["delivery.booked", "delivery.status_changed", "delivery.delivered", "delivery.cod_settled"];
 
-export const deliveryEventAckHandlers: readonly OutboxHandlerEntry[] = DELIVERY_EVENT_TYPES.filter(
-  (t) => !DELIVERY_EVENT_TYPES_WITH_LISTENER.includes(t),
-).map((eventType) => ({ eventType, handler: async () => undefined }));
+export const deliveryEventAckHandlers: readonly OutboxHandlerEntry[] = DELIVERY_EVENT_TYPES.filter((t) => !DELIVERY_EVENT_TYPES_WITH_LISTENER.includes(t)).map((eventType) => ({ eventType, handler: async () => undefined }));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const retry = { maxAttempts: 5, baseSeconds: 15, capSeconds: 300 };
@@ -43,25 +29,19 @@ const retryOnConflict = async (run: () => Promise<unknown>): Promise<void> => {
   try {
     await run();
   } catch (err) {
-    if (err instanceof HttpError && err.status === 409 && err.code === "version_conflict")
-      throw new RetryLaterError("order or payment changed meanwhile");
+    if (err instanceof HttpError && err.status === 409 && err.code === "version_conflict") throw new RetryLaterError("order or payment changed meanwhile");
     // An order that is gone is not an error of the event; anything else is for the retry policy.
     if (err instanceof HttpError && err.status === 404) return;
     throw err;
   }
 };
 
-export function deliveryEventHandlers(deps: {
-  fulfilment: Pick<FulfilmentService, "startFulfilling" | "commitDelivered" | "completeIfPaid">;
-  payments: Pick<PaymentsService, "confirmCodForDelivery">;
-}): OutboxHandlerEntry[] {
+export function deliveryEventHandlers(deps: { fulfilment: Pick<FulfilmentService, "startFulfilling" | "commitDelivered" | "completeIfPaid">; payments: Pick<PaymentsService, "confirmCodForDelivery"> }): OutboxHandlerEntry[] {
   const { fulfilment, payments } = deps;
   const ids = (p: Record<string, unknown>): { orderId: string; deliveryId: string } | null => {
     const o = p["order_id"];
     const d = p["delivery_id"];
-    return typeof o === "string" && UUID.test(o) && typeof d === "string" && UUID.test(d)
-      ? { orderId: o, deliveryId: d }
-      : null;
+    return typeof o === "string" && UUID.test(o) && typeof d === "string" && UUID.test(d) ? { orderId: o, deliveryId: d } : null;
   };
   const started: OutboxHandler = async (ctx) => {
     const i = ids(ctx.event.payload);
@@ -86,12 +66,7 @@ export function deliveryEventHandlers(deps: {
     const collected = ctx.event.payload["cod_collected_minor"];
     if (!i || typeof collected !== "number") return;
     await retryOnConflict(async () => {
-      await payments.confirmCodForDelivery(
-        ctx.shopId,
-        i.orderId,
-        { deliveryId: i.deliveryId, collectedMinor: collected },
-        ctx.event.id,
-      );
+      await payments.confirmCodForDelivery(ctx.shopId, i.orderId, { deliveryId: i.deliveryId, collectedMinor: collected }, ctx.event.id);
       await fulfilment.completeIfPaid(ctx.shopId, i.orderId, ctx.event.id);
     });
   };

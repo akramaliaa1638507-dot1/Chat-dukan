@@ -2,13 +2,7 @@
 
 import type { MemoryKind, ShopMembership } from "@chatdukan/shared";
 import { MEMORY_KINDS, MEMORY_LIMITS, checkMemoryText } from "@chatdukan/shared";
-import {
-  useActiveShop,
-  useAddMemory,
-  useDeleteMemory,
-  useMemoryItems,
-  useUpdateMemory,
-} from "@chatdukan/shared/hooks";
+import { useActiveShop, useAddMemory, useDeleteMemory, useMemoryItems, useUpdateMemory } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 
@@ -40,12 +34,7 @@ function Memory({ shop }: { shop: ShopMembership }) {
   const [askId, setAskId] = useState<string | null>(null);
 
   if (items.isPending) return <p className="mt-6 text-sm">{t("aiMemory.loading")}</p>;
-  if (items.error)
-    return (
-      <p role="alert" className="mt-6 text-sm text-red-700">
-        {errorMessage(items.error)}
-      </p>
-    );
+  if (items.error) return <p role="alert" className="mt-6 text-sm text-red-700">{errorMessage(items.error)}</p>;
 
   const submit = () => {
     const checked = checkMemoryText(text);
@@ -61,12 +50,7 @@ function Memory({ shop }: { shop: ShopMembership }) {
     <section className="mt-8 space-y-4 text-sm">
       <h2 className="text-lg font-semibold">{t("aiMemory.title")}</h2>
       <p className="text-slate-600">{t("aiMemory.note")}</p>
-      <p className="text-slate-500">
-        {t("aiMemory.full", {
-          count: items.data.items.filter((i) => !i.expired).length,
-          max: items.data.max_items,
-        })}
-      </p>
+      <p className="text-slate-500">{t("aiMemory.full", { count: items.data.items.filter((i) => !i.expired).length, max: items.data.max_items })}</p>
       {items.data.items.length === 0 ? (
         <p className="text-slate-600">{t("aiMemory.empty")}</p>
       ) : (
@@ -76,40 +60,20 @@ function Memory({ shop }: { shop: ShopMembership }) {
               <p className="text-xs text-slate-500">{t(`aiMemory.kinds.${i.kind}`)}</p>
               <p className="whitespace-pre-wrap break-words">{i.content}</p>
               <p className={i.expired ? "text-amber-700" : "text-slate-500"}>
-                {i.expired
-                  ? t("aiMemory.expired")
-                  : t("aiMemory.expires", { date: new Date(i.expires_at).toLocaleDateString() })}
+                {i.expired ? t("aiMemory.expired") : t("aiMemory.expires", { date: new Date(i.expires_at).toLocaleDateString() })}
               </p>
               {canManage && askId !== i.id && (
                 <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className={plainButton}
-                    disabled={update.isPending}
-                    onClick={() => update.mutate({ itemId: i.id, body: { renew: true } })}
-                  >
-                    {t("aiMemory.renew")}
-                  </button>
-                  <button type="button" className={plainButton} onClick={() => setAskId(i.id)}>
-                    {t("aiMemory.delete")}
-                  </button>
+                  <button type="button" className={plainButton} disabled={update.isPending} onClick={() => update.mutate({ itemId: i.id, body: { renew: true } })}>{t("aiMemory.renew")}</button>
+                  <button type="button" className={plainButton} onClick={() => setAskId(i.id)}>{t("aiMemory.delete")}</button>
                 </div>
               )}
               {canManage && askId === i.id && (
                 <div role="alert" className="space-y-2">
                   <p>{t("aiMemory.deleteAsk")}</p>
                   <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className={button}
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate(i.id, { onSuccess: () => setAskId(null) })}
-                    >
-                      {t("aiMemory.deleteConfirm")}
-                    </button>
-                    <button type="button" className={plainButton} onClick={() => setAskId(null)}>
-                      {t("aiMemory.cancel")}
-                    </button>
+                    <button type="button" className={button} disabled={remove.isPending} onClick={() => remove.mutate(i.id, { onSuccess: () => setAskId(null) })}>{t("aiMemory.deleteConfirm")}</button>
+                    <button type="button" className={plainButton} onClick={() => setAskId(null)}>{t("aiMemory.cancel")}</button>
                   </div>
                 </div>
               )}
@@ -117,60 +81,23 @@ function Memory({ shop }: { shop: ShopMembership }) {
           ))}
         </ul>
       )}
-      {(update.error || remove.error) && (
-        <p role="alert" className="text-red-700">
-          {errorMessage(update.error ?? remove.error)}
-        </p>
-      )}
+      {(update.error || remove.error) && <p role="alert" className="text-red-700">{errorMessage(update.error ?? remove.error)}</p>}
       {canManage ? (
         <div className="space-y-2">
           <label className="block">
             <span className="me-2">{t("aiMemory.kind")}</span>
-            <select
-              className={input}
-              value={kind}
-              onChange={(e) => setKind(e.target.value as MemoryKind)}
-            >
-              {MEMORY_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {t(`aiMemory.kinds.${k}`)}
-                </option>
-              ))}
+            <select className={input} value={kind} onChange={(e) => setKind(e.target.value as MemoryKind)}>
+              {MEMORY_KINDS.map((k) => <option key={k} value={k}>{t(`aiMemory.kinds.${k}`)}</option>)}
             </select>
           </label>
           <label className="block">
             <span className="block">{t("aiMemory.textLabel")}</span>
-            <textarea
-              className={`${input} w-full`}
-              rows={3}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setProblem(null);
-              }}
-            />
+            <textarea className={`${input} w-full`} rows={3} value={text} onChange={(e) => { setText(e.target.value); setProblem(null); }} />
           </label>
-          <p className="text-slate-500">
-            {t("aiMemory.counter", { count: text.length, max: MEMORY_LIMITS.maxTextLength })}
-          </p>
-          {problem && (
-            <p role="alert" className="text-red-700">
-              {t(`aiMemory.problems.${problem}`)}
-            </p>
-          )}
-          {add.error && (
-            <p role="alert" className="text-red-700">
-              {errorMessage(add.error)}
-            </p>
-          )}
-          <button
-            type="button"
-            className={button}
-            disabled={add.isPending || text.trim() === ""}
-            onClick={submit}
-          >
-            {add.isPending ? t("aiMemory.adding") : t("aiMemory.add")}
-          </button>
+          <p className="text-slate-500">{t("aiMemory.counter", { count: text.length, max: MEMORY_LIMITS.maxTextLength })}</p>
+          {problem && <p role="alert" className="text-red-700">{t(`aiMemory.problems.${problem}`)}</p>}
+          {add.error && <p role="alert" className="text-red-700">{errorMessage(add.error)}</p>}
+          <button type="button" className={button} disabled={add.isPending || text.trim() === ""} onClick={submit}>{add.isPending ? t("aiMemory.adding") : t("aiMemory.add")}</button>
         </div>
       ) : (
         <p className="text-slate-600">{t("aiMemory.readOnly")}</p>

@@ -22,20 +22,9 @@ export interface MemoryRepo {
   /** The shop's items, newest first, expired ones included (marked). At most 200 rows. */
   list(q: Queryable, shopId: string): Promise<MemoryRow[]>;
   /** Null when the shop already has an item with exactly this text (nothing is written). */
-  add(
-    q: Queryable,
-    shopId: string,
-    userId: string,
-    item: { kind: MemoryKind; content: string },
-    months: number,
-  ): Promise<MemoryRow | null>;
+  add(q: Queryable, shopId: string, userId: string, item: { kind: MemoryKind; content: string }, months: number): Promise<MemoryRow | null>;
   /** Null when the item is not in this shop. `renewMonths` sets the expiry to that many months from now. */
-  update(
-    q: Queryable,
-    shopId: string,
-    itemId: string,
-    change: { kind?: MemoryKind; content?: string; renewMonths?: number },
-  ): Promise<MemoryRow | null>;
+  update(q: Queryable, shopId: string, itemId: string, change: { kind?: MemoryKind; content?: string; renewMonths?: number }): Promise<MemoryRow | null>;
   remove(q: Queryable, shopId: string, itemId: string): Promise<boolean>;
   /** Deletes the items of the shop that expired more than `days` days ago. Returns how many. */
   purgeExpired(q: Queryable, shopId: string, days: number): Promise<number>;
@@ -55,10 +44,7 @@ const COLUMNS = `id, kind, content, source, created_at, expires_at, (expires_at 
 
 export const pgMemoryRepo: MemoryRepo = {
   async list(q, shopId) {
-    const { rows } = await q.query(
-      `select ${COLUMNS} from public.ai_memory_items where shop_id = $1 order by created_at desc, id limit 200`,
-      [shopId],
-    );
+    const { rows } = await q.query(`select ${COLUMNS} from public.ai_memory_items where shop_id = $1 order by created_at desc, id limit 200`, [shopId]);
     return rows.map((r) => memoryRow.parse(r));
   },
   async add(q, shopId, userId, item, months) {
@@ -84,17 +70,11 @@ export const pgMemoryRepo: MemoryRepo = {
     return rows[0] ? memoryRow.parse(rows[0]) : null;
   },
   async remove(q, shopId, itemId) {
-    const { rows } = await q.query<{ id: string }>(
-      `delete from public.ai_memory_items where id = $1 and shop_id = $2 returning id`,
-      [itemId, shopId],
-    );
+    const { rows } = await q.query<{ id: string }>(`delete from public.ai_memory_items where id = $1 and shop_id = $2 returning id`, [itemId, shopId]);
     return rows.length > 0;
   },
   async purgeExpired(q, shopId, days) {
-    const { rows } = await q.query<{ id: string }>(
-      `delete from public.ai_memory_items where shop_id = $1 and expires_at < now() - make_interval(days => $2::int) returning id`,
-      [shopId, days],
-    );
+    const { rows } = await q.query<{ id: string }>(`delete from public.ai_memory_items where shop_id = $1 and expires_at < now() - make_interval(days => $2::int) returning id`, [shopId, days]);
     return rows.length;
   },
 };

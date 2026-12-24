@@ -8,11 +8,7 @@ export const VOICE_TRANSCRIBE_EVENT = "ai.transcribe";
  * repeats of a webhook event write ONE row. The thread key is the one of the reply and its send (`conv:<id>`), so the voice note and
  * the messages around it are answered one after the other.
  */
-export function voiceTranscribeEvent(
-  shopId: string,
-  conversationId: string,
-  messageId: string,
-): OutboxEventInput {
+export function voiceTranscribeEvent(shopId: string, conversationId: string, messageId: string): OutboxEventInput {
   return {
     shopId,
     eventType: VOICE_TRANSCRIBE_EVENT,

@@ -24,10 +24,7 @@ export interface MediaDeleteDeps {
  *  3. write (transaction): the rows of the deleted files become `deleted`; a row that no message points at is removed.
  * A row that a message still points at stays as a record with the state `deleted` (migration 23). Safe to run twice, safe to be skipped.
  */
-export async function runMediaDeleteSweep(
-  deps: MediaDeleteDeps,
-  ctx: { signal: AbortSignal; logger: Logger },
-): Promise<Record<string, number>> {
+export async function runMediaDeleteSweep(deps: MediaDeleteDeps, ctx: { signal: AbortSignal; logger: Logger }): Promise<Record<string, number>> {
   const { tx, repo, storage } = deps;
   let shops = 0;
   let files = 0;
@@ -38,9 +35,7 @@ export async function runMediaDeleteSweep(
 
   for (let page = 0; page < SHOP_PAGES && !ctx.signal.aborted; page += 1) {
     const cursor: string | null = after;
-    const ids: string[] = await tx.inJobTx(null, (q) =>
-      repo.shopsWithPending(q, cursor, SHOP_PAGE),
-    );
+    const ids: string[] = await tx.inJobTx(null, (q) => repo.shopsWithPending(q, cursor, SHOP_PAGE));
     if (ids.length === 0) break;
     for (const shopId of ids) {
       if (ctx.signal.aborted) break;
@@ -56,10 +51,7 @@ export async function runMediaDeleteSweep(
               gone.push(row.id);
             } catch (err) {
               failedFiles += 1;
-              ctx.logger.warn(
-                { shopId, err: safeErrorMessage(err) },
-                "a customer file could not be deleted; it stays marked and is tried again",
-              );
+              ctx.logger.warn({ shopId, err: safeErrorMessage(err) }, "a customer file could not be deleted; it stays marked and is tried again");
             }
           }
           files += gone.length;
@@ -74,10 +66,7 @@ export async function runMediaDeleteSweep(
         }
       } catch (err) {
         failedShops += 1;
-        ctx.logger.error(
-          { shopId, err: safeErrorMessage(err) },
-          "file deletion failed for one shop; the others go on",
-        );
+        ctx.logger.error({ shopId, err: safeErrorMessage(err) }, "file deletion failed for one shop; the others go on");
       }
     }
     after = ids[ids.length - 1] ?? null;

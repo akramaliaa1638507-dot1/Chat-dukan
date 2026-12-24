@@ -20,10 +20,11 @@ export async function isAiBlocked(
   if (envBlocks(disabledScopes, target.scope)) return true;
   if (target.scope === "shop" && target.shopId === null) return true;
   try {
-    const { rows } = await q.query<{ blocked: unknown }>(
-      "select private.ai_is_blocked($1, $2, $3) as blocked",
-      [target.scope === "shop" ? target.shopId : null, target.agentKind, target.toolKey ?? null],
-    );
+    const { rows } = await q.query<{ blocked: unknown }>("select private.ai_is_blocked($1, $2, $3) as blocked", [
+      target.scope === "shop" ? target.shopId : null,
+      target.agentKind,
+      target.toolKey ?? null,
+    ]);
     return rows[0]?.blocked !== false;
   } catch {
     return true;

@@ -21,30 +21,15 @@ export const REFUND_FILTER_STATUSES: Record<RefundFilter, readonly RefundStatus[
 export const refundFilterQuery = (f: RefundFilter): string => REFUND_FILTER_STATUSES[f].join(",");
 
 export type RefundAction = "approve" | "reject" | "complete" | "fail";
-const ACTION_OF: Partial<Record<RefundStatus, RefundAction>> = {
-  approved: "approve",
-  rejected: "reject",
-  completed: "complete",
-  failed: "fail",
-};
+const ACTION_OF: Partial<Record<RefundStatus, RefundAction>> = { approved: "approve", rejected: "reject", completed: "complete", failed: "fail" };
 
 /** The moves a person with `refunds.approve` may make on this refund now, in the order of the table (approve, reject, complete, fail). */
-export function refundActions(
-  r: Pick<RefundResponse, "status" | "mode">,
-  permissions: readonly string[],
-): RefundAction[] {
+export function refundActions(r: Pick<RefundResponse, "status" | "mode">, permissions: readonly string[]): RefundAction[] {
   if (!permissions.includes("refunds.approve")) return [];
   const out: RefundAction[] = [];
   for (const t of REFUND_TRANSITIONS) {
     const a = ACTION_OF[t.to];
-    if (
-      t.from === r.status &&
-      t.modes.includes(r.mode) &&
-      t.actors.includes("merchant") &&
-      a &&
-      !out.includes(a)
-    )
-      out.push(a);
+    if (t.from === r.status && t.modes.includes(r.mode) && t.actors.includes("merchant") && a && !out.includes(a)) out.push(a);
   }
   return out;
 }

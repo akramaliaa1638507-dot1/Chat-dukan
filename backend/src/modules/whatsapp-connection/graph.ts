@@ -51,20 +51,11 @@ export interface GraphClient {
   /** Sends one plain text to a customer (phase 22C). Returns the id Meta gives the message (starts with "wamid."). */
   sendText(token: string, phoneNumberId: string, to: string, text: string): Promise<string>;
   /** Phase 22D. Sends a template to Meta for approval. Returns Meta's id and first status (usually PENDING). */
-  createTemplate(
-    token: string,
-    wabaId: string,
-    template: NewGraphTemplate,
-  ): Promise<{ id: string; status: string }>;
+  createTemplate(token: string, wabaId: string, template: NewGraphTemplate): Promise<{ id: string; status: string }>;
   /** The templates of one WhatsApp business account with their current status (first 100). */
   listTemplates(token: string, wabaId: string): Promise<GraphTemplate[]>;
   /** Sends an approved template (allowed also outside the 24 hour window). Returns the message id. */
-  sendTemplate(
-    token: string,
-    phoneNumberId: string,
-    to: string,
-    template: { name: string; language: string; params: string[] },
-  ): Promise<string>;
+  sendTemplate(token: string, phoneNumberId: string, to: string, template: { name: string; language: string; params: string[] }): Promise<string>;
 }
 
 export interface GraphOptions {
@@ -76,8 +67,7 @@ export interface GraphOptions {
   timeoutMs?: number;
 }
 
-const rec = (v: unknown): Record<string, unknown> | null =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const rec = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
 /** A 200 without a message id: we cannot know whether it was sent. Not retried (a retry could send it twice); the merchant sees it as failed. */
@@ -96,20 +86,12 @@ export function createGraphClient(opts: GraphOptions): GraphClient {
   async function call(url: string, init: RequestInit): Promise<Record<string, unknown>> {
     let res: Response;
     try {
-      res = await doFetch(url, {
-        ...init,
-        signal: AbortSignal.timeout(timeoutMs),
-        redirect: "error",
-      });
+      res = await doFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
     } catch {
       throw new GraphError("unavailable", null);
     }
     // Too many requests (429) is "try later", like a server error; every other 4xx is a final no.
-    if (!res.ok)
-      throw new GraphError(
-        res.status >= 400 && res.status < 500 && res.status !== 429 ? "rejected" : "unavailable",
-        res.status,
-      );
+    if (!res.ok) throw new GraphError(res.status >= 400 && res.status < 500 && res.status !== 429 ? "rejected" : "unavailable", res.status);
     let body: unknown;
     try {
       body = await res.json();
@@ -141,21 +123,13 @@ export function createGraphClient(opts: GraphOptions): GraphClient {
       for (const item of Array.isArray(data) ? data : []) {
         const r = rec(item);
         const id = str(r?.["id"]);
-        if (id)
-          out.push({
-            id,
-            display_phone_number: str(r?.["display_phone_number"]),
-            verified_name: str(r?.["verified_name"]),
-          });
+        if (id) out.push({ id, display_phone_number: str(r?.["display_phone_number"]), verified_name: str(r?.["verified_name"]) });
       }
       return out;
     },
 
     async subscribeApp(token, wabaId) {
-      const body = await call(`${base}/${encodeURIComponent(wabaId)}/subscribed_apps`, {
-        method: "POST",
-        headers: bearer(token),
-      });
+      const body = await call(`${base}/${encodeURIComponent(wabaId)}/subscribed_apps`, { method: "POST", headers: bearer(token) });
       if (body["success"] !== true) throw new GraphError("rejected", null);
     },
 
@@ -163,13 +137,7 @@ export function createGraphClient(opts: GraphOptions): GraphClient {
       const body = await call(`${base}/${encodeURIComponent(phoneNumberId)}/messages`, {
         method: "POST",
         headers: { ...bearer(token), "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          to,
-          type: "text",
-          text: { preview_url: false, body: text },
-        }),
+        body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, type: "text", text: { preview_url: false, body: text } }),
       });
       return messageIdOf(body);
     },
@@ -186,15 +154,7 @@ export function createGraphClient(opts: GraphOptions): GraphClient {
           template: {
             name: template.name,
             language: { code: template.language },
-            components:
-              template.params.length > 0
-                ? [
-                    {
-                      type: "body",
-                      parameters: template.params.map((text) => ({ type: "text", text })),
-                    },
-                  ]
-                : [],
+            components: template.params.length > 0 ? [{ type: "body", parameters: template.params.map((text) => ({ type: "text", text })) }] : [],
           },
         }),
       });
@@ -209,13 +169,7 @@ export function createGraphClient(opts: GraphOptions): GraphClient {
           name: t.name,
           language: t.language,
           category: t.category.toUpperCase(),
-          components: [
-            {
-              type: "BODY",
-              text: t.body,
-              ...(t.examples.length > 0 ? { example: { body_text: [t.examples] } } : {}),
-            },
-          ],
+          components: [{ type: "BODY", text: t.body, ...(t.examples.length > 0 ? { example: { body_text: [t.examples] } } : {}) }],
         }),
       });
       const id = str(body["id"]);
@@ -233,8 +187,7 @@ export function createGraphClient(opts: GraphOptions): GraphClient {
         const name = str(r?.["name"]);
         const language = str(r?.["language"]);
         const status = str(r?.["status"]);
-        if (id && name && language && status)
-          out.push({ id, name, language, status, rejected_reason: str(r?.["rejected_reason"]) });
+        if (id && name && language && status) out.push({ id, name, language, status, rejected_reason: str(r?.["rejected_reason"]) });
       }
       return out;
     },

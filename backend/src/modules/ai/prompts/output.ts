@@ -24,7 +24,6 @@ const NAME = /^[A-Za-z0-9_-]{1,64}$/;
 export function defineOutputSchema<T>(def: OutputSchemaDef<T>): OutputSchemaDef<T> {
   if (!KEY.test(def.key)) throw new Error(`bad output schema key: ${def.key}`);
   if (!NAME.test(def.schemaName)) throw new Error(`bad output schema name: ${def.schemaName}`);
-  if (def.jsonSchema["type"] !== "object")
-    throw new Error(`the schema of ${def.key} must describe an object`);
+  if (def.jsonSchema["type"] !== "object") throw new Error(`the schema of ${def.key} must describe an object`);
   return Object.freeze({ ...def });
 }

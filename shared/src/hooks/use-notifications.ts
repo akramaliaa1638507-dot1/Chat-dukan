@@ -1,24 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  getNotificationPreferences,
-  listNotifications,
-  markNotificationsRead,
-  registerPushToken,
-  removePushToken,
-  updateNotificationPreferences,
-} from "../api/notifications-endpoints.js";
-import type {
-  PushTokenRequest,
-  UpdateNotificationPreferencesRequest,
-} from "../schemas/notifications.js";
+import { getNotificationPreferences, listNotifications, markNotificationsRead, registerPushToken, removePushToken, updateNotificationPreferences } from "../api/notifications-endpoints.js";
+import type { PushTokenRequest, UpdateNotificationPreferencesRequest } from "../schemas/notifications.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
 /** How often the list and the unread number ask again (the live signal of phase 20 is for conversations only). */
 export const NOTIFICATIONS_REFRESH_MS = 30_000;
 
-const root = (userId: string | null, shopId: string | null) =>
-  ["me", userId, "shops", shopId, "notifications"] as const;
+const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "notifications"] as const;
 
 /** The notification list and the caller's unread count. `enabled` is false for a person without conversations.read or a shop in setup. */
 export function useNotifications(shopId: string | null, enabled: boolean) {
@@ -77,16 +66,10 @@ export function useUpdateNotificationPreferences(shopId: string | null) {
 export function usePushToken(shopId: string | null) {
   const client = useApiClient();
   const register = useMutation({
-    mutationFn: (body: PushTokenRequest) =>
-      shopId === null
-        ? Promise.reject(new Error("no active shop"))
-        : registerPushToken(client, shopId, body),
+    mutationFn: (body: PushTokenRequest) => (shopId === null ? Promise.reject(new Error("no active shop")) : registerPushToken(client, shopId, body)),
   });
   const remove = useMutation({
-    mutationFn: (body: PushTokenRequest) =>
-      shopId === null
-        ? Promise.reject(new Error("no active shop"))
-        : removePushToken(client, shopId, body),
+    mutationFn: (body: PushTokenRequest) => (shopId === null ? Promise.reject(new Error("no active shop")) : removePushToken(client, shopId, body)),
   });
   return { register, remove };
 }

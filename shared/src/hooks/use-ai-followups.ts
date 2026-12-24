@@ -4,8 +4,7 @@ import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
 // Phase 143: the follow-up tasks the merchant assistant set on one conversation. `enabled` is false for a person without conversations.read (the server would answer 403).
-const root = (userId: string | null, shopId: string | null) =>
-  ["me", userId, "shops", shopId, "ai-followups"] as const;
+const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "ai-followups"] as const;
 
 export function useFollowups(shopId: string | null, conversationId: string | null, enabled = true) {
   const client = useApiClient();

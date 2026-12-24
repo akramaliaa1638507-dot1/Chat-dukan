@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // Phase 160: text checks over the account deletion route, module and wiring. They fail when a route reads a person from the request, reaches the database
 // directly, loses the second factor check or its rate limit, is mounted outside the signed-in router, or when the module starts to erase.
-const strip = (s: string): string =>
-  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const read = (p: string): string => strip(readFileSync(new URL(p, import.meta.url), "utf8"));
 const route = read("./account-deletion.ts");
 const app = read("../app.ts");
@@ -14,9 +13,7 @@ const service = read("../modules/account-deletion/service.ts");
 describe("account deletion route and module", () => {
   it("the person is only getAuth(req).userId; never from the URL, the query or the body", () => {
     expect((route.match(/getAuth\(req\)\.userId/g) ?? []).length).toBe(4);
-    expect(route).not.toMatch(
-      /req\.params|req\.query|req\.body\.(user|shop)|requireShop|IdentityStore/,
-    );
+    expect(route).not.toMatch(/req\.params|req\.query|req\.body\.(user|shop)|requireShop|IdentityStore/);
   });
   it("the route talks to the service only", () => {
     expect(route).not.toMatch(/\.query\(|inUserTx|inJobTx|db\/pool|private\./);
@@ -33,12 +30,7 @@ describe("account deletion route and module", () => {
     expect(mount).toBeLessThan(app.indexOf('api.use("/shops", shopsRouter'));
   });
   it("the repo calls only the four functions of migration 61, each in a transaction of the person, and no table", () => {
-    expect([...repo.matchAll(/private\.([a-z_]+)\(/g)].map((m) => m[1]).sort()).toEqual([
-      "account_deletion_current",
-      "account_deletion_sole_owner_shops",
-      "cancel_account_deletion",
-      "request_account_deletion",
-    ]);
+    expect([...repo.matchAll(/private\.([a-z_]+)\(/g)].map((m) => m[1]).sort()).toEqual(["account_deletion_current", "account_deletion_sole_owner_shops", "cancel_account_deletion", "request_account_deletion"]);
     expect(repo).not.toMatch(/inJobTx|inShopTx|\b(insert|update|delete)\s/i);
     expect(repo).not.toMatch(/from\s+(public|private|auth)\.[a-z_]+\s*(where|$|\))/);
   });

@@ -1,13 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  ADMIN_SURFACES,
-  ALLOWED_MOUNTS,
-  JOB_TYPES,
-  ROUTES,
-  STORAGE_BUCKETS,
-  TABLES,
-} from "./registry.js";
+import { ADMIN_SURFACES, ALLOWED_MOUNTS, JOB_TYPES, ROUTES, STORAGE_BUCKETS, TABLES } from "./registry.js";
 
 // Text checks only (no database, no server): they run in CI and fail when something new is added without
 // being classified in registry.ts. The behavior itself is tested by isolation_suite.sql and isolation.http.test.ts.
@@ -17,19 +10,12 @@ const sql = readdirSync(migrationsDir)
   .sort()
   .map((f) => readFileSync(new URL(f, migrationsDir), "utf8"))
   .join("\n");
-const suite = readFileSync(
-  new URL("../../../supabase/tests/isolation_suite.sql", import.meta.url),
-  "utf8",
-);
+const suite = readFileSync(new URL("../../../supabase/tests/isolation_suite.sql", import.meta.url), "utf8");
 const routesDir = new URL("../routes/", import.meta.url);
-const routeFiles = readdirSync(routesDir).filter(
-  (f) => f.endsWith(".ts") && !f.endsWith(".test.ts"),
-);
+const routeFiles = readdirSync(routesDir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
 const appSource = readFileSync(new URL("../app.ts", import.meta.url), "utf8");
 
-const createdTables = [...sql.matchAll(/create table ((?:public|private)\.\w+)/g)].map(
-  (m) => m[1] as string,
-);
+const createdTables = [...sql.matchAll(/create table ((?:public|private)\.\w+)/g)].map((m) => m[1] as string);
 
 function tableStatement(name: string): string {
   const start = sql.indexOf(`create table ${name} (`);
@@ -43,30 +29,20 @@ describe("tables", () => {
 
   it("the SQL suite registry block equals the TypeScript registry", () => {
     const block = suite.slice(suite.indexOf("-- registry:begin"), suite.indexOf("-- registry:end"));
-    const rows = [
-      ...block.matchAll(/\('((?:public|private)\.\w+)',\s*'(\w+)',\s*(true|false)\)/g),
-    ].map((m) => `${m[1]}|${m[2]}|${m[3]}`);
+    const rows = [...block.matchAll(/\('((?:public|private)\.\w+)',\s*'(\w+)',\s*(true|false)\)/g)].map((m) => `${m[1]}|${m[2]}|${m[3]}`);
     const expected = TABLES.map((t) => `${t.name}|${t.kind}|${t.clientRead}`);
     expect(rows.sort()).toEqual(expected.sort());
   });
 
   it("every table has row level security enabled", () => {
-    for (const t of TABLES)
-      expect(sql, t.name).toContain(`alter table ${t.name} enable row level security`);
+    for (const t of TABLES) expect(sql, t.name).toContain(`alter table ${t.name} enable row level security`);
   });
 
   it("a tenant table has a shop_id column and a backend policy that pins it to the transaction's shop", () => {
     for (const t of TABLES.filter((x) => x.kind === "tenant")) {
       expect(tableStatement(t.name), t.name).toMatch(/\bshop_id uuid/);
-      const policies = [
-        ...sql.matchAll(
-          new RegExp(`create policy \\w+ on ${t.name.replace(".", "\\.")} [^;]*;`, "g"),
-        ),
-      ].map((m) => m[0]);
-      expect(
-        policies.some((p) => p.includes("private.current_shop_id()")),
-        t.name,
-      ).toBe(true);
+      const policies = [...sql.matchAll(new RegExp(`create policy \\w+ on ${t.name.replace(".", "\\.")} [^;]*;`, "g"))].map((m) => m[0]);
+      expect(policies.some((p) => p.includes("private.current_shop_id()")), t.name).toBe(true);
     }
   });
 
@@ -76,23 +52,15 @@ describe("tables", () => {
       const roles = (m[2] ?? "").split(",").map((r) => r.trim());
       if (roles.includes("anon")) throw new Error(`anon is granted on ${m[1]}`);
       if (!roles.includes("authenticated")) continue;
-      for (const t of (m[1] ?? "").split(",").map((x) => x.trim()))
-        if (/^(public|private)\./.test(t)) granted.add(t);
+      for (const t of (m[1] ?? "").split(",").map((x) => x.trim())) if (/^(public|private)\./.test(t)) granted.add(t);
     }
-    expect([...granted].sort()).toEqual(
-      TABLES.filter((t) => t.clientRead)
-        .map((t) => t.name)
-        .sort(),
-    );
+    expect([...granted].sort()).toEqual(TABLES.filter((t) => t.clientRead).map((t) => t.name).sort());
   });
 
   it("platform tables have no shop_id and no grant to the shop-scoped backend roles", () => {
     for (const t of TABLES.filter((x) => x.kind === "platform")) {
       expect(tableStatement(t.name), t.name).not.toMatch(/\bshop_id\b/);
-      const re = new RegExp(
-        `^grant [^;]*on[^;]*${t.name.replace(".", "\\.")}[^;]*to[^;]*app_(api|worker)`,
-        "ims",
-      );
+      const re = new RegExp(`^grant [^;]*on[^;]*${t.name.replace(".", "\\.")}[^;]*to[^;]*app_(api|worker)`, "ims");
       expect(sql, t.name).not.toMatch(re);
     }
   });
@@ -106,14 +74,12 @@ describe("tables", () => {
 describe("routes", () => {
   const declared = routeFiles.flatMap((file) => {
     const src = readFileSync(new URL(file, routesDir), "utf8");
-    return [...src.matchAll(/router\.(get|post|put|patch|delete)\(\s*"([^"]*)"([^]*?)=>/g)].map(
-      (m) => ({
-        file,
-        method: (m[1] as string).toUpperCase(),
-        path: m[2] as string,
-        head: m[3] as string,
-      }),
-    );
+    return [...src.matchAll(/router\.(get|post|put|patch|delete)\(\s*"([^"]*)"([^]*?)=>/g)].map((m) => ({
+      file,
+      method: (m[1] as string).toUpperCase(),
+      path: m[2] as string,
+      head: m[3] as string,
+    }));
   });
 
   it("every declared route is classified in the registry, and the registry has no ghost", () => {
@@ -124,15 +90,10 @@ describe("routes", () => {
 
   it("a shop route checks the membership and permission first, and applies the shop limit only after it", () => {
     for (const r of ROUTES.filter((x) => x.scope === "shop")) {
-      const d = declared.find(
-        (x) => x.file === r.file && x.method === r.method && x.path === r.path,
-      );
+      const d = declared.find((x) => x.file === r.file && x.method === r.method && x.path === r.path);
       expect(d, `${r.file} ${r.path}`).toBeDefined();
       // A router may keep the chain in `const guard = [...]` and spread it into each route.
-      const chain =
-        /const guard = \[([^\]]*)\]/.exec(
-          readFileSync(new URL(`../routes/${r.file}`, import.meta.url), "utf8"),
-        )?.[1] ?? "";
+      const chain = /const guard = \[([^\]]*)\]/.exec(readFileSync(new URL(`../routes/${r.file}`, import.meta.url), "utf8"))?.[1] ?? "";
       const head = (d?.head ?? "").replace("...guard", chain);
       const at = head.indexOf("requireShop(");
       expect(at, `${r.file} ${r.path} must use requireShop`).toBeGreaterThan(-1);
@@ -144,9 +105,7 @@ describe("routes", () => {
 
   it("a non-shop route never reads a shop id from the URL or the body", () => {
     for (const r of ROUTES.filter((x) => x.scope !== "shop")) {
-      const d = declared.find(
-        (x) => x.file === r.file && x.method === r.method && x.path === r.path,
-      );
+      const d = declared.find((x) => x.file === r.file && x.method === r.method && x.path === r.path);
       expect(d?.head ?? "", `${r.file} ${r.path}`).not.toContain("requireShop(");
       expect(r.path, r.path).not.toContain(":shopId");
     }
@@ -154,9 +113,7 @@ describe("routes", () => {
 
   it("the app mounts only registered prefixes (nothing under /admin until it is registered)", () => {
     // api is the router mounted at /v1, so its paths are relative to /v1
-    const mounts = [...appSource.matchAll(/\b(app|api)\.use\(\s*"(\/[^"]*)"/g)].map(
-      (m) => (m[1] === "api" ? "/v1" : "") + (m[2] as string),
-    );
+    const mounts = [...appSource.matchAll(/\b(app|api)\.use\(\s*"(\/[^"]*)"/g)].map((m) => (m[1] === "api" ? "/v1" : "") + (m[2] as string));
     for (const m of mounts) {
       if (m.startsWith("/admin")) expect(ADMIN_SURFACES, m).toContain(m);
       else expect(ALLOWED_MOUNTS, m).toContain(m);

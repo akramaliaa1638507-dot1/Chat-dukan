@@ -16,10 +16,7 @@ export function createTelegramProvider(): WebhookProvider {
   return {
     key: TELEGRAM_PROVIDER_KEY,
     secretScope: "account",
-    scheme: {
-      kind: "custom",
-      verify: ({ headers, secrets }) => verifyTelegramSecret(headers, secrets),
-    },
+    scheme: { kind: "custom", verify: ({ headers, secrets }) => verifyTelegramSecret(headers, secrets) },
     // Telegram updates are small; text is at most 4096 characters.
     maxBodyBytes: 64 * 1024,
     peekAccount: (_raw, headers) => peekBotId(headers),
@@ -31,8 +28,7 @@ export function createTelegramProvider(): WebhookProvider {
         throw new WebhookParseError("body is not JSON");
       }
       const x = extractTelegram(payload);
-      if (x.kind === "ignored" && x.updateId === null)
-        throw new WebhookParseError("body is not a Telegram update");
+      if (x.kind === "ignored" && x.updateId === null) throw new WebhookParseError("body is not a Telegram update");
       const account = peekBotId(headers);
       return {
         eventType: x.kind === "message" ? "message" : "ignored",
@@ -41,10 +37,7 @@ export function createTelegramProvider(): WebhookProvider {
         externalAccountId: account,
         occurredAt: x.kind === "message" ? x.message.sentAt : null,
         // Only a message is kept; the inbox does not store what the shop will never see.
-        payload:
-          x.kind === "message"
-            ? { update_id: x.updateId, bot_id: account, message: x.message }
-            : { update_id: x.updateId, ignored: x.reason },
+        payload: x.kind === "message" ? { update_id: x.updateId, bot_id: account, message: x.message } : { update_id: x.updateId, ignored: x.reason },
       };
     },
   };

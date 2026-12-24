@@ -4,8 +4,7 @@ import type { CreateMemoryRequest, UpdateMemoryRequest } from "../schemas/ai-mem
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
-const root = (userId: string | null, shopId: string | null) =>
-  ["me", userId, "shops", shopId, "ai-memory"] as const;
+const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "ai-memory"] as const;
 
 /** The memory items of the active shop (phase 33B-3e). Needs ai.use. Expired items are in the list, marked. */
 export function useMemoryItems(shopId: string | null, enabled = true) {
@@ -23,10 +22,7 @@ export function useAddMemory(shopId: string | null) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: (body: CreateMemoryRequest) =>
-      shopId === null
-        ? Promise.reject(new Error("no active shop"))
-        : addMemory(client, shopId, body),
+    mutationFn: (body: CreateMemoryRequest) => (shopId === null ? Promise.reject(new Error("no active shop")) : addMemory(client, shopId, body)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: root(user?.id ?? null, shopId) }),
   });
 }
@@ -36,10 +32,7 @@ export function useUpdateMemory(shopId: string | null) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: (v: { itemId: string; body: UpdateMemoryRequest }) =>
-      shopId === null
-        ? Promise.reject(new Error("no active shop"))
-        : updateMemory(client, shopId, v.itemId, v.body),
+    mutationFn: (v: { itemId: string; body: UpdateMemoryRequest }) => (shopId === null ? Promise.reject(new Error("no active shop")) : updateMemory(client, shopId, v.itemId, v.body)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: root(user?.id ?? null, shopId) }),
   });
 }
@@ -49,10 +42,7 @@ export function useDeleteMemory(shopId: string | null) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: (itemId: string) =>
-      shopId === null
-        ? Promise.reject(new Error("no active shop"))
-        : deleteMemory(client, shopId, itemId),
+    mutationFn: (itemId: string) => (shopId === null ? Promise.reject(new Error("no active shop")) : deleteMemory(client, shopId, itemId)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: root(user?.id ?? null, shopId) }),
   });
 }

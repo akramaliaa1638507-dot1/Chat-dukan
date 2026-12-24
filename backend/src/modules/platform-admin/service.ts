@@ -19,41 +19,19 @@ export interface PlatformAdminService {
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, {
-    get: () => () =>
-      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
-  });
-export const unavailablePlatformAdminService: PlatformAdminService =
-  unavailable<PlatformAdminService>();
+  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+export const unavailablePlatformAdminService: PlatformAdminService = unavailable<PlatformAdminService>();
 
 const invalid = (issues: { path: PropertyKey[]; message: string }[]): HttpError =>
-  new HttpError(
-    422,
-    "validation_error",
-    "Validation failed",
-    undefined,
-    {},
-    issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })),
-  );
+  new HttpError(422, "validation_error", "Validation failed", undefined, {}, issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
 
 /** Database refusals of migration 44 become clear answers. Anything else goes to the error handler. */
 export function mapAdminDbError(err: unknown): unknown {
-  const code =
-    typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+  const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
   if (code === "CD070") return new HttpError(403, "forbidden", "Not allowed");
   if (code === "CD071") return new HttpError(404, "not_found", "Not found");
-  if (code === "CD072")
-    return new HttpError(
-      409,
-      "already_corrected",
-      "This entry was already corrected; correct the newer one",
-    );
-  if (code === "CD067" || code === "23514" || code === "22P02")
-    return new HttpError(
-      422,
-      "validation_error",
-      "The values do not meet the rules of the database",
-    );
+  if (code === "CD072") return new HttpError(409, "already_corrected", "This entry was already corrected; correct the newer one");
+  if (code === "CD067" || code === "23514" || code === "22P02") return new HttpError(422, "validation_error", "The values do not meet the rules of the database");
   return err;
 }
 
@@ -65,9 +43,7 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-export function createPlatformAdminService(deps: {
-  repo: PlatformAdminRepo;
-}): PlatformAdminService {
+export function createPlatformAdminService(deps: { repo: PlatformAdminRepo }): PlatformAdminService {
   const { repo } = deps;
   const parseId = (id: string): string => {
     const p = idSchema.safeParse(id);

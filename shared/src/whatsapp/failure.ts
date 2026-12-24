@@ -4,21 +4,9 @@
  * `meta_<digits>` (Meta's own error number from a status report) or `meta_error`. This file only turns that code into the key of a
  * sentence both screens translate, so web and mobile say the same thing. The code is never shown raw except Meta's number.
  */
-const OWN_REASONS = [
-  "window_closed",
-  "not_connected",
-  "no_credential",
-  "rejected",
-  "template_not_approved",
-  "unsupported_content",
+const OWN_REASONS = ["window_closed", "not_connected", "no_credential", "rejected", "template_not_approved", "unsupported_content",
   // Telegram (phase 169): written by modules/telegram/send.ts. Own codes so the sentence does not name WhatsApp.
-  "bot_blocked",
-  "chat_not_found",
-  "bad_token",
-  "telegram_not_connected",
-  "telegram_no_credential",
-  "telegram_rejected",
-] as const;
+  "bot_blocked", "chat_not_found", "bad_token", "telegram_not_connected", "telegram_no_credential", "telegram_rejected"] as const;
 
 /**
  * Meta's error number for "the 24 hour window is over" (public guides, NOT checked against Meta's documentation: brief item 215 and 222).
@@ -35,10 +23,8 @@ export interface FailedReasonText {
 
 export function failedReasonText(reason: string | null | undefined): FailedReasonText {
   if (!reason) return { key: "conversations.failed.unknown", values: {} };
-  if (reason === META_WINDOW_ERROR)
-    return { key: "conversations.failed.window_closed", values: {} };
-  if ((OWN_REASONS as readonly string[]).includes(reason))
-    return { key: `conversations.failed.${reason}`, values: {} };
+  if (reason === META_WINDOW_ERROR) return { key: "conversations.failed.window_closed", values: {} };
+  if ((OWN_REASONS as readonly string[]).includes(reason)) return { key: `conversations.failed.${reason}`, values: {} };
   const m = /^meta_([0-9]{1,8})$/.exec(reason);
   if (m?.[1]) return { key: "conversations.failed.meta", values: { code: m[1] } };
   if (reason === "meta_error") return { key: "conversations.failed.meta_unknown", values: {} };

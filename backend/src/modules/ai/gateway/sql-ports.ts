@@ -5,16 +5,7 @@ import type { TxRunner } from "../../../db/pool.js";
 import { isAiBlocked } from "../kill-switch.js";
 import { PROVIDER_KEYS } from "../provider/index.js";
 import { getActivePrompts } from "../prompts/sql-ports.js";
-import type {
-  AudioRouteRow,
-  BudgetAnswer,
-  GatewayPorts,
-  ModelPrice,
-  RateAnswer,
-  RouteRow,
-  RunLimits,
-  RunRecord,
-} from "./types.js";
+import type { AudioRouteRow, BudgetAnswer, GatewayPorts, ModelPrice, RateAnswer, RouteRow, RunLimits, RunRecord } from "./types.js";
 
 /**
  * The real ports of the gateway (phase 24B): SQL behind the `GatewayPorts` interface. Every call runs in its own short job transaction
@@ -34,40 +25,19 @@ const priceAnswer = z.object({
   audio_per_minute_micro: z.number().int().nonnegative().nullable().optional(),
   currency: z.string().length(3),
 });
-const audioRouteAnswer = z.object({
-  primary: target,
-  fallback: target.nullable(),
-  allowed_kinds: z.array(z.enum(AGENT_KINDS)),
-});
-const bigNum = z
-  .union([z.number(), z.string()])
-  .nullable()
-  .transform((v) => (v === null ? null : Number(v)))
-  .refine((v) => v === null || Number.isSafeInteger(v), "not a safe integer");
+const audioRouteAnswer = z.object({ primary: target, fallback: target.nullable(), allowed_kinds: z.array(z.enum(AGENT_KINDS)) });
+const bigNum = z.union([z.number(), z.string()]).nullable().transform((v) => (v === null ? null : Number(v))).refine((v) => v === null || Number.isSafeInteger(v), "not a safe integer");
 const limitsRow = z.object({ max_run: bigNum, remaining: bigNum });
-const countRow = z.object({
-  shop_calls: bigNum,
-  conversation_calls: bigNum,
-  recent_refusals: bigNum,
-});
+const countRow = z.object({ shop_calls: bigNum, conversation_calls: bigNum, recent_refusals: bigNum });
 const budgetAnswer = z.object({ allowed: z.boolean(), currency: z.string().length(3).nullable() });
 /** Phase 93: the answer of `private.ai_platform_limits`. The whole answer is null when the agent is not the platform Company AI. */
 const platformLimitsAnswer = z.object({ max_run: bigNum, remaining: bigNum });
 
 /** Phase 33-2B-1: the default limits on how often AI calls may be made (see `config.ts`). */
-export interface CallRates {
-  shopPerMinute: number;
-  conversationPerHour: number;
-  pauseAfterRefusals: number;
-}
-export const DEFAULT_CALL_RATES: CallRates = {
-  shopPerMinute: 120,
-  conversationPerHour: 40,
-  pauseAfterRefusals: 50,
-};
+export interface CallRates { shopPerMinute: number; conversationPerHour: number; pauseAfterRefusals: number }
+export const DEFAULT_CALL_RATES: CallRates = { shopPerMinute: 120, conversationPerHour: 40, pauseAfterRefusals: 50 };
 /** Phase 33-2B-2: the reason text of the automatic pause. The merchant sees it next to the switch (33-1 screens). */
-export const AUTO_PAUSE_REASON =
-  "auto_pause: the AI call rate limit refused this agent many times in 10 minutes";
+export const AUTO_PAUSE_REASON = "auto_pause: the AI call rate limit refused this agent many times in 10 minutes";
 
 /** The part of the flags service the gateway needs (a test can pass a tiny stand-in). */
 export type GatewayFlags = Pick<FeatureFlagsService, "isEnabled">;
@@ -77,37 +47,20 @@ export type GatewayFlags = Pick<FeatureFlagsService, "isEnabled">;
  * company assistant (flag `ai.company_assistant.enabled`) are covered; the customer chat agent is not (its own switches are the kill switches and the agent status).
  * Any error reading the flags means BLOCKED, like every other doubt in the gateway.
  */
-async function blockedByFlag(
-  flags: GatewayFlags | undefined,
-  ctx: { agentKind: string; shopId: string | null },
-): Promise<boolean> {
+async function blockedByFlag(flags: GatewayFlags | undefined, ctx: { agentKind: string; shopId: string | null }): Promise<boolean> {
   if (!flags) return false;
-  if (ctx.agentKind === "company_assistant")
-    return !(await flags.isEnabled("ai.company_assistant.enabled"));
-  if (ctx.agentKind === "merchant_assistant")
-    return !(await flags.isEnabled("ai.merchant_assistant.enabled", { shopId: ctx.shopId }));
+  if (ctx.agentKind === "company_assistant") return !(await flags.isEnabled("ai.company_assistant.enabled"));
+  if (ctx.agentKind === "merchant_assistant") return !(await flags.isEnabled("ai.merchant_assistant.enabled", { shopId: ctx.shopId }));
   return false;
 }
 
-export function pgGatewayPorts(deps: {
-  tx: TxRunner;
-  disabledScopes: readonly string[];
-  rates?: CallRates;
-  now?: () => number;
-  flags?: GatewayFlags;
-}): GatewayPorts {
+export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly string[]; rates?: CallRates; now?: () => number; flags?: GatewayFlags }): GatewayPorts {
   const { tx } = deps;
   const rates = deps.rates ?? DEFAULT_CALL_RATES;
   return {
     isBlocked: async (ctx) =>
       (await blockedByFlag(deps.flags, ctx)) ||
-      tx.inJobTx(ctx.shopId, (q) =>
-        isAiBlocked(q, deps.disabledScopes, {
-          scope: ctx.scope,
-          shopId: ctx.shopId,
-          agentKind: ctx.agentKind,
-        }),
-      ),
+      tx.inJobTx(ctx.shopId, (q) => isAiBlocked(q, deps.disabledScopes, { scope: ctx.scope, shopId: ctx.shopId, agentKind: ctx.agentKind })),
 
     async budget(ctx): Promise<BudgetAnswer> {
       if (ctx.scope === "platform") {
@@ -115,14 +68,10 @@ export function pgGatewayPorts(deps: {
         // Company AI (`ai_platform_limits` answers null for any other id, so a call that could not be written to `platform_ai_runs` is never made).
         try {
           const { rows } = await tx.inJobTx(null, (q) =>
-            q.query<{ b: unknown; l: unknown }>(
-              "select private.ai_platform_budget_check($1) as b, private.ai_platform_limits($2) as l",
-              [ctx.agentKind, ctx.agentId],
-            ),
+            q.query<{ b: unknown; l: unknown }>("select private.ai_platform_budget_check($1) as b, private.ai_platform_limits($2) as l", [ctx.agentKind, ctx.agentId]),
           );
           const b = budgetAnswer.safeParse(rows[0]?.b);
-          if (!b.success || !b.data.allowed || rows[0]?.l === null || rows[0]?.l === undefined)
-            return { allowed: false, currency: null };
+          if (!b.success || !b.data.allowed || rows[0]?.l === null || rows[0]?.l === undefined) return { allowed: false, currency: null };
           return b.data;
         } catch {
           return { allowed: false, currency: null };
@@ -132,10 +81,7 @@ export function pgGatewayPorts(deps: {
       try {
         const shopId = ctx.shopId;
         const { rows } = await tx.inJobTx(shopId, (q) =>
-          q.query<{ b: unknown }>("select private.ai_budget_check($1, $2) as b", [
-            shopId,
-            ctx.agentKind,
-          ]),
+          q.query<{ b: unknown }>("select private.ai_budget_check($1, $2) as b", [shopId, ctx.agentKind]),
         );
         const parsed = budgetAnswer.safeParse(rows[0]?.b);
         return parsed.success ? parsed.data : { allowed: false, currency: null };
@@ -162,14 +108,11 @@ export function pgGatewayPorts(deps: {
         ),
       );
       const p = countRow.parse(rows[0]);
-      if (p.shop_calls === null || p.conversation_calls === null || p.recent_refusals === null)
-        throw new Error("rate answer without numbers");
+      if (p.shop_calls === null || p.conversation_calls === null || p.recent_refusals === null) throw new Error("rate answer without numbers");
       // 0 turns the automatic pause off. The refusals are counted before this one is written, so "reaches the number" pauses on the next refusal.
       const pause = rates.pauseAfterRefusals > 0 && p.recent_refusals >= rates.pauseAfterRefusals;
-      if (p.shop_calls >= rates.shopPerMinute)
-        return { allowed: false, reason: "shop_rate", pause };
-      if (p.conversation_calls >= rates.conversationPerHour)
-        return { allowed: false, reason: "conversation_rate", pause };
+      if (p.shop_calls >= rates.shopPerMinute) return { allowed: false, reason: "shop_rate", pause };
+      if (p.conversation_calls >= rates.conversationPerHour) return { allowed: false, reason: "conversation_rate", pause };
       return { allowed: true, reason: null };
     },
 
@@ -177,9 +120,7 @@ export function pgGatewayPorts(deps: {
       if (ctx.scope === "platform") {
         // Phase 93. The platform budget rows are read through one definer function (no grant on the table). Null means the agent is not the platform
         // Company AI: that throws, and a throw refuses the call (fail closed), as for a shop.
-        const { rows } = await tx.inJobTx(null, (q) =>
-          q.query<{ l: unknown }>("select private.ai_platform_limits($1) as l", [ctx.agentId]),
-        );
+        const { rows } = await tx.inJobTx(null, (q) => q.query<{ l: unknown }>("select private.ai_platform_limits($1) as l", [ctx.agentId]));
         const raw = rows[0]?.l;
         if (raw === null || raw === undefined) throw new Error("platform limits refused");
         const p = platformLimitsAnswer.parse(raw);
@@ -204,32 +145,20 @@ export function pgGatewayPorts(deps: {
         ),
       );
       const p = limitsRow.parse(rows[0]);
-      return {
-        maxRunMicros: p.max_run,
-        remainingMicros: p.remaining === null ? null : Math.max(0, p.remaining),
-      };
+      return { maxRunMicros: p.max_run, remainingMicros: p.remaining === null ? null : Math.max(0, p.remaining) };
     },
 
     async getRoute(name): Promise<RouteRow | null> {
-      const { rows } = await tx.inJobTx(null, (q) =>
-        q.query<{ r: unknown }>("select private.ai_get_route($1) as r", [name]),
-      );
+      const { rows } = await tx.inJobTx(null, (q) => q.query<{ r: unknown }>("select private.ai_get_route($1) as r", [name]));
       const raw = rows[0]?.r;
       if (raw === null || raw === undefined) return null;
       const p = routeAnswer.safeParse(raw);
       if (!p.success) return null;
-      return {
-        primary: p.data.primary,
-        fallback: p.data.fallback,
-        allowedKinds: p.data.allowed_kinds,
-        needsVision: p.data.needs_vision,
-      };
+      return { primary: p.data.primary, fallback: p.data.fallback, allowedKinds: p.data.allowed_kinds, needsVision: p.data.needs_vision };
     },
 
     async getPrice(provider, model): Promise<ModelPrice | null> {
-      const { rows } = await tx.inJobTx(null, (q) =>
-        q.query<{ p: unknown }>("select private.ai_get_price($1, $2) as p", [provider, model]),
-      );
+      const { rows } = await tx.inJobTx(null, (q) => q.query<{ p: unknown }>("select private.ai_get_price($1, $2) as p", [provider, model]));
       const raw = rows[0]?.p;
       if (raw === null || raw === undefined) return null;
       const p = priceAnswer.safeParse(raw);
@@ -238,25 +167,17 @@ export function pgGatewayPorts(deps: {
         inputPerMillionMicro: p.data.input_per_million_micro,
         outputPerMillionMicro: p.data.output_per_million_micro,
         currency: p.data.currency,
-        ...(p.data.audio_per_minute_micro === null || p.data.audio_per_minute_micro === undefined
-          ? {}
-          : { audioPerMinuteMicro: p.data.audio_per_minute_micro }),
+        ...(p.data.audio_per_minute_micro === null || p.data.audio_per_minute_micro === undefined ? {} : { audioPerMinuteMicro: p.data.audio_per_minute_micro }),
       };
     },
 
     async getAudioRoute(name): Promise<AudioRouteRow | null> {
-      const { rows } = await tx.inJobTx(null, (q) =>
-        q.query<{ r: unknown }>("select private.ai_get_audio_route($1) as r", [name]),
-      );
+      const { rows } = await tx.inJobTx(null, (q) => q.query<{ r: unknown }>("select private.ai_get_audio_route($1) as r", [name]));
       const raw = rows[0]?.r;
       if (raw === null || raw === undefined) return null;
       const p = audioRouteAnswer.safeParse(raw);
       if (!p.success) return null;
-      return {
-        primary: p.data.primary,
-        fallback: p.data.fallback,
-        allowedKinds: p.data.allowed_kinds,
-      };
+      return { primary: p.data.primary, fallback: p.data.fallback, allowedKinds: p.data.allowed_kinds };
     },
 
     getActivePrompts: (query) => getActivePrompts(tx, query),
@@ -287,22 +208,8 @@ export function pgGatewayPorts(deps: {
         await tx.inJobTx(null, (q) =>
           q.query(
             "select private.record_platform_ai_run($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
-            [
-              r.correlationId.slice(0, 100),
-              r.agentId,
-              r.route.slice(0, 64),
-              r.status,
-              r.provider,
-              r.model,
-              r.routeUsed,
-              r.attempts,
-              r.inputTokens,
-              r.outputTokens,
-              r.costMicro,
-              r.currency,
-              r.durationMs,
-              r.errorReason === null ? null : r.errorReason.slice(0, 64),
-            ],
+            [r.correlationId.slice(0, 100), r.agentId, r.route.slice(0, 64), r.status, r.provider, r.model, r.routeUsed, r.attempts,
+             r.inputTokens, r.outputTokens, r.costMicro, r.currency, r.durationMs, r.errorReason === null ? null : r.errorReason.slice(0, 64)],
           ),
         );
         return;
@@ -314,29 +221,8 @@ export function pgGatewayPorts(deps: {
           `insert into public.ai_runs (correlation_id, agent_kind, agent_id, shop_id, route, status, provider, model, route_used, attempts,
              input_tokens, output_tokens, cost_micro, currency, duration_ms, error_reason, shared_prompt_id, shop_prompt_id, is_repair, audio_seconds, conversation_id)
            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
-          [
-            r.correlationId,
-            r.agentKind,
-            r.agentId,
-            shopId,
-            r.route.slice(0, 64),
-            r.status,
-            r.provider,
-            r.model,
-            r.routeUsed,
-            r.attempts,
-            r.inputTokens,
-            r.outputTokens,
-            r.costMicro,
-            r.currency,
-            r.durationMs,
-            r.errorReason,
-            r.sharedPromptId,
-            r.shopPromptId,
-            r.isRepair,
-            r.audioSeconds ?? 0,
-            r.conversationId ?? null,
-          ],
+          [r.correlationId, r.agentKind, r.agentId, shopId, r.route.slice(0, 64), r.status, r.provider, r.model, r.routeUsed, r.attempts,
+           r.inputTokens, r.outputTokens, r.costMicro, r.currency, r.durationMs, r.errorReason, r.sharedPromptId, r.shopPromptId, r.isRepair, r.audioSeconds ?? 0, r.conversationId ?? null],
         ),
       );
     },
