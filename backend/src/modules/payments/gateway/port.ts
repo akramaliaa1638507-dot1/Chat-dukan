@@ -61,5 +61,9 @@ export interface PaymentGateway {
 
 /** Where the service gets the merchant's credentials. Phase 108 fills it from the secret store; null means "not connected". */
 export interface GatewayCredentials {
-  load(shopId: string, integrationAccountId: string, providerKey: string): Promise<GatewayAccount | null>;
+  load(
+    shopId: string,
+    integrationAccountId: string,
+    providerKey: string,
+  ): Promise<GatewayAccount | null>;
 }

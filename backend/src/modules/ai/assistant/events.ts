@@ -9,7 +9,11 @@ import { assistantThreadKey } from "../runtime/merchant-prepare.js";
  */
 export const ASSISTANT_MESSAGE_EVENT = "ai.assistant_message";
 
-export function assistantMessageEvent(shopId: string, threadId: string, messageId: string): OutboxEventInput {
+export function assistantMessageEvent(
+  shopId: string,
+  threadId: string,
+  messageId: string,
+): OutboxEventInput {
   return {
     shopId,
     eventType: ASSISTANT_MESSAGE_EVENT,

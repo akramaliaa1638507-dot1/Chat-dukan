@@ -13,14 +13,20 @@ export interface NotesService {
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+  new Proxy({} as T, {
+    get: () => () =>
+      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  });
 export const unavailableNotesService: NotesService = unavailable<NotesService>();
 
 export function createNotesService(deps: { tx: TxRunner; repo: NotesRepo }): NotesService {
   const { tx, repo } = deps;
   return {
     list: (userId, shopId, conversationId, limit) => {
-      if (!UUID.test(conversationId)) return Promise.reject(new HttpError(404, "conversation_not_found", "Conversation not found"));
+      if (!UUID.test(conversationId))
+        return Promise.reject(
+          new HttpError(404, "conversation_not_found", "Conversation not found"),
+        );
       const n = Math.min(Math.max(limit ?? 50, 1), 100);
       return tx.inShopTx(userId, shopId, (q) => repo.list(q, shopId, conversationId, n));
     },

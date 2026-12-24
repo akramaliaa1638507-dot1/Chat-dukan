@@ -5,19 +5,50 @@ import type { InboundService } from "../conversations/inbound.js";
 import { TELEGRAM_PROVIDER_KEY } from "./provider.js";
 
 const TYPES = new Set(["text", "image", "video", "document", "audio"]);
-type Stored = { botId: string; chatId: string; externalMessageId: string; contentType: "text" | "image" | "video" | "document" | "audio"; text: string; name: string | null; username: string | null };
+type Stored = {
+  botId: string;
+  chatId: string;
+  externalMessageId: string;
+  contentType: "text" | "image" | "video" | "document" | "audio";
+  text: string;
+  name: string | null;
+  username: string | null;
+};
 
 /** Reads the payload that the provider stored (`{ update_id, bot_id, message }`); null for an event that carries no message (an ignored update, or a payload already blanked). */
 function readStored(payload: unknown): Stored | null {
-  const p = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : null;
-  const m = typeof p?.["message"] === "object" && p["message"] !== null ? (p["message"] as Record<string, unknown>) : null;
+  const p =
+    typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : null;
+  const m =
+    typeof p?.["message"] === "object" && p["message"] !== null
+      ? (p["message"] as Record<string, unknown>)
+      : null;
   if (p === null || m === null) return null;
   const botId = p["bot_id"];
-  const { chatId, externalMessageId, contentType, text, name, username } = m as Record<string, unknown>;
-  if (typeof botId !== "string" || !/^[0-9]{5,20}$/.test(botId)) throw new PermanentJobError("telegram event does not name its bot");
-  if (typeof chatId !== "string" || !/^-?[0-9]{1,20}$/.test(chatId) || typeof externalMessageId !== "string" || externalMessageId.length > 60) throw new PermanentJobError("telegram message is malformed");
-  if (typeof contentType !== "string" || !TYPES.has(contentType) || typeof text !== "string") throw new PermanentJobError("telegram message is malformed");
-  return { botId, chatId, externalMessageId, contentType: contentType as Stored["contentType"], text, name: typeof name === "string" ? name : null, username: typeof username === "string" ? username : null };
+  const { chatId, externalMessageId, contentType, text, name, username } = m as Record<
+    string,
+    unknown
+  >;
+  if (typeof botId !== "string" || !/^[0-9]{5,20}$/.test(botId))
+    throw new PermanentJobError("telegram event does not name its bot");
+  if (
+    typeof chatId !== "string" ||
+    !/^-?[0-9]{1,20}$/.test(chatId) ||
+    typeof externalMessageId !== "string" ||
+    externalMessageId.length > 60
+  )
+    throw new PermanentJobError("telegram message is malformed");
+  if (typeof contentType !== "string" || !TYPES.has(contentType) || typeof text !== "string")
+    throw new PermanentJobError("telegram message is malformed");
+  return {
+    botId,
+    chatId,
+    externalMessageId,
+    contentType: contentType as Stored["contentType"],
+    text,
+    name: typeof name === "string" ? name : null,
+    username: typeof username === "string" ? username : null,
+  };
 }
 
 /**
@@ -56,7 +87,8 @@ export function createTelegramHandler(deps: { inbound: InboundService }): Webhoo
         integrationAccountId: accountId,
         webhookEventId: ctx.event.id,
       });
-      if (result.status === "dropped") ctx.logger.warn({ reason: result.reason }, "telegram message was dropped");
+      if (result.status === "dropped")
+        ctx.logger.warn({ reason: result.reason }, "telegram message was dropped");
     } catch (err) {
       if (!(err instanceof InboundError)) throw err;
       ctx.logger.warn({ code: err.code }, "telegram message skipped");

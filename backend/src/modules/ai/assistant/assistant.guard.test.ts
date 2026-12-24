@@ -15,7 +15,8 @@ describe("assistant API guards", () => {
     const reads = [...repo.matchAll(/\$\{THREAD_SELECT\} where[^`]*`/g)].map((m) => m[0]);
     expect(reads.length).toBeGreaterThanOrEqual(2);
     for (const r of reads) expect(r).toMatch(/t\.shop_id = \$\d/);
-    for (const m of repo.matchAll(/(update|delete from) public\.ai_assistant_threads[^`]*`/g)) expect(m[0]).toMatch(/shop_id = \$\d and user_id = \$\d/);
+    for (const m of repo.matchAll(/(update|delete from) public\.ai_assistant_threads[^`]*`/g))
+      expect(m[0]).toMatch(/shop_id = \$\d and user_id = \$\d/);
     expect(repo.match(/user_id = \$\d/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
   });
   it("the repo never updates or deletes a message", () => {
@@ -30,7 +31,11 @@ describe("assistant API guards", () => {
     expect(service).not.toMatch(/body\.(user_id|shop_id|userId|shopId|agent_id)/);
   });
   it("every route needs ai.use and checks the shop first", () => {
-    const routes = [...route.matchAll(/router\.(get|post|patch|delete)\(\s*"([^"]*)",\s*requireShop\(identity, "([^"]*)"\)/g)];
+    const routes = [
+      ...route.matchAll(
+        /router\.(get|post|patch|delete)\(\s*"([^"]*)",\s*requireShop\(identity, "([^"]*)"\)/g,
+      ),
+    ];
     expect(routes).toHaveLength(7);
     for (const r of routes) expect(r[3]).toBe("ai.use");
     expect(route).not.toMatch(/req\.(body|query)\.(user|shop|agent)/);
@@ -46,7 +51,9 @@ describe("assistant API guards", () => {
     expect(migration).toContain("security definer");
     expect(migration).toContain("set search_path = ''");
     expect(migration).toContain("revoke all on function private.ai_shop_profile() from public;");
-    expect(migration).toMatch(/grant execute on function private\.ai_shop_profile\(\) to app_worker;/);
+    expect(migration).toMatch(
+      /grant execute on function private\.ai_shop_profile\(\) to app_worker;/,
+    );
     expect(migration).not.toMatch(/to app_api/);
   });
 });

@@ -26,11 +26,31 @@ export interface FlagDefinition {
 
 export const FEATURE_FLAGS = {
   // A country is live for signup, onboarding and packs only when this is on for it. The server setting ENABLED_COUNTRIES stays the way until phase 147 switches the code over.
-  "country.enabled": { scopes: ["country"], default: false, description: "The country is live: merchants can sign up and set up shops there." },
-  "ai.merchant_assistant.enabled": { scopes: ["global", "shop"], default: true, description: "The merchant assistant may run (for everyone, or for one shop)." },
-  "ai.company_assistant.enabled": { scopes: ["global"], default: true, description: "The company assistant (platform AI) may run." },
-  "channel.whatsapp.enabled": { scopes: ["global", "country", "shop"], default: true, description: "WhatsApp: new work is accepted. Off keeps old records and history." },
-  "channel.web_chat.enabled": { scopes: ["global", "country", "shop"], default: true, description: "Website live chat: new work is accepted. Off keeps old records and history." },
+  "country.enabled": {
+    scopes: ["country"],
+    default: false,
+    description: "The country is live: merchants can sign up and set up shops there.",
+  },
+  "ai.merchant_assistant.enabled": {
+    scopes: ["global", "shop"],
+    default: true,
+    description: "The merchant assistant may run (for everyone, or for one shop).",
+  },
+  "ai.company_assistant.enabled": {
+    scopes: ["global"],
+    default: true,
+    description: "The company assistant (platform AI) may run.",
+  },
+  "channel.whatsapp.enabled": {
+    scopes: ["global", "country", "shop"],
+    default: true,
+    description: "WhatsApp: new work is accepted. Off keeps old records and history.",
+  },
+  "channel.web_chat.enabled": {
+    scopes: ["global", "country", "shop"],
+    default: true,
+    description: "Website live chat: new work is accepted. Off keeps old records and history.",
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FEATURE_FLAGS;
@@ -62,7 +82,11 @@ export interface FlagAnswer {
   source: FlagSource;
 }
 
-export function resolveFlag(key: string, rows: readonly FlagRow[], ctx: FlagContext = {}): FlagAnswer {
+export function resolveFlag(
+  key: string,
+  rows: readonly FlagRow[],
+  ctx: FlagContext = {},
+): FlagAnswer {
   if (!isFlagKey(key)) return { enabled: false, source: "unknown_key" };
   const def: FlagDefinition = FEATURE_FLAGS[key];
   const applying = rows.filter((r) => {

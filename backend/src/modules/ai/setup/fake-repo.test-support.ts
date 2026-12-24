@@ -34,7 +34,8 @@ export function makeFake() {
       state.agents.set(shopId, row);
       return row;
     },
-    grants: async (_q, _shopId, agentId) => [...state.grants.entries()].filter(([k]) => k.startsWith(`${agentId}:`)).map(([, g]) => g),
+    grants: async (_q, _shopId, agentId) =>
+      [...state.grants.entries()].filter(([k]) => k.startsWith(`${agentId}:`)).map(([, g]) => g),
     setGrant: async (_q, _shopId, agentId, toolKey, enabled, limits) => {
       state.writes.push("setGrant");
       const row = { toolKey, enabled, limits };
@@ -42,15 +43,33 @@ export function makeFake() {
       return row;
     },
   };
-  const q: Queryable = { query: async (sql: string, values?: unknown[]) => {
-    if (sql.includes("audit_logs")) state.audits.push(String((values ?? []).find((v) => typeof v === "string" && /^ai_(assistant|tool_grant)\.[a-z_]+$/.test(v))));
-    return { rows: [] as never[], rowCount: 0 };
-  } };
+  const q: Queryable = {
+    query: async (sql: string, values?: unknown[]) => {
+      if (sql.includes("audit_logs"))
+        state.audits.push(
+          String(
+            (values ?? []).find(
+              (v) => typeof v === "string" && /^ai_(assistant|tool_grant)\.[a-z_]+$/.test(v),
+            ),
+          ),
+        );
+      return { rows: [] as never[], rowCount: 0 };
+    },
+  };
   const tx: TxRunner = {
-    inShopTx: (_u, _s, fn) => { state.txKinds.push("shop"); return fn(q); },
-    inJobTx: () => { throw new Error("not used: a person sets the assistant up"); },
-    inAgentTx: () => { throw new Error("not used: the AI never changes its own set-up"); },
-    inUserTx: () => { throw new Error("not used"); },
+    inShopTx: (_u, _s, fn) => {
+      state.txKinds.push("shop");
+      return fn(q);
+    },
+    inJobTx: () => {
+      throw new Error("not used: a person sets the assistant up");
+    },
+    inAgentTx: () => {
+      throw new Error("not used: the AI never changes its own set-up");
+    },
+    inUserTx: () => {
+      throw new Error("not used");
+    },
   };
   return { repo, tx, state };
 }

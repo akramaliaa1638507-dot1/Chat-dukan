@@ -45,7 +45,13 @@ export default tseslint.config(
     files: ["frontend/public/widget.js"],
     languageOptions: {
       sourceType: "script",
-      globals: { document: "readonly", window: "readonly", URL: "readonly", navigator: "readonly", fetch: "readonly" },
+      globals: {
+        document: "readonly",
+        window: "readonly",
+        URL: "readonly",
+        navigator: "readonly",
+        fetch: "readonly",
+      },
     },
     rules: {
       "@typescript-eslint/no-unused-vars": ["error", { caughtErrors: "none" }],

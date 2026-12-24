@@ -5,8 +5,13 @@ import { toPictureHint } from "./repo.js";
 describe("toPictureHint", () => {
   it("keeps only kind, summary and needs_merchant, never payment fields", () => {
     const stored = {
-      kind: "payment_screenshot", confidence_milli: 900, legible: true, summary: "Receipt", needs_merchant: true,
-      amount_minor: 150000, payment: { amount_text: "1500", transaction_id: "T123" },
+      kind: "payment_screenshot",
+      confidence_milli: 900,
+      legible: true,
+      summary: "Receipt",
+      needs_merchant: true,
+      amount_minor: 150000,
+      payment: { amount_text: "1500", transaction_id: "T123" },
     };
     const hint = toPictureHint(stored);
     expect(hint).toEqual({ kind: "payment_screenshot", summary: "Receipt", needs_merchant: true });
@@ -15,7 +20,17 @@ describe("toPictureHint", () => {
   });
 
   it("gives null for an empty column and for anything unexpected", () => {
-    for (const bad of [null, undefined, "x", 5, [], {}, { kind: "nope", summary: "", needs_merchant: false }, { kind: "other", summary: 1, needs_merchant: false }, { kind: "other", summary: "", needs_merchant: "yes" }]) {
+    for (const bad of [
+      null,
+      undefined,
+      "x",
+      5,
+      [],
+      {},
+      { kind: "nope", summary: "", needs_merchant: false },
+      { kind: "other", summary: 1, needs_merchant: false },
+      { kind: "other", summary: "", needs_merchant: "yes" },
+    ]) {
       expect(toPictureHint(bad)).toBeNull();
     }
   });

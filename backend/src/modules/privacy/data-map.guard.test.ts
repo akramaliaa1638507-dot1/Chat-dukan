@@ -14,7 +14,11 @@ describe("personal data map", () => {
   it("a table with personal columns is never marked not_personal", () => {
     for (const e of DATA_MAP) {
       if (e.personal.length > 0) expect(e.erase, e.table).not.toBe("not_personal");
-      if (e.subject === "none") expect(e.personal.filter((c) => c !== "reason"), e.table).toEqual([]);
+      if (e.subject === "none")
+        expect(
+          e.personal.filter((c) => c !== "reason"),
+          e.table,
+        ).toEqual([]);
     }
   });
 
@@ -26,15 +30,24 @@ describe("personal data map", () => {
   });
 
   it("every handler named in the map is registered, and every registered handler is named in the map", () => {
-    const named = new Set(DATA_MAP.map((e) => e.handlerId).filter((x): x is string => x !== undefined));
-    expect(privacyHandlers.list().map((h) => h.id).sort()).toEqual([...named].sort());
-    for (const e of DATA_MAP.filter((x) => x.erase === "handler")) expect(e.handlerId, e.table).toBeDefined();
+    const named = new Set(
+      DATA_MAP.map((e) => e.handlerId).filter((x): x is string => x !== undefined),
+    );
+    expect(
+      privacyHandlers
+        .list()
+        .map((h) => h.id)
+        .sort(),
+    ).toEqual([...named].sort());
+    for (const e of DATA_MAP.filter((x) => x.erase === "handler"))
+      expect(e.handlerId, e.table).toBeDefined();
   });
 
   it("every entry has a note and a valid retention rule", () => {
     for (const e of DATA_MAP) {
       expect(e.note.length, e.table).toBeGreaterThan(5);
-      if (e.retention.kind === "fixed_days") expect(e.retention.days, e.table).toBeGreaterThanOrEqual(MIN_RETENTION_DAYS);
+      if (e.retention.kind === "fixed_days")
+        expect(e.retention.days, e.table).toBeGreaterThanOrEqual(MIN_RETENTION_DAYS);
     }
   });
 });
@@ -42,14 +55,18 @@ describe("personal data map", () => {
 describe("planned tables (customers, messages, AI memory, notes, agent runs, ...)", () => {
   it("none of them exists yet: when one is created it must move from PLANNED to DATA_MAP", () => {
     const real = new Set(TABLES.map((t) => t.name));
-    for (const p of PLANNED) expect(real.has(p.table), `${p.table} exists now: move it to DATA_MAP with its handler`).toBe(false);
+    for (const p of PLANNED)
+      expect(real.has(p.table), `${p.table} exists now: move it to DATA_MAP with its handler`).toBe(
+        false,
+      );
   });
 
   it("every one is erased by a handler and says which phase builds it", () => {
     for (const p of PLANNED) {
       expect(p.erase, p.table).toBe("handler");
       expect(p.phase.length, p.table).toBeGreaterThan(0);
-      if (p.retention.kind === "fixed_days") expect(p.retention.days, p.table).toBeGreaterThanOrEqual(MIN_RETENTION_DAYS);
+      if (p.retention.kind === "fixed_days")
+        expect(p.retention.days, p.table).toBeGreaterThanOrEqual(MIN_RETENTION_DAYS);
     }
   });
 
@@ -67,7 +84,8 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
     expect(orders?.erase).toBe("handler");
     expect(orders?.handlerId).toBe("orders");
     expect(orders?.retention).toMatchObject({ kind: "years", years: 7 });
-    for (const t of ["public.order_items", "public.order_events"]) expect(DATA_MAP.find((x) => x.table === t)?.erase, t).toBe("shop_cascade");
+    for (const t of ["public.order_items", "public.order_events"])
+      expect(DATA_MAP.find((x) => x.table === t)?.erase, t).toBe("shop_cascade");
   });
 
   it("the payment tables of phase 104 moved from PLANNED to DATA_MAP: payments are kept as proof and exported by a handler, the history goes with the shop", () => {
@@ -87,7 +105,8 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
       expect(e?.retention, t).toMatchObject({ kind: "years", years: 7 });
       expect(e?.personal, t).toEqual([]);
     }
-    for (const t of ["public.refund_events", "public.return_items", "public.return_events"]) expect(DATA_MAP.find((x) => x.table === t)?.erase, t).toBe("shop_cascade");
+    for (const t of ["public.refund_events", "public.return_items", "public.return_events"])
+      expect(DATA_MAP.find((x) => x.table === t)?.erase, t).toBe("shop_cascade");
   });
 
   it("the delivery tables of phase 116: deliveries are kept as proof and exported by one handler, the history goes with the shop", () => {
@@ -101,7 +120,14 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
 
   it("the tables of phase 19 moved from PLANNED to DATA_MAP with a handler each", () => {
     const planned = new Set(PLANNED.map((p) => p.table));
-    for (const t of ["public.customers", "public.customer_addresses", "public.channel_identities", "public.conversations", "public.messages", "public.message_media"]) {
+    for (const t of [
+      "public.customers",
+      "public.customer_addresses",
+      "public.channel_identities",
+      "public.conversations",
+      "public.messages",
+      "public.message_media",
+    ]) {
       expect(planned.has(t), t).toBe(false);
       const e = DATA_MAP.find((x) => x.table === t);
       expect(e?.erase, t).toBe("handler");
@@ -111,9 +137,18 @@ describe("planned tables (customers, messages, AI memory, notes, agent runs, ...
 
   it("the agent run, tool call and assistant thread tables exist, so they are in DATA_MAP and no longer PLANNED", () => {
     const planned = new Set(PLANNED.map((p) => p.table));
-    for (const t of ["public.ai_agent_runs", "public.ai_tool_calls", "public.ai_assistant_threads", "public.ai_assistant_messages", "public.ai_memory_items"]) {
+    for (const t of [
+      "public.ai_agent_runs",
+      "public.ai_tool_calls",
+      "public.ai_assistant_threads",
+      "public.ai_assistant_messages",
+      "public.ai_memory_items",
+    ]) {
       expect(planned.has(t), t).toBe(false);
-      expect(DATA_MAP.some((e) => e.table === t), t).toBe(true);
+      expect(
+        DATA_MAP.some((e) => e.table === t),
+        t,
+      ).toBe(true);
     }
   });
 

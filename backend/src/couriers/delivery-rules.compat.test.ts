@@ -9,11 +9,17 @@ describe("delivery rules and the courier status machine", () => {
     expect([...DELIVERY_STATUSES]).toEqual([...SHIPMENT_STATUSES]);
   });
   it("every move of the delivery table is a move the courier machine allows", () => {
-    for (const t of DELIVERY_TRANSITIONS) if (t.from !== null) expect(canMoveShipment(t.from, t.to), `${t.from}>${t.to}`).toBe(true);
+    for (const t of DELIVERY_TRANSITIONS)
+      if (t.from !== null) expect(canMoveShipment(t.from, t.to), `${t.from}>${t.to}`).toBe(true);
   });
   it("every move the courier machine allows is in the delivery table for some method", () => {
-    for (const from of SHIPMENT_STATUSES) for (const to of SHIPMENT_STATUSES) {
-      if (canMoveShipment(from, to)) expect(DELIVERY_TRANSITIONS.some((t) => t.from === from && t.to === to), `${from}>${to}`).toBe(true);
-    }
+    for (const from of SHIPMENT_STATUSES)
+      for (const to of SHIPMENT_STATUSES) {
+        if (canMoveShipment(from, to))
+          expect(
+            DELIVERY_TRANSITIONS.some((t) => t.from === from && t.to === to),
+            `${from}>${to}`,
+          ).toBe(true);
+      }
   });
 });

@@ -7,8 +7,15 @@
  */
 /** The flags the checks can raise. The database check on `payments.proof_flags` (phase 104) lists the same words; a guard test compares them. */
 export const PROOF_FLAGS = [
-  "amount_missing", "amount_mismatch", "currency_mismatch", "transaction_id_missing", "duplicate_transaction_id",
-  "time_missing", "outside_time_window", "sender_mismatch", "low_confidence",
+  "amount_missing",
+  "amount_mismatch",
+  "currency_mismatch",
+  "transaction_id_missing",
+  "duplicate_transaction_id",
+  "time_missing",
+  "outside_time_window",
+  "sender_mismatch",
+  "low_confidence",
 ] as const;
 export type ProofFlag = (typeof PROOF_FLAGS)[number];
 
@@ -29,17 +36,30 @@ export interface ProofFacts {
   extractionConfidence: "high" | "medium" | "low";
 }
 
-export interface ProofResult { passed: boolean; flags: ProofFlag[] }
+export interface ProofResult {
+  passed: boolean;
+  flags: ProofFlag[];
+}
 
 export function screenshotChecks(f: ProofFacts): ProofResult {
   const flags: ProofFlag[] = [];
   if (f.claimedAmountMinor === null) flags.push("amount_missing");
-  else if (!Number.isSafeInteger(f.claimedAmountMinor) || f.claimedAmountMinor !== f.expectedAmountMinor) flags.push("amount_mismatch");
-  if (f.claimedCurrency !== null && f.claimedCurrency !== f.currency) flags.push("currency_mismatch");
-  if (f.transactionId === null || f.transactionId.trim().length === 0) flags.push("transaction_id_missing");
+  else if (
+    !Number.isSafeInteger(f.claimedAmountMinor) ||
+    f.claimedAmountMinor !== f.expectedAmountMinor
+  )
+    flags.push("amount_mismatch");
+  if (f.claimedCurrency !== null && f.claimedCurrency !== f.currency)
+    flags.push("currency_mismatch");
+  if (f.transactionId === null || f.transactionId.trim().length === 0)
+    flags.push("transaction_id_missing");
   else if (f.transactionIdSeenInShop) flags.push("duplicate_transaction_id");
   if (f.paidAt === null || Number.isNaN(f.paidAt.getTime())) flags.push("time_missing");
-  else if (f.paidAt.getTime() < f.windowStart.getTime() || f.paidAt.getTime() > f.windowEnd.getTime()) flags.push("outside_time_window");
+  else if (
+    f.paidAt.getTime() < f.windowStart.getTime() ||
+    f.paidAt.getTime() > f.windowEnd.getTime()
+  )
+    flags.push("outside_time_window");
   if (f.senderMatches === false) flags.push("sender_mismatch");
   if (f.extractionConfidence === "low") flags.push("low_confidence");
   return { passed: flags.length === 0, flags };
@@ -50,10 +70,26 @@ export type RefundOutcome =
   | { ok: false; code: "bad_amount" | "exceeds_payment" };
 
 /** The payment status after a refund of `refundMinor`, given what was refunded before. The sum of refunds never exceeds the payment. */
-export function refundOutcome(paymentMinor: number, alreadyRefundedMinor: number, refundMinor: number): RefundOutcome {
+export function refundOutcome(
+  paymentMinor: number,
+  alreadyRefundedMinor: number,
+  refundMinor: number,
+): RefundOutcome {
   const safe = (n: number) => Number.isSafeInteger(n) && n >= 0;
-  if (!safe(paymentMinor) || !safe(alreadyRefundedMinor) || !safe(refundMinor) || refundMinor === 0 || alreadyRefundedMinor > paymentMinor) return { ok: false, code: "bad_amount" };
+  if (
+    !safe(paymentMinor) ||
+    !safe(alreadyRefundedMinor) ||
+    !safe(refundMinor) ||
+    refundMinor === 0 ||
+    alreadyRefundedMinor > paymentMinor
+  )
+    return { ok: false, code: "bad_amount" };
   const total = alreadyRefundedMinor + refundMinor;
-  if (!Number.isSafeInteger(total) || total > paymentMinor) return { ok: false, code: "exceeds_payment" };
-  return { ok: true, status: total === paymentMinor ? "refunded" : "partially_refunded", totalRefundedMinor: total };
+  if (!Number.isSafeInteger(total) || total > paymentMinor)
+    return { ok: false, code: "exceeds_payment" };
+  return {
+    ok: true,
+    status: total === paymentMinor ? "refunded" : "partially_refunded",
+    totalRefundedMinor: total,
+  };
 }

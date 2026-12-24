@@ -6,11 +6,15 @@ import { ROUTES, TABLES } from "../../isolation/registry.js";
 const src = new URL("../../", import.meta.url);
 const root = new URL("../../../../", import.meta.url);
 const read = (rel: string) => readFileSync(new URL(rel, src), "utf8");
-const own = readdirSync(new URL("modules/whatsapp-templates/", src)).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
+const own = readdirSync(new URL("modules/whatsapp-templates/", src)).filter(
+  (f) => f.endsWith(".ts") && !f.endsWith(".test.ts"),
+);
 
 describe("whatsapp templates (phase 22D)", () => {
   it("the five routes are in the isolation registry with the right permissions", () => {
-    const mine = ROUTES.filter((r) => r.file === "whatsapp-templates.ts").map((r) => `${r.method} ${r.path} ${r.permission}`).sort();
+    const mine = ROUTES.filter((r) => r.file === "whatsapp-templates.ts")
+      .map((r) => `${r.method} ${r.path} ${r.permission}`)
+      .sort();
     expect(mine).toEqual([
       "GET /templates integrations.manage",
       "GET /templates/approved messages.send",
@@ -24,14 +28,22 @@ describe("whatsapp templates (phase 22D)", () => {
   });
 
   it("the table is in the isolation registry and in the SQL suite, as a tenant table", () => {
-    expect(TABLES.find((t) => t.name === "public.whatsapp_templates")).toMatchObject({ kind: "tenant", clientRead: false });
-    expect(readFileSync(new URL("supabase/tests/isolation_suite.sql", root), "utf8")).toContain("('public.whatsapp_templates', 'tenant', false)");
+    expect(TABLES.find((t) => t.name === "public.whatsapp_templates")).toMatchObject({
+      kind: "tenant",
+      clientRead: false,
+    });
+    expect(readFileSync(new URL("supabase/tests/isolation_suite.sql", root), "utf8")).toContain(
+      "('public.whatsapp_templates', 'tenant', false)",
+    );
   });
 
   it("the token is never logged, audited or returned, and the audit holds labels only", () => {
-    for (const f of own) expect(read(`modules/whatsapp-templates/${f}`), f).not.toMatch(/console\.|logger\.|\.log\(/);
+    for (const f of own)
+      expect(read(`modules/whatsapp-templates/${f}`), f).not.toMatch(/console\.|logger\.|\.log\(/);
     const service = read("modules/whatsapp-templates/service.ts");
-    expect(service).toContain('after: { name: body.name, language: body.language_code, category: body.category }');
+    expect(service).toContain(
+      "after: { name: body.name, language: body.language_code, category: body.category }",
+    );
     expect(service.match(/credentials\.get\(/g)).toHaveLength(1);
   });
 
@@ -50,7 +62,10 @@ describe("whatsapp templates (phase 22D)", () => {
   });
 
   it("migration 22 gives the worker read access only, the API no delete, and ties the template columns together", () => {
-    const sql = readFileSync(new URL("supabase/migrations/20261119120000_whatsapp_templates.sql", root), "utf8");
+    const sql = readFileSync(
+      new URL("supabase/migrations/20261119120000_whatsapp_templates.sql", root),
+      "utf8",
+    );
     expect(sql).toContain("grant select on public.whatsapp_templates to app_worker;");
     expect(sql).toContain("grant select, insert, update on public.whatsapp_templates to app_api;");
     expect(sql.replace(/^--.*$/gm, "")).not.toMatch(/grant[^;]*delete[^;]*whatsapp_templates/); // comments left out: the header mentions "grant" and "deletes"

@@ -33,7 +33,11 @@ export type ExtractionOutcome =
 export function settleExtraction(e: Extraction): Extraction {
   const seen = new Set<string>();
   const items = e.items
-    .map((i) => ({ name_text: i.name_text.trim(), quantity: i.quantity, unit: i.unit === null ? null : i.unit.trim() || null }))
+    .map((i) => ({
+      name_text: i.name_text.trim(),
+      quantity: i.quantity,
+      unit: i.unit === null ? null : i.unit.trim() || null,
+    }))
     .filter((i) => {
       const key = `${i.name_text.toLowerCase()}|${i.quantity ?? ""}|${i.unit ?? ""}`;
       if (i.name_text === "" || seen.has(key)) return false;
@@ -43,7 +47,11 @@ export function settleExtraction(e: Extraction): Extraction {
   const address_fragments = e.address_fragments.map((a) => a.trim()).filter((a) => a !== "");
   let needs = e.needs_clarification;
   if (e.intent === "unclear") needs = true;
-  if (e.intent === "order" && (items.length === 0 || e.confidence_milli < ORDER_CONFIDENCE_FLOOR_MILLI)) needs = true;
+  if (
+    e.intent === "order" &&
+    (items.length === 0 || e.confidence_milli < ORDER_CONFIDENCE_FLOOR_MILLI)
+  )
+    needs = true;
   return { ...e, items, address_fragments, needs_clarification: needs };
 }
 
@@ -53,13 +61,23 @@ export function settleExtraction(e: Extraction): Extraction {
  * Never throws: an empty message makes no call; a refusal, a provider failure or a bad answer returns the safe `unclear` result with
  * the gateway status as the reason, and the caller then asks the customer or hands over to the merchant.
  */
-export async function extractIntent(gateway: Pick<AiGateway, "callPrompt">, input: ExtractionInput): Promise<ExtractionOutcome> {
+export async function extractIntent(
+  gateway: Pick<AiGateway, "callPrompt">,
+  input: ExtractionInput,
+): Promise<ExtractionOutcome> {
   const { user, normalized } = buildExtractionUser(input.text, input.glossary);
   const base = { script: normalized.script, truncated: normalized.truncated };
-  if (normalized.text === "") return { ok: false, status: "empty", result: UNCLEAR_EXTRACTION, ...base };
+  if (normalized.text === "")
+    return { ok: false, status: "empty", result: UNCLEAR_EXTRACTION, ...base };
   try {
     const out = await gateway.callPrompt({
-      ctx: input.ctx, route: EXTRACTION_ROUTE, kind: "structured", task: EXTRACTION_TASK, output: EXTRACTION_OUTPUT, user, maxOutputTokens: EXTRACTION_MAX_OUTPUT_TOKENS,
+      ctx: input.ctx,
+      route: EXTRACTION_ROUTE,
+      kind: "structured",
+      task: EXTRACTION_TASK,
+      output: EXTRACTION_OUTPUT,
+      user,
+      maxOutputTokens: EXTRACTION_MAX_OUTPUT_TOKENS,
     });
     if (!out.ok) return { ok: false, status: out.status, result: UNCLEAR_EXTRACTION, ...base };
     return { ok: true, result: settleExtraction(out.data), ...base };

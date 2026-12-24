@@ -22,18 +22,23 @@ const ENUM_TOKEN = /^[a-z][a-z0-9_.-]{0,39}$/;
 const MAX_DEPTH = 4;
 
 /** Why a tool can never be a proposal, or null. Only `sensitive` tools are asked. */
-export function proposableToolProblem(tool: Pick<ToolDefinition, "key" | "scope" | "requiredPermission">): string | null {
+export function proposableToolProblem(
+  tool: Pick<ToolDefinition, "key" | "scope" | "requiredPermission">,
+): string | null {
   if (tool.scope !== "shop") return "platform proposals do not exist yet (phase 53C)";
   const prefix = NOT_PROPOSABLE_KEY_PREFIXES.find((p) => tool.key.startsWith(p));
-  if (prefix) return `a tool whose key starts with "${prefix}" is money, refund or security work and is never proposable`;
-  if ((NOT_PROPOSABLE_PERMISSIONS as readonly string[]).includes(tool.requiredPermission)) return `the permission ${tool.requiredPermission} is never proposable`;
+  if (prefix)
+    return `a tool whose key starts with "${prefix}" is money, refund or security work and is never proposable`;
+  if ((NOT_PROPOSABLE_PERMISSIONS as readonly string[]).includes(tool.requiredPermission))
+    return `the permission ${tool.requiredPermission} is never proposable`;
   return null;
 }
 
 type JsonNode = Record<string, unknown>;
 
 function walkSchema(node: unknown, path: string, depth: number): string | null {
-  if (typeof node !== "object" || node === null || Array.isArray(node)) return `${path}: unreadable schema`;
+  if (typeof node !== "object" || node === null || Array.isArray(node))
+    return `${path}: unreadable schema`;
   const n = node as JsonNode;
   if (depth > MAX_DEPTH) return `${path}: nested too deep`;
   if (Array.isArray(n["anyOf"]) || Array.isArray(n["oneOf"])) {
@@ -51,25 +56,42 @@ function walkSchema(node: unknown, path: string, depth: number): string | null {
     }
     return null;
   }
-  if (Array.isArray(n["enum"])) return n["enum"].every((v) => (typeof v === "string" && ENUM_TOKEN.test(v)) || typeof v === "number" || typeof v === "boolean" || v === null) ? null : `${path}: enum values must be short lower case tokens`;
-  if ("const" in n) return typeof n["const"] === "string" && !ENUM_TOKEN.test(n["const"]) ? `${path}: const must be a short lower case token` : null;
+  if (Array.isArray(n["enum"]))
+    return n["enum"].every(
+      (v) =>
+        (typeof v === "string" && ENUM_TOKEN.test(v)) ||
+        typeof v === "number" ||
+        typeof v === "boolean" ||
+        v === null,
+    )
+      ? null
+      : `${path}: enum values must be short lower case tokens`;
+  if ("const" in n)
+    return typeof n["const"] === "string" && !ENUM_TOKEN.test(n["const"])
+      ? `${path}: const must be a short lower case token`
+      : null;
   switch (n["type"]) {
     case "string":
-      return n["format"] === "uuid" ? null : `${path}: free text is not allowed (use a uuid or an enum)`;
+      return n["format"] === "uuid"
+        ? null
+        : `${path}: free text is not allowed (use a uuid or an enum)`;
     case "number":
     case "integer":
     case "boolean":
     case "null":
       return null;
     case "array": {
-      if (typeof n["maxItems"] !== "number" || n["maxItems"] > MAX_PROPOSAL_EVIDENCE) return `${path}: an array needs maxItems of at most ${MAX_PROPOSAL_EVIDENCE}`;
+      if (typeof n["maxItems"] !== "number" || n["maxItems"] > MAX_PROPOSAL_EVIDENCE)
+        return `${path}: an array needs maxItems of at most ${MAX_PROPOSAL_EVIDENCE}`;
       return walkSchema(n["items"], `${path}[]`, depth + 1);
     }
     case "object": {
       // zod writes `false` for a strict object, `{}` for a loose one and nothing for a plain one (input view): only `false` rejects unknown fields.
-      if (n["additionalProperties"] !== false) return `${path || "input"}: an object must reject unknown fields (use .strict())`;
+      if (n["additionalProperties"] !== false)
+        return `${path || "input"}: an object must reject unknown fields (use .strict())`;
       const props = n["properties"];
-      if (typeof props !== "object" || props === null) return `${path}: an object needs named fields`;
+      if (typeof props !== "object" || props === null)
+        return `${path}: an object needs named fields`;
       for (const [k, v] of Object.entries(props)) {
         const p = walkSchema(v, path === "" ? k : `${path}.${k}`, depth + 1);
         if (p) return p;
@@ -96,7 +118,8 @@ function walkValue(v: unknown, path: string, depth: number): string | null {
   if (depth > MAX_DEPTH) return `${path}: nested too deep`;
   if (v === null || typeof v === "boolean") return null;
   if (typeof v === "number") return Number.isFinite(v) ? null : `${path}: not a finite number`;
-  if (typeof v === "string") return UUID.test(v) || ENUM_TOKEN.test(v) ? null : `${path}: free text is not allowed`;
+  if (typeof v === "string")
+    return UUID.test(v) || ENUM_TOKEN.test(v) ? null : `${path}: free text is not allowed`;
   if (Array.isArray(v)) {
     if (v.length > MAX_PROPOSAL_EVIDENCE) return `${path}: too many items`;
     for (const [i, item] of v.entries()) {
@@ -117,14 +140,20 @@ function walkValue(v: unknown, path: string, depth: number): string | null {
 
 /** Creation check on the VALIDATED input: the second net behind the schema check. The input must be a plain object of at most 4096 bytes. */
 export function proposalInputValueProblem(input: unknown): string | null {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) return "the input must be an object";
+  if (typeof input !== "object" || input === null || Array.isArray(input))
+    return "the input must be an object";
   const p = walkValue(input, "", 0);
   if (p) return p;
-  return Buffer.byteLength(JSON.stringify(input), "utf8") > MAX_PROPOSAL_INPUT_BYTES ? "the input is over 4096 bytes" : null;
+  return Buffer.byteLength(JSON.stringify(input), "utf8") > MAX_PROPOSAL_INPUT_BYTES
+    ? "the input is over 4096 bytes"
+    : null;
 }
 
 /** One line of 1 to 500 characters, or null when the tool's `summarize` threw, returned no text or returned nothing usable. */
-export function buildProposalSummary(tool: Pick<ToolDefinition, "summarize">, input: unknown): string | null {
+export function buildProposalSummary(
+  tool: Pick<ToolDefinition, "summarize">,
+  input: unknown,
+): string | null {
   if (!tool.summarize) return null;
   let raw: unknown;
   try {

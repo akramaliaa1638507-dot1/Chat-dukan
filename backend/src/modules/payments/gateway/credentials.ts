@@ -13,7 +13,11 @@ import type { GatewayRegistry } from "./registry.js";
  */
 export interface GatewayAccountRepo {
   /** The kind, key and status of one integration account of this shop (row security shows this shop's rows only). */
-  find(q: Queryable, shopId: string, accountId: string): Promise<{ providerType: string; providerKey: string; status: string } | null>;
+  find(
+    q: Queryable,
+    shopId: string,
+    accountId: string,
+  ): Promise<{ providerType: string; providerKey: string; status: string } | null>;
 }
 
 export const pgGatewayAccountRepo: GatewayAccountRepo = {
@@ -23,7 +27,9 @@ export const pgGatewayAccountRepo: GatewayAccountRepo = {
       [shopId, accountId],
     );
     const r = rows[0];
-    return r ? { providerType: r.provider_type, providerKey: r.provider_key, status: r.status } : null;
+    return r
+      ? { providerType: r.provider_type, providerKey: r.provider_key, status: r.status }
+      : null;
   },
 };
 
@@ -44,23 +50,38 @@ export function parseCredentials(text: string): Record<string, string> | null {
   if (entries.length < 1 || entries.length > MAX_KEYS) return null;
   const out: Record<string, string> = {};
   for (const [k, val] of entries) {
-    if (!KEY.test(k) || typeof val !== "string" || val.length < 1 || val.length > MAX_VALUE) return null;
+    if (!KEY.test(k) || typeof val !== "string" || val.length < 1 || val.length > MAX_VALUE)
+      return null;
     out[k] = val;
   }
   return out;
 }
 
 /** `GatewayCredentials` over the credential store. Null (never connected, revoked, not a gateway account, wrong provider, damaged) means "not connected". */
-export function credentialStoreGatewayCredentials(deps: { tx: TxRunner; store: CredentialStore; repo?: GatewayAccountRepo }): GatewayCredentials {
+export function credentialStoreGatewayCredentials(deps: {
+  tx: TxRunner;
+  store: CredentialStore;
+  repo?: GatewayAccountRepo;
+}): GatewayCredentials {
   const repo = deps.repo ?? pgGatewayAccountRepo;
   return {
     async load(shopId, integrationAccountId, providerKey): Promise<GatewayAccount | null> {
-      const account = await deps.tx.inJobTx(shopId, (q) => repo.find(q, shopId, integrationAccountId));
-      if (!account || account.providerType !== "gateway" || account.providerKey !== providerKey || account.status !== "connected") return null;
+      const account = await deps.tx.inJobTx(shopId, (q) =>
+        repo.find(q, shopId, integrationAccountId),
+      );
+      if (
+        !account ||
+        account.providerType !== "gateway" ||
+        account.providerKey !== providerKey ||
+        account.status !== "connected"
+      )
+        return null;
       const secret = await deps.store.get(shopId, integrationAccountId, { type: "system" });
       if (secret === null) return null;
       const credentials = parseCredentials(secret);
-      return credentials === null ? null : { shopId, integrationAccountId, providerKey, credentials };
+      return credentials === null
+        ? null
+        : { shopId, integrationAccountId, providerKey, credentials };
     },
   };
 }
@@ -69,15 +90,25 @@ export function credentialStoreGatewayCredentials(deps: { tx: TxRunner; store: C
  * The secrets the webhook framework checks a signature with. A gateway's account secret is its `webhook_secret` among the stored credentials (at least 16
  * characters, so a placeholder is never accepted); every other provider is answered by `base`. No credentials, no secret: the event is refused.
  */
-export function gatewayWebhookSecrets(base: WebhookSecretResolver, gateways: GatewayRegistry, credentials: GatewayCredentials | null): WebhookSecretResolver {
+export function gatewayWebhookSecrets(
+  base: WebhookSecretResolver,
+  gateways: GatewayRegistry,
+  credentials: GatewayCredentials | null,
+): WebhookSecretResolver {
   return {
     appSecrets: (providerKey) => base.appSecrets(providerKey),
     async accountSecrets(account) {
       if (!gateways.get(account.providerKey)) return base.accountSecrets(account);
       if (credentials === null) return [];
-      const loaded = await credentials.load(account.shopId, account.integrationAccountId, account.providerKey);
+      const loaded = await credentials.load(
+        account.shopId,
+        account.integrationAccountId,
+        account.providerKey,
+      );
       const secret = loaded?.credentials["webhook_secret"];
-      return secret !== undefined && secret.length >= MIN_WEBHOOK_SECRET_LENGTH ? [Buffer.from(secret, "utf8")] : [];
+      return secret !== undefined && secret.length >= MIN_WEBHOOK_SECRET_LENGTH
+        ? [Buffer.from(secret, "utf8")]
+        : [];
     },
   };
 }

@@ -50,7 +50,8 @@ export function requireShop(store: IdentityStore, permission?: PermissionKey): R
       const membership = await store.getMembership(getAuth(req).userId, shopId);
       if (!membership) throw new HttpError(404, "not_found", "Not found");
       // Phase 163: a suspended or closed shop answers nothing to its members (they can still list their shops at /v1/me/shops and see the status).
-      if (membership.status === "suspended" || membership.status === "closed") throw new HttpError(403, "shop_not_active", "This shop is not active");
+      if (membership.status === "suspended" || membership.status === "closed")
+        throw new HttpError(403, "shop_not_active", "This shop is not active");
       if (permission && !membership.permissions.includes(permission)) {
         throw new HttpError(403, "forbidden", "Missing permission");
       }

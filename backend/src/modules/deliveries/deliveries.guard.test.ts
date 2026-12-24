@@ -21,18 +21,40 @@ describe("delivery service guard", () => {
     expect(service).toContain("actorOf(q, shopId, userId)");
   });
   it("the service and the repo never write an order or a payment", () => {
-    for (const text of [service, repo]) expect(text).not.toMatch(/(insert into|update|delete from) public\.(payments|orders|order_items|stock)/i);
+    for (const text of [service, repo])
+      expect(text).not.toMatch(
+        /(insert into|update|delete from) public\.(payments|orders|order_items|stock)/i,
+      );
     expect(service).not.toMatch(/payments?Service|ordersService|OrderAcceptance/);
   });
   it("every statement of the repo names the shop (or goes through the shop's own function), and a write names the version and the status it expects", () => {
-    const sql = (repo.match(/`[^`]*`|"select [^"]*"/g) ?? []).filter((x) => /(select|insert|update) /i.test(x));
+    const sql = (repo.match(/`[^`]*`|"select [^"]*"/g) ?? []).filter((x) =>
+      /(select|insert|update) /i.test(x),
+    );
     expect(sql.length).toBeGreaterThan(10);
-    for (const st of sql) if (!/insert into/i.test(st)) expect(st, st).toMatch(/shop_id = \$1|private\.(delivery_order_facts|member_permissions|is_active_rider)\(\$1/);
-    for (const m of repo.match(/update public\.deliveries set[\s\S]*?returning/g) ?? []) expect(m).toMatch(/version = \$3/);
+    for (const st of sql)
+      if (!/insert into/i.test(st))
+        expect(st, st).toMatch(
+          /shop_id = \$1|private\.(delivery_order_facts|member_permissions|is_active_rider)\(\$1/,
+        );
+    for (const m of repo.match(/update public\.deliveries set[\s\S]*?returning/g) ?? [])
+      expect(m).toMatch(/version = \$3/);
     expect((repo.match(/update public\.deliveries set/g) ?? []).length).toBe(3);
   });
   it("writes an audit row and the events for every change, and the settlement event for the payment side", () => {
-    for (const a of ["delivery.open", "delivery.assign", "delivery.pick_up", "delivery.start_transit", "delivery.record_cash", "delivery.deliver", "delivery.fail", "delivery.return", "delivery.cancel", "delivery.settle", "delivery.courier_report"]) {
+    for (const a of [
+      "delivery.open",
+      "delivery.assign",
+      "delivery.pick_up",
+      "delivery.start_transit",
+      "delivery.record_cash",
+      "delivery.deliver",
+      "delivery.fail",
+      "delivery.return",
+      "delivery.cancel",
+      "delivery.settle",
+      "delivery.courier_report",
+    ]) {
       expect(service).toContain(`"${a}"`);
     }
     expect(service).toContain("deliveryEventsFor(from, d.status, d.method)");

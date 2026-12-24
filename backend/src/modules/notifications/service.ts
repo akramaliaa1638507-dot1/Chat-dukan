@@ -1,5 +1,12 @@
 import { NOTIFICATION_CHANNELS, NOTIFICATION_DEFAULTS } from "@chatdukan/shared";
-import type { MarkReadResult, NotificationAck, NotificationPreferences, Notifications, PushTokenRequest, UpdateNotificationPreferencesRequest } from "@chatdukan/shared";
+import type {
+  MarkReadResult,
+  NotificationAck,
+  NotificationPreferences,
+  Notifications,
+  PushTokenRequest,
+  UpdateNotificationPreferencesRequest,
+} from "@chatdukan/shared";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
 import type { NotificationsRepo } from "./repo.js";
@@ -9,15 +16,31 @@ export interface NotificationsService {
   /** Marks everything up to now as read, for the caller only. */
   markAllRead(userId: string, shop: { id: string }): Promise<MarkReadResult>;
   preferences(userId: string, shop: { id: string }): Promise<NotificationPreferences>;
-  updatePreferences(userId: string, shop: { id: string }, body: UpdateNotificationPreferencesRequest): Promise<NotificationPreferences>;
+  updatePreferences(
+    userId: string,
+    shop: { id: string },
+    body: UpdateNotificationPreferencesRequest,
+  ): Promise<NotificationPreferences>;
   /** Phase 23-3: this phone's push token, for the caller only. */
-  registerPushToken(userId: string, shop: { id: string }, body: PushTokenRequest): Promise<NotificationAck>;
-  removePushToken(userId: string, shop: { id: string }, body: PushTokenRequest): Promise<NotificationAck>;
+  registerPushToken(
+    userId: string,
+    shop: { id: string },
+    body: PushTokenRequest,
+  ): Promise<NotificationAck>;
+  removePushToken(
+    userId: string,
+    shop: { id: string },
+    body: PushTokenRequest,
+  ): Promise<NotificationAck>;
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
-export const unavailableNotificationsService: NotificationsService = unavailable<NotificationsService>();
+  new Proxy({} as T, {
+    get: () => () =>
+      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  });
+export const unavailableNotificationsService: NotificationsService =
+  unavailable<NotificationsService>();
 
 const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() : d);
 const ms = (d: Date | string): number => (d instanceof Date ? d.getTime() : new Date(d).getTime());
@@ -28,11 +51,19 @@ const ms = (d: Date | string): number => (d instanceof Date ? d.getTime() : new 
  * notification is unread when it is newer than the member's read mark, or newer than their membership when they never marked.
  * `in_app` off hides the number (0), not the list.
  */
-export function createNotificationsService(deps: { tx: TxRunner; repo: NotificationsRepo }): NotificationsService {
+export function createNotificationsService(deps: {
+  tx: TxRunner;
+  repo: NotificationsRepo;
+}): NotificationsService {
   const { tx, repo } = deps;
-  const notMember = () => new HttpError(403, "forbidden", "You are not an active member of this shop");
+  const notMember = () =>
+    new HttpError(403, "forbidden", "You are not an active member of this shop");
 
-  async function prefsOf(q: Queryable, shopId: string, membershipId: string): Promise<NotificationPreferences> {
+  async function prefsOf(
+    q: Queryable,
+    shopId: string,
+    membershipId: string,
+  ): Promise<NotificationPreferences> {
     const out: NotificationPreferences = { ...NOTIFICATION_DEFAULTS };
     for (const r of await repo.preferences(q, shopId, membershipId)) out[r.channel] = r.enabled;
     return out;
@@ -44,9 +75,19 @@ export function createNotificationsService(deps: { tx: TxRunner; repo: Notificat
         const me = await repo.membershipOf(q, shop.id, userId);
         if (!me) throw notMember();
         const since = (await repo.readMark(q, shop.id, me.id)) ?? me.created_at;
-        const [rows, unread, prefs] = await Promise.all([repo.list(q, shop.id, limit), repo.countSince(q, shop.id, since), prefsOf(q, shop.id, me.id)]);
+        const [rows, unread, prefs] = await Promise.all([
+          repo.list(q, shop.id, limit),
+          repo.countSince(q, shop.id, since),
+          prefsOf(q, shop.id, me.id),
+        ]);
         return {
-          notifications: rows.map((r) => ({ id: r.id, kind: r.kind, conversation_id: r.conversation_id, created_at: iso(r.created_at), read: ms(r.created_at) <= ms(since) })),
+          notifications: rows.map((r) => ({
+            id: r.id,
+            kind: r.kind,
+            conversation_id: r.conversation_id,
+            created_at: iso(r.created_at),
+            read: ms(r.created_at) <= ms(since),
+          })),
           unread_count: prefs.in_app ? unread : 0,
         };
       });

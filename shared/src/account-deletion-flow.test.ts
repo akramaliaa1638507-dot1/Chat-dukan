@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { buildChoices, buildRequest, confirmWordOk, daysLeft, dueDateLabel } from "./account-deletion-flow.js";
+import {
+  buildChoices,
+  buildRequest,
+  confirmWordOk,
+  daysLeft,
+  dueDateLabel,
+} from "./account-deletion-flow.js";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const M = "33333333-3333-4333-8333-333333333333";
-const shops = [{ shop_id: A, candidates: [{ user_id: M }] }, { shop_id: B, candidates: [] }];
+const shops = [
+  { shop_id: A, candidates: [{ user_id: M }] },
+  { shop_id: B, candidates: [] },
+];
 
 describe("account deletion flow rules", () => {
   it("no choices are built until every shop has a pick", () => {
@@ -12,19 +21,36 @@ describe("account deletion flow rules", () => {
     expect(buildChoices(shops, { [A]: { choice: "close" } })).toBeNull();
   });
   it("close and transfer build the request choices; a person with no shops builds an empty list", () => {
-    expect(buildChoices(shops, { [A]: { choice: "transfer", newOwnerUserId: M }, [B]: { choice: "close" } })).toEqual([
-      { shop_id: A, choice: "transfer", new_owner_user_id: M }, { shop_id: B, choice: "close" },
+    expect(
+      buildChoices(shops, {
+        [A]: { choice: "transfer", newOwnerUserId: M },
+        [B]: { choice: "close" },
+      }),
+    ).toEqual([
+      { shop_id: A, choice: "transfer", new_owner_user_id: M },
+      { shop_id: B, choice: "close" },
     ]);
     expect(buildChoices([], {})).toEqual([]);
   });
   it("a transfer to someone who is not a candidate of that shop is refused", () => {
-    expect(buildChoices(shops, { [A]: { choice: "transfer", newOwnerUserId: B }, [B]: { choice: "close" } })).toBeNull();
-    expect(buildChoices(shops, { [A]: { choice: "close" }, [B]: { choice: "transfer", newOwnerUserId: M } })).toBeNull();
+    expect(
+      buildChoices(shops, {
+        [A]: { choice: "transfer", newOwnerUserId: B },
+        [B]: { choice: "close" },
+      }),
+    ).toBeNull();
+    expect(
+      buildChoices(shops, {
+        [A]: { choice: "close" },
+        [B]: { choice: "transfer", newOwnerUserId: M },
+      }),
+    ).toBeNull();
   });
   it("only the exact word DELETE confirms", () => {
     expect(confirmWordOk("DELETE")).toBe(true);
     expect(confirmWordOk(" DELETE ")).toBe(true);
-    for (const w of ["delete", "Delete", "DELET", "DELETE ME", ""]) expect(confirmWordOk(w), w).toBe(false);
+    for (const w of ["delete", "Delete", "DELET", "DELETE ME", ""])
+      expect(confirmWordOk(w), w).toBe(false);
     expect(buildRequest([], "delete")).toBeNull();
     expect(buildRequest([], "DELETE")).toEqual({ choices: [], confirm: "DELETE" });
   });

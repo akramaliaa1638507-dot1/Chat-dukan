@@ -3,9 +3,18 @@ import { describe, expect, it } from "vitest";
 import { flat } from "../flat-source.js";
 
 // Text checks (no browser, no device) over the template picker of phase 22E in both inbox screens, and over the route that feeds it.
-const web = readFileSync(new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url), "utf8");
-const mobile = readFileSync(new URL("../../../mobile/src/components/conversations-panel.tsx", import.meta.url), "utf8");
-const route = readFileSync(new URL("../../../backend/src/routes/whatsapp-templates.ts", import.meta.url), "utf8");
+const web = readFileSync(
+  new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url),
+  "utf8",
+);
+const mobile = readFileSync(
+  new URL("../../../mobile/src/components/conversations-panel.tsx", import.meta.url),
+  "utf8",
+);
+const route = readFileSync(
+  new URL("../../../backend/src/routes/whatsapp-templates.ts", import.meta.url),
+  "utf8",
+);
 
 describe("template picker (phase 22E)", () => {
   it("both screens show the picker instead of the text box when the window is closed, and only to people who may reply", () => {
@@ -23,7 +32,9 @@ describe("template picker (phase 22E)", () => {
       expect(src, k).not.toMatch(/\buseWhatsAppTemplates\(/);
       expect(src, k).not.toMatch(/useSyncWhatsAppTemplates|useCreateWhatsAppTemplate/);
     }
-    expect(flat(route)).toContain(flat('get("/templates/approved", requireShop(identity, "messages.send")'));
+    expect(flat(route)).toContain(
+      flat('get("/templates/approved", requireShop(identity, "messages.send")'),
+    );
   });
 
   it("a template is sent with one idempotency key per press, renewed only after success or a new choice", () => {
@@ -31,7 +42,10 @@ describe("template picker (phase 22E)", () => {
       const picker = src.slice(src.indexOf("function TemplatePicker"));
       expect(picker, k).toContain("newIdempotencyKey()");
       expect(picker.indexOf("onSuccess"), k).toBeGreaterThan(-1);
-      expect(picker.indexOf("setKey(newIdempotencyKey())", picker.indexOf("onSuccess")), k).toBeGreaterThan(picker.indexOf("onSuccess"));
+      expect(
+        picker.indexOf("setKey(newIdempotencyKey())", picker.indexOf("onSuccess")),
+        k,
+      ).toBeGreaterThan(picker.indexOf("onSuccess"));
     }
   });
 

@@ -38,14 +38,24 @@ export function stockStateOf(v: Pick<MatchVariant, "counted" | "available">): St
   return v.available > 0 ? "in_stock" : "out_of_stock";
 }
 
-const infoOf = (v: MatchVariant): ItemInfo => ({ name: labelOf(v), unitCode: v.unitCode, priceMinor: v.priceMinor, stock: stockStateOf(v) });
+const infoOf = (v: MatchVariant): ItemInfo => ({
+  name: labelOf(v),
+  unitCode: v.unitCode,
+  priceMinor: v.priceMinor,
+  stock: stockStateOf(v),
+});
 
-export function lookupItems(variants: readonly MatchVariant[], items: readonly ItemInput[], opts: { currency: string | null; truncated?: boolean }): Lookup {
+export function lookupItems(
+  variants: readonly MatchVariant[],
+  items: readonly ItemInput[],
+  opts: { currency: string | null; truncated?: boolean },
+): Lookup {
   const entries: LookupEntry[] = items.map((item, itemIndex): LookupEntry => {
     const base = { itemIndex, itemText: item.name_text };
     const m = matchItem(item.name_text, variants);
     if (m.kind === "none") return { kind: "not_found", ...base };
-    if (m.kind === "ambiguous") return { kind: "choose", ...base, options: m.options.map((o) => infoOf(o.variant)) };
+    if (m.kind === "ambiguous")
+      return { kind: "choose", ...base, options: m.options.map((o) => infoOf(o.variant)) };
     return { kind: "found", ...base, info: infoOf(m.best.variant) };
   });
   return { currency: opts.currency, entries, catalogTruncated: opts.truncated === true };

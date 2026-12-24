@@ -4,10 +4,24 @@ import { en } from "../i18n/resources/en.js";
 import { ur } from "../i18n/resources/ur.js";
 
 // Text checks over the picture rows of phase 32C (no browser, no device).
-const web = readFileSync(new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url), "utf8");
-const mobile = readFileSync(new URL("../../../mobile/src/components/conversations-panel.tsx", import.meta.url), "utf8");
+const web = readFileSync(
+  new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url),
+  "utf8",
+);
+const mobile = readFileSync(
+  new URL("../../../mobile/src/components/conversations-panel.tsx", import.meta.url),
+  "utf8",
+);
 const schema = readFileSync(new URL("../schemas/conversations.ts", import.meta.url), "utf8");
-const KEYS = ["title", "product_photo", "payment_screenshot", "document", "other", "unreadable", "needsYou"] as const;
+const KEYS = [
+  "title",
+  "product_photo",
+  "payment_screenshot",
+  "document",
+  "other",
+  "unreadable",
+  "needsYou",
+] as const;
 
 describe("picture rows of phase 32C", () => {
   it("both panels show the result of an image as its own block", () => {

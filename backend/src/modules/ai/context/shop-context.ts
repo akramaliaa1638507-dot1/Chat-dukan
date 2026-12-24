@@ -69,7 +69,10 @@ export interface ShopContextData {
 const NOT_AVAILABLE = ["orders", "payments", "customer messages"] as const;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001F\u007F\u2028\u2029]/g;
-const oneLine = (v: unknown): string => JSON.stringify(v).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+const oneLine = (v: unknown): string =>
+  JSON.stringify(v)
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 
 /** Pure. The text a person's name becomes inside the context: no control characters, one line, at most 80 characters. */
 export function safeShopName(name: string): string {
@@ -101,16 +104,36 @@ export function buildShopContext(data: ShopContextData, permissions: readonly st
         // Minor units of the shop currency, an integer; null when the shop approves every order itself.
         auto_order_limit_minor: data.settings.autoOrderLimitMinor,
         delivery_methods: data.settings.deliveryMethods.slice(0, 2),
-        ...(withLanguages ? { languages: data.settings.languages.slice(0, MAX_LANGUAGES).map((l) => ({ code: l.code, role: l.role })) } : {}),
+        ...(withLanguages
+          ? {
+              languages: data.settings.languages
+                .slice(0, MAX_LANGUAGES)
+                .map((l) => ({ code: l.code, role: l.role })),
+            }
+          : {}),
       };
     }
-    if (data.catalog) body["catalog"] = { products_active: data.catalog.active, products_draft: data.catalog.draft, products_archived: data.catalog.archived };
-    if (data.conversations) body["conversations"] = { open: data.conversations.open, waiting_for_merchant: data.conversations.waitingForMerchant, unread_messages: data.conversations.unread };
+    if (data.catalog)
+      body["catalog"] = {
+        products_active: data.catalog.active,
+        products_draft: data.catalog.draft,
+        products_archived: data.catalog.archived,
+      };
+    if (data.conversations)
+      body["conversations"] = {
+        open: data.conversations.open,
+        waiting_for_merchant: data.conversations.waitingForMerchant,
+        unread_messages: data.conversations.unread,
+      };
     body["no_access_to"] = noAccess;
     body["not_available"] = NOT_AVAILABLE;
     return `${SHOP_CONTEXT_HEADER}\n${oneLine(body)}`;
   };
-  for (const [name, languages] of [[true, true], [true, false], [false, false]] as const) {
+  for (const [name, languages] of [
+    [true, true],
+    [true, false],
+    [false, false],
+  ] as const) {
     const text = make(name, languages);
     if (text.length <= MAX_SHOP_CONTEXT_CHARS) return text;
   }
@@ -128,9 +151,13 @@ export function createShopContextProvider(deps: { reads: ShopContextReads }): Sh
   return {
     async build(q, shopId, permissions) {
       const can = (p: string): boolean => permissions.includes(p);
-      const [profile, settings] = can("shop.read") ? [await reads.profile(q, shopId), await reads.settings(q, shopId)] : [null, null];
+      const [profile, settings] = can("shop.read")
+        ? [await reads.profile(q, shopId), await reads.settings(q, shopId)]
+        : [null, null];
       const catalog = can("catalog.read") ? await reads.catalogCounts(q, shopId) : null;
-      const conversations = can("conversations.read") ? await reads.conversationCounts(q, shopId) : null;
+      const conversations = can("conversations.read")
+        ? await reads.conversationCounts(q, shopId)
+        : null;
       return buildShopContext({ profile, settings, catalog, conversations }, permissions);
     },
   };
@@ -138,13 +165,22 @@ export function createShopContextProvider(deps: { reads: ShopContextReads }): Sh
 
 // ---------------------------------------------------------------- the SQL
 
-const profileRow = z.object({ name: z.string(), business_country: z.string(), default_currency: z.string(), timezone: z.string(), status: z.string() });
+const profileRow = z.object({
+  name: z.string(),
+  business_country: z.string(),
+  default_currency: z.string(),
+  timezone: z.string(),
+  status: z.string(),
+});
 const settingsRow = z.object({
   order_mode: z.enum(["automatic", "approval"]),
   auto_order_limit_minor: z.coerce.number().int().nonnegative().nullable(),
   delivery_methods: z.array(z.string()),
 });
-const languageRow = z.object({ language_code: z.string(), role: z.enum(["dashboard", "customer"]) });
+const languageRow = z.object({
+  language_code: z.string(),
+  role: z.enum(["dashboard", "customer"]),
+});
 const count = z.coerce.number().int().min(0);
 const catalogRow = z.object({ active: count, draft: count, archived: count });
 const conversationRow = z.object({ open: count, waiting: count, unread: count });
@@ -152,21 +188,37 @@ const conversationRow = z.object({ open: count, waiting: count, unread: count })
 export const pgShopContextReads: ShopContextReads = {
   async profile(q) {
     // `private.ai_shop_profile()` answers for the shop of the transaction only (migration 34); it takes no shop id, so there is nothing to choose.
-    const { rows } = await q.query(`select name, business_country, default_currency, timezone, status from private.ai_shop_profile()`);
+    const { rows } = await q.query(
+      `select name, business_country, default_currency, timezone, status from private.ai_shop_profile()`,
+    );
     if (!rows[0]) return null;
     const r = profileRow.parse(rows[0]);
-    return { name: r.name, country: r.business_country, currency: r.default_currency, timezone: r.timezone, status: r.status };
+    return {
+      name: r.name,
+      country: r.business_country,
+      currency: r.default_currency,
+      timezone: r.timezone,
+      status: r.status,
+    };
   },
   async settings(q, shopId) {
-    const { rows } = await q.query(`select order_mode, auto_order_limit_minor, delivery_methods from public.shop_settings where shop_id = $1`, [shopId]);
+    const { rows } = await q.query(
+      `select order_mode, auto_order_limit_minor, delivery_methods from public.shop_settings where shop_id = $1`,
+      [shopId],
+    );
     if (!rows[0]) return null;
     const s = settingsRow.parse(rows[0]);
-    const langs = await q.query(`select language_code, role from public.shop_languages where shop_id = $1 order by role, language_code`, [shopId]);
+    const langs = await q.query(
+      `select language_code, role from public.shop_languages where shop_id = $1 order by role, language_code`,
+      [shopId],
+    );
     return {
       orderMode: s.order_mode,
       autoOrderLimitMinor: s.auto_order_limit_minor,
       deliveryMethods: s.delivery_methods,
-      languages: langs.rows.map((r) => languageRow.parse(r)).map((l) => ({ code: l.language_code, role: l.role })),
+      languages: langs.rows
+        .map((r) => languageRow.parse(r))
+        .map((l) => ({ code: l.language_code, role: l.role })),
     };
   },
   async catalogCounts(q, shopId) {

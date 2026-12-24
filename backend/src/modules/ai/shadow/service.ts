@@ -28,7 +28,10 @@ export type ShadowOutcome = { ok: true; report: ReplayReport } | ShadowError;
 
 const ROUTE = /^[a-z][a-z0-9_]{0,63}$/;
 
-export function createShadowReplayService(deps: { gateway: AiGateway; tasks: (task: string) => EvalTask | undefined }) {
+export function createShadowReplayService(deps: {
+  gateway: AiGateway;
+  tasks: (task: string) => EvalTask | undefined;
+}) {
   return {
     async run(req: ShadowRequest): Promise<ShadowOutcome> {
       const task = deps.tasks(req.task);
@@ -36,16 +39,36 @@ export function createShadowReplayService(deps: { gateway: AiGateway; tasks: (ta
       const candidateRoute = req.candidateRoute ?? task.route;
       if (!ROUTE.test(candidateRoute)) return { ok: false, reason: "bad_route" };
       const out = task.set.output;
-      const askOn = (route: string, side: "baseline" | "candidate"): AskFn => async ({ system, user }) => {
-        const r = await deps.gateway.call({
-          ctx: { scope: "shop", agentKind: req.agentKind, agentId: req.agentId, shopId: req.shopId, correlationId: `shadow_replay:${req.task}:${side}` },
-          route, kind: "structured", system, user, schema: out.jsonSchema, schemaName: out.schemaName, maxOutputTokens: task.maxOutputTokens, validator: out.validator,
-        });
-        if (r.ok) return { ok: true, data: r.data };
-        return r.status === "bad_output" ? { ok: false, stop: false, reason: r.reason } : { ok: false, stop: true, reason: r.status };
-      };
+      const askOn =
+        (route: string, side: "baseline" | "candidate"): AskFn =>
+        async ({ system, user }) => {
+          const r = await deps.gateway.call({
+            ctx: {
+              scope: "shop",
+              agentKind: req.agentKind,
+              agentId: req.agentId,
+              shopId: req.shopId,
+              correlationId: `shadow_replay:${req.task}:${side}`,
+            },
+            route,
+            kind: "structured",
+            system,
+            user,
+            schema: out.jsonSchema,
+            schemaName: out.schemaName,
+            maxOutputTokens: task.maxOutputTokens,
+            validator: out.validator,
+          });
+          if (r.ok) return { ok: true, data: r.data };
+          return r.status === "bad_output"
+            ? { ok: false, stop: false, reason: r.reason }
+            : { ok: false, stop: true, reason: r.status };
+        };
       const report = await shadowReplay(
-        { askBaseline: askOn(task.route, "baseline"), askCandidate: askOn(candidateRoute, "candidate") },
+        {
+          askBaseline: askOn(task.route, "baseline"),
+          askCandidate: askOn(candidateRoute, "candidate"),
+        },
         { baseline: req.baselineText, candidate: req.candidateText },
         task.set,
       );

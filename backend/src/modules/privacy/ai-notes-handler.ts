@@ -22,7 +22,9 @@ export const aiNotesHandler: PrivacyHandler = {
         order by n.created_at, n.id`,
       [ctx.shopId, ctx.customerId],
     );
-    return { ai_notes: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]))) };
+    return {
+      ai_notes: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]))),
+    };
   },
 
   async erase(q: Queryable, ctx: PrivacyContext) {

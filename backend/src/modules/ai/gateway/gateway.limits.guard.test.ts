@@ -10,8 +10,12 @@ describe("estimate check (phase 33-2A)", () => {
     const parts = g.split("callWithFallback(route");
     expect(parts).toHaveLength(3);
     expect(g.match(/estimateRefusal\(ctx,/g)).toHaveLength(2);
-    expect(parts[0]!.lastIndexOf("estimateRefusal(ctx,")).toBeGreaterThan(parts[0]!.lastIndexOf("getPrice("));
-    expect(parts[1]!.lastIndexOf("estimateRefusal(ctx,")).toBeGreaterThan(parts[1]!.lastIndexOf("getPrice("));
+    expect(parts[0]!.lastIndexOf("estimateRefusal(ctx,")).toBeGreaterThan(
+      parts[0]!.lastIndexOf("getPrice("),
+    );
+    expect(parts[1]!.lastIndexOf("estimateRefusal(ctx,")).toBeGreaterThan(
+      parts[1]!.lastIndexOf("getPrice("),
+    );
   });
   it("refuses as over_budget and fails closed when the limits cannot be read", () => {
     expect(g).toMatch(/catch \{ return "limits_unavailable"; \}/);

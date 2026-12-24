@@ -15,7 +15,10 @@ export interface DeletionWaitGuard {
   invalidate(userId: string): void;
 }
 
-export function createDeletionWaitGuard(service: Pick<AccountDeletionService, "current">, opts: { ttlMs?: number; now?: () => number } = {}): DeletionWaitGuard {
+export function createDeletionWaitGuard(
+  service: Pick<AccountDeletionService, "current">,
+  opts: { ttlMs?: number; now?: () => number } = {},
+): DeletionWaitGuard {
   const ttl = opts.ttlMs ?? 10_000;
   const now = opts.now ?? (() => Date.now());
   const cache = new Map<string, { pending: boolean; at: number }>();
@@ -35,7 +38,12 @@ export function createDeletionWaitGuard(service: Pick<AccountDeletionService, "c
           if (cache.size > 10_000) cache.clear();
           cache.set(userId, { pending, at: now() });
         }
-        if (pending) throw new HttpError(403, "account_deletion_pending", "Your account is waiting to be deleted. You can keep it or sign out.");
+        if (pending)
+          throw new HttpError(
+            403,
+            "account_deletion_pending",
+            "Your account is waiting to be deleted. You can keep it or sign out.",
+          );
         next();
       } catch (err) {
         next(err);

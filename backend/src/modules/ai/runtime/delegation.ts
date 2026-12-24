@@ -26,9 +26,13 @@ export interface ChainAgent {
   kind: AgentKind;
 }
 
-export type HandoffDenied = "bad_chain" | "circular" | "too_deep" | "other_shop" | "customer_root" | "customer_target";
+export type HandoffDenied =
+  "bad_chain" | "circular" | "too_deep" | "other_shop" | "customer_root" | "customer_target";
 
-export function checkHandoff(chain: readonly ChainAgent[], target: ChainAgent): HandoffDenied | null {
+export function checkHandoff(
+  chain: readonly ChainAgent[],
+  target: ChainAgent,
+): HandoffDenied | null {
   const first = chain[0];
   if (!first || new Set(chain.map((a) => a.agentId)).size !== chain.length) return "bad_chain";
   if (chain.some((a) => a.agentId === target.agentId)) return "circular";

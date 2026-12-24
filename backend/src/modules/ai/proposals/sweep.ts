@@ -31,13 +31,23 @@ export interface StaleRow {
   status: StaleStatus;
 }
 
-export type SweepAudit = { action: "ai.proposal.expire" | "ai.proposal.fail"; row: StaleRow; reason: string | null };
+export type SweepAudit = {
+  action: "ai.proposal.expire" | "ai.proposal.fail";
+  row: StaleRow;
+  reason: string | null;
+};
 
 export interface SweepPort {
   /** Up to `limit` stale rows of this shop, locked for the rest of the transaction; a row another transaction holds is left out. */
   lockStale(shopId: string, limit: number): Promise<StaleRow[]>;
   /** Moves one row from the state it was read in. False when it was not in that state any more (nothing was written). */
-  move(shopId: string, proposalId: string, from: StaleStatus, to: "expired" | "failed", reason: string | null): Promise<boolean>;
+  move(
+    shopId: string,
+    proposalId: string,
+    from: StaleStatus,
+    to: "expired" | "failed",
+    reason: string | null,
+  ): Promise<boolean>;
   audit(entry: SweepAudit): Promise<void>;
 }
 
@@ -48,18 +58,28 @@ export interface SweepBatch {
   full: boolean;
 }
 
-export function sweepDecision(status: StaleStatus): { to: "expired" | "failed"; reason: string | null; action: SweepAudit["action"] } {
-  if (status === "executing") return { to: "failed", reason: "execution_lost", action: "ai.proposal.fail" };
+export function sweepDecision(status: StaleStatus): {
+  to: "expired" | "failed";
+  reason: string | null;
+  action: SweepAudit["action"];
+} {
+  if (status === "executing")
+    return { to: "failed", reason: "execution_lost", action: "ai.proposal.fail" };
   return { to: "expired", reason: null, action: "ai.proposal.expire" };
 }
 
 /** One batch for one shop, on the one transaction of that shop. Every move has its audit row in the same transaction. */
-export async function sweepShopBatch(port: SweepPort, shopId: string, limit: number = SWEEP_BATCH): Promise<SweepBatch> {
+export async function sweepShopBatch(
+  port: SweepPort,
+  shopId: string,
+  limit: number = SWEEP_BATCH,
+): Promise<SweepBatch> {
   const rows = await port.lockStale(shopId, limit);
   let expired = 0;
   let lost = 0;
   for (const row of rows) {
-    if (row.shopId !== shopId) throw new Error("a proposal of another shop came back from the sweep");
+    if (row.shopId !== shopId)
+      throw new Error("a proposal of another shop came back from the sweep");
     const d = sweepDecision(row.status);
     if (!(await port.move(shopId, row.id, row.status, d.to, d.reason))) continue;
     await port.audit({ action: d.action, row, reason: d.reason });

@@ -11,7 +11,10 @@ export interface AuthAdmin {
 }
 
 export class AuthAdminError extends Error {
-  constructor(readonly kind: "rejected" | "unavailable", readonly status: number | null) {
+  constructor(
+    readonly kind: "rejected" | "unavailable",
+    readonly status: number | null,
+  ) {
     super(`auth admin ${kind}${status === null ? "" : ` (${status})`}`);
     this.name = "AuthAdminError";
   }
@@ -46,7 +49,10 @@ export function createSupabaseAuthAdmin(opts: AuthAdminOptions): AuthAdmin {
       }
       if (res.ok || res.status === 404) return;
       // 429 and server errors are "try later"; every other 4xx is a final no (a person looks at it).
-      throw new AuthAdminError(res.status >= 400 && res.status < 500 && res.status !== 429 ? "rejected" : "unavailable", res.status);
+      throw new AuthAdminError(
+        res.status >= 400 && res.status < 500 && res.status !== 429 ? "rejected" : "unavailable",
+        res.status,
+      );
     },
   };
 }

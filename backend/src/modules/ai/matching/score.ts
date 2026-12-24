@@ -6,14 +6,20 @@ import { normalizeText } from "../understanding/normalize.js";
  * accident on one side only. Urdu script and Roman Urdu share no letters: they meet only through the shop's aliases.
  */
 export function foldForMatch(text: string): string {
-  const t = normalizeText(text).text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/(\p{L})\1+/gu, "$1").trim();
+  const t = normalizeText(text)
+    .text.toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/(\p{L})\1+/gu, "$1")
+    .trim();
   return t;
 }
 
 /** Words of a folded text. A long Latin word loses one trailing "s" (shirts and shirt are one word). */
 export function tokens(folded: string): string[] {
   if (folded === "") return [];
-  return folded.split(" ").map((w) => (w.length > 3 && w.endsWith("s") && /^[a-z0-9]+$/.test(w) ? w.slice(0, -1) : w));
+  return folded
+    .split(" ")
+    .map((w) => (w.length > 3 && w.endsWith("s") && /^[a-z0-9]+$/.test(w) ? w.slice(0, -1) : w));
 }
 
 function trigrams(toks: readonly string[]): Set<string> {

@@ -22,14 +22,17 @@ export interface TelegramMessage {
   sentAt: Date | null;
 }
 
-export type TelegramIgnoreReason = "not_a_message" | "not_private" | "from_bot" | "no_content" | "bad_shape";
+export type TelegramIgnoreReason =
+  "not_a_message" | "not_private" | "from_bot" | "no_content" | "bad_shape";
 export type TelegramExtract =
   | { kind: "message"; updateId: string; message: TelegramMessage }
   | { kind: "ignored"; updateId: string | null; reason: TelegramIgnoreReason };
 
-const rec = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const rec = (v: unknown): Record<string, unknown> | null =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
-const int = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) ? v : null);
+const int = (v: unknown): number | null =>
+  typeof v === "number" && Number.isSafeInteger(v) ? v : null;
 
 const MAX_TEXT = 4096;
 const MEDIA: Record<string, { type: TelegramContentType; marker: string }> = {
@@ -47,7 +50,8 @@ const OTHER_MARKERS = ["sticker", "location", "contact", "venue", "poll", "dice"
 export function extractTelegram(body: unknown): TelegramExtract {
   const u = rec(body);
   const updateInt = u === null ? null : int(u["update_id"]);
-  if (u === null || updateInt === null || updateInt < 0) return { kind: "ignored", updateId: null, reason: "bad_shape" };
+  if (u === null || updateInt === null || updateInt < 0)
+    return { kind: "ignored", updateId: null, reason: "bad_shape" };
   const updateId = String(updateInt);
   const m = rec(u["message"]);
   if (m === null) return { kind: "ignored", updateId, reason: "not_a_message" };
@@ -55,7 +59,8 @@ export function extractTelegram(body: unknown): TelegramExtract {
   const chat = rec(m["chat"]);
   const chatId = chat === null ? null : int(chat["id"]);
   const messageId = int(m["message_id"]);
-  if (chat === null || chatId === null || messageId === null || messageId < 0) return { kind: "ignored", updateId, reason: "bad_shape" };
+  if (chat === null || chatId === null || messageId === null || messageId < 0)
+    return { kind: "ignored", updateId, reason: "bad_shape" };
   if (chat["type"] !== "private") return { kind: "ignored", updateId, reason: "not_private" };
 
   const from = rec(m["from"]);
@@ -79,7 +84,11 @@ export function extractTelegram(body: unknown): TelegramExtract {
 
   const first = str(from?.["first_name"]);
   const last = str(from?.["last_name"]);
-  const name = [first, last].filter((x): x is string => x !== null).join(" ").slice(0, 200) || null;
+  const name =
+    [first, last]
+      .filter((x): x is string => x !== null)
+      .join(" ")
+      .slice(0, 200) || null;
   const username = str(from?.["username"]);
   const date = int(m["date"]);
   return {

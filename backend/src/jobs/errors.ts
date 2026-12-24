@@ -28,7 +28,12 @@ const MAX_LENGTH = 300;
  */
 export function safeErrorMessage(err: unknown): string {
   const name = err instanceof Error ? err.name : "Error";
-  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "non-error value was thrown";
+  const raw =
+    err instanceof Error
+      ? err.message
+      : typeof err === "string"
+        ? err
+        : "non-error value was thrown";
   const cleaned = raw
     .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email]")
     .replace(/\+?\d[\d\s().-]{5,}\d/g, "[number]")

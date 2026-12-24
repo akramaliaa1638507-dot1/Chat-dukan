@@ -72,13 +72,29 @@ describe("list and unread count", () => {
 
 describe("preferences", () => {
   it("starts with everything on", async () => {
-    expect(await svc.preferences(USER, { id: SHOP })).toEqual({ in_app: true, email: true, push: true });
+    expect(await svc.preferences(USER, { id: SHOP })).toEqual({
+      in_app: true,
+      email: true,
+      push: true,
+    });
   });
 
   it("changes only the switches that were sent, for the caller only, and per shop", async () => {
-    expect(await svc.updatePreferences(USER, { id: SHOP }, { email: false })).toEqual({ in_app: true, email: false, push: true });
-    expect(await svc.preferences(OTHER, { id: SHOP })).toEqual({ in_app: true, email: true, push: true });
-    expect(await svc.preferences(USER, { id: SHOP_B })).toEqual({ in_app: true, email: true, push: true });
+    expect(await svc.updatePreferences(USER, { id: SHOP }, { email: false })).toEqual({
+      in_app: true,
+      email: false,
+      push: true,
+    });
+    expect(await svc.preferences(OTHER, { id: SHOP })).toEqual({
+      in_app: true,
+      email: true,
+      push: true,
+    });
+    expect(await svc.preferences(USER, { id: SHOP_B })).toEqual({
+      in_app: true,
+      email: true,
+      push: true,
+    });
   });
 });
 
@@ -106,7 +122,24 @@ describe("push tokens (phase 23-3)", () => {
 describe("a caller who is not an active member", () => {
   it("is refused with 403", async () => {
     repo.membershipOf = () => Promise.resolve(null);
-    for (const call of [() => svc.list(USER, { id: SHOP }, 30), () => svc.markAllRead(USER, { id: SHOP }), () => svc.preferences(USER, { id: SHOP }), () => svc.updatePreferences(USER, { id: SHOP }, { push: false }), () => svc.registerPushToken(USER, { id: SHOP }, { token: "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]" }), () => svc.removePushToken(USER, { id: SHOP }, { token: "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]" })]) {
+    for (const call of [
+      () => svc.list(USER, { id: SHOP }, 30),
+      () => svc.markAllRead(USER, { id: SHOP }),
+      () => svc.preferences(USER, { id: SHOP }),
+      () => svc.updatePreferences(USER, { id: SHOP }, { push: false }),
+      () =>
+        svc.registerPushToken(
+          USER,
+          { id: SHOP },
+          { token: "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]" },
+        ),
+      () =>
+        svc.removePushToken(
+          USER,
+          { id: SHOP },
+          { token: "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]" },
+        ),
+    ]) {
       const err = await call().catch((e: unknown) => e);
       expect(err).toBeInstanceOf(HttpError);
       expect((err as HttpError).status).toBe(403);

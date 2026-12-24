@@ -4,14 +4,18 @@ import type { CourierAdapter } from "./adapter.js";
 /** Problems with an adapter, in words. Empty means the adapter keeps its promises. */
 export function checkAdapterContract(a: CourierAdapter): string[] {
   const problems: string[] = [];
-  if (!/^[a-z][a-z0-9_]{1,40}$/.test(a.key)) problems.push(`key "${a.key}" is not a valid adapter key`);
+  if (!/^[a-z][a-z0-9_]{1,40}$/.test(a.key))
+    problems.push(`key "${a.key}" is not a valid adapter key`);
   for (const cap of a.capabilities) {
     const op = CAPABILITY_OPERATION[cap];
-    if (op !== undefined && typeof a[op] !== "function") problems.push(`declares "${cap}" but has no ${String(op)}()`);
+    if (op !== undefined && typeof a[op] !== "function")
+      problems.push(`declares "${cap}" but has no ${String(op)}()`);
   }
-  if (a.capabilities.has("webhook") && typeof a.parseWebhook !== "function") problems.push('declares "webhook" but has no parseWebhook()');
+  if (a.capabilities.has("webhook") && typeof a.parseWebhook !== "function")
+    problems.push('declares "webhook" but has no parseWebhook()');
   for (const [cap, op] of Object.entries(CAPABILITY_OPERATION)) {
-    if (!a.capabilities.has(cap as never) && op !== undefined && typeof a[op] === "function") problems.push(`has ${String(op)}() but does not declare "${cap}"`);
+    if (!a.capabilities.has(cap as never) && op !== undefined && typeof a[op] === "function")
+      problems.push(`has ${String(op)}() but does not declare "${cap}"`);
   }
   return problems;
 }
@@ -26,8 +30,10 @@ export class CourierRegistry {
 
   register(adapter: CourierAdapter): this {
     const problems = checkAdapterContract(adapter);
-    if (problems.length > 0) throw new Error(`courier adapter "${adapter.key}" is invalid: ${problems.join("; ")}`);
-    if (this.adapters.has(adapter.key)) throw new Error(`courier adapter "${adapter.key}" is already registered`);
+    if (problems.length > 0)
+      throw new Error(`courier adapter "${adapter.key}" is invalid: ${problems.join("; ")}`);
+    if (this.adapters.has(adapter.key))
+      throw new Error(`courier adapter "${adapter.key}" is already registered`);
     this.adapters.set(adapter.key, adapter);
     return this;
   }

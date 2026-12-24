@@ -8,7 +8,18 @@ describe("majorTextToMinor", () => {
     expect(majorTextToMinor("12.34", "USD")).toBe(1234);
   });
   it("refuses anything that is not a plain positive amount", () => {
-    for (const t of ["", "abc", "-5", "0", "0.00", "1,000", "1e3", "5.123", "٥٠٠٠", "12345678901234"]) {
+    for (const t of [
+      "",
+      "abc",
+      "-5",
+      "0",
+      "0.00",
+      "1,000",
+      "1e3",
+      "5.123",
+      "٥٠٠٠",
+      "12345678901234",
+    ]) {
       expect(majorTextToMinor(t, "PKR"), t).toBeNull();
     }
     expect(majorTextToMinor("100", "XXX")).toBeNull();
@@ -17,7 +28,12 @@ describe("majorTextToMinor", () => {
 
 describe("minorToMajorText", () => {
   it("round trips what a person can type", () => {
-    for (const [minor, code] of [[500000, "PKR"], [500050, "PKR"], [1234, "USD"], [5, "USD"]] as const) {
+    for (const [minor, code] of [
+      [500000, "PKR"],
+      [500050, "PKR"],
+      [1234, "USD"],
+      [5, "USD"],
+    ] as const) {
       expect(majorTextToMinor(minorToMajorText(minor, code), code)).toBe(minor);
     }
     expect(minorToMajorText(500000, "PKR")).toBe("5000");

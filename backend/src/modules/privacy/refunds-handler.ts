@@ -35,19 +35,29 @@ export const refundsHandler: PrivacyHandler = {
     const rids = refunds.rows.map((r) => r["id"] as string);
     const tids = returns.rows.map((r) => r["id"] as string);
     const none = { rows: [] as Record<string, unknown>[] };
-    const refundEvents = rids.length === 0 ? none : await q.query<Record<string, unknown>>(
-      "select refund_id, from_status, to_status, actor_type, reason, created_at from public.refund_events where shop_id = $1 and refund_id = any($2::uuid[]) order by refund_id, created_at, id",
-      [ctx.shopId, rids],
-    );
-    const items = tids.length === 0 ? none : await q.query<Record<string, unknown>>(
-      "select return_id, order_item_id, quantity from public.return_items where shop_id = $1 and return_id = any($2::uuid[]) order by return_id, created_at, id",
-      [ctx.shopId, tids],
-    );
-    const returnEvents = tids.length === 0 ? none : await q.query<Record<string, unknown>>(
-      "select return_id, from_status, to_status, actor_type, reason, created_at from public.return_events where shop_id = $1 and return_id = any($2::uuid[]) order by return_id, created_at, id",
-      [ctx.shopId, tids],
-    );
-    const dates = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
+    const refundEvents =
+      rids.length === 0
+        ? none
+        : await q.query<Record<string, unknown>>(
+            "select refund_id, from_status, to_status, actor_type, reason, created_at from public.refund_events where shop_id = $1 and refund_id = any($2::uuid[]) order by refund_id, created_at, id",
+            [ctx.shopId, rids],
+          );
+    const items =
+      tids.length === 0
+        ? none
+        : await q.query<Record<string, unknown>>(
+            "select return_id, order_item_id, quantity from public.return_items where shop_id = $1 and return_id = any($2::uuid[]) order by return_id, created_at, id",
+            [ctx.shopId, tids],
+          );
+    const returnEvents =
+      tids.length === 0
+        ? none
+        : await q.query<Record<string, unknown>>(
+            "select return_id, from_status, to_status, actor_type, reason, created_at from public.return_events where shop_id = $1 and return_id = any($2::uuid[]) order by return_id, created_at, id",
+            [ctx.shopId, tids],
+          );
+    const dates = (r: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
     return {
       refunds: refunds.rows.map(dates),
       refund_events: refundEvents.rows.map(dates),

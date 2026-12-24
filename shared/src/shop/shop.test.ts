@@ -59,15 +59,27 @@ describe("permissions", () => {
 
 describe("createShopRequestSchema", () => {
   it("accepts a name and a known country", () => {
-    expect(createShopRequestSchema.safeParse({ name: "  Ali Store ", business_country: "PK" }).success).toBe(true);
+    expect(
+      createShopRequestSchema.safeParse({ name: "  Ali Store ", business_country: "PK" }).success,
+    ).toBe(true);
   });
   it("trims the name", () => {
-    expect(createShopRequestSchema.parse({ name: "  Ali Store ", business_country: "PK" }).name).toBe("Ali Store");
+    expect(
+      createShopRequestSchema.parse({ name: "  Ali Store ", business_country: "PK" }).name,
+    ).toBe("Ali Store");
   });
   it("refuses a short name, an unknown country and a client-sent currency is dropped", () => {
-    expect(createShopRequestSchema.safeParse({ name: "A", business_country: "PK" }).success).toBe(false);
-    expect(createShopRequestSchema.safeParse({ name: "Ali Store", business_country: "ZZ" }).success).toBe(false);
-    const parsed = createShopRequestSchema.parse({ name: "Ali Store", business_country: "PK", default_currency: "USD" });
+    expect(createShopRequestSchema.safeParse({ name: "A", business_country: "PK" }).success).toBe(
+      false,
+    );
+    expect(
+      createShopRequestSchema.safeParse({ name: "Ali Store", business_country: "ZZ" }).success,
+    ).toBe(false);
+    const parsed = createShopRequestSchema.parse({
+      name: "Ali Store",
+      business_country: "PK",
+      default_currency: "USD",
+    });
     expect("default_currency" in parsed).toBe(false);
   });
 });
@@ -80,14 +92,32 @@ describe("create shop form", () => {
     expect(r).toEqual({ ok: true, value: { name: "Ali Store", business_country: "PK" } });
   });
   it("names the first problem field", () => {
-    expect(validateCreateShopForm({ name: "Ali Store", country: null, timezone: null })).toEqual({ ok: false, field: "country" });
-    expect(validateCreateShopForm({ name: "A", country: "PK", timezone: null })).toEqual({ ok: false, field: "name" });
+    expect(validateCreateShopForm({ name: "Ali Store", country: null, timezone: null })).toEqual({
+      ok: false,
+      field: "country",
+    });
+    expect(validateCreateShopForm({ name: "A", country: "PK", timezone: null })).toEqual({
+      ok: false,
+      field: "name",
+    });
   });
   it("needs a chosen time zone for a country with several", () => {
     expect(timezoneChoices("US").defaultZone).toBeNull();
-    expect(validateCreateShopForm({ name: "Ali Store", country: "US", timezone: null })).toEqual({ ok: false, field: "timezone" });
-    expect(validateCreateShopForm({ name: "Ali Store", country: "US", timezone: "Europe/Paris" })).toEqual({ ok: false, field: "timezone" });
-    const ok = validateCreateShopForm({ name: "Ali Store", country: "US", timezone: "America/Chicago" });
-    expect(ok).toEqual({ ok: true, value: { name: "Ali Store", business_country: "US", timezone: "America/Chicago" } });
+    expect(validateCreateShopForm({ name: "Ali Store", country: "US", timezone: null })).toEqual({
+      ok: false,
+      field: "timezone",
+    });
+    expect(
+      validateCreateShopForm({ name: "Ali Store", country: "US", timezone: "Europe/Paris" }),
+    ).toEqual({ ok: false, field: "timezone" });
+    const ok = validateCreateShopForm({
+      name: "Ali Store",
+      country: "US",
+      timezone: "America/Chicago",
+    });
+    expect(ok).toEqual({
+      ok: true,
+      value: { name: "Ali Store", business_country: "US", timezone: "America/Chicago" },
+    });
   });
 });

@@ -8,7 +8,9 @@ export type ShopRunning = (shopId: string) => Promise<boolean>;
 
 export function pgShopRunning(tx: TxRunner): ShopRunning {
   return async (shopId) => {
-    const { rows } = await tx.inJobTx(shopId, (q) => q.query<{ ok: boolean }>("select private.shop_is_running($1) as ok", [shopId]));
+    const { rows } = await tx.inJobTx(shopId, (q) =>
+      q.query<{ ok: boolean }>("select private.shop_is_running($1) as ok", [shopId]),
+    );
     return rows[0]?.ok === true;
   };
 }

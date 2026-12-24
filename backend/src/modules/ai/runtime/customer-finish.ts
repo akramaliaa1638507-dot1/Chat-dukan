@@ -26,13 +26,23 @@ const URDU_SCRIPT = /[\u0600-\u06FF]/;
 
 export function createCustomerFinisher(deps: {
   reads: TurnReads;
-  conversations: Pick<ConversationsRepo, "get" | "lock" | "update" | "findMessageByClientKey" | "insertMessage">;
+  conversations: Pick<
+    ConversationsRepo,
+    "get" | "lock" | "update" | "findMessageByClientKey" | "insertMessage"
+  >;
   notifications: Pick<NotificationsRepo, "insert">;
 }): NonNullable<AgentRunDeps["onFinished"]> {
   return async (q: Queryable, run, result, ctx) => {
     const conversationId = conversationIdOf(run.threadKey);
     const messageId = run.triggerRef;
-    if (run.agentKind !== "customer_chat" || run.triggerType !== "customer_message" || conversationId === null || messageId === null || !UUID.test(messageId)) return;
+    if (
+      run.agentKind !== "customer_chat" ||
+      run.triggerType !== "customer_message" ||
+      conversationId === null ||
+      messageId === null ||
+      !UUID.test(messageId)
+    )
+      return;
     const shopId = run.shopId;
     if (!(await deps.conversations.lock(q, shopId, conversationId))) return;
     const conv = await deps.conversations.get(q, shopId, conversationId);
@@ -50,8 +60,18 @@ export function createCustomerFinisher(deps: {
     let stored;
     try {
       stored = await deps.conversations.insertMessage(q, shopId, {
-        conversationId, direction: "out", senderType: "ai", senderMembershipId: null, externalMessageId: null, clientKey: key, contentType: "text",
-        text, mediaId: null, languageCode: null, deliveryStatus: "queued", throttled: false,
+        conversationId,
+        direction: "out",
+        senderType: "ai",
+        senderMembershipId: null,
+        externalMessageId: null,
+        clientKey: key,
+        contentType: "text",
+        text,
+        mediaId: null,
+        languageCode: null,
+        deliveryStatus: "queued",
+        throttled: false,
       });
     } catch (err) {
       if (err instanceof DuplicateMessageError && err.which === "client") return;
@@ -59,14 +79,34 @@ export function createCustomerFinisher(deps: {
     }
     if (!ok) {
       await deps.conversations.update(q, shopId, conversationId, { aiMode: "human" });
-      await writeHandoverNotification(q, { repo: deps.notifications, outbox: ctx.outbox }, { shopId, conversationId, messageId });
+      await writeHandoverNotification(
+        q,
+        { repo: deps.notifications, outbox: ctx.outbox },
+        { shopId, conversationId, messageId },
+      );
     }
     if (conv.channel_key === "whatsapp") {
-      await ctx.outbox.enqueue(q, { shopId, eventType: WHATSAPP_SEND_EVENT, idempotencyKey: `whatsapp.send:${stored.id}`, aggregateType: "message", aggregateId: stored.id, threadKey: `conv:${conversationId}`, payload: { messageId: stored.id } });
+      await ctx.outbox.enqueue(q, {
+        shopId,
+        eventType: WHATSAPP_SEND_EVENT,
+        idempotencyKey: `whatsapp.send:${stored.id}`,
+        aggregateType: "message",
+        aggregateId: stored.id,
+        threadKey: `conv:${conversationId}`,
+        payload: { messageId: stored.id },
+      });
     }
     // Phase 168: an AI reply on a Telegram conversation.
     if (conv.channel_key === "telegram") {
-      await ctx.outbox.enqueue(q, { shopId, eventType: TELEGRAM_SEND_EVENT, idempotencyKey: `telegram.send:${stored.id}`, aggregateType: "message", aggregateId: stored.id, threadKey: `conv:${conversationId}`, payload: { messageId: stored.id } });
+      await ctx.outbox.enqueue(q, {
+        shopId,
+        eventType: TELEGRAM_SEND_EVENT,
+        idempotencyKey: `telegram.send:${stored.id}`,
+        aggregateType: "message",
+        aggregateId: stored.id,
+        threadKey: `conv:${conversationId}`,
+        payload: { messageId: stored.id },
+      });
     }
   };
 }

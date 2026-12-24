@@ -22,7 +22,8 @@ const DURATION = env("DURATION", "10m");
 const SENDERS = Math.max(1, envNumber("SENDERS_PER_SHOP", 50));
 
 const shops = new SharedArray("shops", () => JSON.parse(open(env("SHOPS_FILE"))));
-if (shops.length < NOISY + QUIET) throw new Error(`SHOPS_FILE has ${shops.length} shops but ${NOISY + QUIET} are needed`);
+if (shops.length < NOISY + QUIET)
+  throw new Error(`SHOPS_FILE has ${shops.length} shops but ${NOISY + QUIET} are needed`);
 
 const scenario = (rate, name) => ({
   executor: "constant-arrival-rate",
@@ -35,7 +36,9 @@ const scenario = (rate, name) => ({
 });
 
 export const options = {
-  scenarios: Object.assign({}, NOISY > 0 ? { noisy: scenario(NOISY * NOISY_RATE, "noisy") } : {}, { quiet: scenario(QUIET * QUIET_RATE, "quiet") }),
+  scenarios: Object.assign({}, NOISY > 0 ? { noisy: scenario(NOISY * NOISY_RATE, "noisy") } : {}, {
+    quiet: scenario(QUIET * QUIET_RATE, "quiet"),
+  }),
   thresholds: {
     "http_req_duration{scenario:quiet}": ["p(95)<1000", "p(99)<1000"],
     "http_req_duration{scenario:noisy}": ["p(95)<1000"],
@@ -48,7 +51,12 @@ function send(kind, shopIndex) {
   const shop = shops[shopIndex];
   const i = exec.scenario.iterationInTest;
   const sender = `92300${pad(shopIndex, 3)}${pad(i % SENDERS, 3)}`;
-  const body = messageBody({ phoneNumberId: shop.phone_number_id, sender, messageId: `wamid.LT${RUN}-${kind}-${shopIndex}-${i}`, text: "load test message" });
+  const body = messageBody({
+    phoneNumberId: shop.phone_number_id,
+    sender,
+    messageId: `wamid.LT${RUN}-${kind}-${shopIndex}-${i}`,
+    text: "load test message",
+  });
   postWebhook(BASE_URL, SECRET, body, { kind });
 }
 
@@ -67,5 +75,8 @@ export function handleSummary(data) {
     `run loadtests/verify/noisy-neighbours.sql with run=${RUN}, and compare the quiet row with the quiet-only baseline (NOISY_SHOPS=0).`,
     "",
   ].join("\n");
-  return { stdout: text, [`loadtests-results-noisy-neighbours-${RUN}.json`]: JSON.stringify(data, null, 2) };
+  return {
+    stdout: text,
+    [`loadtests-results-noisy-neighbours-${RUN}.json`]: JSON.stringify(data, null, 2),
+  };
 }

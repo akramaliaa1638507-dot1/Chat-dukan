@@ -20,4 +20,9 @@ const jsonSchema = {
   properties: { text: { type: "string" } },
 } as const;
 
-export const REPLY_OUTPUT = defineOutputSchema<ReplyAnswer>({ key: REPLY_KEY, schemaName: "customer_reply", jsonSchema: jsonSchema as unknown as Record<string, unknown>, validator: replySchema });
+export const REPLY_OUTPUT = defineOutputSchema<ReplyAnswer>({
+  key: REPLY_KEY,
+  schemaName: "customer_reply",
+  jsonSchema: jsonSchema as unknown as Record<string, unknown>,
+  validator: replySchema,
+});

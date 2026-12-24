@@ -29,10 +29,14 @@ export const updatePromptRequestSchema = z
     output_schema_key: z.string().regex(PROMPT_SCHEMA_KEY_PATTERN).optional(),
   })
   .strict()
-  .refine((b) => b.content !== undefined || b.output_schema_key !== undefined, { message: "Send content or output_schema_key" });
+  .refine((b) => b.content !== undefined || b.output_schema_key !== undefined, {
+    message: "Send content or output_schema_key",
+  });
 export type UpdatePromptRequest = z.infer<typeof updatePromptRequestSchema>;
 
-export const retirePromptRequestSchema = z.object({ reason: z.string().trim().min(1).max(300) }).strict();
+export const retirePromptRequestSchema = z
+  .object({ reason: z.string().trim().min(1).max(300) })
+  .strict();
 export type RetirePromptRequest = z.infer<typeof retirePromptRequestSchema>;
 
 export const promptVersionSummarySchema = z.object({

@@ -12,10 +12,33 @@ import { createTelegramSendHandler } from "./send.js";
 
 const SHOP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TOKEN = "123456789:AAH-abcdefghijklmnopqrstuvwxyz012345";
-const CREDS = serializeTelegramCredentials({ botToken: TOKEN, webhookSecret: generateWebhookSecret("123456789"), previousWebhookSecret: null });
-const job = (over: Partial<SendJob> = {}): SendJob => ({ direction: "out", channel_key: "telegram", content_type: "text", text: "salam", delivery_status: "queued", external_message_id: null, last_inbound_at: null, recipient: "555", integration_account_id: "acc", phone_number_id: "123456789", account_status: "connected", template_name: null, template_language: null, template_status: null, template_params: null, ...over });
+const CREDS = serializeTelegramCredentials({
+  botToken: TOKEN,
+  webhookSecret: generateWebhookSecret("123456789"),
+  previousWebhookSecret: null,
+});
+const job = (over: Partial<SendJob> = {}): SendJob => ({
+  direction: "out",
+  channel_key: "telegram",
+  content_type: "text",
+  text: "salam",
+  delivery_status: "queued",
+  external_message_id: null,
+  last_inbound_at: null,
+  recipient: "555",
+  integration_account_id: "acc",
+  phone_number_id: "123456789",
+  account_status: "connected",
+  template_name: null,
+  template_language: null,
+  template_status: null,
+  template_params: null,
+  ...over,
+});
 
-function setup(opts: { job?: SendJob | null; outcomes?: TelegramOutcome[]; creds?: string | null } = {}) {
+function setup(
+  opts: { job?: SendJob | null; outcomes?: TelegramOutcome[]; creds?: string | null } = {},
+) {
   const sent: { chat: string; text: string }[] = [];
   const outcomes = [...(opts.outcomes ?? [{ kind: "ok", messageId: "77" } as TelegramOutcome])];
   const repo = {
@@ -23,11 +46,27 @@ function setup(opts: { job?: SendJob | null; outcomes?: TelegramOutcome[]; creds
     markSent: vi.fn(async () => true),
     markFailed: vi.fn(async () => true),
   };
-  const client = { sendText: vi.fn(async (_t: string, chat: string, text: string) => { sent.push({ chat, text }); return outcomes.shift() ?? ({ kind: "ok", messageId: "1" } as TelegramOutcome); }) };
-  const credentials = { get: vi.fn(async () => (opts.creds === undefined ? CREDS : opts.creds)), put: vi.fn(), revoke: vi.fn() } as unknown as CredentialStore;
+  const client = {
+    sendText: vi.fn(async (_t: string, chat: string, text: string) => {
+      sent.push({ chat, text });
+      return outcomes.shift() ?? ({ kind: "ok", messageId: "1" } as TelegramOutcome);
+    }),
+  };
+  const credentials = {
+    get: vi.fn(async () => (opts.creds === undefined ? CREDS : opts.creds)),
+    put: vi.fn(),
+    revoke: vi.fn(),
+  } as unknown as CredentialStore;
   const sleeps: number[] = [];
   const warn = vi.fn();
-  const handler = createTelegramSendHandler({ repo, client, credentials, sleep: async (ms) => { sleeps.push(ms); } });
+  const handler = createTelegramSendHandler({
+    repo,
+    client,
+    credentials,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+    },
+  });
   const run = (payload: Record<string, unknown> = { messageId: "m1" }) =>
     handler({
       shopId: SHOP,
@@ -50,11 +89,19 @@ describe("telegram send handler", () => {
   });
   it("an event without a message id, or for another channel or an incoming message, is permanent", async () => {
     await expect(setup().run({})).rejects.toBeInstanceOf(PermanentJobError);
-    await expect(setup({ job: job({ channel_key: "whatsapp" }) }).run()).rejects.toBeInstanceOf(PermanentJobError);
-    await expect(setup({ job: job({ direction: "in" }) }).run()).rejects.toBeInstanceOf(PermanentJobError);
+    await expect(setup({ job: job({ channel_key: "whatsapp" }) }).run()).rejects.toBeInstanceOf(
+      PermanentJobError,
+    );
+    await expect(setup({ job: job({ direction: "in" }) }).run()).rejects.toBeInstanceOf(
+      PermanentJobError,
+    );
   });
   it("a message that is gone, or no longer queued, is left alone", async () => {
-    for (const j of [null, job({ delivery_status: "sent" }), job({ external_message_id: "555:1" })]) {
+    for (const j of [
+      null,
+      job({ delivery_status: "sent" }),
+      job({ external_message_id: "555:1" }),
+    ]) {
       const t = setup({ job: j });
       await t.run();
       expect(t.client.sendText).not.toHaveBeenCalled();
@@ -80,7 +127,13 @@ describe("telegram send handler", () => {
     }
   });
   it("Telegram's final answers become short codes: blocked, chat gone, bad token, anything else rejected", async () => {
-    for (const [reason, want] of [["bot_blocked", "bot_blocked"], ["chat_not_found", "chat_not_found"], ["bad_token", "bad_token"], ["bad_request", "telegram_rejected"], ["unknown", "telegram_rejected"]] as const) {
+    for (const [reason, want] of [
+      ["bot_blocked", "bot_blocked"],
+      ["chat_not_found", "chat_not_found"],
+      ["bad_token", "bad_token"],
+      ["bad_request", "telegram_rejected"],
+      ["unknown", "telegram_rejected"],
+    ] as const) {
       const t = setup({ outcomes: [{ kind: "failed", reason, status: 400 }] });
       await t.run();
       expect(t.repo.markFailed, reason).toHaveBeenCalledWith(expect.anything(), SHOP, "m1", want);
@@ -96,14 +149,27 @@ describe("telegram send handler", () => {
     expect(a.repo.markFailed).not.toHaveBeenCalled();
   });
   it("long text goes in parts of at most 4096 characters, a second apart, and the first part's id is stored", async () => {
-    const t = setup({ job: job({ text: "a".repeat(9000) }), outcomes: [{ kind: "ok", messageId: "10" }, { kind: "ok", messageId: "11" }, { kind: "ok", messageId: "12" }] });
+    const t = setup({
+      job: job({ text: "a".repeat(9000) }),
+      outcomes: [
+        { kind: "ok", messageId: "10" },
+        { kind: "ok", messageId: "11" },
+        { kind: "ok", messageId: "12" },
+      ],
+    });
     await t.run();
     expect(t.sent.map((s) => s.text.length)).toEqual([4096, 4096, 808]);
     expect(t.sleeps).toEqual([1100, 1100]);
     expect(t.repo.markSent).toHaveBeenCalledWith(expect.anything(), SHOP, "m1", "555:10");
   });
   it("if a LATER part fails the message is kept as sent (no duplicate of the first part) and it is logged", async () => {
-    const t = setup({ job: job({ text: "a".repeat(5000) }), outcomes: [{ kind: "ok", messageId: "10" }, { kind: "retry_later", afterSeconds: 3 }] });
+    const t = setup({
+      job: job({ text: "a".repeat(5000) }),
+      outcomes: [
+        { kind: "ok", messageId: "10" },
+        { kind: "retry_later", afterSeconds: 3 },
+      ],
+    });
     await t.run();
     expect(t.repo.markSent).toHaveBeenCalledWith(expect.anything(), SHOP, "m1", "555:10");
     expect(t.warn).toHaveBeenCalledOnce();

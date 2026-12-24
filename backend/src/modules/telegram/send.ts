@@ -21,20 +21,29 @@ import { TELEGRAM_PROVIDER_KEY } from "./provider.js";
  * Known gaps: (a) if the worker dies between steps 3 and 5 a retry sends the text again (Telegram has no repeat marker, same as brief item 213 for WhatsApp);
  * (b) if the FIRST part was accepted and a LATER part fails, the message is marked `sent` and the rest is lost, because trying again would send the first part twice; it is logged.
  */
-export function createTelegramSendHandler(deps: { repo: Pick<SendRepo, "load" | "markSent" | "markFailed">; client: Pick<TelegramClient, "sendText">; credentials: CredentialStore; sleep?: (ms: number) => Promise<void> }): OutboxHandler {
+export function createTelegramSendHandler(deps: {
+  repo: Pick<SendRepo, "load" | "markSent" | "markFailed">;
+  client: Pick<TelegramClient, "sendText">;
+  credentials: CredentialStore;
+  sleep?: (ms: number) => Promise<void>;
+}): OutboxHandler {
   const { repo, client, credentials } = deps;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
   return async (ctx) => {
     const messageId = ctx.event.payload["messageId"];
-    if (typeof messageId !== "string" || messageId.length === 0) throw new PermanentJobError("telegram.send event without a message id");
+    if (typeof messageId !== "string" || messageId.length === 0)
+      throw new PermanentJobError("telegram.send event without a message id");
 
     const job = await ctx.inTx((q) => repo.load(q, ctx.shopId, messageId));
     if (!job) {
       ctx.logger.warn("message to send was not found for this shop");
       return;
     }
-    if (job.channel_key !== TELEGRAM_PROVIDER_KEY || job.direction !== "out") throw new PermanentJobError("telegram.send event for a message that is not an outgoing Telegram message");
+    if (job.channel_key !== TELEGRAM_PROVIDER_KEY || job.direction !== "out")
+      throw new PermanentJobError(
+        "telegram.send event for a message that is not an outgoing Telegram message",
+      );
     if (job.delivery_status !== "queued" || job.external_message_id !== null) return;
 
     const fail = async (reason: string): Promise<void> => {
@@ -43,10 +52,15 @@ export function createTelegramSendHandler(deps: { repo: Pick<SendRepo, "load" | 
     };
 
     if (job.content_type !== "text" || !job.text) return fail("unsupported_content");
-    if (!job.integration_account_id || !job.phone_number_id || job.account_status !== "connected") return fail("telegram_not_connected");
+    if (!job.integration_account_id || !job.phone_number_id || job.account_status !== "connected")
+      return fail("telegram_not_connected");
     if (!/^-?[0-9]{1,20}$/.test(job.recipient)) return fail("telegram_rejected");
 
-    const creds = await loadTelegramCredentials(credentials, ctx.shopId, job.integration_account_id);
+    const creds = await loadTelegramCredentials(
+      credentials,
+      ctx.shopId,
+      job.integration_account_id,
+    );
     if (!creds) return fail("telegram_no_credential");
     if (botIdOfToken(creds.botToken) !== job.phone_number_id) return fail("telegram_not_connected");
 
@@ -62,12 +76,26 @@ export function createTelegramSendHandler(deps: { repo: Pick<SendRepo, "load" | 
         continue;
       }
       if (i > 0) {
-        ctx.logger.warn({ part: i + 1, of: parts.length, kind: out.kind }, "a later part of a telegram reply was not sent; the message is kept as sent");
+        ctx.logger.warn(
+          { part: i + 1, of: parts.length, kind: out.kind },
+          "a later part of a telegram reply was not sent; the message is kept as sent",
+        );
         break;
       }
-      if (out.kind === "retry_later") throw new RetryLaterError("telegram send could not be completed", out.afterSeconds ?? undefined);
-      return fail(out.reason === "unknown" || out.reason === "bad_request" ? "telegram_rejected" : out.reason);
+      if (out.kind === "retry_later")
+        throw new RetryLaterError(
+          "telegram send could not be completed",
+          out.afterSeconds ?? undefined,
+        );
+      return fail(
+        out.reason === "unknown" || out.reason === "bad_request" ? "telegram_rejected" : out.reason,
+      );
     }
-    if (!(await ctx.inTx((q) => repo.markSent(q, ctx.shopId, messageId, `${job.recipient}:${firstId}`)))) ctx.logger.warn("message was no longer queued after it was sent");
+    if (
+      !(await ctx.inTx((q) =>
+        repo.markSent(q, ctx.shopId, messageId, `${job.recipient}:${firstId}`),
+      ))
+    )
+      ctx.logger.warn("message was no longer queued after it was sent");
   };
 }

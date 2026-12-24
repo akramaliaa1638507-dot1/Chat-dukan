@@ -15,10 +15,12 @@ export const aiNoteSchema = z.object({
 });
 export type AiNote = z.infer<typeof aiNoteSchema>;
 
-export const listAiNotesQuerySchema = z.object({
-  conversation_id: z.string().uuid(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-}).strict();
+export const listAiNotesQuerySchema = z
+  .object({
+    conversation_id: z.string().uuid(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
 
 /** Newest first. */
 export const listAiNotesResponseSchema = z.object({ notes: z.array(aiNoteSchema) });

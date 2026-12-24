@@ -27,7 +27,8 @@ export const customersHandler: PrivacyHandler = {
       "select channel_key, external_id, handle, created_at from public.channel_identities where shop_id = $1 and customer_id = $2 order by created_at, id",
       [ctx.shopId, ctx.customerId],
     );
-    const dates = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
+    const dates = (r: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
     return {
       customer: customer.rows[0] ? dates(customer.rows[0]) : null,
       addresses: addresses.rows.map(dates),
@@ -36,14 +37,24 @@ export const customersHandler: PrivacyHandler = {
   },
 
   async erase(q: Queryable, ctx: PrivacyContext) {
-    const addresses = await q.query("delete from public.customer_addresses where shop_id = $1 and customer_id = $2", [ctx.shopId, ctx.customerId]);
-    const identities = await q.query("delete from public.channel_identities where shop_id = $1 and customer_id = $2", [ctx.shopId, ctx.customerId]);
+    const addresses = await q.query(
+      "delete from public.customer_addresses where shop_id = $1 and customer_id = $2",
+      [ctx.shopId, ctx.customerId],
+    );
+    const identities = await q.query(
+      "delete from public.channel_identities where shop_id = $1 and customer_id = $2",
+      [ctx.shopId, ctx.customerId],
+    );
     const customer = await q.query(
       `update public.customers
           set display_name = null, phone_e164 = null, email = null, anonymized_at = $3
         where shop_id = $1 and id = $2 and anonymized_at is null`,
       [ctx.shopId, ctx.customerId, ctx.now],
     );
-    return { addresses_deleted: addresses.rowCount ?? 0, identities_deleted: identities.rowCount ?? 0, customers_anonymized: customer.rowCount ?? 0 };
+    return {
+      addresses_deleted: addresses.rowCount ?? 0,
+      identities_deleted: identities.rowCount ?? 0,
+      customers_anonymized: customer.rowCount ?? 0,
+    };
   },
 };

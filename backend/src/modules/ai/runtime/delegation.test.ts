@@ -6,9 +6,16 @@ import type { ChainAgent } from "./delegation.js";
 const SHOP = "11111111-1111-4111-8111-111111111111";
 const OTHER = "99999999-9999-4999-8999-999999999999";
 const id = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
-const agent = (n: number, over: Partial<ChainAgent> = {}): ChainAgent => ({ agentId: id(n), shopId: SHOP, kind: "merchant_assistant", ...over });
-const customer = (n: number, over: Partial<ChainAgent> = {}): ChainAgent => agent(n, { kind: "customer_chat", ...over });
-const company = (n: number, over: Partial<ChainAgent> = {}): ChainAgent => agent(n, { kind: "company_assistant", shopId: null, ...over });
+const agent = (n: number, over: Partial<ChainAgent> = {}): ChainAgent => ({
+  agentId: id(n),
+  shopId: SHOP,
+  kind: "merchant_assistant",
+  ...over,
+});
+const customer = (n: number, over: Partial<ChainAgent> = {}): ChainAgent =>
+  agent(n, { kind: "customer_chat", ...over });
+const company = (n: number, over: Partial<ChainAgent> = {}): ChainAgent =>
+  agent(n, { kind: "company_assistant", shopId: null, ...over });
 
 describe("checkHandoff", () => {
   it("allows a short hand-off inside one shop", () => {
@@ -45,6 +52,8 @@ describe("checkHandoff", () => {
   });
   it("the first failing rule is the reason (a loop is reported as a loop, not as a deep chain)", () => {
     expect(checkHandoff([agent(1), agent(2), agent(3)], agent(1))).toBe("circular");
-    expect(checkHandoff([agent(1), agent(2), agent(3)], agent(4, { shopId: OTHER }))).toBe("too_deep");
+    expect(checkHandoff([agent(1), agent(2), agent(3)], agent(4, { shopId: OTHER }))).toBe(
+      "too_deep",
+    );
   });
 });

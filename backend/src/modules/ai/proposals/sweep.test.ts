@@ -1,33 +1,65 @@
 import { describe, expect, it } from "vitest";
-import { EXECUTING_LOST_MINUTES, SWEEP_BATCH, type StaleRow, type StaleStatus, type SweepAudit, type SweepPort, sweepDecision, sweepShopBatch } from "./sweep.js";
+import {
+  EXECUTING_LOST_MINUTES,
+  SWEEP_BATCH,
+  type StaleRow,
+  type StaleStatus,
+  type SweepAudit,
+  type SweepPort,
+  sweepDecision,
+  sweepShopBatch,
+} from "./sweep.js";
 
 // Phase 33C-3b-2: the pure sweep over a fake port. The SQL, the trigger and the row security are not tested here (sweep-repo.test.ts and
 // supabase/tests/ai_proposal_sweep.sql).
 const SHOP = "11111111-1111-4111-8111-111111111111";
 const OTHER = "99999999-9999-4999-8999-999999999999";
-const row = (id: string, status: StaleStatus, shopId = SHOP): StaleRow => ({ id, shopId, agentId: "22222222-2222-4222-8222-222222222222", runId: "33333333-3333-4333-8333-333333333333", toolKey: "shop.apply_discount", status });
+const row = (id: string, status: StaleStatus, shopId = SHOP): StaleRow => ({
+  id,
+  shopId,
+  agentId: "22222222-2222-4222-8222-222222222222",
+  runId: "33333333-3333-4333-8333-333333333333",
+  toolKey: "shop.apply_discount",
+  status,
+});
 
 function fake(rows: StaleRow[], moved: (id: string) => boolean = () => true) {
-  const log = { locked: [] as { shopId: string; limit: number }[], moves: [] as { id: string; from: string; to: string; reason: string | null }[], audits: [] as SweepAudit[] };
+  const log = {
+    locked: [] as { shopId: string; limit: number }[],
+    moves: [] as { id: string; from: string; to: string; reason: string | null }[],
+    audits: [] as SweepAudit[],
+  };
   const port: SweepPort = {
-    lockStale: (shopId, limit) => ((log.locked.push({ shopId, limit }), Promise.resolve(rows))),
+    lockStale: (shopId, limit) => (log.locked.push({ shopId, limit }), Promise.resolve(rows)),
     move: (_shop, id, from, to, reason) => {
       if (!moved(id)) return Promise.resolve(false);
       log.moves.push({ id, from, to, reason });
       return Promise.resolve(true);
     },
-    audit: (entry) => ((log.audits.push(entry)), Promise.resolve()),
+    audit: (entry) => (log.audits.push(entry), Promise.resolve()),
   };
   return { port, log };
 }
 
 describe("sweepDecision", () => {
   it("proposed and approved past their time expire, with no reason code", () => {
-    expect(sweepDecision("proposed")).toEqual({ to: "expired", reason: null, action: "ai.proposal.expire" });
-    expect(sweepDecision("approved")).toEqual({ to: "expired", reason: null, action: "ai.proposal.expire" });
+    expect(sweepDecision("proposed")).toEqual({
+      to: "expired",
+      reason: null,
+      action: "ai.proposal.expire",
+    });
+    expect(sweepDecision("approved")).toEqual({
+      to: "expired",
+      reason: null,
+      action: "ai.proposal.expire",
+    });
   });
   it("a lost executing proposal fails with execution_lost", () => {
-    expect(sweepDecision("executing")).toEqual({ to: "failed", reason: "execution_lost", action: "ai.proposal.fail" });
+    expect(sweepDecision("executing")).toEqual({
+      to: "failed",
+      reason: "execution_lost",
+      action: "ai.proposal.fail",
+    });
   });
   it("calls a proposal lost only after 15 minutes", () => {
     expect(EXECUTING_LOST_MINUTES).toBe(15);
@@ -36,7 +68,11 @@ describe("sweepDecision", () => {
 
 describe("sweepShopBatch", () => {
   it("closes each kind the right way and writes one audit row per move", async () => {
-    const { port, log } = fake([row("p1", "proposed"), row("p2", "approved"), row("p3", "executing")]);
+    const { port, log } = fake([
+      row("p1", "proposed"),
+      row("p2", "approved"),
+      row("p3", "executing"),
+    ]);
     expect(await sweepShopBatch(port, SHOP)).toEqual({ expired: 2, lost: 1, full: false });
     expect(log.moves).toEqual([
       { id: "p1", from: "proposed", to: "expired", reason: null },
@@ -60,7 +96,10 @@ describe("sweepShopBatch", () => {
     expect((await sweepShopBatch(fake(rows).port, SHOP, 3)).full).toBe(false);
   });
   it("a row that was no longer in its state is not counted and has no audit row", async () => {
-    const { port, log } = fake([row("p1", "proposed"), row("p2", "executing")], (id) => id !== "p1");
+    const { port, log } = fake(
+      [row("p1", "proposed"), row("p2", "executing")],
+      (id) => id !== "p1",
+    );
     expect(await sweepShopBatch(port, SHOP)).toEqual({ expired: 0, lost: 1, full: false });
     expect(log.audits.map((a) => a.row.id)).toEqual(["p2"]);
   });

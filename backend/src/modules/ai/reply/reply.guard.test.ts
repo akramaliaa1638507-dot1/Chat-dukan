@@ -8,7 +8,10 @@ import { evalTaskFor } from "../prompts/eval-sets.js";
 import { REPLY_ROUTE, REPLY_TASK } from "./generate.js";
 
 const read = (f: string): string => readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
-const code = (f: string): string => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const code = (f: string): string =>
+  read(f)
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
 
 describe("reply guards (phase 28A)", () => {
   it("reply generation goes through callPrompt only and never supplies system text or reaches a provider or the database", () => {
@@ -18,20 +21,28 @@ describe("reply guards (phase 28A)", () => {
   });
   it("the pure stages touch no database, network, provider, environment, clock or randomness", () => {
     for (const f of ["facts.ts", "verify.ts", "fallback.ts", "prompt-input.ts", "schema.ts"]) {
-      expect(code(f)).not.toMatch(/db\/pool|\.query\(|fetch\(|provider\/|gateway\/|process\.env|Math\.random|Date\.now|new Date/);
+      expect(code(f)).not.toMatch(
+        /db\/pool|\.query\(|fetch\(|provider\/|gateway\/|process\.env|Math\.random|Date\.now|new Date/,
+      );
     }
   });
   it("the answer format is the code's own: key reply_v1, one required text, nothing extra", () => {
     expect(REPLY_OUTPUT.key).toBe(REPLY_KEY);
     expect(REPLY_KEY).toBe("reply_v1");
-    const s = REPLY_OUTPUT.jsonSchema as { required: string[]; properties: object; additionalProperties: boolean };
+    const s = REPLY_OUTPUT.jsonSchema as {
+      required: string[];
+      properties: object;
+      additionalProperties: boolean;
+    };
     expect(s.additionalProperties).toBe(false);
     expect([...s.required].sort()).toEqual(Object.keys(s.properties).sort());
     expect(replySchema.safeParse({ text: "ok", extra: 1 }).success).toBe(false);
     expect(replySchema.safeParse({ text: "" }).success).toBe(false);
   });
   it("the model never gets the customer's whole message, ids or the system text", () => {
-    expect(code("prompt-input.ts")).not.toMatch(/customer_message|rawText|variantId|productId|shopId/);
+    expect(code("prompt-input.ts")).not.toMatch(
+      /customer_message|rawText|variantId|productId|shopId/,
+    );
     expect(code("facts.ts")).not.toMatch(/variantId:|productId:|shopId/);
   });
   it("the verifier runs on every AI text before it is returned", () => {

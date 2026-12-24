@@ -35,13 +35,18 @@ describe("registry", () => {
 
   it("every table of phase 19 is covered by exactly the handler the data map names", () => {
     for (const h of [customersHandler, conversationsHandler, mediaHandler]) {
-      for (const t of h.tables) expect(DATA_MAP.find((e) => e.table === t)?.handlerId, t).toBe(h.id);
+      for (const t of h.tables)
+        expect(DATA_MAP.find((e) => e.table === t)?.handlerId, t).toBe(h.id);
     }
   });
 });
 
 describe("every statement is scoped to the shop and the customer", () => {
-  for (const [name, handler] of [["customers", customersHandler], ["conversations", conversationsHandler], ["message_media", mediaHandler]] as const) {
+  for (const [name, handler] of [
+    ["customers", customersHandler],
+    ["conversations", conversationsHandler],
+    ["message_media", mediaHandler],
+  ] as const) {
     it(`${name}: export and erase`, async () => {
       const ex = recorder();
       await handler.export(ex.q, { shopId: SHOP, customerId: CUSTOMER, now: NOW });
@@ -64,14 +69,20 @@ describe("erase", () => {
     const res = await customersHandler.erase!(q, { shopId: SHOP, customerId: CUSTOMER, now: NOW });
     expect(sql[0]).toMatch(/^delete from public\.customer_addresses/);
     expect(sql[1]).toMatch(/^delete from public\.channel_identities/);
-    expect(sql[2]).toMatch(/update public\.customers\s+set display_name = null, phone_e164 = null, email = null, anonymized_at/);
+    expect(sql[2]).toMatch(
+      /update public\.customers\s+set display_name = null, phone_e164 = null, email = null, anonymized_at/,
+    );
     expect(sql.some((s) => /delete from public\.customers/.test(s))).toBe(false);
     expect(res).toEqual({ addresses_deleted: 3, identities_deleted: 3, customers_anonymized: 3 });
   });
 
   it("conversations: messages first, then the conversations", async () => {
     const { q, sql } = recorder();
-    const res = await conversationsHandler.erase!(q, { shopId: SHOP, customerId: CUSTOMER, now: NOW });
+    const res = await conversationsHandler.erase!(q, {
+      shopId: SHOP,
+      customerId: CUSTOMER,
+      now: NOW,
+    });
     expect(sql[0]).toMatch(/^delete from public\.messages/);
     expect(sql[1]).toMatch(/^delete from public\.conversations/);
     expect(res).toEqual({ messages_deleted: 3, conversations_deleted: 3 });
@@ -92,7 +103,11 @@ describe("erase", () => {
 describe("export caps", () => {
   it("the conversation export asks for one row more than its cap so it can say it was cut", async () => {
     const { q, sql } = recorder();
-    const res = (await conversationsHandler.export(q, { shopId: SHOP, customerId: CUSTOMER, now: NOW })) as { messages_cut_at: number | null };
+    const res = (await conversationsHandler.export(q, {
+      shopId: SHOP,
+      customerId: CUSTOMER,
+      now: NOW,
+    })) as { messages_cut_at: number | null };
     expect(sql.some((s) => /limit 5001/.test(s))).toBe(true);
     expect(res.messages_cut_at).toBeNull();
   });
@@ -121,7 +136,9 @@ describe("retention targets", () => {
     const { q, sql, params } = recorder(0);
     const cutoff = new Date("2026-08-01T00:00:00.000Z");
     expect(await chatMessagesTarget.run(q, { shopId: SHOP, cutoff, now: NOW })).toBe(0);
-    expect(sql[0]).toMatch(/delete from public\.messages where id in \(\s*select id from public\.messages where shop_id = \$1 and created_at < \$2/);
+    expect(sql[0]).toMatch(
+      /delete from public\.messages where id in \(\s*select id from public\.messages where shop_id = \$1 and created_at < \$2/,
+    );
     expect(sql[1]).toMatch(/delete from public\.conversations/);
     expect(sql[1]).toMatch(/not exists \(select 1 from public\.messages/);
     expect(params[0]).toEqual([SHOP, cutoff]);

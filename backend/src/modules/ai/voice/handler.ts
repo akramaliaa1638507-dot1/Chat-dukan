@@ -30,7 +30,11 @@ const READ_MAX_BYTES = 16 * 1024 * 1024;
  * cannot be read. WhatsApp voice notes are `audio/ogg`. The list of types the provider accepts is from memory and NOT yet checked
  * against its documentation (brief item 329).
  */
-const SENDABLE: Readonly<Record<string, string>> = { "audio/ogg": "voice.ogg", "audio/mpeg": "voice.mp3", "audio/mp4": "voice.m4a" };
+const SENDABLE: Readonly<Record<string, string>> = {
+  "audio/ogg": "voice.ogg",
+  "audio/mpeg": "voice.mp3",
+  "audio/mp4": "voice.m4a",
+};
 
 export interface TranscribeDeps {
   reads: VoiceReads;
@@ -40,7 +44,12 @@ export interface TranscribeDeps {
   /** Null when the bucket is not configured: every voice note is then a note that cannot be read. */
   storage: MediaReader | null;
   /** The follow-up event: the AI reply on the transcript. `unreadable` true asks for the fixed text and a hand-over instead. Built by the pipeline module (worker.ts passes it in). */
-  turnEvent(shopId: string, conversationId: string, messageId: string, unreadable: boolean): OutboxEventInput;
+  turnEvent(
+    shopId: string,
+    conversationId: string,
+    messageId: string,
+    unreadable: boolean,
+  ): OutboxEventInput;
 }
 
 type Plan =
@@ -64,22 +73,49 @@ export function createTranscribeHandler(deps: TranscribeDeps): OutboxHandler {
   return async (ctx) => {
     const messageId = ctx.event.payload["messageId"];
     const conversationId = ctx.event.payload["conversationId"];
-    if (typeof messageId !== "string" || !UUID.test(messageId) || typeof conversationId !== "string" || !UUID.test(conversationId)) {
+    if (
+      typeof messageId !== "string" ||
+      !UUID.test(messageId) ||
+      typeof conversationId !== "string" ||
+      !UUID.test(conversationId)
+    ) {
       throw new PermanentJobError("ai.transcribe event without valid ids");
     }
     const shopId = ctx.shopId;
 
     const plan = await ctx.inTx(async (q): Promise<Plan> => {
       const m = await deps.reads.readVoice(q, shopId, messageId);
-      if (!m || m.direction !== "in" || m.sender_type !== "customer" || m.content_type !== "audio" || m.conversation_id !== conversationId || m.throttled) return { kind: "skip" };
+      if (
+        !m ||
+        m.direction !== "in" ||
+        m.sender_type !== "customer" ||
+        m.content_type !== "audio" ||
+        m.conversation_id !== conversationId ||
+        m.throttled
+      )
+        return { kind: "skip" };
       const conv = await deps.conversations.get(q, shopId, conversationId);
       if (!conv || conv.ai_mode !== "on") return { kind: "skip" };
       if (m.transcript !== null) return { kind: "have" };
       const mime = (m.mime ?? "").toLowerCase();
-      if (!deps.storage || m.media_id === null || m.file_state !== "stored" || m.storage_path === null || SENDABLE[mime] === undefined || Number(m.size_bytes) > SEND_MAX_BYTES) return { kind: "unreadable" };
+      if (
+        !deps.storage ||
+        m.media_id === null ||
+        m.file_state !== "stored" ||
+        m.storage_path === null ||
+        SENDABLE[mime] === undefined ||
+        Number(m.size_bytes) > SEND_MAX_BYTES
+      )
+        return { kind: "unreadable" };
       const agentId = await deps.agents.agentOf(q, shopId, "customer_chat");
       if (agentId === null) return { kind: "unreadable" };
-      return { kind: "transcribe", agentId, mediaId: m.media_id, storagePath: m.storage_path, mime };
+      return {
+        kind: "transcribe",
+        agentId,
+        mediaId: m.media_id,
+        storagePath: m.storage_path,
+        mime,
+      };
     });
     if (plan.kind === "skip") return;
 
@@ -97,7 +133,14 @@ export function createTranscribeHandler(deps: TranscribeDeps): OutboxHandler {
       }
       if (bytes !== null) {
         const out = await deps.gateway.transcribe({
-          ctx: { scope: "shop", agentKind: "customer_chat", agentId: plan.agentId, shopId, correlationId: `${ctx.event.eventType}:${messageId}`, conversationId },
+          ctx: {
+            scope: "shop",
+            agentKind: "customer_chat",
+            agentId: plan.agentId,
+            shopId,
+            correlationId: `${ctx.event.eventType}:${messageId}`,
+            conversationId,
+          },
           route: VOICE_ROUTE,
           audio: { mime: plan.mime, filename: SENDABLE[plan.mime] ?? "voice.ogg", bytes },
         });
@@ -114,7 +157,8 @@ export function createTranscribeHandler(deps: TranscribeDeps): OutboxHandler {
     }
 
     await ctx.inTx(async (q) => {
-      if (transcript !== null && plan.kind === "transcribe") await deps.reads.saveTranscript(q, shopId, plan.mediaId, transcript);
+      if (transcript !== null && plan.kind === "transcribe")
+        await deps.reads.saveTranscript(q, shopId, plan.mediaId, transcript);
       await ctx.outbox.enqueue(q, deps.turnEvent(shopId, conversationId, messageId, unreadable));
     });
   };

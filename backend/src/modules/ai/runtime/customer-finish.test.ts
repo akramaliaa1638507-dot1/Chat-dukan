@@ -16,31 +16,119 @@ const RUN = "33333333-3333-4333-8333-333333333333";
 const CONV = "44444444-4444-4444-8444-444444444444";
 const MSG = "55555555-5555-4555-8555-555555555555";
 const STORED = "77777777-7777-4777-8777-777777777777";
-const run = (over: Partial<RunRow> = {}): RunRow => ({ id: RUN, agentId: AGENT, shopId: SHOP, agentKind: "customer_chat", agentStatus: "active", principalUserId: null, status: "running", triggerType: "customer_message", triggerRef: MSG, threadKey: `conversation:${CONV}`, counters: { steps: 1, toolCalls: 0, toolAttempts: 0, inputTokens: 0, outputTokens: 0, costMicros: 0 }, attempts: 1, ...over });
-const C = { steps: 1, toolCalls: 0, toolAttempts: 0, inputTokens: 0, outputTokens: 0, costMicros: 0 };
-const ok = (final = "Sugar costs 150."): RunResult => ({ ...C, status: "succeeded", endReason: "completed", final, needsHuman: false });
-const stopped = (): RunResult => ({ ...C, status: "stopped", endReason: "max_steps", final: null, needsHuman: true });
+const run = (over: Partial<RunRow> = {}): RunRow => ({
+  id: RUN,
+  agentId: AGENT,
+  shopId: SHOP,
+  agentKind: "customer_chat",
+  agentStatus: "active",
+  principalUserId: null,
+  status: "running",
+  triggerType: "customer_message",
+  triggerRef: MSG,
+  threadKey: `conversation:${CONV}`,
+  counters: {
+    steps: 1,
+    toolCalls: 0,
+    toolAttempts: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    costMicros: 0,
+  },
+  attempts: 1,
+  ...over,
+});
+const C = {
+  steps: 1,
+  toolCalls: 0,
+  toolAttempts: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  costMicros: 0,
+};
+const ok = (final = "Sugar costs 150."): RunResult => ({
+  ...C,
+  status: "succeeded",
+  endReason: "completed",
+  final,
+  needsHuman: false,
+});
+const stopped = (): RunResult => ({
+  ...C,
+  status: "stopped",
+  endReason: "max_steps",
+  final: null,
+  needsHuman: true,
+});
 
-function setup(o: { aiMode?: string; channel?: string; lock?: boolean; existing?: boolean; text?: string | null; dup?: boolean } = {}) {
+function setup(
+  o: {
+    aiMode?: string;
+    channel?: string;
+    lock?: boolean;
+    existing?: boolean;
+    text?: string | null;
+    dup?: boolean;
+  } = {},
+) {
   const log: string[] = [];
   const inserted: Record<string, unknown>[] = [];
   const updates: Record<string, unknown>[] = [];
   const notes: Record<string, unknown>[] = [];
   const events: Record<string, unknown>[] = [];
-  const inbound: InboundRow | null = o.text === null ? null : { id: MSG, conversation_id: CONV, direction: "in", sender_type: "customer", content_type: "text", text: o.text ?? "price of sugar?" };
+  const inbound: InboundRow | null =
+    o.text === null
+      ? null
+      : {
+          id: MSG,
+          conversation_id: CONV,
+          direction: "in",
+          sender_type: "customer",
+          content_type: "text",
+          text: o.text ?? "price of sugar?",
+        };
   const finish = createCustomerFinisher({
     reads: { readInbound: async () => inbound },
     conversations: {
-      lock: async () => { log.push("lock"); return o.lock !== false; },
-      get: async () => ({ ai_mode: o.aiMode ?? "on", channel_key: o.channel ?? "whatsapp" } as never),
+      lock: async () => {
+        log.push("lock");
+        return o.lock !== false;
+      },
+      get: async () =>
+        ({ ai_mode: o.aiMode ?? "on", channel_key: o.channel ?? "whatsapp" }) as never,
       findMessageByClientKey: async () => (o.existing ? ({ id: "x" } as never) : null),
-      insertMessage: async (_q, _s, m) => { if (o.dup) throw new DuplicateMessageError("client"); inserted.push(m as never); return { id: STORED } as never; },
-      update: async (_q, _s, _id, p) => { updates.push(p as never); },
+      insertMessage: async (_q, _s, m) => {
+        if (o.dup) throw new DuplicateMessageError("client");
+        inserted.push(m as never);
+        return { id: STORED } as never;
+      },
+      update: async (_q, _s, _id, p) => {
+        updates.push(p as never);
+      },
     },
-    notifications: { insert: async (_q, _s, n) => { notes.push(n as never); return "note-1"; } },
+    notifications: {
+      insert: async (_q, _s, n) => {
+        notes.push(n as never);
+        return "note-1";
+      },
+    },
   });
-  const ctx = { outbox: { enqueue: async (_q: Queryable, e: Record<string, unknown>) => { events.push(e); return { id: "e", created: true }; } } } as unknown as OutboxJobContext;
-  return { go: (r: RunRow, res: RunResult) => finish({} as Queryable, r, res, ctx), log, inserted, updates, notes, events };
+  const ctx = {
+    outbox: {
+      enqueue: async (_q: Queryable, e: Record<string, unknown>) => {
+        events.push(e);
+        return { id: "e", created: true };
+      },
+    },
+  } as unknown as OutboxJobContext;
+  return {
+    go: (r: RunRow, res: RunResult) => finish({} as Queryable, r, res, ctx),
+    log,
+    inserted,
+    updates,
+    notes,
+    events,
+  };
 }
 
 describe("customer chat finisher", () => {
@@ -48,18 +136,31 @@ describe("customer chat finisher", () => {
     const t = setup();
     await t.go(run(), ok());
     expect(t.inserted).toHaveLength(1);
-    expect(t.inserted[0]).toMatchObject({ conversationId: CONV, direction: "out", senderType: "ai", clientKey: replyClientKey(MSG), text: "Sugar costs 150.", deliveryStatus: "queued" });
+    expect(t.inserted[0]).toMatchObject({
+      conversationId: CONV,
+      direction: "out",
+      senderType: "ai",
+      clientKey: replyClientKey(MSG),
+      text: "Sugar costs 150.",
+      deliveryStatus: "queued",
+    });
     expect(t.updates).toHaveLength(0);
     expect(t.notes).toHaveLength(0);
     expect(t.events).toHaveLength(1);
-    expect(t.events[0]).toMatchObject({ eventType: "whatsapp.send", idempotencyKey: `whatsapp.send:${STORED}`, payload: { messageId: STORED } });
+    expect(t.events[0]).toMatchObject({
+      eventType: "whatsapp.send",
+      idempotencyKey: `whatsapp.send:${STORED}`,
+      payload: { messageId: STORED },
+    });
   });
   it("any other end stores the fixed text, hands the chat to a person and writes the hand-over notification", async () => {
     const t = setup();
     await t.go(run(), stopped());
     expect(t.inserted[0]).toMatchObject({ text: fixedText("en"), senderType: "ai" });
     expect(t.updates).toEqual([{ aiMode: "human" }]);
-    expect(t.notes).toEqual([{ kind: "handover", conversationId: CONV, dedupeKey: `handover:${MSG}` }]);
+    expect(t.notes).toEqual([
+      { kind: "handover", conversationId: CONV, dedupeKey: `handover:${MSG}` },
+    ]);
     expect(t.events.map((e) => e["eventType"])).toContain("whatsapp.send");
   });
   it("a succeeded run with an empty text is treated as no answer", async () => {
@@ -89,7 +190,12 @@ describe("customer chat finisher", () => {
     }
   });
   it("does nothing for a run that is not a customer chat run of a message", async () => {
-    for (const r of [run({ agentKind: "merchant_assistant" }), run({ triggerType: "manual" }), run({ triggerRef: null }), run({ threadKey: "abc" })]) {
+    for (const r of [
+      run({ agentKind: "merchant_assistant" }),
+      run({ triggerType: "manual" }),
+      run({ triggerRef: null }),
+      run({ threadKey: "abc" }),
+    ]) {
       const t = setup();
       await t.go(r, ok());
       expect(t.log).toHaveLength(0);

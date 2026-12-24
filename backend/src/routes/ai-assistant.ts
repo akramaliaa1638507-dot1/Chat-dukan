@@ -19,9 +19,26 @@ import { HttpError } from "../problem.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function parse<T>(schema: { safeParse(v: unknown): { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } }, value: unknown): T {
+function parse<T>(
+  schema: {
+    safeParse(
+      v: unknown,
+    ):
+      | { success: true; data: T }
+      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
+  },
+  value: unknown,
+): T {
   const r = schema.safeParse(value);
-  if (!r.success) throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, r.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
+  if (!r.success)
+    throw new HttpError(
+      422,
+      "validation_error",
+      "Validation failed",
+      undefined,
+      {},
+      r.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })),
+    );
   return r.data;
 }
 
@@ -31,54 +48,123 @@ function parse<T>(schema: { safeParse(v: unknown): { success: true; data: T } | 
  * the body, and another member (an owner of the shop too) gets 404 for a thread that is not theirs. Sending a message stores it and asks
  * the worker for a run in the same transaction; the answer is read later with GET /:threadId/messages?after_seq=<last number>.
  */
-export function aiAssistantRouter(identity: IdentityStore, assistant: AssistantService, limits: { shop: RequestHandler; aiAssistant: RequestHandler }): Router {
+export function aiAssistantRouter(
+  identity: IdentityStore,
+  assistant: AssistantService,
+  limits: { shop: RequestHandler; aiAssistant: RequestHandler },
+): Router {
   const router = Router({ mergeParams: true });
   const shopOf = (req: Request): { id: string } => ({ id: getShop(req).id });
   const threadId = (req: Request): string => {
     const id = req.params["threadId"];
-    if (typeof id !== "string" || !UUID.test(id)) throw new HttpError(404, "thread_not_found", "Thread not found");
+    if (typeof id !== "string" || !UUID.test(id))
+      throw new HttpError(404, "thread_not_found", "Thread not found");
     return id;
   };
 
-  router.get("/", requireShop(identity, "ai.use"), limits.shop, limits.aiAssistant, async (req, res) => {
-    const query = parse(listAssistantThreadsQuerySchema, req.query);
-    res.json(assistantThreadListSchema.parse(await assistant.list(getAuth(req).userId, shopOf(req), query)));
-  });
+  router.get(
+    "/",
+    requireShop(identity, "ai.use"),
+    limits.shop,
+    limits.aiAssistant,
+    async (req, res) => {
+      const query = parse(listAssistantThreadsQuerySchema, req.query);
+      res.json(
+        assistantThreadListSchema.parse(
+          await assistant.list(getAuth(req).userId, shopOf(req), query),
+        ),
+      );
+    },
+  );
 
-  router.post("/", requireShop(identity, "ai.use"), limits.shop, limits.aiAssistant, async (req, res) => {
-    const body = parse(createAssistantThreadRequestSchema, req.body);
-    res.status(201).json(assistantThreadSchema.parse(await assistant.create(getAuth(req).userId, shopOf(req), body)));
-  });
+  router.post(
+    "/",
+    requireShop(identity, "ai.use"),
+    limits.shop,
+    limits.aiAssistant,
+    async (req, res) => {
+      const body = parse(createAssistantThreadRequestSchema, req.body);
+      res
+        .status(201)
+        .json(
+          assistantThreadSchema.parse(
+            await assistant.create(getAuth(req).userId, shopOf(req), body),
+          ),
+        );
+    },
+  );
 
-  router.get("/:threadId", requireShop(identity, "ai.use"), limits.shop, limits.aiAssistant, async (req, res) => {
-    const id = threadId(req);
-    res.json(assistantThreadSchema.parse(await assistant.get(getAuth(req).userId, shopOf(req), id)));
-  });
+  router.get(
+    "/:threadId",
+    requireShop(identity, "ai.use"),
+    limits.shop,
+    limits.aiAssistant,
+    async (req, res) => {
+      const id = threadId(req);
+      res.json(
+        assistantThreadSchema.parse(await assistant.get(getAuth(req).userId, shopOf(req), id)),
+      );
+    },
+  );
 
-  router.patch("/:threadId", requireShop(identity, "ai.use"), limits.shop, limits.aiAssistant, async (req, res) => {
-    const id = threadId(req);
-    const body = parse(updateAssistantThreadRequestSchema, req.body);
-    res.json(assistantThreadSchema.parse(await assistant.update(getAuth(req).userId, shopOf(req), id, body)));
-  });
+  router.patch(
+    "/:threadId",
+    requireShop(identity, "ai.use"),
+    limits.shop,
+    limits.aiAssistant,
+    async (req, res) => {
+      const id = threadId(req);
+      const body = parse(updateAssistantThreadRequestSchema, req.body);
+      res.json(
+        assistantThreadSchema.parse(
+          await assistant.update(getAuth(req).userId, shopOf(req), id, body),
+        ),
+      );
+    },
+  );
 
-  router.delete("/:threadId", requireShop(identity, "ai.use"), limits.shop, limits.aiAssistant, async (req, res) => {
-    const id = threadId(req);
-    await assistant.remove(getAuth(req).userId, shopOf(req), id);
-    res.status(204).end();
-  });
+  router.delete(
+    "/:threadId",
+    requireShop(identity, "ai.use"),
+    limits.shop,
+    limits.aiAssistant,
+    async (req, res) => {
+      const id = threadId(req);
+      await assistant.remove(getAuth(req).userId, shopOf(req), id);
+      res.status(204).end();
+    },
+  );
 
-  router.get("/:threadId/messages", requireShop(identity, "ai.use"), limits.shop, limits.aiAssistant, async (req, res) => {
-    const id = threadId(req);
-    const query = parse(listAssistantMessagesQuerySchema, req.query);
-    res.json(assistantMessageListSchema.parse(await assistant.messages(getAuth(req).userId, shopOf(req), id, query)));
-  });
+  router.get(
+    "/:threadId/messages",
+    requireShop(identity, "ai.use"),
+    limits.shop,
+    limits.aiAssistant,
+    async (req, res) => {
+      const id = threadId(req);
+      const query = parse(listAssistantMessagesQuerySchema, req.query);
+      res.json(
+        assistantMessageListSchema.parse(
+          await assistant.messages(getAuth(req).userId, shopOf(req), id, query),
+        ),
+      );
+    },
+  );
 
-  router.post("/:threadId/messages", requireShop(identity, "ai.use"), limits.shop, limits.aiAssistant, async (req, res) => {
-    const id = threadId(req);
-    const body = parse(sendAssistantMessageRequestSchema, req.body);
-    const result = sendAssistantMessageResultSchema.parse(await assistant.send(getAuth(req).userId, shopOf(req), id, body));
-    res.status(result.replayed ? 200 : 201).json(result);
-  });
+  router.post(
+    "/:threadId/messages",
+    requireShop(identity, "ai.use"),
+    limits.shop,
+    limits.aiAssistant,
+    async (req, res) => {
+      const id = threadId(req);
+      const body = parse(sendAssistantMessageRequestSchema, req.body);
+      const result = sendAssistantMessageResultSchema.parse(
+        await assistant.send(getAuth(req).userId, shopOf(req), id, body),
+      );
+      res.status(result.replayed ? 200 : 201).json(result);
+    },
+  );
 
   return router;
 }

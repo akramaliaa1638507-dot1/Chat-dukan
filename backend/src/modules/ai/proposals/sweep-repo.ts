@@ -19,7 +19,10 @@ const row = z.object({
 });
 
 export async function pgShopsWithStaleProposals(q: Queryable, limit: number): Promise<string[]> {
-  const { rows } = await q.query<{ shop_id: string }>("select shop_id from private.shops_with_stale_proposals($1, $2)", [limit, EXECUTING_LOST_MINUTES]);
+  const { rows } = await q.query<{ shop_id: string }>(
+    "select shop_id from private.shops_with_stale_proposals($1, $2)",
+    [limit, EXECUTING_LOST_MINUTES],
+  );
   return rows.map((r) => r.shop_id);
 }
 
@@ -39,7 +42,14 @@ export function pgSweepPort(q: Queryable): SweepPort {
       );
       return rows.map((r): StaleRow => {
         const p = row.parse(r);
-        return { id: p.id, shopId: p.shop_id, agentId: p.agent_id, runId: p.run_id, toolKey: p.tool_key, status: p.status };
+        return {
+          id: p.id,
+          shopId: p.shop_id,
+          agentId: p.agent_id,
+          runId: p.run_id,
+          toolKey: p.tool_key,
+          status: p.status,
+        };
       });
     },
     async move(shopId, proposalId, from, to, reason) {
@@ -57,7 +67,13 @@ export function pgSweepPort(q: Queryable): SweepPort {
         entityType: "ai_action_proposal",
         entityId: r.id,
         before: { status: r.status },
-        after: { tool_key: r.toolKey, agent_id: r.agentId, run_id: r.runId, swept: true, ...(reason ? { reason } : {}) },
+        after: {
+          tool_key: r.toolKey,
+          agent_id: r.agentId,
+          run_id: r.runId,
+          swept: true,
+          ...(reason ? { reason } : {}),
+        },
       });
     },
   };

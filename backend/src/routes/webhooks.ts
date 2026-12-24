@@ -15,7 +15,10 @@ const READ_LIMIT_BYTES = 1024 * 1024;
  *    global per-IP limit does not apply, because a provider sends many events from few addresses;
  *  - the answer is 200 only after the event is stored; duplicates and unresolved events also get 200 (the provider must stop retrying).
  */
-export function webhooksRouter(ingest: WebhookIngestService, limits: { webhook: RequestHandler; webhookFailures: RequestHandler }): Router {
+export function webhooksRouter(
+  ingest: WebhookIngestService,
+  limits: { webhook: RequestHandler; webhookFailures: RequestHandler },
+): Router {
   const router = Router();
   const rawBody = express.raw({ type: () => true, limit: READ_LIMIT_BYTES });
 
@@ -26,7 +29,8 @@ export function webhooksRouter(ingest: WebhookIngestService, limits: { webhook: 
       await ingest.ingest({ providerKey, raw, headers: req.headers });
     } catch (err) {
       // 401 and 404 are "this sender is not who it says" or "no such provider": they use up the sender's failure budget.
-      if (err instanceof HttpError && (err.status === 401 || err.status === 404)) res.locals["webhookRejected"] = true;
+      if (err instanceof HttpError && (err.status === 401 || err.status === 404))
+        res.locals["webhookRejected"] = true;
       throw err;
     }
     res.setHeader("Cache-Control", "no-store");

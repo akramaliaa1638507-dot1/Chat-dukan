@@ -24,16 +24,33 @@ export interface AnalyzeDeps {
   /** Null when the bucket is not configured: every picture is then one that a person looks at. */
   storage: MediaReader | null;
   /** The follow-up event: the reply turn on the stored analysis. `unreadable` true asks for the fixed text and a hand-over instead. Built by the pipeline module (worker.ts passes it in). */
-  turnEvent(shopId: string, conversationId: string, messageId: string, unreadable: boolean): OutboxEventInput;
+  turnEvent(
+    shopId: string,
+    conversationId: string,
+    messageId: string,
+    unreadable: boolean,
+  ): OutboxEventInput;
   /** Phase 109: when the picture was read as a payment screenshot, this event hands it to the payment service (ids only). Without it nothing is handed over. */
-  paymentProof?: (shopId: string, conversationId: string, messageId: string, mediaId: string) => OutboxEventInput;
+  paymentProof?: (
+    shopId: string,
+    conversationId: string,
+    messageId: string,
+    mediaId: string,
+  ) => OutboxEventInput;
 }
 
 type Plan =
   | { kind: "skip" }
   | { kind: "have" }
   | { kind: "unreadable" }
-  | { kind: "analyze"; agentId: string; mediaId: string; storagePath: string; mime: string; caption: string | null };
+  | {
+      kind: "analyze";
+      agentId: string;
+      mediaId: string;
+      storagePath: string;
+      mime: string;
+      caption: string | null;
+    };
 
 /** The caption is what follows the marker "[image]" in the stored text (phase 22B). */
 const captionOf = (text: string | null): string | null => {
@@ -58,23 +75,51 @@ export function createAnalyzeHandler(deps: AnalyzeDeps): OutboxHandler {
   return async (ctx) => {
     const messageId = ctx.event.payload["messageId"];
     const conversationId = ctx.event.payload["conversationId"];
-    if (typeof messageId !== "string" || !UUID.test(messageId) || typeof conversationId !== "string" || !UUID.test(conversationId)) {
+    if (
+      typeof messageId !== "string" ||
+      !UUID.test(messageId) ||
+      typeof conversationId !== "string" ||
+      !UUID.test(conversationId)
+    ) {
       throw new PermanentJobError("ai.analyze_image event without valid ids");
     }
     const shopId = ctx.shopId;
 
     const plan = await ctx.inTx(async (q): Promise<Plan> => {
       const m = await deps.reads.readImage(q, shopId, messageId);
-      if (!m || m.direction !== "in" || m.sender_type !== "customer" || m.content_type !== "image" || m.conversation_id !== conversationId || m.throttled) return { kind: "skip" };
+      if (
+        !m ||
+        m.direction !== "in" ||
+        m.sender_type !== "customer" ||
+        m.content_type !== "image" ||
+        m.conversation_id !== conversationId ||
+        m.throttled
+      )
+        return { kind: "skip" };
       const conv = await deps.conversations.get(q, shopId, conversationId);
       if (!conv || conv.ai_mode !== "on") return { kind: "skip" };
       if (m.analysis !== null && m.analysis !== undefined) return { kind: "have" };
       const mime = (m.mime ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
       const size = Number(m.size_bytes);
-      if (!deps.storage || m.media_id === null || m.file_state !== "stored" || m.storage_path === null || !SENDABLE_MIMES.includes(mime) || !(size > 0 && size <= IMAGE_MAX_BYTES)) return { kind: "unreadable" };
+      if (
+        !deps.storage ||
+        m.media_id === null ||
+        m.file_state !== "stored" ||
+        m.storage_path === null ||
+        !SENDABLE_MIMES.includes(mime) ||
+        !(size > 0 && size <= IMAGE_MAX_BYTES)
+      )
+        return { kind: "unreadable" };
       const agentId = await deps.agents.agentOf(q, shopId, "customer_chat");
       if (agentId === null) return { kind: "unreadable" };
-      return { kind: "analyze", agentId, mediaId: m.media_id, storagePath: m.storage_path, mime, caption: captionOf(m.text) };
+      return {
+        kind: "analyze",
+        agentId,
+        mediaId: m.media_id,
+        storagePath: m.storage_path,
+        mime,
+        caption: captionOf(m.text),
+      };
     });
     if (plan.kind === "skip") return;
 
@@ -96,21 +141,44 @@ export function createAnalyzeHandler(deps: AnalyzeDeps): OutboxHandler {
           unreadable = true;
         } else {
           const out = await analyzeImage(deps.gateway, {
-            ctx: { scope: "shop", agentKind: "customer_chat", agentId: plan.agentId, shopId, correlationId: `${ctx.event.eventType}:${messageId}`, conversationId },
+            ctx: {
+              scope: "shop",
+              agentKind: "customer_chat",
+              agentId: plan.agentId,
+              shopId,
+              correlationId: `${ctx.event.eventType}:${messageId}`,
+              conversationId,
+            },
             image,
             caption: plan.caption,
           });
           if (out.ok) result = out.result;
-          else if ((out.status === "provider_failed" || out.status === "bad_output" || out.status === "error") && !lastTry) throw new Error(`image analysis failed: ${out.status}`);
+          else if (
+            (out.status === "provider_failed" ||
+              out.status === "bad_output" ||
+              out.status === "error") &&
+            !lastTry
+          )
+            throw new Error(`image analysis failed: ${out.status}`);
           else unreadable = true;
         }
       }
     }
 
     await ctx.inTx(async (q) => {
-      if (result !== null && plan.kind === "analyze") await deps.reads.saveAnalysis(q, shopId, plan.mediaId, result);
+      if (result !== null && plan.kind === "analyze")
+        await deps.reads.saveAnalysis(q, shopId, plan.mediaId, result);
       // A payment screenshot also goes to the payment service, as a proof for a manual payment that waits for one. It never confirms; the reply turn below is unchanged.
-      if (result !== null && plan.kind === "analyze" && result.kind === "payment_screenshot" && deps.paymentProof) await ctx.outbox.enqueue(q, deps.paymentProof(shopId, conversationId, messageId, plan.mediaId));
+      if (
+        result !== null &&
+        plan.kind === "analyze" &&
+        result.kind === "payment_screenshot" &&
+        deps.paymentProof
+      )
+        await ctx.outbox.enqueue(
+          q,
+          deps.paymentProof(shopId, conversationId, messageId, plan.mediaId),
+        );
       await ctx.outbox.enqueue(q, deps.turnEvent(shopId, conversationId, messageId, unreadable));
     });
   };

@@ -17,7 +17,7 @@ describe("load tests, phase 152", () => {
     expect(read("shared/src/realtime/adapter.ts")).toContain("`shop:${shopId}:inbox`");
     expect(script).toContain("`realtime:shop:${t.shop_id}:inbox`");
     expect(script).toContain("private: true");
-    expect(read("frontend/lib/realtime.ts")).toContain('config: { private: true }');
+    expect(read("frontend/lib/realtime.ts")).toContain("config: { private: true }");
     expect(script).toContain('event: "phx_join"');
     expect(script).toContain('topic: "phoenix", event: "heartbeat"');
     expect(script).not.toMatch(/(ANON_KEY|access_token)\s*=\s*["'`][^"'`]{10,}/);
@@ -29,9 +29,13 @@ describe("load tests, phase 152", () => {
     expect(mock).not.toMatch(/fetch\(|https?\.request|node:https/);
   });
   it("the staging override is refused in production and only rewrites the three provider hosts", () => {
-    expect(read("backend/src/config.ts")).toContain('message: "AI_PROVIDER_BASE_URL_OVERRIDE cannot be set in production"');
+    expect(read("backend/src/config.ts")).toContain(
+      'message: "AI_PROVIDER_BASE_URL_OVERRIDE cannot be set in production"',
+    );
     const f = read("backend/src/modules/ai/provider/from-config.ts");
-    expect(f).toContain('new Set(["api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com"])');
+    expect(f).toContain(
+      'new Set(["api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com"])',
+    );
     expect(f).toContain("PROVIDER_HOSTS.has(u.hostname)");
   });
   it("the token list stays out of git", () => {

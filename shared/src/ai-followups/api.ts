@@ -16,10 +16,12 @@ export const followupTaskSchema = z.object({
 });
 export type FollowupTask = z.infer<typeof followupTaskSchema>;
 
-export const listFollowupsQuerySchema = z.object({
-  conversation_id: z.string().uuid(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-}).strict();
+export const listFollowupsQuerySchema = z
+  .object({
+    conversation_id: z.string().uuid(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
 
 /** Open tasks first (soonest due first, tasks without a due time after them), then done tasks (newest first). */
 export const listFollowupsResponseSchema = z.object({ tasks: z.array(followupTaskSchema) });

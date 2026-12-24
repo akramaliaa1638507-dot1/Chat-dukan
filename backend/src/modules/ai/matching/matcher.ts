@@ -24,8 +24,13 @@ export interface MatchVariant {
 }
 
 export type MatchVia = "sku" | "name" | "alias";
-export interface Scored { variant: MatchVariant; scoreMilli: number; via: MatchVia }
-export type MatchDecision = { kind: "matched"; best: Scored } | { kind: "ambiguous"; options: Scored[] } | { kind: "none" };
+export interface Scored {
+  variant: MatchVariant;
+  scoreMilli: number;
+  via: MatchVia;
+}
+export type MatchDecision =
+  { kind: "matched"; best: Scored } | { kind: "ambiguous"; options: Scored[] } | { kind: "none" };
 
 /** At or over this a candidate can win. */
 export const MATCH_MIN_MILLI = 700;
@@ -45,9 +50,11 @@ export function scoreVariant(queryFolded: string, v: MatchVariant): Scored {
     const s = similarityMilli(queryFolded, fold(text));
     if (s > best.scoreMilli) best = { variant: v, scoreMilli: s, via };
   };
-  if (v.sku !== null && fold(v.sku) !== "" && fold(v.sku) === queryFolded) best = { variant: v, scoreMilli: 1000, via: "sku" };
+  if (v.sku !== null && fold(v.sku) !== "" && fold(v.sku) === queryFolded)
+    best = { variant: v, scoreMilli: 1000, via: "sku" };
   consider(v.productName, "name");
-  if (v.variantName.trim() !== "" && differs(v.variantName, v.productName)) consider(`${v.productName} ${v.variantName}`, "name");
+  if (v.variantName.trim() !== "" && differs(v.variantName, v.productName))
+    consider(`${v.productName} ${v.variantName}`, "name");
   for (const a of v.aliases) consider(a, "alias");
   return best;
 }
@@ -59,10 +66,16 @@ export function matchItem(text: string, variants: readonly MatchVariant[]): Matc
     .map((v) => scoreVariant(q, v))
     .filter((s) => s.scoreMilli >= OFFER_MIN_MILLI)
     // Best first; a tie is broken by id so the same catalog always gives the same order.
-    .sort((a, b) => b.scoreMilli - a.scoreMilli || (a.variant.variantId < b.variant.variantId ? -1 : 1));
+    .sort(
+      (a, b) => b.scoreMilli - a.scoreMilli || (a.variant.variantId < b.variant.variantId ? -1 : 1),
+    );
   const top = scored[0];
   if (!top) return { kind: "none" };
   const second = scored[1];
-  if (top.scoreMilli >= MATCH_MIN_MILLI && (!second || top.scoreMilli - second.scoreMilli >= MATCH_GAP_MILLI)) return { kind: "matched", best: top };
+  if (
+    top.scoreMilli >= MATCH_MIN_MILLI &&
+    (!second || top.scoreMilli - second.scoreMilli >= MATCH_GAP_MILLI)
+  )
+    return { kind: "matched", best: top };
   return { kind: "ambiguous", options: scored.slice(0, MAX_OPTIONS) };
 }

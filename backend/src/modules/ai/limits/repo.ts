@@ -1,20 +1,68 @@
 import type { Queryable } from "../../../db/pool.js";
 
 /** The SQL of the AI limit routes (phase 33-1). Every statement names the shop; the policies of the tables pin it again. */
-export interface BudgetRow { id: string; agent_kind: "customer_chat" | "merchant_assistant"; period: "day" | "month"; limit_micros: string | number; max_run_micros: string | number; max_steps: number; spent_micros: string | number }
-export interface SwitchRow { id: string; agent_kind: "customer_chat" | "merchant_assistant" | null; state: "blocked" | "released"; reason: string; set_at: Date | string }
-export interface UsageKindRow { agent_kind: string; runs: string | number; cost_micro: string | number; input_tokens: string | number; output_tokens: string | number }
-export interface UsageStatusRow { status: string; runs: string | number }
-export interface UsageDayRow { day: string; runs: string | number; cost_micro: string | number }
+export interface BudgetRow {
+  id: string;
+  agent_kind: "customer_chat" | "merchant_assistant";
+  period: "day" | "month";
+  limit_micros: string | number;
+  max_run_micros: string | number;
+  max_steps: number;
+  spent_micros: string | number;
+}
+export interface SwitchRow {
+  id: string;
+  agent_kind: "customer_chat" | "merchant_assistant" | null;
+  state: "blocked" | "released";
+  reason: string;
+  set_at: Date | string;
+}
+export interface UsageKindRow {
+  agent_kind: string;
+  runs: string | number;
+  cost_micro: string | number;
+  input_tokens: string | number;
+  output_tokens: string | number;
+}
+export interface UsageStatusRow {
+  status: string;
+  runs: string | number;
+}
+export interface UsageDayRow {
+  day: string;
+  runs: string | number;
+  cost_micro: string | number;
+}
 
 export interface LimitsRepo {
   currency(q: Queryable, shopId: string): Promise<string | null>;
   listBudgets(q: Queryable, shopId: string): Promise<BudgetRow[]>;
-  upsertBudget(q: Queryable, shopId: string, b: { agentKind: string; period: string; limit: number; maxRun: number; maxSteps: number }): Promise<{ id: string }>;
-  budgetBefore(q: Queryable, shopId: string, agentKind: string, period: string): Promise<{ limit_micros: string | number; max_run_micros: string | number; max_steps: number } | null>;
+  upsertBudget(
+    q: Queryable,
+    shopId: string,
+    b: { agentKind: string; period: string; limit: number; maxRun: number; maxSteps: number },
+  ): Promise<{ id: string }>;
+  budgetBefore(
+    q: Queryable,
+    shopId: string,
+    agentKind: string,
+    period: string,
+  ): Promise<{
+    limit_micros: string | number;
+    max_run_micros: string | number;
+    max_steps: number;
+  } | null>;
   listSwitches(q: Queryable, shopId: string): Promise<SwitchRow[]>;
-  switchBefore(q: Queryable, shopId: string, agentKind: string | null): Promise<{ state: string } | null>;
-  upsertSwitch(q: Queryable, shopId: string, b: { agentKind: string | null; state: string; reason: string; userId: string }): Promise<{ id: string }>;
+  switchBefore(
+    q: Queryable,
+    shopId: string,
+    agentKind: string | null,
+  ): Promise<{ state: string } | null>;
+  upsertSwitch(
+    q: Queryable,
+    shopId: string,
+    b: { agentKind: string | null; state: string; reason: string; userId: string },
+  ): Promise<{ id: string }>;
   usageByKind(q: Queryable, shopId: string, days: number): Promise<UsageKindRow[]>;
   usageByStatus(q: Queryable, shopId: string, days: number): Promise<UsageStatusRow[]>;
   usageByDay(q: Queryable, shopId: string, days: number): Promise<UsageDayRow[]>;
@@ -24,7 +72,10 @@ const ZERO = "00000000-0000-0000-0000-000000000000";
 
 export const pgLimitsRepo: LimitsRepo = {
   async currency(q, shopId) {
-    const { rows } = await q.query<{ c: string | null }>("select default_currency as c from public.shops where id = $1", [shopId]);
+    const { rows } = await q.query<{ c: string | null }>(
+      "select default_currency as c from public.shops where id = $1",
+      [shopId],
+    );
     return rows[0]?.c ?? null;
   },
   async listBudgets(q, shopId) {
@@ -51,7 +102,11 @@ export const pgLimitsRepo: LimitsRepo = {
     return rows[0] as { id: string };
   },
   async budgetBefore(q, shopId, agentKind, period) {
-    const { rows } = await q.query<{ limit_micros: string | number; max_run_micros: string | number; max_steps: number }>(
+    const { rows } = await q.query<{
+      limit_micros: string | number;
+      max_run_micros: string | number;
+      max_steps: number;
+    }>(
       "select limit_micros, max_run_micros, max_steps from public.ai_budgets where scope_type = 'shop' and shop_id = $1 and agent_kind = $2 and period = $3",
       [shopId, agentKind, period],
     );

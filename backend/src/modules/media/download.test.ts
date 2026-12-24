@@ -20,7 +20,12 @@ function setup(
   opts: {
     message?: { media_id: string | null } | null;
     token?: string | null;
-    info?: () => Promise<{ url: string; mimeType: string; sha256: string | null; fileSize: number | null }>;
+    info?: () => Promise<{
+      url: string;
+      mimeType: string;
+      sha256: string | null;
+      fileSize: number | null;
+    }>;
     download?: () => Promise<Uint8Array>;
     upload?: () => Promise<void>;
     attach?: () => Promise<string>;
@@ -29,14 +34,24 @@ function setup(
   const attached: NewMessageMedia[] = [];
   const uploads: { path: string; mime: string; size: number }[] = [];
   const repo = {
-    findInbound: () => Promise.resolve(opts.message === undefined ? { media_id: null } : opts.message),
+    findInbound: () =>
+      Promise.resolve(opts.message === undefined ? { media_id: null } : opts.message),
     attach: (_q: Queryable, _s: string, _m: string, media: NewMessageMedia) => {
       attached.push(media);
       return opts.attach ? opts.attach() : Promise.resolve("media-1");
     },
   } as unknown as MediaRepo;
   const graph: GraphMedia = {
-    info: vi.fn(opts.info ?? (() => Promise.resolve({ url: "https://lookaside.fbsbx.com/x", mimeType: "image/jpeg", sha256: null, fileSize: 3 }))),
+    info: vi.fn(
+      opts.info ??
+        (() =>
+          Promise.resolve({
+            url: "https://lookaside.fbsbx.com/x",
+            mimeType: "image/jpeg",
+            sha256: null,
+            fileSize: 3,
+          })),
+    ),
     download: vi.fn(opts.download ?? (() => Promise.resolve(new Uint8Array([1, 2, 3])))),
   };
   const ensureBucket = vi.fn(() => Promise.resolve());
@@ -49,8 +64,23 @@ function setup(
     remove: () => Promise.resolve(),
     signedUrl: () => Promise.resolve("x"),
   };
-  const credentials = { get: vi.fn(() => Promise.resolve(opts.token === undefined ? "token" : opts.token)) } as unknown as CredentialStore;
-  return { run: () => createMediaDownloader({ tx: passTx, repo, graph, storage, credentials }).fetchAndStore(SHOP, ACCOUNT, MSG, REF), attached, uploads, graph, ensureBucket, credentials };
+  const credentials = {
+    get: vi.fn(() => Promise.resolve(opts.token === undefined ? "token" : opts.token)),
+  } as unknown as CredentialStore;
+  return {
+    run: () =>
+      createMediaDownloader({ tx: passTx, repo, graph, storage, credentials }).fetchAndStore(
+        SHOP,
+        ACCOUNT,
+        MSG,
+        REF,
+      ),
+    attached,
+    uploads,
+    graph,
+    ensureBucket,
+    credentials,
+  };
 }
 
 describe("media downloader", () => {
@@ -59,7 +89,12 @@ describe("media downloader", () => {
     expect(await t.run()).toEqual({ status: "stored" });
     expect(t.uploads).toEqual([{ path: `${SHOP}/${MSG}`, mime: "image/jpeg", size: 3 }]);
     expect(t.attached).toHaveLength(1);
-    expect(t.attached[0]).toMatchObject({ kind: "image", mime: "image/jpeg", sizeBytes: 3, storagePath: `${SHOP}/${MSG}` });
+    expect(t.attached[0]).toMatchObject({
+      kind: "image",
+      mime: "image/jpeg",
+      sizeBytes: 3,
+      storagePath: `${SHOP}/${MSG}`,
+    });
     expect(t.attached[0]?.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(t.credentials.get).toHaveBeenCalledWith(SHOP, ACCOUNT, { type: "system" });
   });
@@ -71,37 +106,75 @@ describe("media downloader", () => {
   });
 
   it("skips a message that does not exist, and a shop without a token", async () => {
-    expect(await setup({ message: null }).run()).toEqual({ status: "skipped", reason: "message_not_found" });
-    expect(await setup({ token: null }).run()).toEqual({ status: "skipped", reason: "no_credential" });
+    expect(await setup({ message: null }).run()).toEqual({
+      status: "skipped",
+      reason: "message_not_found",
+    });
+    expect(await setup({ token: null }).run()).toEqual({
+      status: "skipped",
+      reason: "no_credential",
+    });
   });
 
   it("skips a type that is not on the list, before downloading", async () => {
-    const t = setup({ info: () => Promise.resolve({ url: "https://lookaside.fbsbx.com/x", mimeType: "image/svg+xml", sha256: null, fileSize: 3 }) });
+    const t = setup({
+      info: () =>
+        Promise.resolve({
+          url: "https://lookaside.fbsbx.com/x",
+          mimeType: "image/svg+xml",
+          sha256: null,
+          fileSize: 3,
+        }),
+    });
     expect(await t.run()).toEqual({ status: "skipped", reason: "mime_not_allowed" });
     expect(t.graph.download).not.toHaveBeenCalled();
   });
 
   it("skips a file that is too large, by the size Meta states and by the download", async () => {
-    const big = setup({ info: () => Promise.resolve({ url: "https://lookaside.fbsbx.com/x", mimeType: "image/jpeg", sha256: null, fileSize: 50_000_000 }) });
+    const big = setup({
+      info: () =>
+        Promise.resolve({
+          url: "https://lookaside.fbsbx.com/x",
+          mimeType: "image/jpeg",
+          sha256: null,
+          fileSize: 50_000_000,
+        }),
+    });
     expect(await big.run()).toEqual({ status: "skipped", reason: "too_large" });
     expect(big.graph.download).not.toHaveBeenCalled();
-    expect(await setup({ download: () => Promise.reject(new MediaTooLargeError("x")) }).run()).toEqual({ status: "skipped", reason: "too_large" });
+    expect(
+      await setup({ download: () => Promise.reject(new MediaTooLargeError("x")) }).run(),
+    ).toEqual({ status: "skipped", reason: "too_large" });
   });
 
   it("skips when Meta says no or the address is not Meta's, retries when Meta cannot be reached", async () => {
-    expect(await setup({ info: () => Promise.reject(new GraphError("rejected", 404)) }).run()).toEqual({ status: "skipped", reason: "rejected" });
-    expect(await setup({ download: () => Promise.reject(new MediaAddressError("x")) }).run()).toEqual({ status: "skipped", reason: "bad_address" });
-    expect(await setup({ info: () => Promise.reject(new GraphError("unavailable", 503)) }).run()).toEqual({ status: "retry" });
-    expect(await setup({ download: () => Promise.reject(new GraphError("unavailable", null)) }).run()).toEqual({ status: "retry" });
+    expect(
+      await setup({ info: () => Promise.reject(new GraphError("rejected", 404)) }).run(),
+    ).toEqual({ status: "skipped", reason: "rejected" });
+    expect(
+      await setup({ download: () => Promise.reject(new MediaAddressError("x")) }).run(),
+    ).toEqual({ status: "skipped", reason: "bad_address" });
+    expect(
+      await setup({ info: () => Promise.reject(new GraphError("unavailable", 503)) }).run(),
+    ).toEqual({ status: "retry" });
+    expect(
+      await setup({ download: () => Promise.reject(new GraphError("unavailable", null)) }).run(),
+    ).toEqual({ status: "retry" });
   });
 
   it("skips an empty file", async () => {
-    expect(await setup({ download: () => Promise.resolve(new Uint8Array(0)) }).run()).toEqual({ status: "skipped", reason: "empty" });
+    expect(await setup({ download: () => Promise.resolve(new Uint8Array(0)) }).run()).toEqual({
+      status: "skipped",
+      reason: "empty",
+    });
   });
 
   it("makes the bucket and tries the upload once more; retries when the storage stays down", async () => {
     let n = 0;
-    const t = setup({ upload: () => (n++ === 0 ? Promise.reject(new StorageError("rejected", 404)) : Promise.resolve()) });
+    const t = setup({
+      upload: () =>
+        n++ === 0 ? Promise.reject(new StorageError("rejected", 404)) : Promise.resolve(),
+    });
     expect(await t.run()).toEqual({ status: "stored" });
     expect(t.ensureBucket).toHaveBeenCalledTimes(1);
     expect(t.uploads).toHaveLength(2);
@@ -111,10 +184,14 @@ describe("media downloader", () => {
   });
 
   it("treats a message that got its file in the meantime as done", async () => {
-    expect(await setup({ attach: () => Promise.reject(new MediaAlreadyAttachedError("x")) }).run()).toEqual({ status: "stored" });
+    expect(
+      await setup({ attach: () => Promise.reject(new MediaAlreadyAttachedError("x")) }).run(),
+    ).toEqual({ status: "stored" });
   });
 
   it("lets an unknown error through (the event is tried again)", async () => {
-    await expect(setup({ attach: () => Promise.reject(new Error("database down")) }).run()).rejects.toThrow("database down");
+    await expect(
+      setup({ attach: () => Promise.reject(new Error("database down")) }).run(),
+    ).rejects.toThrow("database down");
   });
 });

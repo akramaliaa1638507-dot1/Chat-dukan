@@ -14,20 +14,40 @@ const OTHER = "22222222-2222-4222-8222-222222222222";
 const USER = "33333333-3333-4333-8333-333333333333";
 const MISSING = "44444444-4444-4444-8444-444444444444";
 
-function setup(permissions: string[] = ["ai.approve", "ai.use", "orders.approve"], register = true) {
+function setup(
+  permissions: string[] = ["ai.approve", "ai.use", "orders.approve"],
+  register = true,
+) {
   const repo = new FakeProposalApiRepo();
   const sql: string[] = [];
-  const q = { query: async (text: string, values?: unknown[]) => { sql.push(`${text}|${JSON.stringify(values)}`); return { rows: [], rowCount: 0 }; } };
-  const tx = { inShopTx: (_u: string, _s: string, fn: (q: unknown) => Promise<unknown>) => fn(q) } as unknown as TxRunner;
+  const q = {
+    query: async (text: string, values?: unknown[]) => {
+      sql.push(`${text}|${JSON.stringify(values)}`);
+      return { rows: [], rowCount: 0 };
+    },
+  };
+  const tx = {
+    inShopTx: (_u: string, _s: string, fn: (q: unknown) => Promise<unknown>) => fn(q),
+  } as unknown as TxRunner;
   const registry = new ToolRegistry();
   if (register) registry.register(fakeSensitiveTool());
   const events: OutboxEventInput[] = [];
-  const outbox = { enqueue: async (_q: unknown, e: OutboxEventInput) => { events.push(e); return { id: "e", inserted: true }; } };
+  const outbox = {
+    enqueue: async (_q: unknown, e: OutboxEventInput) => {
+      events.push(e);
+      return { id: "e", inserted: true };
+    },
+  };
   const service = createProposalsService({ tx, repo, registry, outbox: outbox as never });
   return { repo, sql, events, service, shop: { id: SHOP, permissions } };
 }
 const code = async (p: Promise<unknown>): Promise<string> => {
-  try { await p; return "no error"; } catch (e) { return e instanceof HttpError ? e.code : `other:${String(e)}`; }
+  try {
+    await p;
+    return "no error";
+  } catch (e) {
+    return e instanceof HttpError ? e.code : `other:${String(e)}`;
+  }
 };
 
 describe("list and get", () => {
@@ -72,7 +92,17 @@ describe("decide", () => {
     const t = setup();
     const a = t.repo.seed(SHOP);
     await t.service.decide(USER, t.shop, a, "approve");
-    expect(t.events).toEqual([{ shopId: SHOP, eventType: PROPOSAL_APPROVED_EVENT, idempotencyKey: `${PROPOSAL_APPROVED_EVENT}:${a}`, aggregateType: "ai_action_proposal", aggregateId: a, threadKey: `proposal:${a}`, payload: { proposalId: a } }]);
+    expect(t.events).toEqual([
+      {
+        shopId: SHOP,
+        eventType: PROPOSAL_APPROVED_EVENT,
+        idempotencyKey: `${PROPOSAL_APPROVED_EVENT}:${a}`,
+        aggregateType: "ai_action_proposal",
+        aggregateId: a,
+        threadKey: `proposal:${a}`,
+        payload: { proposalId: a },
+      },
+    ]);
     const b = t.repo.seed(SHOP);
     const c = t.repo.seed(SHOP);
     await t.service.decide(USER, t.shop, b, "reject");
@@ -98,14 +128,26 @@ describe("decide", () => {
   it("approve of a tool that is no longer registered, or is not sensitive, is proposal_tool_unavailable", async () => {
     const t = setup(undefined, false);
     const id = t.repo.seed(SHOP);
-    expect(await code(t.service.decide(USER, t.shop, id, "approve"))).toBe("proposal_tool_unavailable");
+    expect(await code(t.service.decide(USER, t.shop, id, "approve"))).toBe(
+      "proposal_tool_unavailable",
+    );
     const t2 = setup();
     const r2 = t2.repo.seed(SHOP, { tool_key: "shop.unknown_tool" });
-    expect(await code(t2.service.decide(USER, t2.shop, r2, "approve"))).toBe("proposal_tool_unavailable");
+    expect(await code(t2.service.decide(USER, t2.shop, r2, "approve"))).toBe(
+      "proposal_tool_unavailable",
+    );
   });
   it("a proposal that already has a decision, or ended in any other state, is proposal_not_waiting", async () => {
     const t = setup();
-    for (const status of ["approved", "rejected", "cancelled", "expired", "executing", "executed", "failed"] as const) {
+    for (const status of [
+      "approved",
+      "rejected",
+      "cancelled",
+      "expired",
+      "executing",
+      "executed",
+      "failed",
+    ] as const) {
       const id = t.repo.seed(SHOP, { status });
       expect(await code(t.service.decide(USER, t.shop, id, "reject"))).toBe("proposal_not_waiting");
     }
@@ -141,8 +183,14 @@ describe("mapProposalDbError", () => {
     const e = (c: string) => Object.assign(new Error("x"), { code: c });
     expect(mapProposalDbError(e("CD054"))).toMatchObject({ status: 403, code: "forbidden" });
     expect(mapProposalDbError(e("CD055"))).toMatchObject({ status: 409, code: "proposal_expired" });
-    expect(mapProposalDbError(e("CD052"))).toMatchObject({ status: 409, code: "proposal_not_waiting" });
-    expect(mapProposalDbError(e("CD053"))).toMatchObject({ status: 409, code: "proposal_not_waiting" });
+    expect(mapProposalDbError(e("CD052"))).toMatchObject({
+      status: 409,
+      code: "proposal_not_waiting",
+    });
+    expect(mapProposalDbError(e("CD053"))).toMatchObject({
+      status: 409,
+      code: "proposal_not_waiting",
+    });
     const other = e("XX000");
     expect(mapProposalDbError(other)).toBe(other);
   });

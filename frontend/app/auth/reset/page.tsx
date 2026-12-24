@@ -49,11 +49,19 @@ export default function ResetPasswordPage() {
   } else if (status === "signedOut") {
     body = <p className="mt-6 text-sm">{t("auth.linkInvalid")}</p>;
   } else if (mfa.isError) {
-    body = <p role="alert" className="mt-6 text-sm text-red-700">{errorMessage(mfa.error)}</p>;
+    body = (
+      <p role="alert" className="mt-6 text-sm text-red-700">
+        {errorMessage(mfa.error)}
+      </p>
+    );
   } else if (mfa.data && needsMfaChallenge(mfa.data)) {
     body = <MfaChallenge />;
   } else if (done) {
-    body = <p role="status" className="mt-6 text-sm">{t("auth.passwordChanged")}</p>;
+    body = (
+      <p role="status" className="mt-6 text-sm">
+        {t("auth.passwordChanged")}
+      </p>
+    );
   } else {
     body = (
       <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-3" noValidate>
@@ -77,8 +85,16 @@ export default function ResetPasswordPage() {
             className="mt-1 block w-full rounded border border-slate-300 p-2"
           />
         </label>
-        {message && <p role="alert" className="text-sm text-red-700">{message}</p>}
-        <button type="submit" disabled={busy} className="rounded bg-slate-900 p-2 text-sm text-white disabled:opacity-50">
+        {message && (
+          <p role="alert" className="text-sm text-red-700">
+            {message}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded bg-slate-900 p-2 text-sm text-white disabled:opacity-50"
+        >
           {t("auth.saveNewPassword")}
         </button>
       </form>

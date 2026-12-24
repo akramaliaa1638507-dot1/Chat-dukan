@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 // job runtime, when the runtime stops asking before a handler runs, when the member API stops refusing, or when the migration loses its safety.
 const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const read = (p: string): string => readFileSync(resolve(root, p), "utf8");
-const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const strip = (s: string): string =>
+  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 describe("a closed or suspended shop stops", () => {
   it("the worker always gives the job runtime the shop check", () => {
@@ -17,8 +18,12 @@ describe("a closed or suspended shop stops", () => {
     const rt = strip(read("backend/src/jobs/runtime.ts"));
     const ask = [...rt.matchAll(/deps\.shopRunning && !\(await deps\.shopRunning\(shopId\)\)/g)];
     expect(ask).toHaveLength(2);
-    expect(rt.indexOf("deps.shopRunning")).toBeLessThan(rt.indexOf("deps.outboxHandlers.get(row.eventType)"));
-    expect(rt.lastIndexOf("deps.shopRunning")).toBeLessThan(rt.indexOf("deps.webhookHandlers.get(row.providerKey)"));
+    expect(rt.indexOf("deps.shopRunning")).toBeLessThan(
+      rt.indexOf("deps.outboxHandlers.get(row.eventType)"),
+    );
+    expect(rt.lastIndexOf("deps.shopRunning")).toBeLessThan(
+      rt.indexOf("deps.webhookHandlers.get(row.providerKey)"),
+    );
     expect(rt).toContain("await outbox.complete(shopId, eventId);");
     expect(rt).toContain("await inbox.complete(eventId);");
   });
@@ -26,7 +31,9 @@ describe("a closed or suspended shop stops", () => {
     const mw = strip(read("backend/src/identity/middleware.ts"));
     expect(mw).toContain('membership.status === "suspended" || membership.status === "closed"');
     expect(mw).toContain('"shop_not_active"');
-    expect(mw.indexOf("shop_not_active")).toBeLessThan(mw.indexOf("membership.permissions.includes(permission)"));
+    expect(mw.indexOf("shop_not_active")).toBeLessThan(
+      mw.indexOf("membership.permissions.includes(permission)"),
+    );
   });
   it("migration 63: definer, empty search path, system only, worker only, only onboarding and active run", () => {
     const sql = read("supabase/migrations/20261226120000_shop_running.sql").replace(/^--.*$/gm, "");

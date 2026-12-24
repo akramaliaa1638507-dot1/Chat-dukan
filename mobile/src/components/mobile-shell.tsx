@@ -1,6 +1,11 @@
 import { visibleNavItems } from "@chatdukan/shared";
 import type { NavKey } from "@chatdukan/shared";
-import { useActiveShop, useAuth, useInboxRealtime, useNotifications } from "@chatdukan/shared/hooks";
+import {
+  useActiveShop,
+  useAuth,
+  useInboxRealtime,
+  useNotifications,
+} from "@chatdukan/shared/hooks";
 import { PRODUCT_NAME } from "@chatdukan/shared";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
@@ -42,9 +47,20 @@ export function MobileShell() {
   const { signOut } = useAuth();
   const { activeShop } = useActiveShop();
   // Live signals for the inbox and customers (phase 20), only for a ready shop and a person who may read conversations.
-  useInboxRealtime(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read"));
+  useInboxRealtime(
+    activeShop?.id ?? null,
+    activeShop !== null &&
+      activeShop.status !== "onboarding" &&
+      activeShop.permissions.includes("conversations.read"),
+  );
   // The unread number in the bar (phase 23-2); asked again every 30 seconds.
-  const unread = useNotifications(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read")).data?.unread_count ?? 0;
+  const unread =
+    useNotifications(
+      activeShop?.id ?? null,
+      activeShop !== null &&
+        activeShop.status !== "onboarding" &&
+        activeShop.permissions.includes("conversations.read"),
+    ).data?.unread_count ?? 0;
   const [chosen, setChosen] = useState<NavKey>("home");
   const [link, setLink] = useState<{ key: NavKey; id: string } | null>(null);
   const go = (key: NavKey, id: string) => {
@@ -52,17 +68,36 @@ export function MobileShell() {
     setChosen(key);
   };
 
-  const settingUp = activeShop?.status === "onboarding" && activeShop.permissions.includes("settings.write");
-  const items = visibleNavItems({ permissions: activeShop?.permissions ?? [], settingUp, hasShop: activeShop !== null, platform: "mobile" });
+  const settingUp =
+    activeShop?.status === "onboarding" && activeShop.permissions.includes("settings.write");
+  const items = visibleNavItems({
+    permissions: activeShop?.permissions ?? [],
+    settingUp,
+    hasShop: activeShop !== null,
+    platform: "mobile",
+  });
   // A place that is not (or no longer) allowed falls back to home.
   const current: NavKey = items.some((i) => i.key === chosen) ? chosen : "home";
 
   let content;
   if (settingUp && current !== "account") content = <OnboardingGate />;
   else if (current === "settings") content = <SettingsPanel />;
-  else if (current === "conversations") content = <ConversationsPanel initialId={link?.key === "conversations" ? link.id : null} onOpenCustomer={(id) => go("customers", id)} />;
-  else if (current === "notifications") content = <NotificationsPanel onOpenConversation={(id) => go("conversations", id)} />;
-  else if (current === "customers") content = <CustomersPanel initialId={link?.key === "customers" ? link.id : null} onOpenConversation={(id) => go("conversations", id)} />;
+  else if (current === "conversations")
+    content = (
+      <ConversationsPanel
+        initialId={link?.key === "conversations" ? link.id : null}
+        onOpenCustomer={(id) => go("customers", id)}
+      />
+    );
+  else if (current === "notifications")
+    content = <NotificationsPanel onOpenConversation={(id) => go("conversations", id)} />;
+  else if (current === "customers")
+    content = (
+      <CustomersPanel
+        initialId={link?.key === "customers" ? link.id : null}
+        onOpenConversation={(id) => go("conversations", id)}
+      />
+    );
   else if (current === "deliveries") content = <DeliveriesPanel />;
   else if (current === "refund_advice") content = <RefundAdvicePanel />;
   else if (current === "refunds") content = <RefundsPanel />;
@@ -71,7 +106,15 @@ export function MobileShell() {
   else if (current === "whatsapp") content = <WhatsAppPanel />;
   else if (current === "telegram") content = <TelegramPanel />;
   else if (current === "instructions") content = <InstructionsPanel />;
-  else if (current === "assistant") content = <><AssistantSetupPanel /><ProposalsPanel /><AssistantPanel /><MemoryPanel /></>;
+  else if (current === "assistant")
+    content = (
+      <>
+        <AssistantSetupPanel />
+        <ProposalsPanel />
+        <AssistantPanel />
+        <MemoryPanel />
+      </>
+    );
   else if (current === "ai_limits") content = <AiLimitsPanel />;
   else if (current === "account") {
     content = (
@@ -90,12 +133,20 @@ export function MobileShell() {
         <Text className="flex-1 text-lg font-semibold text-slate-900" numberOfLines={1}>
           {activeShop?.name ?? PRODUCT_NAME}
         </Text>
-        <Pressable accessibilityRole="button" onPress={() => void signOut().catch(() => undefined)} className="ps-3">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void signOut().catch(() => undefined)}
+          className="ps-3"
+        >
           <Text className="text-sm text-slate-600 underline">{t("auth.signOut")}</Text>
         </Pressable>
       </View>
 
-      <ScrollView className="flex-1" contentContainerClassName="p-4" keyboardShouldPersistTaps="handled">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="p-4"
+        keyboardShouldPersistTaps="handled"
+      >
         {content}
       </ScrollView>
 
@@ -113,7 +164,14 @@ export function MobileShell() {
               }}
               className={`items-center py-3 ${items.length > 5 ? "min-w-[25%] flex-grow" : "flex-1"} ${selected ? "bg-slate-900" : ""}`}
             >
-              <Text numberOfLines={1} className={`text-sm ${selected ? "text-white" : "text-slate-900"}`}>{item.key === "notifications" && unread > 0 ? `${t(item.labelKey)} (${unread > 99 ? "99+" : unread})` : t(item.labelKey)}</Text>
+              <Text
+                numberOfLines={1}
+                className={`text-sm ${selected ? "text-white" : "text-slate-900"}`}
+              >
+                {item.key === "notifications" && unread > 0
+                  ? `${t(item.labelKey)} (${unread > 99 ? "99+" : unread})`
+                  : t(item.labelKey)}
+              </Text>
             </Pressable>
           );
         })}

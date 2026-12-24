@@ -21,7 +21,8 @@ export function usePublicCatalog(slug: string | null, query: Partial<PublicCatal
   });
 }
 
-const stateKey = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "catalog-page"] as const;
+const stateKey = (userId: string | null, shopId: string | null) =>
+  ["me", userId, "shops", shopId, "catalog-page"] as const;
 
 export function useCatalogPage(shopId: string | null) {
   const client = useApiClient();

@@ -28,10 +28,16 @@ const DAY_MS = 86_400_000;
 export class RetentionTargets {
   private readonly targets = new Map<string, RetentionTarget>();
   register(t: RetentionTarget): void {
-    if (!/^[a-z][a-z0-9_]{1,40}$/.test(t.id)) throw new Error(`retention target id ${t.id} is invalid`);
+    if (!/^[a-z][a-z0-9_]{1,40}$/.test(t.id))
+      throw new Error(`retention target id ${t.id} is invalid`);
     if (this.targets.has(t.id)) throw new Error(`retention target ${t.id} is registered twice`);
-    if ("fixedDays" in t.rule && (!Number.isInteger(t.rule.fixedDays) || t.rule.fixedDays < MIN_RETENTION_DAYS)) {
-      throw new Error(`retention target ${t.id}: fixed days must be a whole number of at least ${MIN_RETENTION_DAYS}`);
+    if (
+      "fixedDays" in t.rule &&
+      (!Number.isInteger(t.rule.fixedDays) || t.rule.fixedDays < MIN_RETENTION_DAYS)
+    ) {
+      throw new Error(
+        `retention target ${t.id}: fixed days must be a whole number of at least ${MIN_RETENTION_DAYS}`,
+      );
     }
     this.targets.set(t.id, t);
   }
@@ -71,16 +77,24 @@ export async function runRetentionForShop(deps: {
   const results: TargetResult[] = [];
   if (targets.length === 0) return { shopId, results };
 
-  const settings = (await tx.inJobTx(shopId, (q) => repo.getSettings(q, shopId))) ?? DEFAULT_RETENTION;
+  const settings =
+    (await tx.inJobTx(shopId, (q) => repo.getSettings(q, shopId))) ?? DEFAULT_RETENTION;
   for (const t of targets) {
     try {
       const days = daysFor(t, settings);
-      if (!Number.isFinite(days) || days < MIN_RETENTION_DAYS) throw Object.assign(new Error("retention too short"), { code: "retention_too_short" });
+      if (!Number.isFinite(days) || days < MIN_RETENTION_DAYS)
+        throw Object.assign(new Error("retention too short"), { code: "retention_too_short" });
       const cutoff = new Date(now.getTime() - days * DAY_MS);
       const deleted = await tx.inJobTx(shopId, (q) => t.run(q, { shopId, cutoff, now }));
       results.push({ id: t.id, deleted });
     } catch (err) {
-      results.push({ id: t.id, error: err instanceof Error && "code" in err && typeof err.code === "string" ? err.code : "error" });
+      results.push({
+        id: t.id,
+        error:
+          err instanceof Error && "code" in err && typeof err.code === "string"
+            ? err.code
+            : "error",
+      });
     }
   }
 
@@ -117,12 +131,26 @@ export async function runRetentionSweep(deps: {
   limit: number;
 }): Promise<SweepResult> {
   const ids = await deps.tx.inJobTx(null, async (q) => {
-    const { rows } = await q.query<{ shop_id: string }>("/*privacy:shops*/ select shop_id from private.list_shop_ids($1, $2)", [deps.after, deps.limit]);
+    const { rows } = await q.query<{ shop_id: string }>(
+      "/*privacy:shops*/ select shop_id from private.list_shop_ids($1, $2)",
+      [deps.after, deps.limit],
+    );
     return rows.map((r) => r.shop_id);
   });
-  const total: SweepResult = { shops: 0, deleted: 0, failed: 0, nextAfter: ids.length >= deps.limit ? (ids[ids.length - 1] ?? null) : null };
+  const total: SweepResult = {
+    shops: 0,
+    deleted: 0,
+    failed: 0,
+    nextAfter: ids.length >= deps.limit ? (ids[ids.length - 1] ?? null) : null,
+  };
   for (const shopId of ids) {
-    const r = await runRetentionForShop({ tx: deps.tx, repo: deps.repo, targets: deps.targets, shopId, now: deps.now });
+    const r = await runRetentionForShop({
+      tx: deps.tx,
+      repo: deps.repo,
+      targets: deps.targets,
+      shopId,
+      now: deps.now,
+    });
     total.shops += 1;
     for (const x of r.results) {
       total.deleted += x.deleted ?? 0;

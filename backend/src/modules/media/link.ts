@@ -16,12 +16,18 @@ export const mediaLinkSchema = z.object({
 export type MediaLink = z.infer<typeof mediaLinkSchema>;
 
 export interface MediaLinkService {
-  link(userId: string, shopId: string, conversationId: string, messageId: string): Promise<MediaLink>;
+  link(
+    userId: string,
+    shopId: string,
+    conversationId: string,
+    messageId: string,
+  ): Promise<MediaLink>;
 }
 
 /** Answers 503 until the storage key is set (see server.ts), like the other services without their configuration. */
 export const unavailableMediaLinkService: MediaLinkService = {
-  link: () => Promise.reject(new HttpError(503, "media_unavailable", "File storage is not configured")),
+  link: () =>
+    Promise.reject(new HttpError(503, "media_unavailable", "File storage is not configured")),
 };
 
 const notFound = () => new HttpError(404, "media_not_found", "File not found");
@@ -31,21 +37,38 @@ const notFound = () => new HttpError(404, "media_not_found", "File not found");
  * of another shop is simply not found. A file that is marked for deletion or already deleted gets no link. The bucket has no policy for
  * browsers: the link is the only way a browser reaches a file, and it dies after SIGNED_LINK_SECONDS.
  */
-export function createMediaLinkService(deps: { tx: TxRunner; repo: MediaRepo; storage: MediaStorage }): MediaLinkService {
+export function createMediaLinkService(deps: {
+  tx: TxRunner;
+  repo: MediaRepo;
+  storage: MediaStorage;
+}): MediaLinkService {
   const { tx, repo, storage } = deps;
   return {
     async link(userId, shopId, conversationId, messageId) {
-      const row = await tx.inShopTx(userId, shopId, (q) => repo.forLink(q, shopId, conversationId, messageId));
+      const row = await tx.inShopTx(userId, shopId, (q) =>
+        repo.forLink(q, shopId, conversationId, messageId),
+      );
       if (!row || row.file_state !== "stored") throw notFound();
       let url: string;
       try {
         // A document is saved, not shown: the browser never renders a file a customer sent.
-        url = await storage.signedUrl(row.storage_path, SIGNED_LINK_SECONDS, row.kind === "document" ? "file" : undefined);
+        url = await storage.signedUrl(
+          row.storage_path,
+          SIGNED_LINK_SECONDS,
+          row.kind === "document" ? "file" : undefined,
+        );
       } catch (err) {
-        if (err instanceof StorageError) throw new HttpError(503, "media_unavailable", "File storage could not be reached");
+        if (err instanceof StorageError)
+          throw new HttpError(503, "media_unavailable", "File storage could not be reached");
         throw err;
       }
-      return mediaLinkSchema.parse({ url, expires_in_seconds: SIGNED_LINK_SECONDS, kind: row.kind, mime: row.mime, size_bytes: Number(row.size_bytes) });
+      return mediaLinkSchema.parse({
+        url,
+        expires_in_seconds: SIGNED_LINK_SECONDS,
+        kind: row.kind,
+        mime: row.mime,
+        size_bytes: Number(row.size_bytes),
+      });
     },
   };
 }

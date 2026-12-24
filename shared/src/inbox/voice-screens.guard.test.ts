@@ -4,8 +4,14 @@ import { en } from "../i18n/resources/en.js";
 import { ur } from "../i18n/resources/ur.js";
 
 // Text checks over the voice note rows of phase 31C (no browser, no device).
-const web = readFileSync(new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url), "utf8");
-const mobile = readFileSync(new URL("../../../mobile/src/components/conversations-panel.tsx", import.meta.url), "utf8");
+const web = readFileSync(
+  new URL("../../../frontend/app/conversations-panel.tsx", import.meta.url),
+  "utf8",
+);
+const mobile = readFileSync(
+  new URL("../../../mobile/src/components/conversations-panel.tsx", import.meta.url),
+  "utf8",
+);
 
 describe("voice note rows of phase 31C", () => {
   it("both panels show the transcript of an audio message as its own block, and a plain note when there is none", () => {

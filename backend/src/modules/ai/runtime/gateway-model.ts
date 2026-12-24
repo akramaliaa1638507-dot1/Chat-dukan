@@ -1,5 +1,11 @@
 import type { AiCallContext, AiGateway } from "../gateway/index.js";
-import { AGENT_STEP_MAX_OUTPUT_TOKENS, AGENT_STEP_OUTPUT, AGENT_STEP_ROUTE, AGENT_STEP_TASK, parseToolInput } from "./agent-step.js";
+import {
+  AGENT_STEP_MAX_OUTPUT_TOKENS,
+  AGENT_STEP_OUTPUT,
+  AGENT_STEP_ROUTE,
+  AGENT_STEP_TASK,
+  parseToolInput,
+} from "./agent-step.js";
 import { cutText, renderAgentUser } from "./render.js";
 import type { ToolOffer } from "./tool-offer.js";
 import type { ModelPort, ModelResult } from "./types.js";
@@ -30,13 +36,24 @@ export interface GatewayModelDeps {
 }
 
 /** The gateway identity of one run: the run id is the correlation id of every step, and a `conversation:<uuid>` thread key feeds the per conversation rate limit. */
-export function gatewayCtxFor(run: Pick<RunRow, "id" | "agentId" | "shopId" | "agentKind" | "threadKey">): AiCallContext {
-  return { scope: "shop", agentKind: run.agentKind, agentId: run.agentId, shopId: run.shopId, correlationId: run.id, conversationId: conversationIdOf(run.threadKey) };
+export function gatewayCtxFor(
+  run: Pick<RunRow, "id" | "agentId" | "shopId" | "agentKind" | "threadKey">,
+): AiCallContext {
+  return {
+    scope: "shop",
+    agentKind: run.agentKind,
+    agentId: run.agentId,
+    shopId: run.shopId,
+    correlationId: run.id,
+    conversationId: conversationIdOf(run.threadKey),
+  };
 }
 
 /** The conversation id of a thread key of the form `conversation:<uuid>`, else null. */
 export function conversationIdOf(threadKey: string | null): string | null {
-  const m = /^conversation:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(threadKey ?? "");
+  const m = /^conversation:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(
+    threadKey ?? "",
+  );
   return m ? (m[1] as string) : null;
 }
 
@@ -47,8 +64,14 @@ function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T | typeof AB
     const onAbort = () => resolve(ABORTED);
     signal.addEventListener("abort", onAbort, { once: true });
     p.then(
-      (v) => { signal.removeEventListener("abort", onAbort); resolve(v); },
-      (e: unknown) => { signal.removeEventListener("abort", onAbort); reject(e); },
+      (v) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(v);
+      },
+      (e: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(e);
+      },
     );
   });
 }
@@ -63,7 +86,15 @@ export function createGatewayModel(deps: GatewayModelDeps): ModelPort {
       let out;
       try {
         const settled = await raceAbort(
-          deps.gateway.callPrompt({ ctx: deps.ctx, route: AGENT_STEP_ROUTE, kind: "structured", task: AGENT_STEP_TASK, output: AGENT_STEP_OUTPUT, user, maxOutputTokens: AGENT_STEP_MAX_OUTPUT_TOKENS }),
+          deps.gateway.callPrompt({
+            ctx: deps.ctx,
+            route: AGENT_STEP_ROUTE,
+            kind: "structured",
+            task: AGENT_STEP_TASK,
+            output: AGENT_STEP_OUTPUT,
+            user,
+            maxOutputTokens: AGENT_STEP_MAX_OUTPUT_TOKENS,
+          }),
           signal,
         );
         if (settled === ABORTED) return { ok: false, status: "stopped", reason: "max_wall_time" };
@@ -71,17 +102,35 @@ export function createGatewayModel(deps: GatewayModelDeps): ModelPort {
       } catch {
         return { ok: false, status: "failed", reason: "gateway_error" };
       }
-      if (!out.ok) return { ok: false, status: FAILED_STATUSES.has(out.status) ? "failed" : "stopped", reason: `${out.status}:${out.reason}`.slice(0, 64) };
+      if (!out.ok)
+        return {
+          ok: false,
+          status: FAILED_STATUSES.has(out.status) ? "failed" : "stopped",
+          reason: `${out.status}:${out.reason}`.slice(0, 64),
+        };
 
-      const usage = { inputTokens: out.usage.input_tokens, outputTokens: out.usage.output_tokens, costMicros: out.costMicro };
+      const usage = {
+        inputTokens: out.usage.input_tokens,
+        outputTokens: out.usage.output_tokens,
+        costMicros: out.costMicro,
+      };
       const a = out.data;
-      if (a.kind === "final") return { ok: true, turn: { kind: "final", text: a.text.trim(), usage } };
+      if (a.kind === "final")
+        return { ok: true, turn: { kind: "final", text: a.text.trim(), usage } };
 
       // The validator already proved `tool` is a tool key and `input_json` is a JSON object; a second look keeps this safe if the format changes.
       const input = parseToolInput(a.input_json);
       if (input === undefined) return { ok: false, status: "failed", reason: "bad_tool_input" };
-      const note = JSON.stringify({ kind: "tool", text: cutText(a.text, NOTE_MAX_CHARS), tool: a.tool, input_json: cutText(a.input_json, NOTE_MAX_CHARS) });
-      return { ok: true, turn: { kind: "tools", text: note, calls: [{ toolKey: a.tool, input }], usage } };
+      const note = JSON.stringify({
+        kind: "tool",
+        text: cutText(a.text, NOTE_MAX_CHARS),
+        tool: a.tool,
+        input_json: cutText(a.input_json, NOTE_MAX_CHARS),
+      });
+      return {
+        ok: true,
+        turn: { kind: "tools", text: note, calls: [{ toolKey: a.tool, input }], usage },
+      };
     },
   };
 }

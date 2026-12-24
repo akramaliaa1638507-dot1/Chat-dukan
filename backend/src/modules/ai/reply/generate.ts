@@ -29,7 +29,12 @@ export interface ReplyResult {
   reason: string | null;
 }
 
-const fixed = (language: ReplyLanguage, reason: string): ReplyResult => ({ text: fixedText(language), source: "fixed", needsMerchant: true, reason });
+const fixed = (language: ReplyLanguage, reason: string): ReplyResult => ({
+  text: fixedText(language),
+  source: "fixed",
+  needsMerchant: true,
+  reason,
+});
 
 /**
  * Stage 7 of the AI pipeline (docs/02 section 14): the customer-facing text, written from facts the backend validated. Goes through the
@@ -37,14 +42,23 @@ const fixed = (language: ReplyLanguage, reason: string): ReplyResult => ({ text:
  * text. Never throws: a hand-over makes no call; a refusal, a provider failure, a bad answer, or a text our check refuses returns the
  * fixed safe text with the reason, and the caller flags the conversation for the merchant.
  */
-export async function generateReply(gateway: Pick<AiGateway, "callPrompt">, input: ReplyInput): Promise<ReplyResult> {
+export async function generateReply(
+  gateway: Pick<AiGateway, "callPrompt">,
+  input: ReplyInput,
+): Promise<ReplyResult> {
   const { facts, language } = input;
   if (facts.mode === "handover") return fixed(language, `handover:${facts.reason}`);
   const view = toPromptFacts(facts);
   if (view === null) return fixed(language, "facts_unusable");
   try {
     const out = await gateway.callPrompt({
-      ctx: input.ctx, route: REPLY_ROUTE, kind: "structured", task: REPLY_TASK, output: REPLY_OUTPUT, user: buildReplyUser(view, language), maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS,
+      ctx: input.ctx,
+      route: REPLY_ROUTE,
+      kind: "structured",
+      task: REPLY_TASK,
+      output: REPLY_OUTPUT,
+      user: buildReplyUser(view, language),
+      maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS,
     });
     if (!out.ok) return fixed(language, out.status);
     const bad = verifyReplyText(out.data.text, view);

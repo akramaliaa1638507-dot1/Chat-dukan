@@ -1,4 +1,9 @@
-import { accountDeletionCancelledSchema, accountDeletionCurrentSchema, accountDeletionRequestedSchema, accountDeletionShopsSchema } from "../account-deletion.js";
+import {
+  accountDeletionCancelledSchema,
+  accountDeletionCurrentSchema,
+  accountDeletionRequestedSchema,
+  accountDeletionShopsSchema,
+} from "../account-deletion.js";
 import type { AccountDeletionRequest } from "../account-deletion.js";
 import type { ApiClient } from "./client.js";
 import type { z } from "zod";
@@ -16,7 +21,10 @@ export function getAccountDeletion(client: ApiClient): Promise<AccountDeletionCu
 export function listAccountDeletionShops(client: ApiClient): Promise<AccountDeletionShops> {
   return client.get(`${base}/shops`, accountDeletionShopsSchema);
 }
-export function requestAccountDeletion(client: ApiClient, body: AccountDeletionRequest): Promise<AccountDeletionRequested> {
+export function requestAccountDeletion(
+  client: ApiClient,
+  body: AccountDeletionRequest,
+): Promise<AccountDeletionRequested> {
   return client.post(base, body, accountDeletionRequestedSchema);
 }
 export function cancelAccountDeletion(client: ApiClient): Promise<{ cancelled: true }> {

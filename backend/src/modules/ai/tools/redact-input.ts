@@ -12,7 +12,8 @@ const MAX_ITEMS = 20;
 function walk(value: unknown, depth: number): unknown {
   if (value === null || typeof value === "boolean") return value;
   if (typeof value === "number") return Number.isFinite(value) ? value : "[number]";
-  if (typeof value === "string") return UUID.test(value) ? value : `[text:${Array.from(value).length}]`;
+  if (typeof value === "string")
+    return UUID.test(value) ? value : `[text:${Array.from(value).length}]`;
   if (depth >= MAX_DEPTH) return "[deep]";
   if (Array.isArray(value)) {
     const items = value.slice(0, MAX_ITEMS).map((v) => walk(v, depth + 1));
@@ -21,7 +22,8 @@ function walk(value: unknown, depth: number): unknown {
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     const keys = Object.keys(value as object);
-    for (const k of keys.slice(0, MAX_ITEMS)) out[k.slice(0, 40)] = walk((value as Record<string, unknown>)[k], depth + 1);
+    for (const k of keys.slice(0, MAX_ITEMS))
+      out[k.slice(0, 40)] = walk((value as Record<string, unknown>)[k], depth + 1);
     if (keys.length > MAX_ITEMS) out["_more_keys"] = keys.length - MAX_ITEMS;
     return out;
   }
@@ -31,6 +33,11 @@ function walk(value: unknown, depth: number): unknown {
 /** Always returns a JSON object (the table needs one). */
 export function redactToolInput(input: unknown): Record<string, unknown> {
   const copy = walk(input, 0);
-  const object: Record<string, unknown> = copy !== null && typeof copy === "object" && !Array.isArray(copy) ? (copy as Record<string, unknown>) : { value: copy };
-  return Buffer.byteLength(JSON.stringify(object), "utf8") > MAX_REDACTED_BYTES ? { _truncated: true } : object;
+  const object: Record<string, unknown> =
+    copy !== null && typeof copy === "object" && !Array.isArray(copy)
+      ? (copy as Record<string, unknown>)
+      : { value: copy };
+  return Buffer.byteLength(JSON.stringify(object), "utf8") > MAX_REDACTED_BYTES
+    ? { _truncated: true }
+    : object;
 }

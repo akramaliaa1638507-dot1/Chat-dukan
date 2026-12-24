@@ -22,7 +22,11 @@ export const followupTasksHandler: PrivacyHandler = {
         order by t.created_at, t.id`,
       [ctx.shopId, ctx.customerId],
     );
-    return { followup_tasks: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]))) };
+    return {
+      followup_tasks: rows.map((r) =>
+        Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)])),
+      ),
+    };
   },
 
   async erase(q: Queryable, ctx: PrivacyContext) {

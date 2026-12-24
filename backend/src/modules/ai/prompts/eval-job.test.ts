@@ -14,22 +14,60 @@ const SHOP = "22222222-2222-4222-8222-222222222222";
 const VER = "33333333-3333-4333-8333-333333333333";
 const AGENT = "11111111-1111-4111-8111-111111111111";
 
-const output = defineOutputSchema({ key: "reply_v1", schemaName: "reply", jsonSchema: { type: "object" }, validator: z.object({ intent: z.string() }) });
-const set = defineEvalSet({ key: "es", output, thresholdMilli: 500, cases: [{ id: "a", user: "price?", equals: { intent: "price" } }, { id: "b", user: "hi", equals: { intent: "hello" } }] });
+const output = defineOutputSchema({
+  key: "reply_v1",
+  schemaName: "reply",
+  jsonSchema: { type: "object" },
+  validator: z.object({ intent: z.string() }),
+});
+const set = defineEvalSet({
+  key: "es",
+  output,
+  thresholdMilli: 500,
+  cases: [
+    { id: "a", user: "price?", equals: { intent: "price" } },
+    { id: "b", user: "hi", equals: { intent: "hello" } },
+  ],
+});
 const task = { set: set as never, route: "r_eval", maxOutputTokens: 200 };
 
 const version = (over: Partial<PromptRow> = {}): PromptRow => ({
-  id: VER, task: "customer_reply", agent_kind: "customer_chat", version: 1, status: "evaluating", output_schema_key: "reply_v1", content_hash: "a".repeat(64), content: "CANDIDATE TEXT",
-  created_at: new Date(), approved_at: null, activated_at: null, retired_at: null, retired_reason: null, previous_version_id: null, ...over,
+  id: VER,
+  task: "customer_reply",
+  agent_kind: "customer_chat",
+  version: 1,
+  status: "evaluating",
+  output_schema_key: "reply_v1",
+  content_hash: "a".repeat(64),
+  content: "CANDIDATE TEXT",
+  created_at: new Date(),
+  approved_at: null,
+  activated_at: null,
+  retired_at: null,
+  retired_reason: null,
+  previous_version_id: null,
+  ...over,
 });
 
-function setup(opts: { version?: PromptRow | null; agent?: string | null; answers?: GatewayOutcome<unknown>[]; tasks?: boolean } = {}) {
+function setup(
+  opts: {
+    version?: PromptRow | null;
+    agent?: string | null;
+    answers?: GatewayOutcome<unknown>[];
+    tasks?: boolean;
+  } = {},
+) {
   const started: unknown[] = [];
   const finished: EvalResult[] = [];
   const requests: { system: string; route: string; agentId: string; correlationId: string }[] = [];
   const ports: EvalPorts = {
-    start: async (p) => { started.push(p); return "run-1"; },
-    finish: async (p) => { finished.push(p.result); },
+    start: async (p) => {
+      started.push(p);
+      return "run-1";
+    },
+    finish: async (p) => {
+      finished.push(p.result);
+    },
   };
   const repo = {
     get: async () => (opts.version === undefined ? version() : opts.version),
@@ -37,16 +75,45 @@ function setup(opts: { version?: PromptRow | null; agent?: string | null; answer
   } as unknown as PromptsRepo;
   let i = 0;
   const gateway = {
-    call: async (input: { system: string; route: string; ctx: { agentId: string; correlationId: string } }) => {
-      requests.push({ system: input.system, route: input.route, agentId: input.ctx.agentId, correlationId: input.ctx.correlationId });
-      const a = opts.answers?.[i++] ?? ({ ok: true, data: { intent: "price" } } as GatewayOutcome<unknown>);
+    call: async (input: {
+      system: string;
+      route: string;
+      ctx: { agentId: string; correlationId: string };
+    }) => {
+      requests.push({
+        system: input.system,
+        route: input.route,
+        agentId: input.ctx.agentId,
+        correlationId: input.ctx.correlationId,
+      });
+      const a =
+        opts.answers?.[i++] ?? ({ ok: true, data: { intent: "price" } } as GatewayOutcome<unknown>);
       return a;
     },
-    callPrompt: async () => { throw new Error("the evaluation must not use callPrompt"); },
+    callPrompt: async () => {
+      throw new Error("the evaluation must not use callPrompt");
+    },
   } as unknown as AiGateway;
-  const handler = createPromptEvalHandler({ repo, ports, gateway, tasks: () => (opts.tasks === false ? undefined : task) });
+  const handler = createPromptEvalHandler({
+    repo,
+    ports,
+    gateway,
+    tasks: () => (opts.tasks === false ? undefined : task),
+  });
   const ctx = (payload: Record<string, unknown> = { versionId: VER }): OutboxJobContext =>
-    ({ shopId: SHOP, inTx: async (fn: (q: never) => Promise<unknown>) => fn({} as never), event: { id: "e", eventType: PROMPT_EVAL_EVENT, aggregateType: null, aggregateId: null, threadKey: null, payload, attempts: 1 } }) as unknown as OutboxJobContext;
+    ({
+      shopId: SHOP,
+      inTx: async (fn: (q: never) => Promise<unknown>) => fn({} as never),
+      event: {
+        id: "e",
+        eventType: PROMPT_EVAL_EVENT,
+        aggregateType: null,
+        aggregateId: null,
+        threadKey: null,
+        payload,
+        attempts: 1,
+      },
+    }) as unknown as OutboxJobContext;
   return { handler, ctx, started, finished, requests };
 }
 
@@ -55,13 +122,31 @@ describe("prompt evaluation job", () => {
     const t = setup();
     await t.handler(t.ctx());
     expect(t.requests).toHaveLength(2);
-    expect(t.requests.every((r) => r.system === "CANDIDATE TEXT" && r.route === "r_eval" && r.agentId === AGENT && r.correlationId === `prompt_eval:${VER}`)).toBe(true);
+    expect(
+      t.requests.every(
+        (r) =>
+          r.system === "CANDIDATE TEXT" &&
+          r.route === "r_eval" &&
+          r.agentId === AGENT &&
+          r.correlationId === `prompt_eval:${VER}`,
+      ),
+    ).toBe(true);
     expect(t.finished).toHaveLength(1);
-    expect(t.finished[0]).toMatchObject({ outcome: "passed", casesTotal: 2, casesPassed: 1, scoreMilli: 500 });
+    expect(t.finished[0]).toMatchObject({
+      outcome: "passed",
+      casesTotal: 2,
+      casesPassed: 1,
+      scoreMilli: 500,
+    });
   });
 
   it("an invalid answer fails one case; a refusal (kill switch, budget) ends the run as error", async () => {
-    const bad = setup({ answers: [{ ok: false, status: "bad_output", reason: "validation" }, { ok: true, data: { intent: "hello" } } as GatewayOutcome<unknown>] });
+    const bad = setup({
+      answers: [
+        { ok: false, status: "bad_output", reason: "validation" },
+        { ok: true, data: { intent: "hello" } } as GatewayOutcome<unknown>,
+      ],
+    });
     await bad.handler(bad.ctx());
     expect(bad.finished[0]).toMatchObject({ outcome: "passed", casesPassed: 1, casesTotal: 2 });
     const stop = setup({ answers: [{ ok: false, status: "over_budget", reason: "budget" }] });
@@ -89,7 +174,11 @@ describe("prompt evaluation job", () => {
     const mismatch = setup({ version: version({ output_schema_key: "other_v1" }) });
     await mismatch.handler(mismatch.ctx());
     expect(mismatch.requests).toHaveLength(0);
-    expect(mismatch.finished[0]).toMatchObject({ outcome: "error", errorReason: "schema_mismatch", casesTotal: 0 });
+    expect(mismatch.finished[0]).toMatchObject({
+      outcome: "error",
+      errorReason: "schema_mismatch",
+      casesTotal: 0,
+    });
     const noAgent = setup({ agent: null });
     await noAgent.handler(noAgent.ctx());
     expect(noAgent.requests).toHaveLength(0);

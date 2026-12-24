@@ -9,9 +9,13 @@ import type { AgentMessage } from "./types.js";
  * customer cannot make a number or a payment method "allowed" by saying it. A text with a link, markup, a control character, a number that
  * no fact holds, or a payment method no fact names is refused (the run then stops as `unsafe_final` and a person takes over).
  */
-export type FinalReason = "empty" | "too_long" | "control" | "markup" | "link" | "number" | "payment_claim";
+export type FinalReason =
+  "empty" | "too_long" | "control" | "markup" | "link" | "number" | "payment_claim";
 
-export function verifyFinalText(text: string, history: readonly AgentMessage[]): FinalReason | null {
+export function verifyFinalText(
+  text: string,
+  history: readonly AgentMessage[],
+): FinalReason | null {
   const t = text.trim();
   if (t === "") return "empty";
   if (t.length > MAX_STEP_TEXT_CHARS) return "too_long";
@@ -22,6 +26,10 @@ export function verifyFinalText(text: string, history: readonly AgentMessage[]):
   const allowed = new Set(facts.flatMap((f) => numbersIn(f)));
   for (const n of numbersIn(t)) if (!allowed.has(n)) return "number";
   const corpus = facts.join("\n");
-  if ((PAYMENT_LATIN.test(t) && !PAYMENT_LATIN.test(corpus)) || (PAYMENT_URDU.test(t) && !PAYMENT_URDU.test(corpus))) return "payment_claim";
+  if (
+    (PAYMENT_LATIN.test(t) && !PAYMENT_LATIN.test(corpus)) ||
+    (PAYMENT_URDU.test(t) && !PAYMENT_URDU.test(corpus))
+  )
+    return "payment_claim";
   return null;
 }

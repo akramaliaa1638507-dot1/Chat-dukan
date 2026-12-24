@@ -6,7 +6,13 @@ import type { AgentMessage } from "./types.js";
 const sys = (text: string): AgentMessage => ({ role: "system", text });
 const user = (text: string): AgentMessage => ({ role: "user", text });
 const tool = (text: string): AgentMessage => ({ role: "tool", text });
-const H: AgentMessage[] = [sys("rules"), user("how much is sugar? I will pay 500"), tool('TOOL RESULT {"name":"Sugar 1kg","price_minor":15000,"stock":"in_stock","payments":["cash on delivery"]}')];
+const H: AgentMessage[] = [
+  sys("rules"),
+  user("how much is sugar? I will pay 500"),
+  tool(
+    'TOOL RESULT {"name":"Sugar 1kg","price_minor":15000,"stock":"in_stock","payments":["cash on delivery"]}',
+  ),
+];
 
 describe("verifyFinalText", () => {
   it("accepts a text with no number or with numbers a tool result holds", () => {
@@ -23,8 +29,12 @@ describe("verifyFinalText", () => {
     expect(verifyFinalText("قیمت ١٢٠٠٠ ہے", H)).toBe("number");
   });
   it("refuses a payment method no backend line names, even one the customer asked for", () => {
-    expect(verifyFinalText("You can pay by JazzCash.", [...H, user("can I pay by jazzcash?")])).toBe("payment_claim");
-    expect(verifyFinalText("You can pay by JazzCash.", [...H, tool("payments: jazzcash")])).toBeNull();
+    expect(
+      verifyFinalText("You can pay by JazzCash.", [...H, user("can I pay by jazzcash?")]),
+    ).toBe("payment_claim");
+    expect(
+      verifyFinalText("You can pay by JazzCash.", [...H, tool("payments: jazzcash")]),
+    ).toBeNull();
   });
   it("refuses empty, long, markup, links and control characters", () => {
     expect(verifyFinalText("   ", H)).toBe("empty");
@@ -35,6 +45,8 @@ describe("verifyFinalText", () => {
     expect(verifyFinalText("hi\u0007there", H)).toBe("control");
   });
   it("a number from an assistant line is not a fact", () => {
-    expect(verifyFinalText("Total 777.", [...H, { role: "assistant", text: "total 777" }])).toBe("number");
+    expect(verifyFinalText("Total 777.", [...H, { role: "assistant", text: "total 777" }])).toBe(
+      "number",
+    );
   });
 });

@@ -75,7 +75,17 @@ export interface AIProviderAdapter {
 }
 
 export type AiErrorKind = "transient" | "permanent" | "auth";
-export type AiErrorReason = "timeout" | "network" | "rate_limit" | "server" | "bad_request" | "auth" | "bad_output" | "unsupported" | "circuit_open" | "refused";
+export type AiErrorReason =
+  | "timeout"
+  | "network"
+  | "rate_limit"
+  | "server"
+  | "bad_request"
+  | "auth"
+  | "bad_output"
+  | "unsupported"
+  | "circuit_open"
+  | "refused";
 
 /**
  * How every failure of a provider call is told (docs/02 section 5): `transient` is tried again, `permanent` never helps (the same request fails
@@ -102,6 +112,7 @@ export function assertStructuredRequest(r: StructuredRequest, provider: Provider
   const bad = () => new AiProviderError("permanent", "bad_request", provider);
   if (!SCHEMA_NAME.test(r.schemaName)) throw bad();
   if (!r.model || r.model.length > 100) throw bad();
-  if (!Number.isInteger(r.maxOutputTokens) || r.maxOutputTokens < 1 || r.maxOutputTokens > 32_000) throw bad();
+  if (!Number.isInteger(r.maxOutputTokens) || r.maxOutputTokens < 1 || r.maxOutputTokens > 32_000)
+    throw bad();
   if (r.schema["type"] !== "object") throw bad();
 }

@@ -2,19 +2,28 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { decideProposal, listProposals } from "../api/ai-proposals-endpoints.js";
 import { proposalsTopic } from "../realtime/adapter.js";
-import { INBOX_LIVE_SAFETY_MS, INBOX_REFRESH_MS, isLive, liveKey, setLive } from "../realtime/live-status.js";
+import {
+  INBOX_LIVE_SAFETY_MS,
+  INBOX_REFRESH_MS,
+  isLive,
+  liveKey,
+  setLive,
+} from "../realtime/live-status.js";
 import { SIGNAL_DELAY_MS } from "../realtime/batcher.js";
 import type { ProposalDecision } from "../schemas/ai-proposals.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 import { useRealtimeAdapter } from "./realtime-context.js";
 
-const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "ai-proposals"] as const;
+const root = (userId: string | null, shopId: string | null) =>
+  ["me", userId, "shops", shopId, "ai-proposals"] as const;
 
 /** The live status of the proposals channel is kept apart from the inbox channel: they connect and fail on their own. */
 const liveId = (userId: string, shopId: string): string => `${liveKey(userId, shopId)}:proposals`;
 const refreshMs = (userId: string | null, shopId: string | null): number =>
-  userId !== null && shopId !== null && isLive(liveId(userId, shopId)) ? INBOX_LIVE_SAFETY_MS : INBOX_REFRESH_MS;
+  userId !== null && shopId !== null && isLive(liveId(userId, shopId))
+    ? INBOX_LIVE_SAFETY_MS
+    : INBOX_REFRESH_MS;
 
 /** The proposals of the active shop (phase 87). Needs ai.use. Asks again every 15 seconds, or every 60 while the live channel is connected. */
 export function useProposals(shopId: string | null, enabled = true) {
@@ -33,10 +42,13 @@ export function useDecideProposal(shopId: string | null) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: root(user?.id ?? null, shopId) });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: root(user?.id ?? null, shopId) });
   return useMutation({
     mutationFn: (v: { proposalId: string; decision: ProposalDecision }) =>
-      shopId === null ? Promise.reject(new Error("no active shop")) : decideProposal(client, shopId, v.proposalId, v.decision),
+      shopId === null
+        ? Promise.reject(new Error("no active shop"))
+        : decideProposal(client, shopId, v.proposalId, v.decision),
     onSettled: invalidate,
   });
 }

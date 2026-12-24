@@ -6,14 +6,29 @@ export const MATCH_VARIANT_LIMIT = 2000;
 const ALIAS_LIMIT = 10000;
 
 interface VariantRow {
-  variant_id: string; product_id: string; product_name: string; variant_name: string; sku: string | null;
-  price_minor: string | number; unit_code: string; quantity_step: string | number; min_quantity: string | number;
-  counted: boolean; available: string | number;
+  variant_id: string;
+  product_id: string;
+  product_name: string;
+  variant_name: string;
+  sku: string | null;
+  price_minor: string | number;
+  unit_code: string;
+  quantity_step: string | number;
+  min_quantity: string | number;
+  counted: boolean;
+  available: string | number;
 }
-interface AliasRow { product_id: string; variant_id: string | null; alias: string }
+interface AliasRow {
+  product_id: string;
+  variant_id: string | null;
+  alias: string;
+}
 
 export interface MatchRepo {
-  loadMatchable(q: Queryable, shopId: string): Promise<{ variants: MatchVariant[]; truncated: boolean }>;
+  loadMatchable(
+    q: Queryable,
+    shopId: string,
+  ): Promise<{ variants: MatchVariant[]; truncated: boolean }>;
   currency(q: Queryable, shopId: string): Promise<string | null>;
 }
 
@@ -57,15 +72,26 @@ export const pgMatchRepo: MatchRepo = {
       else map.set(key, [a.alias]);
     }
     const variants = used.map((r): MatchVariant => ({
-      variantId: r.variant_id, productId: r.product_id, productName: r.product_name, variantName: r.variant_name, sku: r.sku,
+      variantId: r.variant_id,
+      productId: r.product_id,
+      productName: r.product_name,
+      variantName: r.variant_name,
+      sku: r.sku,
       aliases: [...(byProduct.get(r.product_id) ?? []), ...(byVariant.get(r.variant_id) ?? [])],
-      priceMinor: safeInt(r.price_minor), unitCode: r.unit_code, quantityStep: num(r.quantity_step), minQuantity: num(r.min_quantity),
-      counted: r.counted, available: num(r.available),
+      priceMinor: safeInt(r.price_minor),
+      unitCode: r.unit_code,
+      quantityStep: num(r.quantity_step),
+      minQuantity: num(r.min_quantity),
+      counted: r.counted,
+      available: num(r.available),
     }));
     return { variants, truncated };
   },
   async currency(q, shopId) {
-    const { rows } = await q.query<{ c: string | null }>("select default_currency as c from public.shops where id = $1", [shopId]);
+    const { rows } = await q.query<{ c: string | null }>(
+      "select default_currency as c from public.shops where id = $1",
+      [shopId],
+    );
     return rows[0]?.c ?? null;
   },
 };

@@ -9,11 +9,15 @@ export const SMALL_ROWS_PER_SECTION = 20;
 export const MAX_MODEL_INPUT_CHARS = 40_000;
 
 export class NarrativeInputTooLarge extends Error {
-  constructor() { super("report is too large for a narrative"); }
+  constructor() {
+    super("report is too large for a narrative");
+  }
 }
 
 function cut(t: ReportTables, rows: number): ReportTables {
-  const sections: Section[] = t.sections.map((s) => (s.rows.length > rows ? { ...s, rows: s.rows.slice(0, rows), truncated: true } : s));
+  const sections: Section[] = t.sections.map((s) =>
+    s.rows.length > rows ? { ...s, rows: s.rows.slice(0, rows), truncated: true } : s,
+  );
   return { ...t, sections };
 }
 
@@ -30,8 +34,22 @@ export function tablesForModel(t: ReportTables): ReportTables {
 export function narrativeUserText(t: ReportTables): string {
   const lines = [
     "Figures of one platform report. Write the narrative from these figures only.",
-    JSON.stringify({ kind: t.kind, period: t.period, generated_at: t.generated_at, notes: t.notes }),
-    ...t.sections.map((s) => JSON.stringify({ section: s.key, title: s.title, basis: s.basis, columns: s.columns, rows: s.rows, truncated: s.truncated })),
+    JSON.stringify({
+      kind: t.kind,
+      period: t.period,
+      generated_at: t.generated_at,
+      notes: t.notes,
+    }),
+    ...t.sections.map((s) =>
+      JSON.stringify({
+        section: s.key,
+        title: s.title,
+        basis: s.basis,
+        columns: s.columns,
+        rows: s.rows,
+        truncated: s.truncated,
+      }),
+    ),
   ];
   return lines.join("\n");
 }

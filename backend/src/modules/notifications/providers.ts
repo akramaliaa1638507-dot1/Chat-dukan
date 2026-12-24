@@ -21,7 +21,10 @@ export interface EmailSender {
 }
 export interface PushSender {
   /** Returns the tokens Expo says are dead, so the caller can switch them off. */
-  send(tokens: readonly string[], message: { title: string; body: string; data: Record<string, string> }): Promise<{ invalidTokens: string[] }>;
+  send(
+    tokens: readonly string[],
+    message: { title: string; body: string; data: Record<string, string> },
+  ): Promise<{ invalidTokens: string[] }>;
 }
 
 interface Options {
@@ -29,10 +32,19 @@ interface Options {
   timeoutMs?: number;
 }
 
-async function call(doFetch: typeof fetch, url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+async function call(
+  doFetch: typeof fetch,
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
   let res: Response;
   try {
-    res = await doFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
+    res = await doFetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error",
+    });
   } catch {
     throw new DeliveryError("unavailable", null);
   }
@@ -41,7 +53,9 @@ async function call(doFetch: typeof fetch, url: string, init: RequestInit, timeo
   return res;
 }
 
-export function createSendGridSender(opts: Options & { apiKey: string; from: string }): EmailSender {
+export function createSendGridSender(
+  opts: Options & { apiKey: string; from: string },
+): EmailSender {
   const doFetch = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 10_000;
   return {
@@ -76,8 +90,20 @@ export function createExpoSender(opts: Options & { accessToken?: string }): Push
         "https://exp.host/--/api/v2/push/send",
         {
           method: "POST",
-          headers: { accept: "application/json", "content-type": "application/json", ...(opts.accessToken ? { authorization: `Bearer ${opts.accessToken}` } : {}) },
-          body: JSON.stringify(tokens.map((to) => ({ to, title: message.title, body: message.body, data: message.data, sound: "default" }))),
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json",
+            ...(opts.accessToken ? { authorization: `Bearer ${opts.accessToken}` } : {}),
+          },
+          body: JSON.stringify(
+            tokens.map((to) => ({
+              to,
+              title: message.title,
+              body: message.body,
+              data: message.data,
+              sound: "default",
+            })),
+          ),
         },
         timeoutMs,
       );
@@ -93,7 +119,12 @@ export function createExpoSender(opts: Options & { accessToken?: string }): Push
       data.forEach((ticket: unknown, i: number) => {
         const t = ticket as { status?: unknown; details?: { error?: unknown } } | null;
         const token = tokens[i];
-        if (token !== undefined && t?.status === "error" && t.details?.error === "DeviceNotRegistered") invalidTokens.push(token);
+        if (
+          token !== undefined &&
+          t?.status === "error" &&
+          t.details?.error === "DeviceNotRegistered"
+        )
+          invalidTokens.push(token);
       });
       return { invalidTokens };
     },

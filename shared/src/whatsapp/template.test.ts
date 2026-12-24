@@ -14,14 +14,20 @@ describe("templateVariableCount", () => {
     expect(templateVariableCount("{{2}} then {{1}}")).toBeNull();
     expect(templateVariableCount("Hello {{name}}")).toBeNull();
     expect(templateVariableCount("Hello {{1} there")).toBeNull();
-    expect(templateVariableCount(Array.from({ length: 11 }, (_v, i) => `{{${i + 1}}}`).join(" "))).toBeNull();
-    expect(templateVariableCount(Array.from({ length: 10 }, (_v, i) => `{{${i + 1}}}`).join(" "))).toBe(10);
+    expect(
+      templateVariableCount(Array.from({ length: 11 }, (_v, i) => `{{${i + 1}}}`).join(" ")),
+    ).toBeNull();
+    expect(
+      templateVariableCount(Array.from({ length: 10 }, (_v, i) => `{{${i + 1}}}`).join(" ")),
+    ).toBe(10);
   });
 });
 
 describe("renderTemplate", () => {
   it("fills every placeholder, also a repeated one", () => {
-    expect(renderTemplate("Hi {{1}}, order {{2}} for {{1}}", ["Ayesha", "A-17"])).toBe("Hi Ayesha, order A-17 for Ayesha");
+    expect(renderTemplate("Hi {{1}}, order {{2}} for {{1}}", ["Ayesha", "A-17"])).toBe(
+      "Hi Ayesha, order A-17 for Ayesha",
+    );
   });
   it("a missing value becomes empty, and a value is never read as a placeholder again", () => {
     expect(renderTemplate("Hi {{1}} {{2}}", ["{{2}}"])).toBe("Hi {{2}} ");

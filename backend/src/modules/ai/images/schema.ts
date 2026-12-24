@@ -8,7 +8,13 @@ import { defineOutputSchema } from "../prompts/output.js";
  * into integer minor units (`settle.ts`). The `payment` block is always present (all null when the picture is not a payment screenshot),
  * because the plain schema subset all three providers accept (item 255) has no nullable object.
  */
-export const IMAGE_KINDS = ["product_photo", "payment_screenshot", "document", "other", "unreadable"] as const;
+export const IMAGE_KINDS = [
+  "product_photo",
+  "payment_screenshot",
+  "document",
+  "other",
+  "unreadable",
+] as const;
 export type ImageKind = (typeof IMAGE_KINDS)[number];
 export const IMAGE_ANALYSIS_KEY = "image_analysis_v1";
 export const MAX_SUMMARY = 200;
@@ -50,7 +56,15 @@ const jsonSchema = {
     payment: {
       type: "object",
       additionalProperties: false,
-      required: ["amount_text", "currency", "transaction_id", "paid_at_text", "sender_text", "receiver_text", "channel_text"],
+      required: [
+        "amount_text",
+        "currency",
+        "transaction_id",
+        "paid_at_text",
+        "sender_text",
+        "receiver_text",
+        "channel_text",
+      ],
       properties: {
         amount_text: nullableString,
         currency: nullableString,

@@ -46,26 +46,61 @@ export function earlierAssistantLines(rows: readonly AssistantMessageRow[]): Age
     .reverse();
 }
 
-export function createMerchantPrepare(deps: { assistant: Pick<AssistantStore, "thread" | "message" | "earlier" | "permissions">; context?: Pick<ShopContextProvider, "build">; /** Phase 33B-3d: the memory line (role `user`, never a fact). Without it, or with no live item, the history has none. */ memory?: Pick<MemoryContextProvider, "build"> }): AgentRunDeps["prepare"] {
+export function createMerchantPrepare(deps: {
+  assistant: Pick<AssistantStore, "thread" | "message" | "earlier" | "permissions">;
+  context?: Pick<ShopContextProvider, "build">;
+  /** Phase 33B-3d: the memory line (role `user`, never a fact). Without it, or with no live item, the history has none. */ memory?: Pick<
+    MemoryContextProvider,
+    "build"
+  >;
+}): AgentRunDeps["prepare"] {
   return async (ctx, run) => {
     const threadId = threadIdOf(run.threadKey);
     const messageId = run.triggerRef;
     const userId = run.principalUserId;
-    if (run.agentKind !== "merchant_assistant" || run.triggerType !== "merchant_message" || threadId === null || messageId === null || !UUID.test(messageId) || userId === null) return null;
+    if (
+      run.agentKind !== "merchant_assistant" ||
+      run.triggerType !== "merchant_message" ||
+      threadId === null ||
+      messageId === null ||
+      !UUID.test(messageId) ||
+      userId === null
+    )
+      return null;
     return ctx.inTx(async (q) => {
       const thread = await deps.assistant.thread(q, run.shopId, threadId);
-      if (!thread || thread.status !== "open" || thread.agentId !== run.agentId || thread.userId !== userId) return null;
+      if (
+        !thread ||
+        thread.status !== "open" ||
+        thread.agentId !== run.agentId ||
+        thread.userId !== userId
+      )
+        return null;
       const m = await deps.assistant.message(q, run.shopId, messageId);
       if (!m || m.threadId !== threadId || m.role !== "user") return null;
       const text = m.text.trim();
       if (text === "") return null;
       const permissions = await deps.assistant.permissions(q, run.shopId, userId);
       if (permissions === null || !permissions.includes("ai.use")) return null;
-      const earlier = await deps.assistant.earlier(q, run.shopId, threadId, m.seq, MERCHANT_EARLIER_MESSAGES);
-      const context: AgentMessage[] = deps.context ? [{ role: "system", text: await deps.context.build(q, run.shopId, permissions) }] : [];
+      const earlier = await deps.assistant.earlier(
+        q,
+        run.shopId,
+        threadId,
+        m.seq,
+        MERCHANT_EARLIER_MESSAGES,
+      );
+      const context: AgentMessage[] = deps.context
+        ? [{ role: "system", text: await deps.context.build(q, run.shopId, permissions) }]
+        : [];
       const note = deps.memory ? await deps.memory.build(q, run.shopId) : null;
       const memory: AgentMessage[] = note === null ? [] : [{ role: "user", text: note }];
-      const history: AgentMessage[] = [{ role: "system", text: MERCHANT_RULES }, ...context, ...memory, ...earlierAssistantLines(earlier), { role: "user", text }];
+      const history: AgentMessage[] = [
+        { role: "system", text: MERCHANT_RULES },
+        ...context,
+        ...memory,
+        ...earlierAssistantLines(earlier),
+        { role: "user", text },
+      ];
       return { principal: { kind: "human" as const, permissions }, history };
     });
   };

@@ -17,38 +17,118 @@ const TUE = new Date("2026-12-08T05:30:00Z");
 const MON = new Date("2026-12-07T05:30:00Z");
 
 interface Opts {
-  now?: Date; agent?: string | null; existing?: boolean; narrative?: "ok" | "none"; buildFails?: string[]; /* only the AI cost report reads the hand-entered costs, so only it fails */ email?: boolean; owner?: string | null; aiDisabled?: boolean;
-  pending?: StoredReport[]; sendFails?: (n: number) => boolean; markFails?: boolean; purgeFails?: boolean; toDeliverFails?: boolean; agentFails?: boolean;
+  now?: Date;
+  agent?: string | null;
+  existing?: boolean;
+  narrative?: "ok" | "none";
+  buildFails?: string[];
+  /* only the AI cost report reads the hand-entered costs, so only it fails */ email?: boolean;
+  owner?: string | null;
+  aiDisabled?: boolean;
+  pending?: StoredReport[];
+  sendFails?: (n: number) => boolean;
+  markFails?: boolean;
+  purgeFails?: boolean;
+  toDeliverFails?: boolean;
+  agentFails?: boolean;
 }
 function make(o: Opts = {}) {
   const log: string[] = [];
   const sent: { to: string; subject: string; text: string }[] = [];
   const marked: string[] = [];
   const repo: PlatformJobRepo = {
-    agentId: async () => { if (o.agentFails) throw new Error("db"); return o.agent === undefined ? AGENT : o.agent; },
-    toDeliver: async () => { if (o.toDeliverFails) throw new Error("db"); return o.pending ?? []; },
-    markDelivered: async (id) => { if (o.markFails) throw new Error("db"); marked.push(id); },
-    purge: async () => { if (o.purgeFails) throw new Error("db"); log.push("purge"); return { reports: 2, runs: 5 }; },
+    agentId: async () => {
+      if (o.agentFails) throw new Error("db");
+      return o.agent === undefined ? AGENT : o.agent;
+    },
+    toDeliver: async () => {
+      if (o.toDeliverFails) throw new Error("db");
+      return o.pending ?? [];
+    },
+    markDelivered: async (id) => {
+      if (o.markFails) throw new Error("db");
+      marked.push(id);
+    },
+    purge: async () => {
+      if (o.purgeFails) throw new Error("db");
+      log.push("purge");
+      return { reports: 2, runs: 5 };
+    },
   };
   const store: ReportStore = {
-    storeReport: async (kind, period) => { log.push(`store ${kind} ${period.start}..${period.end}`); return { reportId: `id-${kind}-${period.start}`, created: !o.existing }; },
-    finishReport: async () => { log.push("finish"); },
+    storeReport: async (kind, period) => {
+      log.push(`store ${kind} ${period.start}..${period.end}`);
+      return { reportId: `id-${kind}-${period.start}`, created: !o.existing };
+    },
+    finishReport: async () => {
+      log.push("finish");
+    },
   };
-  const narrator: Narrator = { narrate: async () => { log.push("narrate"); return o.narrative === "none" ? { narrative: null, reason: "blocked:no_prompt" } : { narrative: "Quiet day." }; } };
-  const source = { ...emptySource(), ...(o.buildFails ? { costEntriesCurrent: async () => { throw Object.assign(new Error("secret view detail"), { name: "ReportInputTooLarge" }); } } : {}) };
-  const email: EmailSender = { send: async (to, m) => { if (o.sendFails?.(sent.length + 1)) { sent.push({ to: "FAILED", ...m }); throw new Error("sendgrid"); } sent.push({ to, ...m }); } };
+  const narrator: Narrator = {
+    narrate: async () => {
+      log.push("narrate");
+      return o.narrative === "none"
+        ? { narrative: null, reason: "blocked:no_prompt" }
+        : { narrative: "Quiet day." };
+    },
+  };
+  const source = {
+    ...emptySource(),
+    ...(o.buildFails
+      ? {
+          costEntriesCurrent: async () => {
+            throw Object.assign(new Error("secret view detail"), { name: "ReportInputTooLarge" });
+          },
+        }
+      : {}),
+  };
+  const email: EmailSender = {
+    send: async (to, m) => {
+      if (o.sendFails?.(sent.length + 1)) {
+        sent.push({ to: "FAILED", ...m });
+        throw new Error("sendgrid");
+      }
+      sent.push({ to, ...m });
+    },
+  };
   const deps: PlatformJobDeps = {
-    repo, source, store, narrator, email: o.email === false ? null : email, ownerEmail: o.owner === undefined ? OWNER : o.owner, aiDisabled: o.aiDisabled ?? false, now: () => o.now ?? TUE,
+    repo,
+    source,
+    store,
+    narrator,
+    email: o.email === false ? null : email,
+    ownerEmail: o.owner === undefined ? OWNER : o.owner,
+    aiDisabled: o.aiDisabled ?? false,
+    now: () => o.now ?? TUE,
   };
   return { deps, log, sent, marked };
 }
-const stored = (id: string): StoredReport => ({ reportId: id, kind: "ai_cost", period: { start: "2026-12-07", end: "2026-12-07" }, tables: tables(), narrative: "Quiet day.", narrativeChecked: true, createdAt: "2026-12-08 05:30:00+00" });
+const stored = (id: string): StoredReport => ({
+  reportId: id,
+  kind: "ai_cost",
+  period: { start: "2026-12-07", end: "2026-12-07" },
+  tables: tables(),
+  narrative: "Quiet day.",
+  narrativeChecked: true,
+  createdAt: "2026-12-08 05:30:00+00",
+});
 
 describe("runPlatformReports: generate", () => {
   it("makes the four daily reports, with a narrative each, and mentions nothing to the owner when all is well", async () => {
     const m = make();
     const n = await runPlatformReports(m.deps, { signal: live(), logger });
-    expect(n).toMatchObject({ planned: 4, created: 4, existing: 0, narrated: 4, tablesOnly: 0, failed: 0, blocked: 0, alerted: 0, purgedReports: 2, purgedRuns: 5 });
+    expect(n).toMatchObject({
+      planned: 4,
+      created: 4,
+      existing: 0,
+      narrated: 4,
+      tablesOnly: 0,
+      failed: 0,
+      blocked: 0,
+      alerted: 0,
+      purgedReports: 2,
+      purgedRuns: 5,
+    });
     expect(m.log.filter((l) => l.startsWith("store"))).toHaveLength(4);
     expect(m.sent).toHaveLength(0);
   });
@@ -74,7 +154,10 @@ describe("runPlatformReports: generate", () => {
     const m = make({ aiDisabled: true, pending: [stored("r1")] });
     const n = await runPlatformReports(m.deps, { signal: live(), logger });
     expect(n).toMatchObject({ planned: 0, blocked: 1, delivered: 1, purgedReports: 2, alerted: 1 });
-    expect(m.sent.map((s) => s.subject)).toEqual(["ChatDukan platform reports 2026-12-08", "ChatDukan ALERT: platform reports 2026-12-08"]);
+    expect(m.sent.map((s) => s.subject)).toEqual([
+      "ChatDukan platform reports 2026-12-08",
+      "ChatDukan ALERT: platform reports 2026-12-08",
+    ]);
     expect(m.sent[1]!.text).toContain("ai_switch_off");
   });
   it("a report that cannot be built fails alone; the other kinds go on; the alert names the code, not the message", async () => {
@@ -131,7 +214,10 @@ describe("runPlatformReports: deliver", () => {
     expect(n).toMatchObject({ delivered: 0, deliveryFailed: 2 });
   });
   it("a read error of the waiting list is a failure of the job, not a crash", async () => {
-    const n = await runPlatformReports(make({ toDeliverFails: true }).deps, { signal: live(), logger });
+    const n = await runPlatformReports(make({ toDeliverFails: true }).deps, {
+      signal: live(),
+      logger,
+    });
     expect(n).toMatchObject({ deliveryFailed: 1, alerted: 1, purgedReports: 2 });
   });
   it("no sender or no owner address: reports are stored and not emailed; nothing is sent, not even an alert", async () => {
@@ -154,7 +240,10 @@ describe("runPlatformReports: purge and alert", () => {
   });
   it("a failing alert email is not an error of the job", async () => {
     const m = make({ agent: null, sendFails: () => true });
-    await expect(runPlatformReports(m.deps, { signal: live(), logger })).resolves.toMatchObject({ blocked: 1, alerted: 0 });
+    await expect(runPlatformReports(m.deps, { signal: live(), logger })).resolves.toMatchObject({
+      blocked: 1,
+      alerted: 0,
+    });
   });
   it("the alert is one email for all problems of a run, and is fixed text (it holds no figure of any report)", async () => {
     const m = make({ narrative: "none", buildFails: ["x"] });

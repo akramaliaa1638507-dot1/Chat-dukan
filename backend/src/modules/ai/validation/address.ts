@@ -4,7 +4,12 @@
  * The rules are per country with a default, in code, so adding a country never touches this function. Provisional: the owner has not
  * confirmed them (brief item 289).
  */
-export interface AddressDraft { city?: string | null; line1?: string | null; line2?: string | null; postal_code?: string | null }
+export interface AddressDraft {
+  city?: string | null;
+  line1?: string | null;
+  line2?: string | null;
+  postal_code?: string | null;
+}
 export type AddressField = "city" | "line1";
 
 export interface AddressRules {
@@ -25,7 +30,9 @@ const RULES_BY_COUNTRY: Readonly<Record<string, AddressRules>> = {};
 
 export function addressRulesFor(country: string): AddressRules {
   const key = country.toUpperCase();
-  return Object.prototype.hasOwnProperty.call(RULES_BY_COUNTRY, key) ? (RULES_BY_COUNTRY[key] as AddressRules) : DEFAULT_RULES;
+  return Object.prototype.hasOwnProperty.call(RULES_BY_COUNTRY, key)
+    ? (RULES_BY_COUNTRY[key] as AddressRules)
+    : DEFAULT_RULES;
 }
 
 export interface AddressCheck {
@@ -49,6 +56,12 @@ export function checkAddress(draft: AddressDraft, rules: AddressRules): AddressC
     else if (Array.from(v).length < rules.minChars[f]) tooShort.push(f);
   }
   const tooLong: AddressCheck["tooLong"] = [];
-  for (const f of ["city", "line1", "line2", "postal_code"] as const) if (Array.from(clean(draft[f])).length > rules.maxChars[f]) tooLong.push(f);
-  return { complete: missing.length === 0 && tooShort.length === 0 && tooLong.length === 0, missing, tooShort, tooLong };
+  for (const f of ["city", "line1", "line2", "postal_code"] as const)
+    if (Array.from(clean(draft[f])).length > rules.maxChars[f]) tooLong.push(f);
+  return {
+    complete: missing.length === 0 && tooShort.length === 0 && tooLong.length === 0,
+    missing,
+    tooShort,
+    tooLong,
+  };
 }

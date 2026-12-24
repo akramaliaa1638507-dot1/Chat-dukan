@@ -12,7 +12,15 @@ const plainButton = "self-start rounded border border-slate-300 px-3 py-1 disabl
  * Hide forgets it and Show asks for a new one. A file that was erased or expired answers "no longer available". Customer files are
  * untrusted: they are never put into the page as markup, a document is only a link (the link makes the browser save it).
  */
-export function MessageMedia({ shopId, conversationId, message }: { shopId: string; conversationId: string; message: Message }) {
+export function MessageMedia({
+  shopId,
+  conversationId,
+  message,
+}: {
+  shopId: string;
+  conversationId: string;
+  message: Message;
+}) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const link = useMessageMediaLink(shopId, conversationId);
@@ -28,8 +36,15 @@ export function MessageMedia({ shopId, conversationId, message }: { shopId: stri
           {t("conversations.mediaView.hide")}
         </button>
       ) : (
-        <button type="button" disabled={link.isPending} onClick={() => link.mutate(message.id)} className={plainButton}>
-          {link.isPending ? t("conversations.mediaView.loading") : t("conversations.mediaView.show")}
+        <button
+          type="button"
+          disabled={link.isPending}
+          onClick={() => link.mutate(message.id)}
+          className={plainButton}
+        >
+          {link.isPending
+            ? t("conversations.mediaView.loading")
+            : t("conversations.mediaView.show")}
         </button>
       )}
       {link.isError && (
@@ -43,9 +58,18 @@ export function MessageMedia({ shopId, conversationId, message }: { shopId: stri
 
 function Viewer({ kind, url, label }: { kind: string; url: string; label: string }) {
   const { t } = useTranslation();
-  if (kind === "image" || kind === "sticker") return <img src={url} alt={label} referrerPolicy="no-referrer" className="max-h-64 max-w-full rounded object-contain" />;
+  if (kind === "image" || kind === "sticker")
+    return (
+      <img
+        src={url}
+        alt={label}
+        referrerPolicy="no-referrer"
+        className="max-h-64 max-w-full rounded object-contain"
+      />
+    );
   if (kind === "audio") return <audio controls preload="none" src={url} className="max-w-full" />;
-  if (kind === "video") return <video controls preload="metadata" src={url} className="max-h-64 max-w-full rounded" />;
+  if (kind === "video")
+    return <video controls preload="metadata" src={url} className="max-h-64 max-w-full rounded" />;
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="underline">
       {t("conversations.mediaView.open")}

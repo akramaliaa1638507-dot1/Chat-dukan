@@ -1,4 +1,10 @@
-import type { AttributeDef, AttributeValues, ProductStatus, TrackingMode, VariantStatus } from "@chatdukan/shared";
+import type {
+  AttributeDef,
+  AttributeValues,
+  ProductStatus,
+  TrackingMode,
+  VariantStatus,
+} from "@chatdukan/shared";
 import type { Queryable } from "../../db/pool.js";
 
 export class SkuTakenError extends Error {
@@ -60,7 +66,13 @@ export interface NewProduct {
   attributes: AttributeValues;
   status: ProductStatus;
 }
-export type ProductPatch = Partial<{ name: string; description: string | null; category_key: string; attributes: AttributeValues; status: ProductStatus }>;
+export type ProductPatch = Partial<{
+  name: string;
+  description: string | null;
+  category_key: string;
+  attributes: AttributeValues;
+  status: ProductStatus;
+}>;
 
 export interface NewVariant {
   name: string;
@@ -77,19 +89,46 @@ export type VariantPatch = Partial<Omit<NewVariant, "position"> & { status: Vari
 
 /** Storage for the catalog of ONE shop. Every function runs on the Queryable of an open shop transaction (row level security on). */
 export interface CatalogRepo {
-  listProducts(q: Queryable, shopId: string, f: ListFilter): Promise<{ rows: SummaryRow[]; total: number }>;
+  listProducts(
+    q: Queryable,
+    shopId: string,
+    f: ListFilter,
+  ): Promise<{ rows: SummaryRow[]; total: number }>;
   /** Products that are not archived (the per shop limit counts these). */
   countOpenProducts(q: Queryable, shopId: string): Promise<number>;
   insertProduct(q: Queryable, shopId: string, userId: string, p: NewProduct): Promise<ProductRow>;
   getProduct(q: Queryable, shopId: string, productId: string): Promise<ProductRow | null>;
   /** Reads the product and locks its row until the transaction ends, so two changes to one product run one after the other. */
   lockProduct(q: Queryable, shopId: string, productId: string): Promise<ProductRow | null>;
-  updateProduct(q: Queryable, shopId: string, userId: string, productId: string, patch: ProductPatch): Promise<ProductRow>;
+  updateProduct(
+    q: Queryable,
+    shopId: string,
+    userId: string,
+    productId: string,
+    patch: ProductPatch,
+  ): Promise<ProductRow>;
   listVariants(q: Queryable, shopId: string, productId: string): Promise<VariantRow[]>;
-  insertVariant(q: Queryable, shopId: string, userId: string, productId: string, v: NewVariant): Promise<VariantRow>;
-  updateVariant(q: Queryable, shopId: string, userId: string, productId: string, variantId: string, patch: VariantPatch): Promise<VariantRow | null>;
+  insertVariant(
+    q: Queryable,
+    shopId: string,
+    userId: string,
+    productId: string,
+    v: NewVariant,
+  ): Promise<VariantRow>;
+  updateVariant(
+    q: Queryable,
+    shopId: string,
+    userId: string,
+    productId: string,
+    variantId: string,
+    patch: VariantPatch,
+  ): Promise<VariantRow | null>;
   /** Which of these SKUs (compared in lower case) already exist in the shop, archived variants included. Used by the import. */
-  findExistingSkus(q: Queryable, shopId: string, skusLower: readonly string[]): Promise<Set<string>>;
+  findExistingSkus(
+    q: Queryable,
+    shopId: string,
+    skusLower: readonly string[],
+  ): Promise<Set<string>>;
 }
 
 // ---------------------------------------------------------------- reference data (same for every shop)
@@ -112,27 +151,62 @@ export interface UnitRow {
 export interface CatalogRegistryRepo {
   listUnits(q: Queryable): Promise<UnitRow[]>;
   getUnit(q: Queryable, code: string): Promise<UnitRow | null>;
-  listCategories(q: Queryable, f: { search?: string; parentKey?: string; limit: number; offset: number }): Promise<{ rows: CategoryRow[]; total: number }>;
+  listCategories(
+    q: Queryable,
+    f: { search?: string; parentKey?: string; limit: number; offset: number },
+  ): Promise<{ rows: CategoryRow[]; total: number }>;
   getCategory(q: Queryable, key: string): Promise<CategoryRow | null>;
   /** Definitions of the category AND of its parents (nearest category wins for the same key), active ones only. */
   attributeDefs(q: Queryable, key: string): Promise<AttributeDef[]>;
 }
 
 function code(err: unknown): { code?: string; constraint?: string } {
-  return typeof err === "object" && err !== null ? (err as { code?: string; constraint?: string }) : {};
+  return typeof err === "object" && err !== null
+    ? (err as { code?: string; constraint?: string })
+    : {};
 }
 const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
 
-const PRODUCT_COLS = "id, name, description, category_key, attributes, status, created_at, updated_at";
-const VARIANT_COLS = "id, product_id, name, sku, price_minor, unit_code, quantity_step, min_quantity, tracking, attributes, status, position";
+const PRODUCT_COLS =
+  "id, name, description, category_key, attributes, status, created_at, updated_at";
+const VARIANT_COLS =
+  "id, product_id, name, sku, price_minor, unit_code, quantity_step, min_quantity, tracking, attributes, status, position";
 
-interface ProductDb { id: string; name: string; description: string | null; category_key: string; attributes: AttributeValues; status: ProductStatus; created_at: Date | string; updated_at: Date | string }
-interface VariantDb {
-  id: string; product_id: string; name: string; sku: string | null; price_minor: string | number; unit_code: string;
-  quantity_step: string | number; min_quantity: string | number; tracking: TrackingMode; attributes: AttributeValues; status: VariantStatus; position: number;
+interface ProductDb {
+  id: string;
+  name: string;
+  description: string | null;
+  category_key: string;
+  attributes: AttributeValues;
+  status: ProductStatus;
+  created_at: Date | string;
+  updated_at: Date | string;
 }
-const toProduct = (r: ProductDb): ProductRow => ({ ...r, created_at: iso(r.created_at), updated_at: iso(r.updated_at) });
-const toVariant = (r: VariantDb): VariantRow => ({ ...r, price_minor: Number(r.price_minor), quantity_step: Number(r.quantity_step), min_quantity: Number(r.min_quantity) });
+interface VariantDb {
+  id: string;
+  product_id: string;
+  name: string;
+  sku: string | null;
+  price_minor: string | number;
+  unit_code: string;
+  quantity_step: string | number;
+  min_quantity: string | number;
+  tracking: TrackingMode;
+  attributes: AttributeValues;
+  status: VariantStatus;
+  position: number;
+}
+const toProduct = (r: ProductDb): ProductRow => ({
+  ...r,
+  created_at: iso(r.created_at),
+  updated_at: iso(r.updated_at),
+});
+const toVariant = (r: VariantDb): VariantRow => ({
+  ...r,
+  price_minor: Number(r.price_minor),
+  quantity_step: Number(r.quantity_step),
+  min_quantity: Number(r.min_quantity),
+});
 
 /** `ilike` pattern for a typed search: the characters that mean something to LIKE are escaped. */
 export function likePattern(text: string): string {
@@ -140,7 +214,11 @@ export function likePattern(text: string): string {
 }
 
 /** Builds "col = $n, ..." from a patch. Column names come from the fixed lists below, never from the client. */
-function setClause(patch: Record<string, unknown>, allowed: readonly string[], first: number): { sql: string; values: unknown[] } {
+function setClause(
+  patch: Record<string, unknown>,
+  allowed: readonly string[],
+  first: number,
+): { sql: string; values: unknown[] } {
   const parts: string[] = [];
   const values: unknown[] = [];
   for (const [k, v] of Object.entries(patch)) {
@@ -152,19 +230,50 @@ function setClause(patch: Record<string, unknown>, allowed: readonly string[], f
   return { sql: parts.join(", "), values };
 }
 const PRODUCT_SETTABLE = ["name", "description", "category_key", "attributes", "status"] as const;
-const VARIANT_SETTABLE = ["name", "sku", "price_minor", "unit_code", "quantity_step", "min_quantity", "tracking", "attributes", "status"] as const;
+const VARIANT_SETTABLE = [
+  "name",
+  "sku",
+  "price_minor",
+  "unit_code",
+  "quantity_step",
+  "min_quantity",
+  "tracking",
+  "attributes",
+  "status",
+] as const;
 
 export const pgCatalogRepo: CatalogRepo = {
   async listProducts(q, shopId, f) {
     const where = ["p.shop_id = $1"];
     const values: unknown[] = [shopId];
-    if (f.status) { values.push(f.status); where.push(`p.status = $${values.length}`); }
-    if (f.categoryKey) { values.push(f.categoryKey); where.push(`p.category_key = $${values.length}`); }
-    if (f.search) { values.push(likePattern(f.search)); where.push(`p.name ilike $${values.length} escape '\\'`); }
+    if (f.status) {
+      values.push(f.status);
+      where.push(`p.status = $${values.length}`);
+    }
+    if (f.categoryKey) {
+      values.push(f.categoryKey);
+      where.push(`p.category_key = $${values.length}`);
+    }
+    if (f.search) {
+      values.push(likePattern(f.search));
+      where.push(`p.name ilike $${values.length} escape '\\'`);
+    }
     const clause = where.join(" and ");
-    const total = await q.query<{ n: string }>(`select count(*) as n from public.products p where ${clause}`, values);
+    const total = await q.query<{ n: string }>(
+      `select count(*) as n from public.products p where ${clause}`,
+      values,
+    );
     values.push(f.limit, f.offset);
-    const { rows } = await q.query<{ id: string; name: string; category_key: string; status: ProductStatus; active_variant_count: string; price_min_minor: string | null; price_max_minor: string | null; updated_at: Date | string }>(
+    const { rows } = await q.query<{
+      id: string;
+      name: string;
+      category_key: string;
+      status: ProductStatus;
+      active_variant_count: string;
+      price_min_minor: string | null;
+      price_max_minor: string | null;
+      updated_at: Date | string;
+    }>(
       `select p.id, p.name, p.category_key, p.status, p.updated_at,
               count(v.id) filter (where v.status = 'active') as active_variant_count,
               min(v.price_minor) filter (where v.status = 'active') as price_min_minor,
@@ -180,7 +289,11 @@ export const pgCatalogRepo: CatalogRepo = {
     return {
       total: Number(total.rows[0]?.n ?? 0),
       rows: rows.map((r) => ({
-        id: r.id, name: r.name, category_key: r.category_key, status: r.status, updated_at: iso(r.updated_at),
+        id: r.id,
+        name: r.name,
+        category_key: r.category_key,
+        status: r.status,
+        updated_at: iso(r.updated_at),
         active_variant_count: Number(r.active_variant_count),
         price_min_minor: r.price_min_minor === null ? null : Number(r.price_min_minor),
         price_max_minor: r.price_max_minor === null ? null : Number(r.price_max_minor),
@@ -189,7 +302,10 @@ export const pgCatalogRepo: CatalogRepo = {
   },
 
   async countOpenProducts(q, shopId) {
-    const { rows } = await q.query<{ n: string }>("select count(*) as n from public.products where shop_id = $1 and status <> 'archived'", [shopId]);
+    const { rows } = await q.query<{ n: string }>(
+      "select count(*) as n from public.products where shop_id = $1 and status <> 'archived'",
+      [shopId],
+    );
     return Number(rows[0]?.n ?? 0);
   },
 
@@ -197,18 +313,32 @@ export const pgCatalogRepo: CatalogRepo = {
     const { rows } = await q.query<ProductDb>(
       `insert into public.products (shop_id, name, description, category_key, attributes, status, created_by, updated_by)
        values ($1, $2, $3, $4, $5::jsonb, $6, $7, $7) returning ${PRODUCT_COLS}`,
-      [shopId, p.name, p.description, p.categoryKey, JSON.stringify(p.attributes), p.status, userId],
+      [
+        shopId,
+        p.name,
+        p.description,
+        p.categoryKey,
+        JSON.stringify(p.attributes),
+        p.status,
+        userId,
+      ],
     );
     return toProduct(rows[0] as ProductDb);
   },
 
   async getProduct(q, shopId, productId) {
-    const { rows } = await q.query<ProductDb>(`select ${PRODUCT_COLS} from public.products where shop_id = $1 and id = $2`, [shopId, productId]);
+    const { rows } = await q.query<ProductDb>(
+      `select ${PRODUCT_COLS} from public.products where shop_id = $1 and id = $2`,
+      [shopId, productId],
+    );
     return rows[0] ? toProduct(rows[0]) : null;
   },
 
   async lockProduct(q, shopId, productId) {
-    const { rows } = await q.query<ProductDb>(`select ${PRODUCT_COLS} from public.products where shop_id = $1 and id = $2 for update`, [shopId, productId]);
+    const { rows } = await q.query<ProductDb>(
+      `select ${PRODUCT_COLS} from public.products where shop_id = $1 and id = $2 for update`,
+      [shopId, productId],
+    );
     return rows[0] ? toProduct(rows[0]) : null;
   },
 
@@ -235,11 +365,25 @@ export const pgCatalogRepo: CatalogRepo = {
         `insert into public.product_variants
            (shop_id, product_id, name, sku, price_minor, unit_code, quantity_step, min_quantity, tracking, attributes, position, created_by, updated_by)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $12) returning ${VARIANT_COLS}`,
-        [shopId, productId, v.name, v.sku, v.price_minor, v.unit_code, v.quantity_step, v.min_quantity, v.tracking, JSON.stringify(v.attributes), v.position, userId],
+        [
+          shopId,
+          productId,
+          v.name,
+          v.sku,
+          v.price_minor,
+          v.unit_code,
+          v.quantity_step,
+          v.min_quantity,
+          v.tracking,
+          JSON.stringify(v.attributes),
+          v.position,
+          userId,
+        ],
       );
       return toVariant(rows[0] as VariantDb);
     } catch (err) {
-      if (code(err).code === "23505" && code(err).constraint === "product_variants_sku_unique") throw new SkuTakenError();
+      if (code(err).code === "23505" && code(err).constraint === "product_variants_sku_unique")
+        throw new SkuTakenError();
       throw err;
     }
   },
@@ -263,7 +407,8 @@ export const pgCatalogRepo: CatalogRepo = {
       );
       return rows[0] ? toVariant(rows[0]) : null;
     } catch (err) {
-      if (code(err).code === "23505" && code(err).constraint === "product_variants_sku_unique") throw new SkuTakenError();
+      if (code(err).code === "23505" && code(err).constraint === "product_variants_sku_unique")
+        throw new SkuTakenError();
       throw err;
     }
   },
@@ -271,20 +416,36 @@ export const pgCatalogRepo: CatalogRepo = {
 
 export const pgCatalogRegistryRepo: CatalogRegistryRepo = {
   async listUnits(q) {
-    const { rows } = await q.query<UnitRow>("select code, kind, allows_fraction, name from public.catalog_units order by kind, code");
+    const { rows } = await q.query<UnitRow>(
+      "select code, kind, allows_fraction, name from public.catalog_units order by kind, code",
+    );
     return rows;
   },
   async getUnit(q, c) {
-    const { rows } = await q.query<UnitRow>("select code, kind, allows_fraction, name from public.catalog_units where code = $1", [c]);
+    const { rows } = await q.query<UnitRow>(
+      "select code, kind, allows_fraction, name from public.catalog_units where code = $1",
+      [c],
+    );
     return rows[0] ?? null;
   },
   async listCategories(q, f) {
     const where = ["status = 'active'"];
     const values: unknown[] = [];
-    if (f.search) { values.push(likePattern(f.search)); where.push(`(key ilike $${values.length} escape '\\' or labels ->> 'en' ilike $${values.length} escape '\\')`); }
-    if (f.parentKey) { values.push(f.parentKey); where.push(`parent_key = $${values.length}`); }
+    if (f.search) {
+      values.push(likePattern(f.search));
+      where.push(
+        `(key ilike $${values.length} escape '\\' or labels ->> 'en' ilike $${values.length} escape '\\')`,
+      );
+    }
+    if (f.parentKey) {
+      values.push(f.parentKey);
+      where.push(`parent_key = $${values.length}`);
+    }
     const clause = where.join(" and ");
-    const total = await q.query<{ n: string }>(`select count(*) as n from public.catalog_categories where ${clause}`, values);
+    const total = await q.query<{ n: string }>(
+      `select count(*) as n from public.catalog_categories where ${clause}`,
+      values,
+    );
     values.push(f.limit, f.offset);
     const { rows } = await q.query<CategoryRow>(
       `select key, parent_key, labels, default_unit, default_tracking, status from public.catalog_categories
@@ -316,6 +477,9 @@ export const pgCatalogRegistryRepo: CatalogRegistryRepo = {
     );
     return rows
       .map(({ depth: _depth, ...def }) => def as AttributeDef)
-      .sort((a, b) => a.level.localeCompare(b.level) || a.position - b.position || a.key.localeCompare(b.key));
+      .sort(
+        (a, b) =>
+          a.level.localeCompare(b.level) || a.position - b.position || a.key.localeCompare(b.key),
+      );
   },
 };

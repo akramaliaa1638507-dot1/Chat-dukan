@@ -1,4 +1,10 @@
-import { ASSISTANT_TOOL_CATALOG, ASSISTANT_TOOL_KEYS, MIN_AUTONOMY, grantLimitsSchema, limitNamesOf } from "@chatdukan/shared";
+import {
+  ASSISTANT_TOOL_CATALOG,
+  ASSISTANT_TOOL_KEYS,
+  MIN_AUTONOMY,
+  grantLimitsSchema,
+  limitNamesOf,
+} from "@chatdukan/shared";
 import type { AgentStatus, AssistantSetupResponse, SetAssistantRequest } from "@chatdukan/shared";
 import { writeAudit } from "../../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../../db/pool.js";
@@ -20,50 +26,106 @@ import type { AgentRow, GrantRow, SetupRepo } from "./repo.js";
  */
 export interface SetupService {
   get(userId: string, shopId: string): Promise<AssistantSetupResponse>;
-  setAssistant(userId: string, shopId: string, input: SetAssistantRequest, requestId?: string): Promise<AssistantSetupResponse>;
-  setToolGrant(userId: string, shopId: string, toolKey: string, input: { enabled: boolean; limits?: Record<string, number> | undefined }, requestId?: string): Promise<AssistantSetupResponse>;
+  setAssistant(
+    userId: string,
+    shopId: string,
+    input: SetAssistantRequest,
+    requestId?: string,
+  ): Promise<AssistantSetupResponse>;
+  setToolGrant(
+    userId: string,
+    shopId: string,
+    toolKey: string,
+    input: { enabled: boolean; limits?: Record<string, number> | undefined },
+    requestId?: string,
+  ): Promise<AssistantSetupResponse>;
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+  new Proxy({} as T, {
+    get: () => () =>
+      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  });
 export const unavailableSetupService: SetupService = unavailable<SetupService>();
 
 export function mapSetupDbError(err: unknown): unknown {
-  const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
-  if (code === "42501" || code === "CD020") return new HttpError(403, "forbidden", "You may not change the assistant of this shop");
-  if (code === "CD022") return new HttpError(409, "grant_mismatch", "The grant does not belong to the assistant of this shop");
+  const code =
+    typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+  if (code === "42501" || code === "CD020")
+    return new HttpError(403, "forbidden", "You may not change the assistant of this shop");
+  if (code === "CD022")
+    return new HttpError(
+      409,
+      "grant_mismatch",
+      "The grant does not belong to the assistant of this shop",
+    );
   return err;
 }
 
-export function toSetup(agent: AgentRow | null, grants: readonly GrantRow[], currency: string | null = null): AssistantSetupResponse {
+export function toSetup(
+  agent: AgentRow | null,
+  grants: readonly GrantRow[],
+  currency: string | null = null,
+): AssistantSetupResponse {
   const byKey = new Map(grants.map((g) => [g.toolKey, g]));
   const live = agent !== null && agent.status === "active";
   return {
     currency,
-    assistant: agent ? { status: agent.status, autonomy_level: agent.autonomyLevel, config_version: agent.configVersion } : null,
+    assistant: agent
+      ? {
+          status: agent.status,
+          autonomy_level: agent.autonomyLevel,
+          config_version: agent.configVersion,
+        }
+      : null,
     tools: ASSISTANT_TOOL_CATALOG.map((t) => {
       const min = MIN_AUTONOMY[t.risk_class] ?? 99;
       const grant = byKey.get(t.key);
       const on = grant?.enabled === true;
       const names = limitNamesOf(t.key);
       const limits: Record<string, number> = {};
-      for (const n of names) { const v = grant?.limits[n]; if (typeof v === "number") limits[n] = v; }
+      for (const n of names) {
+        const v = grant?.limits[n];
+        if (typeof v === "number") limits[n] = v;
+      }
       const limitsSet = names.every((n) => typeof limits[n] === "number" && limits[n] >= 1);
-      return { key: t.key, risk_class: t.risk_class, required_permission: t.required_permission, min_autonomy: min, limit_names: [...names], limits, enabled: on, usable: on && limitsSet && live && agent.autonomyLevel >= min };
+      return {
+        key: t.key,
+        risk_class: t.risk_class,
+        required_permission: t.required_permission,
+        min_autonomy: min,
+        limit_names: [...names],
+        limits,
+        enabled: on,
+        usable: on && limitsSet && live && agent.autonomyLevel >= min,
+      };
     }),
   };
 }
 
 export function createSetupService(deps: { tx: TxRunner; repo: SetupRepo }): SetupService {
   const { tx, repo } = deps;
-  const inShop = async <T>(userId: string, shopId: string, fn: (q: Queryable) => Promise<T>): Promise<T> => {
+  const inShop = async <T>(
+    userId: string,
+    shopId: string,
+    fn: (q: Queryable) => Promise<T>,
+  ): Promise<T> => {
     try {
       return await tx.inShopTx(userId, shopId, fn);
     } catch (err) {
       throw mapSetupDbError(err);
     }
   };
-  const view = async (q: Queryable, shopId: string, agent: AgentRow | null): Promise<AssistantSetupResponse> => toSetup(agent, agent ? await repo.grants(q, shopId, agent.id) : [], await repo.currency(q, shopId));
+  const view = async (
+    q: Queryable,
+    shopId: string,
+    agent: AgentRow | null,
+  ): Promise<AssistantSetupResponse> =>
+    toSetup(
+      agent,
+      agent ? await repo.grants(q, shopId, agent.id) : [],
+      await repo.currency(q, shopId),
+    );
 
   return {
     get: (userId, shopId) =>
@@ -79,13 +141,33 @@ export function createSetupService(deps: { tx: TxRunner; repo: SetupRepo }): Set
         } else if (before.status === status && before.autonomyLevel === input.autonomy_level) {
           return view(q, shopId, before);
         } else {
-          const updated = await repo.updateAgent(q, shopId, before.id, status, input.autonomy_level);
-          if (!updated) throw new HttpError(404, "assistant_not_found", "The assistant of this shop was not found");
+          const updated = await repo.updateAgent(
+            q,
+            shopId,
+            before.id,
+            status,
+            input.autonomy_level,
+          );
+          if (!updated)
+            throw new HttpError(
+              404,
+              "assistant_not_found",
+              "The assistant of this shop was not found",
+            );
           after = updated;
         }
         await writeAudit(q, {
-          shopId, actor: { type: "user", id: userId }, action: "ai_assistant.update", entityType: "ai_agent", entityId: after.id,
-          before: before ? { status: before.status, autonomy_level: before.autonomyLevel } : null, after: { status: after.status, autonomy_level: after.autonomyLevel, config_version: after.configVersion },
+          shopId,
+          actor: { type: "user", id: userId },
+          action: "ai_assistant.update",
+          entityType: "ai_agent",
+          entityId: after.id,
+          before: before ? { status: before.status, autonomy_level: before.autonomyLevel } : null,
+          after: {
+            status: after.status,
+            autonomy_level: after.autonomyLevel,
+            config_version: after.configVersion,
+          },
           ...(requestId ? { requestId } : {}),
         });
         return view(q, shopId, after);
@@ -93,30 +175,54 @@ export function createSetupService(deps: { tx: TxRunner; repo: SetupRepo }): Set
 
     setToolGrant: (userId, shopId, toolKey, input, requestId) =>
       inShop(userId, shopId, async (q) => {
-        if (!ASSISTANT_TOOL_KEYS.includes(toolKey)) throw new HttpError(404, "tool_not_found", "This tool cannot be granted");
+        if (!ASSISTANT_TOOL_KEYS.includes(toolKey))
+          throw new HttpError(404, "tool_not_found", "This tool cannot be granted");
         const names = limitNamesOf(toolKey);
-        if (input.limits !== undefined && names.length === 0) throw new HttpError(422, "limits_not_allowed", "This tool has no limits");
+        if (input.limits !== undefined && names.length === 0)
+          throw new HttpError(422, "limits_not_allowed", "This tool has no limits");
         if (input.limits !== undefined) {
           const checked = grantLimitsSchema.safeParse(input.limits);
-          if (!checked.success || Object.keys(input.limits).some((k) => !names.includes(k))) throw new HttpError(422, "limit_invalid", "A limit must be a whole number from 1 up");
+          if (!checked.success || Object.keys(input.limits).some((k) => !names.includes(k)))
+            throw new HttpError(422, "limit_invalid", "A limit must be a whole number from 1 up");
         }
         const agent = await repo.agent(q, shopId);
-        if (!agent) throw new HttpError(409, "assistant_not_set_up", "Set up the assistant of this shop first");
+        if (!agent)
+          throw new HttpError(
+            409,
+            "assistant_not_set_up",
+            "Set up the assistant of this shop first",
+          );
         const current = (await repo.grants(q, shopId, agent.id)).find((g) => g.toolKey === toolKey);
         const wasOn = current?.enabled ?? false;
-        const before = { tool_key: toolKey, enabled: wasOn, limits: wasOn ? (current?.limits ?? {}) : {} };
+        const before = {
+          tool_key: toolKey,
+          enabled: wasOn,
+          limits: wasOn ? (current?.limits ?? {}) : {},
+        };
         let nextLimits: Record<string, number> = {};
         if (input.enabled && names.length > 0) {
           // On: the limits of this call, or the ones a granted tool already has. A tool that was off has none (turning off cleared them), so it needs a number now.
           nextLimits = input.limits ?? (wasOn ? { ...(current?.limits ?? {}) } : {});
-          if (!names.every((n) => typeof nextLimits[n] === "number" && nextLimits[n] >= 1)) throw new HttpError(422, "limit_required", "Set the limit first: this tool needs one to be turned on");
+          if (!names.every((n) => typeof nextLimits[n] === "number" && nextLimits[n] >= 1))
+            throw new HttpError(
+              422,
+              "limit_required",
+              "Set the limit first: this tool needs one to be turned on",
+            );
         }
-        const same = wasOn === input.enabled && JSON.stringify(before.limits) === JSON.stringify(nextLimits);
+        const same =
+          wasOn === input.enabled && JSON.stringify(before.limits) === JSON.stringify(nextLimits);
         if (!same) {
           await repo.setGrant(q, shopId, agent.id, toolKey, input.enabled, nextLimits, userId);
           await writeAudit(q, {
-            shopId, actor: { type: "user", id: userId }, action: "ai_tool_grant.set", entityType: "ai_agent", entityId: agent.id,
-            before, after: { tool_key: toolKey, enabled: input.enabled, limits: nextLimits }, ...(requestId ? { requestId } : {}),
+            shopId,
+            actor: { type: "user", id: userId },
+            action: "ai_tool_grant.set",
+            entityType: "ai_agent",
+            entityId: agent.id,
+            before,
+            after: { tool_key: toolKey, enabled: input.enabled, limits: nextLimits },
+            ...(requestId ? { requestId } : {}),
           });
         }
         return view(q, shopId, agent);

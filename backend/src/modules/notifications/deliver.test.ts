@@ -23,7 +23,9 @@ class Repo implements DeliveryRepo {
   rows: DeliveryRecord[] = [];
   disabled: string[] = [];
   notification() {
-    return Promise.resolve(this.missing ? null : { id: N1, kind: this.kind, conversation_id: null });
+    return Promise.resolve(
+      this.missing ? null : { id: N1, kind: this.kind, conversation_id: null },
+    );
   }
   recipients() {
     return Promise.resolve(this.recipientsList);
@@ -34,11 +36,19 @@ class Repo implements DeliveryRepo {
   decided() {
     return Promise.resolve(new Set(this.rows.map((r) => `${r.membershipId}:${r.channel}`)));
   }
-  sentRecently(_q: Queryable, _s: string, m: string, c: "email" | "push", _seconds: number, kind: string) {
+  sentRecently(
+    _q: Queryable,
+    _s: string,
+    m: string,
+    c: "email" | "push",
+    _seconds: number,
+    kind: string,
+  ) {
     return Promise.resolve(this.recent.has(`${m}:${c}:${kind}`));
   }
   record(_q: Queryable, _s: string, r: DeliveryRecord) {
-    if (!this.rows.some((x) => x.membershipId === r.membershipId && x.channel === r.channel)) this.rows.push(r);
+    if (!this.rows.some((x) => x.membershipId === r.membershipId && x.channel === r.channel))
+      this.rows.push(r);
     return Promise.resolve();
   }
   disableToken(_q: Queryable, _s: string, _m: string, token: string) {
@@ -60,7 +70,10 @@ class Push implements PushSender {
   sent: { tokens: readonly string[]; title: string; body: string }[] = [];
   failWith: DeliveryError | null = null;
   dead: string[] = [];
-  send(tokens: readonly string[], m: { title: string; body: string; data: Record<string, string> }) {
+  send(
+    tokens: readonly string[],
+    m: { title: string; body: string; data: Record<string, string> },
+  ) {
     if (this.failWith) return Promise.reject(this.failWith);
     this.sent.push({ tokens, title: m.title, body: m.body });
     return Promise.resolve({ invalidTokens: this.dead });
@@ -71,15 +84,30 @@ let repo: Repo;
 let email: Email;
 let push: Push;
 
-const person = (id: string, o: Partial<Recipient> = {}): Recipient => ({ membership_id: id, email: `${id}@example.test`, email_enabled: true, push_enabled: true, ...o });
+const person = (id: string, o: Partial<Recipient> = {}): Recipient => ({
+  membership_id: id,
+  email: `${id}@example.test`,
+  email_enabled: true,
+  push_enabled: true,
+  ...o,
+});
 const run = (o: { email?: boolean; payload?: Record<string, unknown> } = {}) => {
-  const handler: OutboxHandler = createDeliverHandler({ repo, email: o.email === false ? null : email, push });
+  const handler: OutboxHandler = createDeliverHandler({
+    repo,
+    email: o.email === false ? null : email,
+    push,
+  });
   const ctx = {
     shopId: SHOP,
     inTx: (fn: (q: Queryable) => Promise<unknown>) => fn({} as Queryable),
     signal: new AbortController().signal,
     logger: pino({ level: "silent" }),
-    event: { id: "e1", eventType: "notification.deliver", payload: o.payload ?? { notificationId: N1 }, attempts: 1 },
+    event: {
+      id: "e1",
+      eventType: "notification.deliver",
+      payload: o.payload ?? { notificationId: N1 },
+      attempts: 1,
+    },
   } as unknown as Parameters<OutboxHandler>[0];
   return handler(ctx);
 };
@@ -98,7 +126,10 @@ describe("deliver", () => {
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0]?.to).toBe("m1@example.test");
     expect(push.sent).toHaveLength(1);
-    expect(repo.rows.map((r) => `${r.channel}:${r.status}`).sort()).toEqual(["email:sent", "push:sent"]);
+    expect(repo.rows.map((r) => `${r.channel}:${r.status}`).sort()).toEqual([
+      "email:sent",
+      "push:sent",
+    ]);
     expect(JSON.stringify([email.sent, push.sent])).not.toMatch(/order|price|\+92/i);
   });
 
@@ -113,7 +144,10 @@ describe("deliver", () => {
   it("respects each person's switches and an empty address", async () => {
     repo.tokens.set(M1, [T1]);
     repo.tokens.set(M2, [T1]);
-    repo.recipientsList = [person(M1, { email_enabled: false }), person(M2, { push_enabled: false, email: null })];
+    repo.recipientsList = [
+      person(M1, { email_enabled: false }),
+      person(M2, { push_enabled: false, email: null }),
+    ];
     await run();
     expect(email.sent).toHaveLength(0);
     expect(push.sent).toHaveLength(1);
@@ -133,7 +167,13 @@ describe("deliver", () => {
     await run();
     expect(email.sent).toHaveLength(0);
     expect(push.sent).toHaveLength(1);
-    expect(repo.rows).toContainEqual({ notificationId: N1, membershipId: M1, channel: "email", status: "skipped", reason: "cooldown" });
+    expect(repo.rows).toContainEqual({
+      notificationId: N1,
+      membershipId: M1,
+      channel: "email",
+      status: "skipped",
+      reason: "cooldown",
+    });
   });
 
   it("does nothing for a kind that is not sent outside the app yet, or a notification that is gone", async () => {
@@ -156,7 +196,13 @@ describe("deliver", () => {
   it("a refusal is a final failed row with a short code and no retry", async () => {
     email.failWith = new DeliveryError("rejected", 403);
     await run();
-    expect(repo.rows).toContainEqual({ notificationId: N1, membershipId: M1, channel: "email", status: "failed", reason: "rejected_403" });
+    expect(repo.rows).toContainEqual({
+      notificationId: N1,
+      membershipId: M1,
+      channel: "email",
+      status: "failed",
+      reason: "rejected_403",
+    });
   });
 
   it("an unavailable provider is retried, and the retry sends only to who was not decided", async () => {
@@ -172,7 +218,9 @@ describe("deliver", () => {
 
   it("fails for good without a valid notification id", async () => {
     await expect(run({ payload: {} })).rejects.toBeInstanceOf(PermanentJobError);
-    await expect(run({ payload: { notificationId: "x" } })).rejects.toBeInstanceOf(PermanentJobError);
+    await expect(run({ payload: { notificationId: "x" } })).rejects.toBeInstanceOf(
+      PermanentJobError,
+    );
   });
 });
 
@@ -181,8 +229,14 @@ describe("deliver: the hand-over alert (phase 28B-3b)", () => {
     repo.kind = "handover";
     repo.tokens.set(M1, [T1]);
     await run();
-    expect(email.sent[0]).toMatchObject({ subject: HANDOVER_ALERT.subject, text: HANDOVER_ALERT.text });
-    expect(push.sent[0]).toMatchObject({ title: HANDOVER_ALERT.pushTitle, body: HANDOVER_ALERT.pushBody });
+    expect(email.sent[0]).toMatchObject({
+      subject: HANDOVER_ALERT.subject,
+      text: HANDOVER_ALERT.text,
+    });
+    expect(push.sent[0]).toMatchObject({
+      title: HANDOVER_ALERT.pushTitle,
+      body: HANDOVER_ALERT.pushBody,
+    });
     expect(HANDOVER_ALERT.subject).not.toBe(MESSAGE_ALERT.subject);
     expect(JSON.stringify([email.sent, push.sent])).not.toMatch(/order|price|\+92/i);
   });
@@ -201,6 +255,12 @@ describe("deliver: the hand-over alert (phase 28B-3b)", () => {
     repo.recent.add(`${M1}:email:handover`);
     await run();
     expect(email.sent).toHaveLength(0);
-    expect(repo.rows).toContainEqual({ notificationId: N1, membershipId: M1, channel: "email", status: "skipped", reason: "cooldown" });
+    expect(repo.rows).toContainEqual({
+      notificationId: N1,
+      membershipId: M1,
+      channel: "email",
+      status: "skipped",
+      reason: "cooldown",
+    });
   });
 });

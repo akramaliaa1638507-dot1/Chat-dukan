@@ -16,26 +16,42 @@ export interface FollowupsService {
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+  new Proxy({} as T, {
+    get: () => () =>
+      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  });
 export const unavailableFollowupsService: FollowupsService = unavailable<FollowupsService>();
 
-export function createFollowupsService(deps: { tx: TxRunner; repo: FollowupsRepo }): FollowupsService {
+export function createFollowupsService(deps: {
+  tx: TxRunner;
+  repo: FollowupsRepo;
+}): FollowupsService {
   const { tx, repo } = deps;
   return {
     list: (userId, shopId, conversationId, limit) => {
-      if (!UUID.test(conversationId)) return Promise.reject(new HttpError(404, "conversation_not_found", "Conversation not found"));
+      if (!UUID.test(conversationId))
+        return Promise.reject(
+          new HttpError(404, "conversation_not_found", "Conversation not found"),
+        );
       const n = Math.min(Math.max(limit ?? 50, 1), 100);
       return tx.inShopTx(userId, shopId, (q) => repo.list(q, shopId, conversationId, n));
     },
     markDone: (userId, shopId, taskId, requestId) => {
-      if (!UUID.test(taskId)) return Promise.reject(new HttpError(404, "task_not_found", "Task not found"));
+      if (!UUID.test(taskId))
+        return Promise.reject(new HttpError(404, "task_not_found", "Task not found"));
       return tx.inShopTx(userId, shopId, async (q) => {
         const r = await repo.markDone(q, shopId, taskId, userId);
         if (!r) throw new HttpError(404, "task_not_found", "Task not found");
         if (r.changed) {
           await writeAudit(q, {
-            shopId, actor: { type: "user", id: userId }, action: "followup_task.done", entityType: "followup_task", entityId: r.task.id,
-            before: { status: "open" }, after: { status: "done" }, ...(requestId ? { requestId } : {}),
+            shopId,
+            actor: { type: "user", id: userId },
+            action: "followup_task.done",
+            entityType: "followup_task",
+            entityId: r.task.id,
+            before: { status: "open" },
+            after: { status: "done" },
+            ...(requestId ? { requestId } : {}),
           });
         }
         return r.task;

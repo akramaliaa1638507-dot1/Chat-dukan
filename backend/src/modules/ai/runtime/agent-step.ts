@@ -24,7 +24,9 @@ export const MAX_TOOL_INPUT_CHARS = 2000;
 export function parseToolInput(text: string): Record<string, unknown> | undefined {
   try {
     const v: unknown = JSON.parse(text);
-    return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+    return v !== null && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : undefined;
   } catch {
     return undefined;
   }
@@ -39,7 +41,8 @@ export const agentStepSchema = z
   })
   .strict()
   .superRefine((v, ctx) => {
-    const bad = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    const bad = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
     if (v.kind === "final") {
       if (v.text.trim().length === 0) bad("text", "a final answer needs text");
       if (v.tool !== "") bad("tool", "a final answer names no tool");
@@ -47,7 +50,8 @@ export const agentStepSchema = z
       return;
     }
     if (!TOOL_KEY.test(v.tool)) bad("tool", "not a tool key");
-    if (parseToolInput(v.input_json) === undefined) bad("input_json", "the tool input must be the text of a JSON object");
+    if (parseToolInput(v.input_json) === undefined)
+      bad("input_json", "the tool input must be the text of a JSON object");
   });
 export type AgentStepAnswer = z.infer<typeof agentStepSchema>;
 
@@ -64,4 +68,9 @@ const jsonSchema = {
   },
 } as const;
 
-export const AGENT_STEP_OUTPUT = defineOutputSchema<AgentStepAnswer>({ key: AGENT_STEP_KEY, schemaName: "agent_step", jsonSchema: jsonSchema as unknown as Record<string, unknown>, validator: agentStepSchema });
+export const AGENT_STEP_OUTPUT = defineOutputSchema<AgentStepAnswer>({
+  key: AGENT_STEP_KEY,
+  schemaName: "agent_step",
+  jsonSchema: jsonSchema as unknown as Record<string, unknown>,
+  validator: agentStepSchema,
+});

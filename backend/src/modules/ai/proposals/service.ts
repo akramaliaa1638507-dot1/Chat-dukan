@@ -1,5 +1,12 @@
 import type { ToolDefinition } from "../tools/registry.js";
-import { MAX_OPEN_PROPOSALS_PER_SHOP, MAX_PROPOSAL_EVIDENCE, PROPOSAL_TTL_HOURS, buildProposalSummary, proposableToolProblem, proposalInputValueProblem } from "./rules.js";
+import {
+  MAX_OPEN_PROPOSALS_PER_SHOP,
+  MAX_PROPOSAL_EVIDENCE,
+  PROPOSAL_TTL_HOURS,
+  buildProposalSummary,
+  proposableToolProblem,
+  proposalInputValueProblem,
+} from "./rules.js";
 
 /**
  * Phase 33C-2: creating an action proposal (docs/05 section 7.2 rule 1). Called by the tool executor INSIDE the transaction of the tool call
@@ -9,9 +16,11 @@ import { MAX_OPEN_PROPOSALS_PER_SHOP, MAX_PROPOSAL_EVIDENCE, PROPOSAL_TTL_HOURS,
  * Refusals are plain codes the model can be told: the call is then recorded as `refused` and nothing is created.
  */
 
-export type ProposalRefusal = "not_proposable" | "input_not_allowed" | "summary_invalid" | "proposal_exists" | "proposals_full";
+export type ProposalRefusal =
+  "not_proposable" | "input_not_allowed" | "summary_invalid" | "proposal_exists" | "proposals_full";
 
-export type ProposeResult = { ok: true; proposalId: string } | { ok: false; reason: ProposalRefusal };
+export type ProposeResult =
+  { ok: true; proposalId: string } | { ok: false; reason: ProposalRefusal };
 
 export interface NewProposalRow {
   shopId: string;
@@ -39,18 +48,27 @@ export interface ProposalPort {
 
 export async function createProposal(
   port: ProposalPort,
-  call: { shopId: string; agentId: string; runId: string; tool: Pick<ToolDefinition, "key" | "scope" | "requiredPermission" | "summarize">; input: unknown },
+  call: {
+    shopId: string;
+    agentId: string;
+    runId: string;
+    tool: Pick<ToolDefinition, "key" | "scope" | "requiredPermission" | "summarize">;
+    input: unknown;
+  },
 ): Promise<ProposeResult> {
   // Pure checks first: nothing is read from the database for a call that can never be a proposal.
   if (proposableToolProblem(call.tool) !== null) return { ok: false, reason: "not_proposable" };
-  if (proposalInputValueProblem(call.input) !== null) return { ok: false, reason: "input_not_allowed" };
+  if (proposalInputValueProblem(call.input) !== null)
+    return { ok: false, reason: "input_not_allowed" };
   const input = call.input as Record<string, unknown>;
   const summary = buildProposalSummary(call.tool, input);
   if (summary === null) return { ok: false, reason: "summary_invalid" };
 
   await port.lockShop(call.shopId);
-  if (await port.hasOpenTwin(call.shopId, call.tool.key, input)) return { ok: false, reason: "proposal_exists" };
-  if ((await port.countOpen(call.shopId)) >= MAX_OPEN_PROPOSALS_PER_SHOP) return { ok: false, reason: "proposals_full" };
+  if (await port.hasOpenTwin(call.shopId, call.tool.key, input))
+    return { ok: false, reason: "proposal_exists" };
+  if ((await port.countOpen(call.shopId)) >= MAX_OPEN_PROPOSALS_PER_SHOP)
+    return { ok: false, reason: "proposals_full" };
 
   const evidence = await port.evidenceIds(call.runId, MAX_PROPOSAL_EVIDENCE);
   const proposalId = await port.insert({

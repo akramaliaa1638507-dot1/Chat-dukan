@@ -86,7 +86,15 @@ export interface ModelPrice {
   audioPerMinuteMicro?: number | null;
 }
 
-export type RunStatus = "ok" | "blocked" | "over_budget" | "scope_denied" | "no_route" | "no_prompt" | "provider_failed" | "bad_output";
+export type RunStatus =
+  | "ok"
+  | "blocked"
+  | "over_budget"
+  | "scope_denied"
+  | "no_route"
+  | "no_prompt"
+  | "provider_failed"
+  | "bad_output";
 
 export interface RunRecord {
   correlationId: string;
@@ -130,7 +138,15 @@ export interface TranscribeCallInput {
 }
 
 export type TranscribeOutcome =
-  | { ok: true; text: string; costMicro: number; audioSeconds: number; provider: ProviderKey; model: string; routeUsed: "primary" | "fallback" }
+  | {
+      ok: true;
+      text: string;
+      costMicro: number;
+      audioSeconds: number;
+      provider: ProviderKey;
+      model: string;
+      routeUsed: "primary" | "fallback";
+    }
   | { ok: false; status: Exclude<RunStatus, "ok">; reason: string };
 
 export interface BudgetAnswer {
@@ -189,5 +205,13 @@ export interface GatewayPorts {
 }
 
 export type GatewayOutcome<T> =
-  | { ok: true; data: T; usage: Usage; costMicro: number; provider: ProviderKey; model: string; routeUsed: "primary" | "fallback" }
+  | {
+      ok: true;
+      data: T;
+      usage: Usage;
+      costMicro: number;
+      provider: ProviderKey;
+      model: string;
+      routeUsed: "primary" | "fallback";
+    }
   | { ok: false; status: Exclude<RunStatus, "ok">; reason: string };

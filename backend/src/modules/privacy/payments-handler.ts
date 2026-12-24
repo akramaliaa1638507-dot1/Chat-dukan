@@ -27,11 +27,15 @@ export const paymentsHandler: PrivacyHandler = {
       [ctx.shopId, ctx.customerId],
     );
     const ids = payments.rows.map((p) => p["id"] as string);
-    const events = ids.length === 0 ? { rows: [] as Record<string, unknown>[] } : await q.query<Record<string, unknown>>(
-      "select payment_id, from_status, to_status, verification_level, actor_type, reason, created_at from public.payment_events where shop_id = $1 and payment_id = any($2::uuid[]) order by payment_id, created_at, id",
-      [ctx.shopId, ids],
-    );
-    const dates = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
+    const events =
+      ids.length === 0
+        ? { rows: [] as Record<string, unknown>[] }
+        : await q.query<Record<string, unknown>>(
+            "select payment_id, from_status, to_status, verification_level, actor_type, reason, created_at from public.payment_events where shop_id = $1 and payment_id = any($2::uuid[]) order by payment_id, created_at, id",
+            [ctx.shopId, ids],
+          );
+    const dates = (r: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)]));
     return { payments: payments.rows.map(dates), events: events.rows.map(dates) };
   },
 };

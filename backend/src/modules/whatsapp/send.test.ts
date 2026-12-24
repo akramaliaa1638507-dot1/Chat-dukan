@@ -58,7 +58,12 @@ let tokenOf: string | null;
 
 const run = (payload: Record<string, unknown> = { messageId: MSG }) => {
   creds.get = () => Promise.resolve(tokenOf);
-  const handler: OutboxHandler = createWhatsAppSendHandler({ repo, graph, credentials: creds, now: () => NOW });
+  const handler: OutboxHandler = createWhatsAppSendHandler({
+    repo,
+    graph,
+    credentials: creds,
+    now: () => NOW,
+  });
   const ctx = {
     shopId: SHOP,
     inTx: (fn: (q: Queryable) => Promise<unknown>) => fn({} as Queryable),
@@ -79,7 +84,14 @@ beforeEach(() => {
 describe("whatsapp send handler", () => {
   it("sends the text to the customer from the shop's number and marks the message sent with Meta's id", async () => {
     await run();
-    expect(graph.sent).toEqual([{ token: "tok-business", phoneNumberId: "5550001", to: "923001234567", text: "Your order is ready" }]);
+    expect(graph.sent).toEqual([
+      {
+        token: "tok-business",
+        phoneNumberId: "5550001",
+        to: "923001234567",
+        text: "Your order is ready",
+      },
+    ]);
     expect(repo.sentWith).toBe("wamid.OUT1");
     expect(repo.failedWith).toBeNull();
   });
@@ -136,7 +148,11 @@ describe("whatsapp send handler", () => {
   });
 
   it("leaves a message alone that is no longer queued or already has Meta's id (a repeat of the event)", async () => {
-    for (const patch of [{ delivery_status: "sent" }, { delivery_status: "failed" }, { external_message_id: "wamid.OLD" }]) {
+    for (const patch of [
+      { delivery_status: "sent" },
+      { delivery_status: "failed" },
+      { external_message_id: "wamid.OLD" },
+    ]) {
       repo.job = { ...baseJob(), ...patch };
       await run();
     }
@@ -158,15 +174,40 @@ describe("whatsapp send handler", () => {
   });
 
   it("sends an approved template even when the window is closed, with its values", async () => {
-    repo.job = { ...baseJob(), content_type: "template", text: "Hi Ayesha", last_inbound_at: "2026-01-01T00:00:00.000Z", template_name: "order_ready", template_language: "en", template_status: "approved", template_params: ["Ayesha"] };
+    repo.job = {
+      ...baseJob(),
+      content_type: "template",
+      text: "Hi Ayesha",
+      last_inbound_at: "2026-01-01T00:00:00.000Z",
+      template_name: "order_ready",
+      template_language: "en",
+      template_status: "approved",
+      template_params: ["Ayesha"],
+    };
     await run();
-    expect(graph.sentTemplates).toEqual([{ token: "tok-business", phoneNumberId: "5550001", to: "923001234567", name: "order_ready", language: "en", params: ["Ayesha"] }]);
+    expect(graph.sentTemplates).toEqual([
+      {
+        token: "tok-business",
+        phoneNumberId: "5550001",
+        to: "923001234567",
+        name: "order_ready",
+        language: "en",
+        params: ["Ayesha"],
+      },
+    ]);
     expect(graph.sent).toHaveLength(0);
     expect(repo.sentWith).toBe("wamid.TPL1");
   });
 
   it("fails a template that is no longer approved, or whose row is incomplete, without calling Meta", async () => {
-    const t = { ...baseJob(), content_type: "template", text: "Hi", template_name: "order_ready", template_language: "en", template_params: [] as string[] };
+    const t = {
+      ...baseJob(),
+      content_type: "template",
+      text: "Hi",
+      template_name: "order_ready",
+      template_language: "en",
+      template_params: [] as string[],
+    };
     repo.job = { ...t, template_status: "paused" };
     await run();
     expect(repo.failedWith).toBe("template_not_approved");

@@ -2,7 +2,13 @@
 
 import { NOTIFICATION_CHANNELS } from "@chatdukan/shared";
 import type { NotificationChannel, ShopMembership } from "@chatdukan/shared";
-import { useActiveShop, useMarkNotificationsRead, useNotificationPreferences, useNotifications, useUpdateNotificationPreferences } from "@chatdukan/shared/hooks";
+import {
+  useActiveShop,
+  useMarkNotificationsRead,
+  useNotificationPreferences,
+  useNotifications,
+  useUpdateNotificationPreferences,
+} from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 
@@ -15,7 +21,12 @@ const plainButton = "self-start rounded border border-slate-300 px-3 py-1 disabl
  */
 export function NotificationsPanel() {
   const { activeShop } = useActiveShop();
-  if (!activeShop || activeShop.status === "onboarding" || !activeShop.permissions.includes("conversations.read")) return null;
+  if (
+    !activeShop ||
+    activeShop.status === "onboarding" ||
+    !activeShop.permissions.includes("conversations.read")
+  )
+    return null;
   return <Notifications shop={activeShop} />;
 }
 
@@ -44,7 +55,12 @@ function Notifications({ shop }: { shop: ShopMembership }) {
               <p aria-live="polite" className="text-sm text-slate-600">
                 {t("notifications.unreadCount", { n: unread })}
               </p>
-              <button type="button" disabled={unread === 0 || markRead.isPending} onClick={() => markRead.mutate()} className={plainButton}>
+              <button
+                type="button"
+                disabled={unread === 0 || markRead.isPending}
+                onClick={() => markRead.mutate()}
+                className={plainButton}
+              >
                 {t("notifications.markAllRead")}
               </button>
             </div>
@@ -58,14 +74,26 @@ function Notifications({ shop }: { shop: ShopMembership }) {
             ) : (
               <ul className="flex flex-col divide-y divide-slate-200 rounded border border-slate-200">
                 {list.data.notifications.map((n) => (
-                  <li key={n.id} className={`flex flex-col gap-1 p-3 ${n.read ? "" : "bg-slate-50"}`}>
+                  <li
+                    key={n.id}
+                    className={`flex flex-col gap-1 p-3 ${n.read ? "" : "bg-slate-50"}`}
+                  >
                     <p className={n.read ? "" : "font-semibold"}>
-                      {!n.read && <span className="me-2 rounded bg-slate-900 px-2 py-0.5 text-xs text-white">{t("notifications.isNew")}</span>}
+                      {!n.read && (
+                        <span className="me-2 rounded bg-slate-900 px-2 py-0.5 text-xs text-white">
+                          {t("notifications.isNew")}
+                        </span>
+                      )}
                       {t(`notifications.kind.${n.kind}`)}
                     </p>
-                    <p className="text-xs text-slate-600">{new Date(n.created_at).toLocaleString()}</p>
+                    <p className="text-xs text-slate-600">
+                      {new Date(n.created_at).toLocaleString()}
+                    </p>
                     {n.conversation_id && (
-                      <Link href={`/dashboard/conversations#${n.conversation_id}`} className="text-sm underline">
+                      <Link
+                        href={`/dashboard/conversations#${n.conversation_id}`}
+                        className="text-sm underline"
+                      >
                         {t("notifications.open")}
                       </Link>
                     )}
@@ -102,7 +130,12 @@ function Preferences({ shop }: { shop: ShopMembership }) {
       {prefs.data &&
         NOTIFICATION_CHANNELS.map((channel: NotificationChannel) => (
           <label key={channel} className="flex items-center gap-2">
-            <input type="checkbox" checked={prefs.data[channel]} disabled={update.isPending} onChange={(e) => update.mutate({ [channel]: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={prefs.data[channel]}
+              disabled={update.isPending}
+              onChange={(e) => update.mutate({ [channel]: e.target.checked })}
+            />
             {t(`notifications.channel.${channel}`)}
           </label>
         ))}

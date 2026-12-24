@@ -37,14 +37,16 @@ export function AuthForm() {
     setMessage(null);
     setNotice(null);
     if (mode === "forgot") {
-      if (checkCredentials({ email, password: "12345678" }) === "email") return setMessage(t("auth.invalidEmail"));
+      if (checkCredentials({ email, password: "12345678" }) === "email")
+        return setMessage(t("auth.invalidEmail"));
       setBusy(true);
       try {
         await requestPasswordReset(email.trim(), `${window.location.origin}/auth/reset`);
         setNotice(t("auth.resetSent"));
       } catch (e) {
         // The same answer for "no such account" and "mail sent", so nobody can probe which emails exist.
-        if (e instanceof AuthFailure && SHOWN_ON_RESET.includes(e.code)) setMessage(errorMessage(e));
+        if (e instanceof AuthFailure && SHOWN_ON_RESET.includes(e.code))
+          setMessage(errorMessage(e));
         else setNotice(t("auth.resetSent"));
       } finally {
         setBusy(false);
@@ -68,7 +70,8 @@ export function AuthForm() {
       }
     } catch (e) {
       setMessage(errorMessage(e));
-      if (e instanceof AuthFailure && e.code === "email_not_confirmed") setUnconfirmedEmail(email.trim());
+      if (e instanceof AuthFailure && e.code === "email_not_confirmed")
+        setUnconfirmedEmail(email.trim());
     } finally {
       setBusy(false);
     }
@@ -131,7 +134,11 @@ export function AuthForm() {
         disabled={busy}
         className="rounded bg-slate-900 p-2 text-sm text-white disabled:opacity-50"
       >
-        {mode === "signIn" ? t("auth.signIn") : mode === "signUp" ? t("auth.signUp") : t("auth.sendResetLink")}
+        {mode === "signIn"
+          ? t("auth.signIn")
+          : mode === "signUp"
+            ? t("auth.signUp")
+            : t("auth.sendResetLink")}
       </button>
       {unconfirmedEmail && mode !== "forgot" && (
         <button
@@ -140,16 +147,26 @@ export function AuthForm() {
           disabled={busy || cooldown.secondsLeft > 0}
           className="text-start text-sm text-slate-700 underline disabled:no-underline disabled:opacity-60"
         >
-          {cooldown.secondsLeft > 0 ? t("auth.resendWait", { seconds: cooldown.secondsLeft }) : t("auth.resendEmail")}
+          {cooldown.secondsLeft > 0
+            ? t("auth.resendWait", { seconds: cooldown.secondsLeft })
+            : t("auth.resendEmail")}
         </button>
       )}
       {mode === "signIn" && (
-        <button type="button" onClick={() => switchMode("forgot")} className="text-start text-sm text-slate-600 underline">
+        <button
+          type="button"
+          onClick={() => switchMode("forgot")}
+          className="text-start text-sm text-slate-600 underline"
+        >
           {t("auth.forgotPassword")}
         </button>
       )}
       {mode === "forgot" ? (
-        <button type="button" onClick={() => switchMode("signIn")} className="text-start text-sm text-slate-600 underline">
+        <button
+          type="button"
+          onClick={() => switchMode("signIn")}
+          className="text-start text-sm text-slate-600 underline"
+        >
           {t("auth.backToSignIn")}
         </button>
       ) : (

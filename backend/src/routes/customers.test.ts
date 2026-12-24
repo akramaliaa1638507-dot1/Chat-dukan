@@ -1,7 +1,12 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { PERMISSIONS, customerDetailSchema, customerPageSchema, problemSchema } from "@chatdukan/shared";
+import {
+  PERMISSIONS,
+  customerDetailSchema,
+  customerPageSchema,
+  problemSchema,
+} from "@chatdukan/shared";
 import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
@@ -59,8 +64,15 @@ beforeEach(() => {
 });
 
 const base = `/v1/shops/${SHOP}/customers`;
-const as = async (user: string, method: "get" | "post" | "patch" | "delete", path: string, body?: unknown) => {
-  const r = request(app)[method](path).set("Authorization", `Bearer ${await sign(user)}`);
+const as = async (
+  user: string,
+  method: "get" | "post" | "patch" | "delete",
+  path: string,
+  body?: unknown,
+) => {
+  const r = request(app)
+    [method](path)
+    .set("Authorization", `Bearer ${await sign(user)}`);
   return body === undefined ? r : r.send(body as object);
 };
 
@@ -71,7 +83,15 @@ describe("access", () => {
     expect((await as(VIEWER, "get", base)).status).toBe(200);
     expect((await as(VIEWER, "post", base, { display_name: "New" })).status).toBe(403);
     expect((await as(VIEWER, "patch", `${base}/${C1}`, { display_name: "X" })).status).toBe(403);
-    expect((await as(VIEWER, "post", `${base}/${C1}/addresses`, { country_code: "PK", city: "Lahore", line1: "House 1" })).status).toBe(403);
+    expect(
+      (
+        await as(VIEWER, "post", `${base}/${C1}/addresses`, {
+          country_code: "PK",
+          city: "Lahore",
+          line1: "House 1",
+        })
+      ).status,
+    ).toBe(403);
     expect((await as(REPLIER, "post", base, { display_name: "New" })).status).toBe(201);
     expect((await as(STRANGER, "get", base)).status).toBe(404);
     expect((await as(STRANGER, "post", base, {})).status).toBe(404);
@@ -82,7 +102,9 @@ describe("read", () => {
   it("lists and finds customers, with the shapes the screens will parse", async () => {
     const res = await as(VIEWER, "get", `${base}?q=ayesha`);
     expect(res.status).toBe(200);
-    expect(customerPageSchema.parse(res.body).customers.map((c) => c.display_name)).toEqual(["Ayesha"]);
+    expect(customerPageSchema.parse(res.body).customers.map((c) => c.display_name)).toEqual([
+      "Ayesha",
+    ]);
     const one = await as(VIEWER, "get", `${base}/${C1}`);
     expect(customerDetailSchema.parse(one.body).phone_e164).toBe("+923001234567");
   });
@@ -115,25 +137,45 @@ describe("write", () => {
   });
 
   it("refuses a shop id, an unknown field and an empty body (strict schemas)", async () => {
-    expect((await as(REPLIER, "post", base, { display_name: "X", shop_id: SHOP })).status).toBe(422);
-    expect((await as(REPLIER, "post", base, { display_name: "X", anonymized_at: "2026-01-01" })).status).toBe(422);
+    expect((await as(REPLIER, "post", base, { display_name: "X", shop_id: SHOP })).status).toBe(
+      422,
+    );
+    expect(
+      (await as(REPLIER, "post", base, { display_name: "X", anonymized_at: "2026-01-01" })).status,
+    ).toBe(422);
     expect((await as(REPLIER, "post", base, {})).status).toBe(422);
     expect((await as(REPLIER, "patch", `${base}/${C1}`, {})).status).toBe(422);
   });
 
   it("updates, and an address goes through add, change and delete", async () => {
-    expect((await as(REPLIER, "patch", `${base}/${C1}`, { display_name: "Ayesha K" })).body.display_name).toBe("Ayesha K");
-    const added = await as(REPLIER, "post", `${base}/${C1}/addresses`, { country_code: "PK", city: "Lahore", line1: "House 1" });
+    expect(
+      (await as(REPLIER, "patch", `${base}/${C1}`, { display_name: "Ayesha K" })).body.display_name,
+    ).toBe("Ayesha K");
+    const added = await as(REPLIER, "post", `${base}/${C1}/addresses`, {
+      country_code: "PK",
+      city: "Lahore",
+      line1: "House 1",
+    });
     expect(added.status).toBe(201);
     expect(added.body.is_default).toBe(true);
     const id = added.body.id as string;
-    expect((await as(REPLIER, "patch", `${base}/${C1}/addresses/${id}`, { city: "Karachi" })).body.city).toBe("Karachi");
+    expect(
+      (await as(REPLIER, "patch", `${base}/${C1}/addresses/${id}`, { city: "Karachi" })).body.city,
+    ).toBe("Karachi");
     expect((await as(REPLIER, "delete", `${base}/${C1}/addresses/${id}`)).status).toBe(204);
     expect((await as(REPLIER, "delete", `${base}/${C1}/addresses/${id}`)).status).toBe(404);
   });
 
   it("an unknown country is a validation error", async () => {
-    expect((await as(REPLIER, "post", `${base}/${C1}/addresses`, { country_code: "ZZ", city: "X", line1: "Y" })).status).toBe(422);
+    expect(
+      (
+        await as(REPLIER, "post", `${base}/${C1}/addresses`, {
+          country_code: "ZZ",
+          city: "X",
+          line1: "Y",
+        })
+      ).status,
+    ).toBe(422);
   });
 
   it("there is no route to delete a customer", async () => {

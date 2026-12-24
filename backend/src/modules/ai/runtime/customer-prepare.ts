@@ -39,32 +39,68 @@ export function earlierLines(rows: readonly MessageRow[]): AgentMessage[] {
     if (m.sender_type === "system") continue;
     if (m.direction === "out" && m.delivery_status === "failed") continue;
     const raw = (m.text ?? "").trim();
-    const body = raw !== "" ? cutText(raw, EARLIER_CHARS) : m.content_type !== "text" ? `[${m.content_type}]` : "";
+    const body =
+      raw !== ""
+        ? cutText(raw, EARLIER_CHARS)
+        : m.content_type !== "text"
+          ? `[${m.content_type}]`
+          : "";
     if (body === "") continue;
     if (m.sender_type === "customer") out.push({ role: "user", text: body });
-    else out.push({ role: "assistant", text: m.sender_type === "merchant" ? `(shop staff) ${body}` : body });
+    else
+      out.push({
+        role: "assistant",
+        text: m.sender_type === "merchant" ? `(shop staff) ${body}` : body,
+      });
   }
   return out.reverse();
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function createCustomerPrepare(deps: { reads: TurnReads; conversations: Pick<ConversationsRepo, "get" | "listMessages"> }): AgentRunDeps["prepare"] {
+export function createCustomerPrepare(deps: {
+  reads: TurnReads;
+  conversations: Pick<ConversationsRepo, "get" | "listMessages">;
+}): AgentRunDeps["prepare"] {
   return async (ctx, run) => {
     const conversationId = conversationIdOf(run.threadKey);
     const messageId = run.triggerRef;
-    if (run.agentKind !== "customer_chat" || run.triggerType !== "customer_message" || conversationId === null || messageId === null || !UUID.test(messageId)) return null;
+    if (
+      run.agentKind !== "customer_chat" ||
+      run.triggerType !== "customer_message" ||
+      conversationId === null ||
+      messageId === null ||
+      !UUID.test(messageId)
+    )
+      return null;
     return ctx.inTx(async (q) => {
       const m = await deps.reads.readInbound(q, run.shopId, messageId);
-      if (!m || m.direction !== "in" || m.sender_type !== "customer" || m.conversation_id !== conversationId || m.content_type !== "text") return null;
+      if (
+        !m ||
+        m.direction !== "in" ||
+        m.sender_type !== "customer" ||
+        m.conversation_id !== conversationId ||
+        m.content_type !== "text"
+      )
+        return null;
       const text = (m.text ?? "").trim();
       if (text === "") return null;
       const conv = await deps.conversations.get(q, run.shopId, conversationId);
       if (!conv || conv.ai_mode !== "on") return null;
       // Messages older than this one. A message that is not found in the conversation is "bad_cursor": fail closed.
-      const earlier = await deps.conversations.listMessages(q, run.shopId, conversationId, messageId, EARLIER_MESSAGES + 1);
+      const earlier = await deps.conversations.listMessages(
+        q,
+        run.shopId,
+        conversationId,
+        messageId,
+        EARLIER_MESSAGES + 1,
+      );
       if (earlier === "bad_cursor") return null;
-      const history: AgentMessage[] = [{ role: "system", text: CUSTOMER_RULES }, ...earlierLines(earlier), { role: "user", text }];
+      const history: AgentMessage[] = [
+        { role: "system", text: CUSTOMER_RULES },
+        ...earlierLines(earlier),
+        { role: "user", text },
+      ];
       return { principal: { kind: "customer" as const }, history };
     });
   };

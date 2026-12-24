@@ -14,7 +14,10 @@ export interface WhatsAppWindow {
   closesAt: string | null;
 }
 
-export function whatsAppWindow(lastInboundAt: string | Date | null | undefined, now: Date = new Date()): WhatsAppWindow {
+export function whatsAppWindow(
+  lastInboundAt: string | Date | null | undefined,
+  now: Date = new Date(),
+): WhatsAppWindow {
   if (lastInboundAt === null || lastInboundAt === undefined) return { open: false, closesAt: null };
   const last = lastInboundAt instanceof Date ? lastInboundAt.getTime() : Date.parse(lastInboundAt);
   if (!Number.isFinite(last)) return { open: false, closesAt: null };

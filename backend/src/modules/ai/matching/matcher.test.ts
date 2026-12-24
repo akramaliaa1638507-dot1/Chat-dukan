@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { matchItem, MATCH_GAP_MILLI, MATCH_MIN_MILLI } from "./matcher.js";
 import { CATALOG } from "./fixtures.js";
 
-const id = (d: ReturnType<typeof matchItem>): string => (d.kind === "matched" ? d.best.variant.variantId : "-");
+const id = (d: ReturnType<typeof matchItem>): string =>
+  d.kind === "matched" ? d.best.variant.variantId : "-";
 
 describe("matchItem", () => {
   it("matches a shop alias in Roman Urdu and in Urdu script to the right variant", () => {
@@ -25,7 +26,10 @@ describe("matchItem", () => {
   it("a product whose variants fit equally is ambiguous and lists them in a stable order", () => {
     const d = matchItem("shirt", CATALOG);
     expect(d.kind).toBe("ambiguous");
-    expect(d.kind === "ambiguous" && d.options.map((o) => o.variant.variantId)).toEqual(["v03", "v04"]);
+    expect(d.kind === "ambiguous" && d.options.map((o) => o.variant.variantId)).toEqual([
+      "v03",
+      "v04",
+    ]);
   });
   it("product plus variant words pick one variant", () => {
     expect(id(matchItem("cotton shirt large", CATALOG))).toBe("v04");
@@ -41,7 +45,8 @@ describe("matchItem", () => {
   });
   it("the result does not depend on the order of the catalog", () => {
     const rev = [...CATALOG].reverse();
-    for (const t of ["shirt", "cheeni", "cotton shirt large", "laptop"]) expect(matchItem(t, rev)).toEqual(matchItem(t, CATALOG));
+    for (const t of ["shirt", "cheeni", "cotton shirt large", "laptop"])
+      expect(matchItem(t, rev)).toEqual(matchItem(t, CATALOG));
   });
   it("thresholds are the documented ones", () => {
     expect(MATCH_MIN_MILLI).toBe(700);

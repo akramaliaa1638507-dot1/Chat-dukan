@@ -118,7 +118,11 @@ export interface ItemFilter {
  * a `null` answer means "the condition did not hold, nothing changed" (not enough stock, would go below what is reserved).
  */
 export interface InventoryRepo {
-  listItems(q: Queryable, shopId: string, f: ItemFilter): Promise<{ rows: ItemRow[]; total: number }>;
+  listItems(
+    q: Queryable,
+    shopId: string,
+    f: ItemFilter,
+  ): Promise<{ rows: ItemRow[]; total: number }>;
   variantInfo(q: Queryable, shopId: string, variantId: string): Promise<VariantInfo | null>;
 
   /** Makes sure a level row exists (zero stock). Does nothing when it already does. */
@@ -127,27 +131,73 @@ export interface InventoryRepo {
   /** Reads the level and locks its row until the transaction ends. */
   lockLevel(q: Queryable, shopId: string, variantId: string): Promise<LevelRow | null>;
   /** reserved += qty only if on_hand - reserved >= qty. */
-  reserveLevel(q: Queryable, shopId: string, variantId: string, qty: number): Promise<LevelRow | null>;
+  reserveLevel(
+    q: Queryable,
+    shopId: string,
+    variantId: string,
+    qty: number,
+  ): Promise<LevelRow | null>;
   /** reserved -= qty only if reserved >= qty. */
-  releaseLevel(q: Queryable, shopId: string, variantId: string, qty: number): Promise<LevelRow | null>;
+  releaseLevel(
+    q: Queryable,
+    shopId: string,
+    variantId: string,
+    qty: number,
+  ): Promise<LevelRow | null>;
   /** on_hand -= qty and reserved -= qty only if both are at least qty. */
-  commitLevel(q: Queryable, shopId: string, variantId: string, qty: number): Promise<LevelRow | null>;
+  commitLevel(
+    q: Queryable,
+    shopId: string,
+    variantId: string,
+    qty: number,
+  ): Promise<LevelRow | null>;
   /** on_hand = value only if value >= reserved. The caller holds the row lock (lockLevel). */
-  setOnHand(q: Queryable, shopId: string, variantId: string, value: number): Promise<LevelRow | null>;
+  setOnHand(
+    q: Queryable,
+    shopId: string,
+    variantId: string,
+    value: number,
+  ): Promise<LevelRow | null>;
 
   /** Appends one ledger row. Throws DuplicateMovementError when the idempotency key was used before in this shop. */
   insertMovement(q: Queryable, shopId: string, m: NewMovement): Promise<void>;
-  findMovementByKey(q: Queryable, shopId: string, key: string): Promise<{ variant_id: string } | null>;
-  listMovements(q: Queryable, shopId: string, variantId: string, limit: number, offset: number): Promise<{ rows: MovementRow[]; total: number }>;
+  findMovementByKey(
+    q: Queryable,
+    shopId: string,
+    key: string,
+  ): Promise<{ variant_id: string } | null>;
+  listMovements(
+    q: Queryable,
+    shopId: string,
+    variantId: string,
+    limit: number,
+    offset: number,
+  ): Promise<{ rows: MovementRow[]; total: number }>;
 
   insertReservation(q: Queryable, shopId: string, r: NewReservation): Promise<ReservationRow>;
-  findActiveReservation(q: Queryable, shopId: string, orderId: string, variantId: string): Promise<ReservationRow | null>;
+  findActiveReservation(
+    q: Queryable,
+    shopId: string,
+    orderId: string,
+    variantId: string,
+  ): Promise<ReservationRow | null>;
   /** Live reservations of an order, locked, in variant id order (the same order everywhere, so two jobs never wait on each other in a circle). */
   lockActiveForOrder(q: Queryable, shopId: string, orderId: string): Promise<ReservationRow[]>;
   /** Moves a reservation out of `active`. Returns null when it was no longer active (somebody else got there first). */
-  finishReservation(q: Queryable, shopId: string, id: string, to: Exclude<ReservationStatus, "active">, reason: string | null): Promise<ReservationRow | null>;
+  finishReservation(
+    q: Queryable,
+    shopId: string,
+    id: string,
+    to: Exclude<ReservationStatus, "active">,
+    reason: string | null,
+  ): Promise<ReservationRow | null>;
   /** Live reservations whose timer ran out, locked, skipping rows another worker already holds. */
-  lockDueReservations(q: Queryable, shopId: string, now: Date, limit: number): Promise<ReservationRow[]>;
+  lockDueReservations(
+    q: Queryable,
+    shopId: string,
+    now: Date,
+    limit: number,
+  ): Promise<ReservationRow[]>;
 
   /** Levels that disagree with the ledger or with the live reservations. Empty means all is well. */
   findDrift(q: Queryable, shopId: string, limit: number): Promise<DriftRow[]>;
@@ -158,7 +208,14 @@ export interface InventoryRepo {
 const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
 const num = (v: string | number): number => Number(v);
 
-interface LevelDb { variant_id: string; on_hand: string | number; reserved: string | number; available: string | number; version: string | number; updated_at: Date | string }
+interface LevelDb {
+  variant_id: string;
+  on_hand: string | number;
+  reserved: string | number;
+  available: string | number;
+  version: string | number;
+  updated_at: Date | string;
+}
 const LEVEL_COLS = "variant_id, on_hand, reserved, available, version, updated_at";
 const toLevel = (r: LevelDb): LevelRow => ({
   variant_id: r.variant_id,
@@ -169,7 +226,14 @@ const toLevel = (r: LevelDb): LevelRow => ({
   updated_at: iso(r.updated_at),
 });
 
-interface ReservationDb { id: string; variant_id: string; order_id: string; quantity: string | number; status: ReservationStatus; expires_at: Date | string | null }
+interface ReservationDb {
+  id: string;
+  variant_id: string;
+  order_id: string;
+  quantity: string | number;
+  status: ReservationStatus;
+  expires_at: Date | string | null;
+}
 const RESERVATION_COLS = "id, variant_id, order_id, quantity, status, expires_at";
 const toReservation = (r: ReservationDb): ReservationRow => ({
   id: r.id,
@@ -181,23 +245,39 @@ const toReservation = (r: ReservationDb): ReservationRow => ({
 });
 
 interface MovementDb {
-  id: string | number; variant_id: string; reason: MovementReason; delta_on_hand: string | number; delta_reserved: string | number;
-  on_hand_after: string | number; reserved_after: string | number; source: MovementSource; note: string | null; order_id: string | null; created_at: Date | string;
+  id: string | number;
+  variant_id: string;
+  reason: MovementReason;
+  delta_on_hand: string | number;
+  delta_reserved: string | number;
+  on_hand_after: string | number;
+  reserved_after: string | number;
+  source: MovementSource;
+  note: string | null;
+  order_id: string | null;
+  created_at: Date | string;
 }
 
 function pgCode(err: unknown): { code?: string; constraint?: string } {
-  return typeof err === "object" && err !== null ? (err as { code?: string; constraint?: string }) : {};
+  return typeof err === "object" && err !== null
+    ? (err as { code?: string; constraint?: string })
+    : {};
 }
 
 export const pgInventoryRepo: InventoryRepo = {
   async listItems(q, shopId, f) {
     const where = ["v.shop_id = $1", "v.status = 'active'", "p.status <> 'archived'"];
     const values: unknown[] = [shopId];
-    if (f.variantId) { values.push(f.variantId); where.push(`v.id = $${values.length}`); }
+    if (f.variantId) {
+      values.push(f.variantId);
+      where.push(`v.id = $${values.length}`);
+    }
     if (f.search) {
       values.push(likePattern(f.search));
       const n = values.length;
-      where.push(`(p.name ilike $${n} escape '\\' or v.name ilike $${n} escape '\\' or v.sku ilike $${n} escape '\\')`);
+      where.push(
+        `(p.name ilike $${n} escape '\\' or v.name ilike $${n} escape '\\' or v.sku ilike $${n} escape '\\')`,
+      );
     }
     if (f.outOfStock === true) where.push("coalesce(l.available, 0) <= 0");
     const clause = where.join(" and ");
@@ -208,9 +288,21 @@ export const pgInventoryRepo: InventoryRepo = {
     const total = await q.query<{ n: string }>(`select count(*) as n ${from}`, values);
     values.push(f.limit, f.offset);
     const { rows } = await q.query<{
-      variant_id: string; product_id: string; product_name: string; variant_name: string; sku: string | null; unit_code: string;
-      tracking: "none" | "serial" | "batch"; product_status: "draft" | "active" | "archived"; variant_status: "active" | "archived";
-      counted: boolean; on_hand: string | number; reserved: string | number; available: string | number; version: string | number; updated_at: Date | string | null;
+      variant_id: string;
+      product_id: string;
+      product_name: string;
+      variant_name: string;
+      sku: string | null;
+      unit_code: string;
+      tracking: "none" | "serial" | "batch";
+      product_status: "draft" | "active" | "archived";
+      variant_status: "active" | "archived";
+      counted: boolean;
+      on_hand: string | number;
+      reserved: string | number;
+      available: string | number;
+      version: string | number;
+      updated_at: Date | string | null;
     }>(
       `select v.id as variant_id, v.product_id, p.name as product_name, v.name as variant_name, v.sku, v.unit_code, v.tracking,
               p.status as product_status, v.status as variant_status,
@@ -226,14 +318,23 @@ export const pgInventoryRepo: InventoryRepo = {
       total: Number(total.rows[0]?.n ?? 0),
       rows: rows.map((r) => ({
         ...r,
-        on_hand: num(r.on_hand), reserved: num(r.reserved), available: num(r.available), version: num(r.version),
+        on_hand: num(r.on_hand),
+        reserved: num(r.reserved),
+        available: num(r.available),
+        version: num(r.version),
         updated_at: r.updated_at === null ? null : iso(r.updated_at),
       })),
     };
   },
 
   async variantInfo(q, shopId, variantId) {
-    const { rows } = await q.query<{ id: string; product_status: VariantInfo["product_status"]; variant_status: VariantInfo["variant_status"]; unit_code: string; allows_fraction: boolean }>(
+    const { rows } = await q.query<{
+      id: string;
+      product_status: VariantInfo["product_status"];
+      variant_status: VariantInfo["variant_status"];
+      unit_code: string;
+      allows_fraction: boolean;
+    }>(
       `select v.id, p.status as product_status, v.status as variant_status, v.unit_code, u.allows_fraction
          from public.product_variants v
          join public.products p on p.shop_id = v.shop_id and p.id = v.product_id
@@ -245,16 +346,25 @@ export const pgInventoryRepo: InventoryRepo = {
   },
 
   async ensureLevel(q, shopId, variantId) {
-    await q.query("insert into public.inventory_levels (shop_id, variant_id) values ($1, $2) on conflict (shop_id, variant_id) do nothing", [shopId, variantId]);
+    await q.query(
+      "insert into public.inventory_levels (shop_id, variant_id) values ($1, $2) on conflict (shop_id, variant_id) do nothing",
+      [shopId, variantId],
+    );
   },
 
   async getLevel(q, shopId, variantId) {
-    const { rows } = await q.query<LevelDb>(`select ${LEVEL_COLS} from public.inventory_levels where shop_id = $1 and variant_id = $2`, [shopId, variantId]);
+    const { rows } = await q.query<LevelDb>(
+      `select ${LEVEL_COLS} from public.inventory_levels where shop_id = $1 and variant_id = $2`,
+      [shopId, variantId],
+    );
     return rows[0] ? toLevel(rows[0]) : null;
   },
 
   async lockLevel(q, shopId, variantId) {
-    const { rows } = await q.query<LevelDb>(`select ${LEVEL_COLS} from public.inventory_levels where shop_id = $1 and variant_id = $2 for update`, [shopId, variantId]);
+    const { rows } = await q.query<LevelDb>(
+      `select ${LEVEL_COLS} from public.inventory_levels where shop_id = $1 and variant_id = $2 for update`,
+      [shopId, variantId],
+    );
     return rows[0] ? toLevel(rows[0]) : null;
   },
 
@@ -304,21 +414,45 @@ export const pgInventoryRepo: InventoryRepo = {
         `insert into public.inventory_movements
            (shop_id, variant_id, reason, delta_on_hand, delta_reserved, on_hand_after, reserved_after, order_id, reservation_id, source, actor_id, note, idempotency_key)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-        [shopId, m.variantId, m.reason, m.deltaOnHand, m.deltaReserved, m.onHandAfter, m.reservedAfter, m.orderId ?? null, m.reservationId ?? null, m.source, m.actorId ?? null, m.note ?? null, m.idempotencyKey],
+        [
+          shopId,
+          m.variantId,
+          m.reason,
+          m.deltaOnHand,
+          m.deltaReserved,
+          m.onHandAfter,
+          m.reservedAfter,
+          m.orderId ?? null,
+          m.reservationId ?? null,
+          m.source,
+          m.actorId ?? null,
+          m.note ?? null,
+          m.idempotencyKey,
+        ],
       );
     } catch (err) {
-      if (pgCode(err).code === "23505" && pgCode(err).constraint === "inventory_movements_idempotency") throw new DuplicateMovementError();
+      if (
+        pgCode(err).code === "23505" &&
+        pgCode(err).constraint === "inventory_movements_idempotency"
+      )
+        throw new DuplicateMovementError();
       throw err;
     }
   },
 
   async findMovementByKey(q, shopId, key) {
-    const { rows } = await q.query<{ variant_id: string }>("select variant_id from public.inventory_movements where shop_id = $1 and idempotency_key = $2", [shopId, key]);
+    const { rows } = await q.query<{ variant_id: string }>(
+      "select variant_id from public.inventory_movements where shop_id = $1 and idempotency_key = $2",
+      [shopId, key],
+    );
     return rows[0] ?? null;
   },
 
   async listMovements(q, shopId, variantId, limit, offset) {
-    const total = await q.query<{ n: string }>("select count(*) as n from public.inventory_movements where shop_id = $1 and variant_id = $2", [shopId, variantId]);
+    const total = await q.query<{ n: string }>(
+      "select count(*) as n from public.inventory_movements where shop_id = $1 and variant_id = $2",
+      [shopId, variantId],
+    );
     const { rows } = await q.query<MovementDb>(
       `select id, variant_id, reason, delta_on_hand, delta_reserved, on_hand_after, reserved_after, source, note, order_id, created_at
          from public.inventory_movements where shop_id = $1 and variant_id = $2
@@ -328,8 +462,17 @@ export const pgInventoryRepo: InventoryRepo = {
     return {
       total: Number(total.rows[0]?.n ?? 0),
       rows: rows.map((r) => ({
-        id: num(r.id), variant_id: r.variant_id, reason: r.reason, delta_on_hand: num(r.delta_on_hand), delta_reserved: num(r.delta_reserved),
-        on_hand_after: num(r.on_hand_after), reserved_after: num(r.reserved_after), source: r.source, note: r.note, order_id: r.order_id, created_at: iso(r.created_at),
+        id: num(r.id),
+        variant_id: r.variant_id,
+        reason: r.reason,
+        delta_on_hand: num(r.delta_on_hand),
+        delta_reserved: num(r.delta_reserved),
+        on_hand_after: num(r.on_hand_after),
+        reserved_after: num(r.reserved_after),
+        source: r.source,
+        note: r.note,
+        order_id: r.order_id,
+        created_at: iso(r.created_at),
       })),
     };
   },
@@ -380,7 +523,14 @@ export const pgInventoryRepo: InventoryRepo = {
   },
 
   async findDrift(q, shopId, limit) {
-    const { rows } = await q.query<{ variant_id: string; on_hand: string | number; reserved: string | number; ledger_on_hand: string | number; ledger_reserved: string | number; active_reserved: string | number }>(
+    const { rows } = await q.query<{
+      variant_id: string;
+      on_hand: string | number;
+      reserved: string | number;
+      ledger_on_hand: string | number;
+      ledger_reserved: string | number;
+      active_reserved: string | number;
+    }>(
       `select l.variant_id, l.on_hand, l.reserved,
               coalesce((select sum(m.delta_on_hand) from public.inventory_movements m where m.shop_id = l.shop_id and m.variant_id = l.variant_id), 0) as ledger_on_hand,
               coalesce((select sum(m.delta_reserved) from public.inventory_movements m where m.shop_id = l.shop_id and m.variant_id = l.variant_id), 0) as ledger_reserved,
@@ -394,8 +544,12 @@ export const pgInventoryRepo: InventoryRepo = {
       [shopId, limit],
     );
     return rows.map((r) => ({
-      variant_id: r.variant_id, on_hand: num(r.on_hand), reserved: num(r.reserved),
-      ledger_on_hand: num(r.ledger_on_hand), ledger_reserved: num(r.ledger_reserved), active_reserved: num(r.active_reserved),
+      variant_id: r.variant_id,
+      on_hand: num(r.on_hand),
+      reserved: num(r.reserved),
+      ledger_on_hand: num(r.ledger_on_hand),
+      ledger_reserved: num(r.ledger_reserved),
+      active_reserved: num(r.active_reserved),
     }));
   },
 };

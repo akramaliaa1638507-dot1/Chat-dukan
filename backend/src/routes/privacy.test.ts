@@ -1,12 +1,23 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import request from "supertest";
 import { beforeEach, beforeAll, describe, expect, it } from "vitest";
-import { PERMISSIONS, deleteResponseSchema, exportResponseSchema, privacySettingsResponseSchema, problemSchema } from "@chatdukan/shared";
+import {
+  PERMISSIONS,
+  deleteResponseSchema,
+  exportResponseSchema,
+  privacySettingsResponseSchema,
+  problemSchema,
+} from "@chatdukan/shared";
 import { createApp } from "../app.js";
 import { createJwksVerifier } from "../auth/token-verifier.js";
 import { loadConfig } from "../config.js";
 import { createLogger } from "../logger.js";
-import { PrivacyHandlerRegistry, consentHandler, createPrivacyService, webhookEventsHandler } from "../modules/privacy/index.js";
+import {
+  PrivacyHandlerRegistry,
+  consentHandler,
+  createPrivacyService,
+  webhookEventsHandler,
+} from "../modules/privacy/index.js";
 import { DEFAULT_POLICIES } from "../ratelimit/policy.js";
 import { FakeIdentityStore } from "../test-support/fake-identity-store.js";
 import { FakePrivacyEnv } from "../test-support/fake-privacy.js";
@@ -34,8 +45,16 @@ function build(requestLimit = 100) {
   return createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: verifier,
     identityStore: ids,
-    privacyService: createPrivacyService({ tx: env.tx, repo: env.repo, handlers: routeHandlers, customers: env.directory }),
-    rateLimitPolicies: { ...DEFAULT_POLICIES, privacyRequest: { name: "privacy_request", limit: requestLimit, windowMs: 60_000 } },
+    privacyService: createPrivacyService({
+      tx: env.tx,
+      repo: env.repo,
+      handlers: routeHandlers,
+      customers: env.directory,
+    }),
+    rateLimitPolicies: {
+      ...DEFAULT_POLICIES,
+      privacyRequest: { name: "privacy_request", limit: requestLimit, windowMs: 60_000 },
+    },
   });
 }
 
@@ -65,7 +84,9 @@ beforeEach(() => {
 
 const base = `/v1/shops/${SHOP}/privacy`;
 const as = async (user: string, method: "get" | "post" | "put", path: string, body?: unknown) => {
-  const r = request(app)[method](`${base}${path}`).set("Authorization", `Bearer ${await sign(user)}`);
+  const r = request(app)
+    [method](`${base}${path}`)
+    .set("Authorization", `Bearer ${await sign(user)}`);
   return body === undefined ? r : r.send(body as object);
 };
 
@@ -75,7 +96,11 @@ describe("access", () => {
       ["get", "/settings"],
       ["put", "/settings", GOOD],
       ["get", "/consents"],
-      ["post", "/consents", { customer_id: CUSTOMER, purpose: "terms", granted: true, text_version: "v1" }],
+      [
+        "post",
+        "/consents",
+        { customer_id: CUSTOMER, purpose: "terms", granted: true, text_version: "v1" },
+      ],
       ["get", "/requests"],
       ["get", "/requests/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"],
       ["post", "/export", { customer_id: CUSTOMER }],
@@ -84,7 +109,10 @@ describe("access", () => {
     for (const [m, p, b] of calls) {
       expect((await request(app)[m](`${base}${p}`)).status, `${m} ${p} without token`).toBe(401);
       expect((await as(STAFF, m, p, b)).status, `${m} ${p} staff`).toBe(403);
-      expect((await as("33333333-3333-4333-8333-333333333333", m, p, b)).status, `${m} ${p} stranger`).toBe(404);
+      expect(
+        (await as("33333333-3333-4333-8333-333333333333", m, p, b)).status,
+        `${m} ${p} stranger`,
+      ).toBe(404);
     }
     expect(env.requests).toHaveLength(0);
     expect(env.settings.size).toBe(0);
@@ -94,15 +122,28 @@ describe("access", () => {
 describe("settings", () => {
   it("answers defaults, saves, and answers what was saved", async () => {
     const first = privacySettingsResponseSchema.parse((await as(OWNER, "get", "/settings")).body);
-    expect(first).toEqual({ retention_chat_days: 365, retention_media_days: 90, ai_memory_days: 365, customized: false });
+    expect(first).toEqual({
+      retention_chat_days: 365,
+      retention_media_days: 90,
+      ai_memory_days: 365,
+      customized: false,
+    });
     const put = await as(OWNER, "put", "/settings", GOOD);
     expect(put.status).toBe(200);
-    expect(privacySettingsResponseSchema.parse((await as(OWNER, "get", "/settings")).body)).toEqual({ ...GOOD, customized: true });
+    expect(privacySettingsResponseSchema.parse((await as(OWNER, "get", "/settings")).body)).toEqual(
+      { ...GOOD, customized: true },
+    );
     expect(env.audits.map((a) => a.action)).toEqual(["privacy.settings.update"]);
   });
 
   it("refuses values outside the lists, missing values, and any shop id from the client (422)", async () => {
-    for (const body of [{ ...GOOD, retention_chat_days: 30 }, { ...GOOD, retention_media_days: 45 }, { retention_chat_days: 90 }, { ...GOOD, shop_id: OTHER }, []]) {
+    for (const body of [
+      { ...GOOD, retention_chat_days: 30 },
+      { ...GOOD, retention_media_days: 45 },
+      { retention_chat_days: 90 },
+      { ...GOOD, shop_id: OTHER },
+      [],
+    ]) {
       const res = await as(OWNER, "put", "/settings", body);
       expect(res.status).toBe(422);
       expect(problemSchema.parse(res.body).code).toBe("validation_error");
@@ -117,9 +158,17 @@ describe("settings", () => {
 });
 
 describe("consent", () => {
-  const body = { customer_id: CUSTOMER, purpose: "marketing", granted: true, channel: "whatsapp", text_version: "privacy-2026-11" };
+  const body = {
+    customer_id: CUSTOMER,
+    purpose: "marketing",
+    granted: true,
+    channel: "whatsapp",
+    text_version: "privacy-2026-11",
+  };
   it("records and lists, and refuses an unknown customer", async () => {
-    expect((await as(OWNER, "post", "/consents", { ...body, customer_id: OTHER })).status).toBe(404);
+    expect((await as(OWNER, "post", "/consents", { ...body, customer_id: OTHER })).status).toBe(
+      404,
+    );
     expect((await as(OWNER, "post", "/consents", body)).status).toBe(201);
     const list = await as(OWNER, "get", `/consents?customer_id=${CUSTOMER}`);
     expect(list.status).toBe(200);
@@ -143,28 +192,54 @@ describe("export and deletion", () => {
   });
 
   it("export does not keep the exported data in the request record", async () => {
-    await as(OWNER, "post", "/consents", { customer_id: CUSTOMER, purpose: "terms", granted: true, text_version: "v1" });
+    await as(OWNER, "post", "/consents", {
+      customer_id: CUSTOMER,
+      purpose: "terms",
+      granted: true,
+      text_version: "v1",
+    });
     await as(OWNER, "post", "/export", { customer_id: CUSTOMER });
     expect(JSON.stringify(env.requests)).not.toContain("terms");
   });
 
   it("deletion needs confirm: true and a known customer", async () => {
-    expect((await as(OWNER, "post", "/delete-customer", { customer_id: CUSTOMER })).status).toBe(422);
-    expect((await as(OWNER, "post", "/delete-customer", { customer_id: CUSTOMER, confirm: false })).status).toBe(422);
-    expect((await as(OWNER, "post", "/delete-customer", { customer_id: OTHER, confirm: true })).status).toBe(404);
-    const ok = await as(OWNER, "post", "/delete-customer", { customer_id: CUSTOMER, confirm: true });
+    expect((await as(OWNER, "post", "/delete-customer", { customer_id: CUSTOMER })).status).toBe(
+      422,
+    );
+    expect(
+      (await as(OWNER, "post", "/delete-customer", { customer_id: CUSTOMER, confirm: false }))
+        .status,
+    ).toBe(422);
+    expect(
+      (await as(OWNER, "post", "/delete-customer", { customer_id: OTHER, confirm: true })).status,
+    ).toBe(404);
+    const ok = await as(OWNER, "post", "/delete-customer", {
+      customer_id: CUSTOMER,
+      confirm: true,
+    });
     expect(ok.status).toBe(201);
     expect(deleteResponseSchema.parse(ok.body).request.type).toBe("delete_customer");
   });
 
   it("body fields are strict: no shop id, no extras", async () => {
-    expect((await as(OWNER, "post", "/export", { customer_id: CUSTOMER, shop_id: OTHER })).status).toBe(422);
-    expect((await as(OWNER, "post", "/delete-customer", { customer_id: CUSTOMER, confirm: true, shop_id: OTHER })).status).toBe(422);
+    expect(
+      (await as(OWNER, "post", "/export", { customer_id: CUSTOMER, shop_id: OTHER })).status,
+    ).toBe(422);
+    expect(
+      (
+        await as(OWNER, "post", "/delete-customer", {
+          customer_id: CUSTOMER,
+          confirm: true,
+          shop_id: OTHER,
+        })
+      ).status,
+    ).toBe(422);
   });
 
   it("has its own tighter limit (429 with Retry-After)", async () => {
     app = build(2);
-    for (let i = 0; i < 2; i += 1) expect((await as(OWNER, "post", "/export", { customer_id: CUSTOMER })).status).toBe(201);
+    for (let i = 0; i < 2; i += 1)
+      expect((await as(OWNER, "post", "/export", { customer_id: CUSTOMER })).status).toBe(201);
     const res = await as(OWNER, "post", "/export", { customer_id: CUSTOMER });
     expect(res.status).toBe(429);
     expect(res.headers["retry-after"]).toBeDefined();
@@ -180,7 +255,9 @@ describe("request history", () => {
     const id = list.body.requests[0].id as string;
     expect((await as(OWNER, "get", `/requests/${id}`)).status).toBe(200);
     expect((await as(OWNER, "get", "/requests/not-a-uuid")).status).toBe(404);
-    expect((await as(OWNER, "get", "/requests/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")).status).toBe(404);
+    expect((await as(OWNER, "get", "/requests/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")).status).toBe(
+      404,
+    );
     expect((await as(OWNER, "get", "/requests?limit=101")).status).toBe(422);
     expect((await as(OWNER, "get", "/requests?before=garbage")).status).toBe(422);
   });

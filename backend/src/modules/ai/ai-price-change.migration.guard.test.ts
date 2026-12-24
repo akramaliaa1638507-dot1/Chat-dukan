@@ -7,18 +7,26 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const sql = read("../../../../supabase/migrations/20261221120000_ai_price_change.sql");
 const body = sql.replace(/^--.*$/gm, "");
-const tool = read("./tools/catalog-prices.ts").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const tool = read("./tools/catalog-prices.ts")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/^\s*\/\/.*$/gm, "");
 
 describe("migration 58: price change through an approved proposal", () => {
   it("one definer function with an empty search path, granted to the worker only, asking the AI guard first; no table, policy or table grant", () => {
-    const fn = body.match(/create function private\.ai_apply_price_change\(([^)]*)\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$;/);
+    const fn = body.match(
+      /create function private\.ai_apply_price_change\(([^)]*)\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$;/,
+    );
     expect(fn?.[1]).toBe("p_effect_key text, p_agent_id uuid, p_run_id uuid");
     expect(fn?.[2]).toMatch(/private\.ai_report_shop\(1\)/);
     expect((body.match(/create function/g) ?? []).length).toBe(1);
     expect((body.match(/security definer/g) ?? []).length).toBe(1);
     expect((body.match(/set search_path = ''/g) ?? []).length).toBe(1);
-    expect(body).toContain("revoke all on function private.ai_apply_price_change(text, uuid, uuid) from public;");
-    expect(body).toContain("grant execute on function private.ai_apply_price_change(text, uuid, uuid) to app_worker;");
+    expect(body).toContain(
+      "revoke all on function private.ai_apply_price_change(text, uuid, uuid) from public;",
+    );
+    expect(body).toContain(
+      "grant execute on function private.ai_apply_price_change(text, uuid, uuid) to app_worker;",
+    );
     expect((body.match(/grant execute on function/g) ?? []).length).toBe(1);
     expect(body).not.toMatch(/create table|create policy|alter table|\bgrant\b[^;]*\bon public\./);
   });
@@ -29,7 +37,9 @@ describe("migration 58: price change through an approved proposal", () => {
   });
   it("it refuses unless the proposal is of this shop, for this tool, this agent and this run, and executing right now", () => {
     expect(body).toContain("p.shop_id = v_shop and p.id = substr(p_effect_key, 10)::uuid");
-    expect(body).toContain("v_prop.tool_key <> 'catalog.price_change' or v_prop.status <> 'executing' or v_prop.agent_id <> p_agent_id or v_prop.run_id <> p_run_id");
+    expect(body).toContain(
+      "v_prop.tool_key <> 'catalog.price_change' or v_prop.status <> 'executing' or v_prop.agent_id <> p_agent_id or v_prop.run_id <> p_run_id",
+    );
     expect(body).toContain("p_effect_key !~ '^proposal:");
     expect(body).toContain("errcode = 'CD145'");
   });
@@ -39,7 +49,9 @@ describe("migration 58: price change through an approved proposal", () => {
     expect(updates[0]?.[3]).toBe("shop_id = v_shop and id = v_variant");
     const inserts = [...body.matchAll(/insert into public\.(\w+)/g)].map((m) => m[1]);
     expect(inserts).toEqual(["audit_logs"]);
-    expect(body).toContain("'ai', p_agent_id, p_run_id, v_prop.decided_by, 'ai.catalog.price_change', 'product_variant'");
+    expect(body).toContain(
+      "'ai', p_agent_id, p_run_id, v_prop.decided_by, 'ai.catalog.price_change', 'product_variant'",
+    );
     expect(body).not.toMatch(/\b(delete from|truncate)\b/i);
     expect(body).not.toMatch(/outbox|notify|pg_notify|inventory|stock|orders|payments|refunds/i);
   });
@@ -53,10 +65,14 @@ describe("migration 58: price change through an approved proposal", () => {
   it("the tool is sensitive, passes only the effect key, the agent and the run, and is registered by the worker and, since phase 145, grantable at level 3 with no limit", () => {
     expect(tool).toContain('riskClass: "sensitive"');
     expect(tool).toContain('requiredPermission: "catalog.write"');
-    expect(tool).toContain("repo.apply(ctx.q, { effectKey: ctx.effectKey, agentId: ctx.agentId, runId: ctx.runId })");
+    expect(tool).toContain(
+      "repo.apply(ctx.q, { effectKey: ctx.effectKey, agentId: ctx.agentId, runId: ctx.runId })",
+    );
     expect(tool).not.toMatch(/(input|\bi)\.new_price_minor[,)]/);
     expect(read("../../worker.ts")).toContain("registerCatalogPriceTools(toolRegistry);");
     expect(read("../../../../supabase/tests/run-all.sh")).toContain(" ai_price_change.sql ");
-    expect(read("../../../../shared/src/ai-setup/api.ts")).toContain('{ key: "catalog.price_change", risk_class: "sensitive", required_permission: "catalog.write" }');
+    expect(read("../../../../shared/src/ai-setup/api.ts")).toContain(
+      '{ key: "catalog.price_change", risk_class: "sensitive", required_permission: "catalog.write" }',
+    );
   });
 });

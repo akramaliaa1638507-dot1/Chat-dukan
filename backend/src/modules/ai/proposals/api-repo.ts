@@ -34,7 +34,13 @@ export interface ProposalApiRepo {
   /** Null when the proposal is not in this shop. `lock` takes the row for the rest of the transaction (a decision reads it first). */
   get(q: Queryable, shopId: string, id: string, lock?: boolean): Promise<ProposalRow | null>;
   /** Moves a waiting proposal to a decision. Null when it is no longer `proposed` or not in this shop (nothing is written). */
-  decide(q: Queryable, shopId: string, id: string, status: DecidedStatus, userId: string): Promise<ProposalRow | null>;
+  decide(
+    q: Queryable,
+    shopId: string,
+    id: string,
+    status: DecidedStatus,
+    userId: string,
+  ): Promise<ProposalRow | null>;
 }
 
 const dateish = z.union([z.date(), z.string()]);
@@ -42,7 +48,16 @@ const row = z.object({
   id: z.string(),
   tool_key: z.string(),
   summary: z.string(),
-  status: z.enum(["proposed", "approved", "rejected", "expired", "executing", "executed", "failed", "cancelled"]),
+  status: z.enum([
+    "proposed",
+    "approved",
+    "rejected",
+    "expired",
+    "executing",
+    "executed",
+    "failed",
+    "cancelled",
+  ]),
   status_reason: z.string().nullable(),
   input: z.record(z.string(), z.unknown()),
   agent_id: z.string(),
@@ -68,7 +83,10 @@ export const pgProposalApiRepo: ProposalApiRepo = {
     return rows.map((r) => row.parse(r));
   },
   async get(q, shopId, id, lock = false) {
-    const { rows } = await q.query(`select ${COLUMNS} from public.ai_action_proposals where shop_id = $1 and id = $2${lock ? " for update" : ""}`, [shopId, id]);
+    const { rows } = await q.query(
+      `select ${COLUMNS} from public.ai_action_proposals where shop_id = $1 and id = $2${lock ? " for update" : ""}`,
+      [shopId, id],
+    );
     return rows[0] ? row.parse(rows[0]) : null;
   },
   async decide(q, shopId, id, status, userId) {

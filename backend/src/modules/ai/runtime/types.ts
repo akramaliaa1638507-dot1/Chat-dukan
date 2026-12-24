@@ -42,10 +42,16 @@ export interface ModelUsage {
 
 export type ModelTurn =
   | { kind: "final"; text: string; usage: ModelUsage }
-  | { kind: "tools"; text: string; calls: { toolKey: string; input: unknown }[]; usage: ModelUsage };
+  | {
+      kind: "tools";
+      text: string;
+      calls: { toolKey: string; input: unknown }[];
+      usage: ModelUsage;
+    };
 
 /** What the model port answers. A refusal of the gateway (blocked, over budget, no route...) is `ok: false` with its own status and a code. */
-export type ModelResult = { ok: true; turn: ModelTurn } | { ok: false; status: "stopped" | "failed"; reason: string };
+export type ModelResult =
+  { ok: true; turn: ModelTurn } | { ok: false; status: "stopped" | "failed"; reason: string };
 
 export interface ModelPort {
   next(input: { history: readonly AgentMessage[]; signal: AbortSignal }): Promise<ModelResult>;

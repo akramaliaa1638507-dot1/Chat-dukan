@@ -8,12 +8,7 @@
     "mobile/babel.config.js",
     "mobile/metro.config.js"
   ],
-  "ignoreDependencies": [
-    "react-native-worklets",
-    "vitest",
-    "expo-updates",
-    "expo-system-ui"
-  ],
+  "ignoreDependencies": ["react-native-worklets", "vitest", "expo-updates", "expo-system-ui"],
   "rules": {
     "exports": "off",
     "types": "off",
@@ -26,9 +21,7 @@
   },
   "workspaces": {
     ".": {
-      "entry": [
-        "scripts/store/*.mjs"
-      ]
+      "entry": ["scripts/store/*.mjs"]
     }
   }
 }

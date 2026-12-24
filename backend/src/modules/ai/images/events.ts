@@ -7,7 +7,11 @@ export const IMAGE_ANALYZE_EVENT = "ai.analyze_image";
  * Written by the WhatsApp handler once the file of a picture is stored (or can no longer be stored). One key per message, so the repeats
  * of a webhook event write ONE row. Same thread key as the reply and its send (`conv:<id>`).
  */
-export function imageAnalyzeEvent(shopId: string, conversationId: string, messageId: string): OutboxEventInput {
+export function imageAnalyzeEvent(
+  shopId: string,
+  conversationId: string,
+  messageId: string,
+): OutboxEventInput {
   return {
     shopId,
     eventType: IMAGE_ANALYZE_EVENT,

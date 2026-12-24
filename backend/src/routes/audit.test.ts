@@ -42,13 +42,19 @@ function entry(id: number): AuditEntry {
 beforeAll(async () => {
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "ES256", use: "sig" };
-  const verifier = createJwksVerifier({ getKey: createLocalJWKSet({ keys: [jwk] }), issuer: ISSUER });
+  const verifier = createJwksVerifier({
+    getKey: createLocalJWKSet({ keys: [jwk] }),
+    issuer: ISSUER,
+  });
   ids = new FakeIdentityStore();
   ids.addMembership(OWNER, ids.makeShop(SHOP_A, "Alpha"), "owner", PERMISSIONS);
   ids.addMembership(OWNER, ids.makeShop(SHOP_B, "Beta"), "owner", PERMISSIONS);
   ids.addMembership(STAFF, ids.makeShop(SHOP_A, "Alpha"), "staff", ["shop.read", "orders.read"]);
   audit = new FakeAuditStore();
-  audit.rows.set(SHOP_A, Array.from({ length: 7 }, (_, i) => entry(100 - i)));
+  audit.rows.set(
+    SHOP_A,
+    Array.from({ length: 7 }, (_, i) => entry(100 - i)),
+  );
   audit.rows.set(SHOP_B, [entry(5)]);
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: verifier,
@@ -66,7 +72,10 @@ beforeAll(async () => {
       .sign(privateKey);
 });
 
-const get = async (user: string, path: string) => request(app).get(path).set("Authorization", `Bearer ${await sign(user)}`);
+const get = async (user: string, path: string) =>
+  request(app)
+    .get(path)
+    .set("Authorization", `Bearer ${await sign(user)}`);
 
 describe("GET /v1/shops/:shopId/audit", () => {
   it("needs a sign-in", async () => {
@@ -95,12 +104,18 @@ describe("GET /v1/shops/:shopId/audit", () => {
   });
 
   it("answers 404 for a stranger, an unknown shop and a malformed id (same answer for all)", async () => {
-    for (const path of [`/v1/shops/${SHOP_A}/audit`, `/v1/shops/${SHOP_B}/audit`, "/v1/shops/not-a-uuid/audit"]) {
+    for (const path of [
+      `/v1/shops/${SHOP_A}/audit`,
+      `/v1/shops/${SHOP_B}/audit`,
+      "/v1/shops/not-a-uuid/audit",
+    ]) {
       const res = await get(STRANGER, path);
       expect(res.status).toBe(404);
     }
     // the owner of A and B is not a member of a third shop
-    expect((await get(OWNER, "/v1/shops/cccccccc-cccc-4ccc-8ccc-cccccccccccc/audit")).status).toBe(404);
+    expect((await get(OWNER, "/v1/shops/cccccccc-cccc-4ccc-8ccc-cccccccccccc/audit")).status).toBe(
+      404,
+    );
   });
 
   it("never reads another shop's rows: the shop id given to the store comes from the membership", async () => {
@@ -112,7 +127,15 @@ describe("GET /v1/shops/:shopId/audit", () => {
   });
 
   it("validates limit and before (422)", async () => {
-    for (const q of ["limit=0", "limit=101", "limit=abc", "limit=1.5", "before=abc", "before=-1", "before=1&before=2"]) {
+    for (const q of [
+      "limit=0",
+      "limit=101",
+      "limit=abc",
+      "limit=1.5",
+      "before=abc",
+      "before=-1",
+      "before=1&before=2",
+    ]) {
       const res = await get(OWNER, `/v1/shops/${SHOP_A}/audit?${q}`);
       expect(res.status, q).toBe(422);
     }
@@ -121,7 +144,10 @@ describe("GET /v1/shops/:shopId/audit", () => {
   it("has no write routes", async () => {
     const token = `Bearer ${await sign(OWNER)}`;
     for (const method of ["post", "put", "patch", "delete"] as const) {
-      const res = await request(app)[method](`/v1/shops/${SHOP_A}/audit`).set("Authorization", token).send({});
+      const res = await request(app)
+        [method](`/v1/shops/${SHOP_A}/audit`)
+        .set("Authorization", token)
+        .send({});
       expect([404, 405]).toContain(res.status);
     }
   });

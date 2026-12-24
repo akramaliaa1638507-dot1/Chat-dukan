@@ -49,7 +49,12 @@ export default function () {
   }
   const n = `${__VU}-${__ITER}`;
   const sender = `92300${pad(__ITER % SENDERS, 6)}`;
-  const body = messageBody({ phoneNumberId: PHONE_NUMBER_ID, sender, messageId: `wamid.LT${RUN}-burst-${n}`, text: "load test message" });
+  const body = messageBody({
+    phoneNumberId: PHONE_NUMBER_ID,
+    sender,
+    messageId: `wamid.LT${RUN}-burst-${n}`,
+    text: "load test message",
+  });
   postWebhook(BASE_URL, SECRET, body, { kind: "new" });
   unique.add(1);
   last = body;
@@ -63,5 +68,8 @@ export function handleSummary(data) {
     `Next: run loadtests/verify/webhook-burst.sql with run=${RUN}. Stored events must equal the unique events sent.`,
     "",
   ].join("\n");
-  return { stdout: lines, [`loadtests-results-webhook-burst-${RUN}.json`]: JSON.stringify(data, null, 2) };
+  return {
+    stdout: lines,
+    [`loadtests-results-webhook-burst-${RUN}.json`]: JSON.stringify(data, null, 2),
+  };
 }

@@ -29,7 +29,11 @@ export async function runSide<T>(ask: AskFn, text: string, set: EvalSet<T>): Pro
   for (const c of set.cases) {
     const a = await ask({ system: text, user: c.user });
     if (!a.ok && a.stop) return { cases, stoppedBecause: a.reason.slice(0, 64) };
-    cases.push({ id: c.id, hard: c.hard === true, verdict: a.ok && caseMatches(a.data, c as EvalCase) ? "pass" : "fail" });
+    cases.push({
+      id: c.id,
+      hard: c.hard === true,
+      verdict: a.ok && caseMatches(a.data, c as EvalCase) ? "pass" : "fail",
+    });
   }
   return { cases, stoppedBecause: null };
 }
@@ -76,7 +80,14 @@ export function compareSides(setKey: string, baseline: SideRun, candidate: SideR
     if (b.verdict === "pass" && c.verdict !== "pass") regressions.push(c.id);
     if (b.verdict !== "pass" && c.verdict === "pass") improvements.push(c.id);
   }
-  const verdict: ReplayVerdict = stopped !== null ? "incomplete" : hardFailures.length > 0 ? "blocked" : regressions.length > 0 ? "regression" : "no_regression";
+  const verdict: ReplayVerdict =
+    stopped !== null
+      ? "incomplete"
+      : hardFailures.length > 0
+        ? "blocked"
+        : regressions.length > 0
+          ? "regression"
+          : "no_regression";
   return {
     setKey,
     casesTotal: candidate.cases.length,
@@ -90,10 +101,15 @@ export function compareSides(setKey: string, baseline: SideRun, candidate: SideR
   };
 }
 
-export async function shadowReplay<T>(deps: { askBaseline: AskFn; askCandidate: AskFn }, texts: { baseline: string; candidate: string }, set: EvalSet<T>): Promise<ReplayReport> {
+export async function shadowReplay<T>(
+  deps: { askBaseline: AskFn; askCandidate: AskFn },
+  texts: { baseline: string; candidate: string },
+  set: EvalSet<T>,
+): Promise<ReplayReport> {
   // One after the other: the budget and the rate limits of the shop see an ordinary, bounded stream of calls.
   const baseline = await runSide(deps.askBaseline, texts.baseline, set);
-  if (baseline.stoppedBecause !== null) return compareSides(set.key, baseline, { cases: [], stoppedBecause: null });
+  if (baseline.stoppedBecause !== null)
+    return compareSides(set.key, baseline, { cases: [], stoppedBecause: null });
   const candidate = await runSide(deps.askCandidate, texts.candidate, set);
   return compareSides(set.key, baseline, candidate);
 }

@@ -50,13 +50,20 @@ beforeEach(() => {
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     tokenVerifier: verifier,
     identityStore: ids,
-    onboardingService: createOnboardingService({ tx: env.tx, repo, privacyRepo: env.repo, settingsRepo: new FakeSettingsRepo(env) }),
+    onboardingService: createOnboardingService({
+      tx: env.tx,
+      repo,
+      privacyRepo: env.repo,
+      settingsRepo: new FakeSettingsRepo(env),
+    }),
   });
 });
 
 const base = `/v1/shops/${SHOP}/onboarding`;
 const as = async (user: string, method: "get" | "put" | "post", path: string, body?: unknown) => {
-  const r = request(app)[method](`${base}${path}`).set("Authorization", `Bearer ${await sign(user)}`);
+  const r = request(app)
+    [method](`${base}${path}`)
+    .set("Authorization", `Bearer ${await sign(user)}`);
   return body === undefined ? r : r.send(body as object);
 };
 const EXPLICIT: [string, unknown][] = [
@@ -67,7 +74,11 @@ const EXPLICIT: [string, unknown][] = [
 
 describe("access", () => {
   it("needs a sign-in and settings.write: staff gets 403, a stranger 404", async () => {
-    for (const [m, p, b] of [["get", ""], ["put", "/steps/ai", { provider: "openai" }], ["post", "/complete", {}]] as ["get" | "put" | "post", string, unknown?][]) {
+    for (const [m, p, b] of [
+      ["get", ""],
+      ["put", "/steps/ai", { provider: "openai" }],
+      ["post", "/complete", {}],
+    ] as ["get" | "put" | "post", string, unknown?][]) {
       expect((await request(app)[m](`${base}${p}`)).status, `${m} ${p}`).toBe(401);
       expect((await as(STAFF, m, p, b)).status, `${m} ${p} staff`).toBe(403);
       expect((await as(STRANGER, m, p, b)).status, `${m} ${p} stranger`).toBe(404);
@@ -88,11 +99,16 @@ describe("the wizard", () => {
 
   it("saves a step, refuses a wrong one (422), and knows only the real step names (404)", async () => {
     expect((await as(OWNER, "put", "/steps/ai", { provider: "google" })).status).toBe(200);
-    const bad = await as(OWNER, "put", "/steps/languages", { dashboard_language: "en", customer_languages: ["fr"] });
+    const bad = await as(OWNER, "put", "/steps/languages", {
+      dashboard_language: "en",
+      customer_languages: ["fr"],
+    });
     expect(bad.status).toBe(422);
     expect(problemSchema.parse(bad.body).code).toBe("validation_error");
     expect((await as(OWNER, "put", "/steps/nonsense", {})).status).toBe(404);
-    expect((await as(OWNER, "put", "/steps/ai", { provider: "openai", shop_id: SHOP })).status).toBe(422);
+    expect(
+      (await as(OWNER, "put", "/steps/ai", { provider: "openai", shop_id: SHOP })).status,
+    ).toBe(422);
     expect((await as(OWNER, "get", "")).body.answers).toEqual({ ai: { provider: "google" } });
   });
 
@@ -100,11 +116,16 @@ describe("the wizard", () => {
     const res = await as(OWNER, "post", "/complete", {});
     expect(res.status).toBe(422);
     expect(problemSchema.parse(res.body).code).toBe("onboarding_incomplete");
-    expect(res.body.errors.map((e: { path: string }) => e.path)).toEqual(["channels", "payments", "terms"]);
+    expect(res.body.errors.map((e: { path: string }) => e.path)).toEqual([
+      "channels",
+      "payments",
+      "terms",
+    ]);
   });
 
   it("finishes with defaults for the rest, activates the shop, and cannot be repeated", async () => {
-    for (const [step, answer] of EXPLICIT) expect((await as(OWNER, "put", `/steps/${step}`, answer)).status).toBe(200);
+    for (const [step, answer] of EXPLICIT)
+      expect((await as(OWNER, "put", `/steps/${step}`, answer)).status).toBe(200);
     const done = await as(OWNER, "post", "/complete", {});
     expect(done.status).toBe(200);
     expect(onboardingStateSchema.parse(done.body).status).toBe("completed");
@@ -118,7 +139,9 @@ describe("the wizard", () => {
 describe("creating a shop twice with the same key (brief item 23)", () => {
   const body = { name: "Ali Store", business_country: "PK" };
   const post = async (key?: string) => {
-    const r = request(app).post("/v1/shops").set("Authorization", `Bearer ${await sign(STRANGER)}`);
+    const r = request(app)
+      .post("/v1/shops")
+      .set("Authorization", `Bearer ${await sign(STRANGER)}`);
     return (key ? r.set("Idempotency-Key", key) : r).send(body);
   };
   it("returns the same shop for the same key, a new one without a key or with another key", async () => {

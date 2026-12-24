@@ -2,7 +2,12 @@ import { isCountryCode } from "../registry/countries.js";
 import { CONVERSATION_LIMITS } from "../schemas/conversations.js";
 import type { ConversationSummary, SendMessageRequest } from "../schemas/conversations.js";
 import { CUSTOMER_LIMITS } from "../schemas/customers.js";
-import type { CreateAddressRequest, CreateCustomerRequest, CustomerDetail, UpdateCustomerRequest } from "../schemas/customers.js";
+import type {
+  CreateAddressRequest,
+  CreateCustomerRequest,
+  CustomerDetail,
+  UpdateCustomerRequest,
+} from "../schemas/customers.js";
 
 /**
  * Form helpers for the inbox and customer screens, shared by web and mobile (phases 19B and 19C). They only turn what a person
@@ -13,11 +18,17 @@ import type { CreateAddressRequest, CreateCustomerRequest, CustomerDetail, Updat
 export type Checked<T> = { ok: true; value: T } | { ok: false; field: string };
 
 /** The name of a conversation in a list: the customer's name, else the number, else a words fallback the caller translates. */
-export function conversationTitle(c: Pick<ConversationSummary, "customer_name" | "customer_phone">, fallback: string): string {
+export function conversationTitle(
+  c: Pick<ConversationSummary, "customer_name" | "customer_phone">,
+  fallback: string,
+): string {
   return c.customer_name?.trim() || c.customer_phone || fallback;
 }
 
-export function customerTitle(c: Pick<CustomerDetail, "display_name" | "phone_e164" | "email" | "anonymized">, fallback: string): string {
+export function customerTitle(
+  c: Pick<CustomerDetail, "display_name" | "phone_e164" | "email" | "anonymized">,
+  fallback: string,
+): string {
   if (c.anonymized) return fallback;
   return c.display_name?.trim() || c.phone_e164 || c.email || fallback;
 }
@@ -25,7 +36,8 @@ export function customerTitle(c: Pick<CustomerDetail, "display_name" | "phone_e1
 /** A reply as typed. Empty (after trimming) and over-long texts are refused before any request is sent. */
 export function replyToRequest(text: string, idempotencyKey: string): Checked<SendMessageRequest> {
   const trimmed = text.trim();
-  if (trimmed.length === 0 || trimmed.length > CONVERSATION_LIMITS.maxTextLength) return { ok: false, field: "text" };
+  if (trimmed.length === 0 || trimmed.length > CONVERSATION_LIMITS.maxTextLength)
+    return { ok: false, field: "text" };
   return { ok: true, value: { text: trimmed, idempotency_key: idempotencyKey } };
 }
 
@@ -37,7 +49,9 @@ export interface CustomerDraft {
 
 export const emptyCustomerDraft = (): CustomerDraft => ({ displayName: "", phone: "", email: "" });
 
-export function draftFromCustomer(c: Pick<CustomerDetail, "display_name" | "phone_e164" | "email">): CustomerDraft {
+export function draftFromCustomer(
+  c: Pick<CustomerDetail, "display_name" | "phone_e164" | "email">,
+): CustomerDraft {
   return { displayName: c.display_name ?? "", phone: c.phone_e164 ?? "", email: c.email ?? "" };
 }
 
@@ -46,7 +60,8 @@ const EMAIL = /^[^@\s]+@[^@\s]+$/;
 function checkFields(d: CustomerDraft): string | null {
   if (d.displayName.trim().length > CUSTOMER_LIMITS.maxNameLength) return "display_name";
   const email = d.email.trim();
-  if (email !== "" && (email.length > CUSTOMER_LIMITS.maxEmailLength || !EMAIL.test(email))) return "email";
+  if (email !== "" && (email.length > CUSTOMER_LIMITS.maxEmailLength || !EMAIL.test(email)))
+    return "email";
   const phone = d.phone.trim();
   if (phone !== "" && (phone.length < 5 || phone.length > 30)) return "phone";
   return null;
@@ -60,14 +75,24 @@ export function customerDraftToCreate(d: CustomerDraft): Checked<CreateCustomerR
   const phone = d.phone.trim();
   const email = d.email.trim();
   if (name === "" && phone === "" && email === "") return { ok: false, field: "display_name" };
-  return { ok: true, value: { ...(name ? { display_name: name } : {}), ...(phone ? { phone } : {}), ...(email ? { email: email.toLowerCase() } : {}) } };
+  return {
+    ok: true,
+    value: {
+      ...(name ? { display_name: name } : {}),
+      ...(phone ? { phone } : {}),
+      ...(email ? { email: email.toLowerCase() } : {}),
+    },
+  };
 }
 
 /**
  * Only what changed goes into the update; a field the person emptied is sent as `null` (clears it). Nothing changed is refused
  * (`field: "none"`) so the screen does not send an empty request. Clearing all three is refused here and by the server.
  */
-export function customerDraftToUpdate(original: Pick<CustomerDetail, "display_name" | "phone_e164" | "email">, d: CustomerDraft): Checked<UpdateCustomerRequest> {
+export function customerDraftToUpdate(
+  original: Pick<CustomerDetail, "display_name" | "phone_e164" | "email">,
+  d: CustomerDraft,
+): Checked<UpdateCustomerRequest> {
   const bad = checkFields(d);
   if (bad) return { ok: false, field: bad };
   const name = d.displayName.trim();
@@ -97,7 +122,15 @@ export interface AddressDraft {
 }
 
 /** The country starts as the shop's country: most customers live where the shop is. */
-export const emptyAddressDraft = (countryCode: string): AddressDraft => ({ label: "", countryCode, city: "", line1: "", line2: "", postalCode: "", isDefault: false });
+export const emptyAddressDraft = (countryCode: string): AddressDraft => ({
+  label: "",
+  countryCode,
+  city: "",
+  line1: "",
+  line2: "",
+  postalCode: "",
+  isDefault: false,
+});
 
 export function addressDraftToRequest(d: AddressDraft): Checked<CreateAddressRequest> {
   const city = d.city.trim();
@@ -127,4 +160,5 @@ export function addressDraftToRequest(d: AddressDraft): Checked<CreateAddressReq
 }
 
 /** Members who may give a conversation to somebody else. Taking one for yourself needs only messages.send. */
-export const canAssignOthers = (permissions: readonly string[]): boolean => permissions.includes("conversations.assign");
+export const canAssignOthers = (permissions: readonly string[]): boolean =>
+  permissions.includes("conversations.assign");

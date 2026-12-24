@@ -25,20 +25,44 @@ function checkTarget(t: Target, ctx: z.RefinementCtx): void {
     return;
   }
   if (!(FEATURE_FLAGS[t.flag_key].scopes as readonly string[]).includes(t.scope)) {
-    ctx.addIssue({ code: "custom", path: ["scope"], message: `this flag cannot be set for scope ${t.scope}` });
+    ctx.addIssue({
+      code: "custom",
+      path: ["scope"],
+      message: `this flag cannot be set for scope ${t.scope}`,
+    });
   }
-  if (t.scope === "global" && t.scope_value !== null) ctx.addIssue({ code: "custom", path: ["scope_value"], message: "must be null for the global scope" });
-  if (t.scope === "country" && (t.scope_value === null || !getCountry(t.scope_value))) ctx.addIssue({ code: "custom", path: ["scope_value"], message: "must be a country code of the registry" });
-  if (t.scope === "shop" && (t.scope_value === null || !UUID.test(t.scope_value))) ctx.addIssue({ code: "custom", path: ["scope_value"], message: "must be a shop id" });
+  if (t.scope === "global" && t.scope_value !== null)
+    ctx.addIssue({
+      code: "custom",
+      path: ["scope_value"],
+      message: "must be null for the global scope",
+    });
+  if (t.scope === "country" && (t.scope_value === null || !getCountry(t.scope_value)))
+    ctx.addIssue({
+      code: "custom",
+      path: ["scope_value"],
+      message: "must be a country code of the registry",
+    });
+  if (t.scope === "shop" && (t.scope_value === null || !UUID.test(t.scope_value)))
+    ctx.addIssue({ code: "custom", path: ["scope_value"], message: "must be a shop id" });
 }
 
-export const setFlagRequestSchema = z.object({ ...targetShape, enabled: z.boolean(), reason }).strict().superRefine(checkTarget);
-export const clearFlagRequestSchema = z.object({ ...targetShape, reason }).strict().superRefine(checkTarget);
+export const setFlagRequestSchema = z
+  .object({ ...targetShape, enabled: z.boolean(), reason })
+  .strict()
+  .superRefine(checkTarget);
+export const clearFlagRequestSchema = z
+  .object({ ...targetShape, reason })
+  .strict()
+  .superRefine(checkTarget);
 export type SetFlagRequest = z.infer<typeof setFlagRequestSchema>;
 export type ClearFlagRequest = z.infer<typeof clearFlagRequestSchema>;
 
 export const flagChangesQuerySchema = z
-  .object({ limit: z.coerce.number().int().min(1).max(100).optional(), before: z.string().datetime().optional() })
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    before: z.string().datetime().optional(),
+  })
   .strict();
 
 export const adminFlagRowSchema = z.object({
@@ -57,7 +81,10 @@ export const adminFlagDefinitionSchema = z.object({
   default: z.boolean(),
   description: z.string(),
 });
-export const adminFlagListSchema = z.object({ flags: z.array(adminFlagRowSchema), definitions: z.array(adminFlagDefinitionSchema) });
+export const adminFlagListSchema = z.object({
+  flags: z.array(adminFlagRowSchema),
+  definitions: z.array(adminFlagDefinitionSchema),
+});
 export const adminFlagChangeSchema = z.object({
   id: z.string().uuid(),
   flag_key: z.string(),

@@ -15,7 +15,8 @@ function fakePool(opts: { failOn?: string; failRollback?: boolean } = {}) {
     query: (text: string, values?: unknown[]) => {
       calls.push({ text, ...(values ? { values } : {}) });
       if (opts.failOn && text.includes(opts.failOn)) return Promise.reject(new Error("boom"));
-      if (opts.failRollback && text === "rollback") return Promise.reject(new Error("connection lost"));
+      if (opts.failRollback && text === "rollback")
+        return Promise.reject(new Error("connection lost"));
       return Promise.resolve({ rows: [], rowCount: 0 });
     },
     release: (broken?: boolean) => released.push(broken),
@@ -33,7 +34,12 @@ describe("createTxRunner", () => {
     await createTxRunner(f.pool).inShopTx(USER, SHOP, async (q) => {
       await q.query("select 1");
     });
-    expect(f.calls.map((c) => c.text)).toEqual(["begin", expect.stringContaining("set_config"), "select 1", "commit"]);
+    expect(f.calls.map((c) => c.text)).toEqual([
+      "begin",
+      expect.stringContaining("set_config"),
+      "select 1",
+      "commit",
+    ]);
     const set = f.calls[1]!;
     expect(set.text).toContain("set_config('app.user_id', $1, true)");
     expect(set.text).toContain("set_config('app.shop_id', $2, true)");
@@ -82,7 +88,9 @@ describe("createTxRunner", () => {
 
   it("destroys a connection whose rollback failed instead of returning it to the pool", async () => {
     const f = fakePool({ failRollback: true });
-    await expect(createTxRunner(f.pool).inShopTx(USER, SHOP, () => Promise.reject(new Error("work failed")))).rejects.toThrow("work failed");
+    await expect(
+      createTxRunner(f.pool).inShopTx(USER, SHOP, () => Promise.reject(new Error("work failed"))),
+    ).rejects.toThrow("work failed");
     expect(f.released).toEqual([true]);
   });
 

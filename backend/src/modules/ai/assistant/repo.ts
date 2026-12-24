@@ -31,17 +31,57 @@ export interface AssistantApiRepo {
   /** The shop's merchant assistant (one row per shop and kind), or null when it was never set up. */
   agent(q: Queryable, shopId: string): Promise<{ id: string; status: AgentStatus } | null>;
   /** The person's own threads, the most recently used first. */
-  listThreads(q: Queryable, shopId: string, userId: string, status: ThreadStatus | undefined, limit: number): Promise<ThreadRow[]>;
-  getThread(q: Queryable, shopId: string, userId: string, threadId: string): Promise<ThreadRow | null>;
-  createThread(q: Queryable, shopId: string, userId: string, agentId: string, title: string | null): Promise<ThreadRow>;
+  listThreads(
+    q: Queryable,
+    shopId: string,
+    userId: string,
+    status: ThreadStatus | undefined,
+    limit: number,
+  ): Promise<ThreadRow[]>;
+  getThread(
+    q: Queryable,
+    shopId: string,
+    userId: string,
+    threadId: string,
+  ): Promise<ThreadRow | null>;
+  createThread(
+    q: Queryable,
+    shopId: string,
+    userId: string,
+    agentId: string,
+    title: string | null,
+  ): Promise<ThreadRow>;
   /** Null when the thread is not the person's. `title: undefined` leaves the title alone, `null` removes it. */
-  updateThread(q: Queryable, shopId: string, userId: string, threadId: string, change: { title?: string | null; status?: ThreadStatus }): Promise<ThreadRow | null>;
+  updateThread(
+    q: Queryable,
+    shopId: string,
+    userId: string,
+    threadId: string,
+    change: { title?: string | null; status?: ThreadStatus },
+  ): Promise<ThreadRow | null>;
   deleteThread(q: Queryable, shopId: string, userId: string, threadId: string): Promise<boolean>;
   /** Messages with a number above `afterSeq`, oldest first. The caller has already checked that the thread is the person's. */
-  listMessages(q: Queryable, shopId: string, threadId: string, afterSeq: number, limit: number): Promise<MessageRow[]>;
-  messageByKey(q: Queryable, shopId: string, threadId: string, clientKey: string): Promise<MessageRow | null>;
+  listMessages(
+    q: Queryable,
+    shopId: string,
+    threadId: string,
+    afterSeq: number,
+    limit: number,
+  ): Promise<MessageRow[]>;
+  messageByKey(
+    q: Queryable,
+    shopId: string,
+    threadId: string,
+    clientKey: string,
+  ): Promise<MessageRow | null>;
   /** The next user message of the thread. Null when this client key was already used in the thread (a repeated send): nothing is written. */
-  addUserMessage(q: Queryable, shopId: string, threadId: string, text: string, clientKey: string): Promise<MessageRow | null>;
+  addUserMessage(
+    q: Queryable,
+    shopId: string,
+    threadId: string,
+    text: string,
+    clientKey: string,
+  ): Promise<MessageRow | null>;
 }
 
 const agentRow = z.object({ id: z.string(), status: z.enum(["active", "paused", "disabled"]) });
@@ -70,7 +110,10 @@ const THREAD_SELECT = `select t.id, t.title, t.status, t.created_at,
 
 export const pgAssistantApiRepo: AssistantApiRepo = {
   async agent(q, shopId) {
-    const { rows } = await q.query(`select id, status from public.ai_agents where shop_id = $1 and kind = 'merchant_assistant'`, [shopId]);
+    const { rows } = await q.query(
+      `select id, status from public.ai_agents where shop_id = $1 and kind = 'merchant_assistant'`,
+      [shopId],
+    );
     return rows[0] ? agentRow.parse(rows[0]) : null;
   },
   async listThreads(q, shopId, userId, status, limit) {
@@ -83,7 +126,10 @@ export const pgAssistantApiRepo: AssistantApiRepo = {
     return rows.map((r) => threadRow.parse(r));
   },
   async getThread(q, shopId, userId, threadId) {
-    const { rows } = await q.query(`${THREAD_SELECT} where t.id = $1 and t.shop_id = $2 and t.user_id = $3`, [threadId, shopId, userId]);
+    const { rows } = await q.query(
+      `${THREAD_SELECT} where t.id = $1 and t.shop_id = $2 and t.user_id = $3`,
+      [threadId, shopId, userId],
+    );
     return rows[0] ? threadRow.parse(rows[0]) : null;
   },
   async createThread(q, shopId, userId, agentId, title) {
@@ -104,12 +150,22 @@ export const pgAssistantApiRepo: AssistantApiRepo = {
               status = coalesce($6::text, status)
         where id = $1 and shop_id = $2 and user_id = $3
         returning id`,
-      [threadId, shopId, userId, change.title !== undefined, change.title ?? null, change.status ?? null],
+      [
+        threadId,
+        shopId,
+        userId,
+        change.title !== undefined,
+        change.title ?? null,
+        change.status ?? null,
+      ],
     );
     return rows[0] ? this.getThread(q, shopId, userId, threadId) : null;
   },
   async deleteThread(q, shopId, userId, threadId) {
-    const { rows } = await q.query<{ id: string }>(`delete from public.ai_assistant_threads where id = $1 and shop_id = $2 and user_id = $3 returning id`, [threadId, shopId, userId]);
+    const { rows } = await q.query<{ id: string }>(
+      `delete from public.ai_assistant_threads where id = $1 and shop_id = $2 and user_id = $3 returning id`,
+      [threadId, shopId, userId],
+    );
     return rows.length > 0;
   },
   async listMessages(q, shopId, threadId, afterSeq, limit) {

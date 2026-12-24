@@ -23,7 +23,9 @@ describe("AI gateway (phase 24B)", () => {
     const gatewayDir = dir.pathname;
     for (const p of walk(modules)) {
       if (p.startsWith(providerDir) || p.startsWith(gatewayDir)) continue;
-      expect(readFileSync(p, "utf8"), p).not.toMatch(/from "[^"]*\/provider\/(index|openai|anthropic|gemini|registry|from-config|route-call|circuit-breaker|http|types)\.js"/);
+      expect(readFileSync(p, "utf8"), p).not.toMatch(
+        /from "[^"]*\/provider\/(index|openai|anthropic|gemini|registry|from-config|route-call|circuit-breaker|http|types)\.js"/,
+      );
     }
   });
 
@@ -36,10 +38,15 @@ describe("AI gateway (phase 24B)", () => {
   });
 
   it("the run row has no column for prompt, answer or provider text", () => {
-    const migration = readFileSync(new URL("../../../../../supabase/migrations/20261120150000_ai_gateway.sql", import.meta.url), "utf8");
+    const migration = readFileSync(
+      new URL("../../../../../supabase/migrations/20261120150000_ai_gateway.sql", import.meta.url),
+      "utf8",
+    );
     const runs = /create table public\.ai_runs \(([^;]*)\);/s.exec(migration)?.[1] ?? "";
     expect(runs.length).toBeGreaterThan(100);
-    expect(runs).not.toMatch(/\b(prompt|answer|output_text|input_text|response|message|content|body)\b/i);
+    expect(runs).not.toMatch(
+      /\b(prompt|answer|output_text|input_text|response|message|content|body)\b/i,
+    );
     const ports = text("sql-ports.ts");
     const insert = /insert into public\.ai_runs \(([^)]*)\)/s.exec(ports)?.[1] ?? "";
     expect(insert).not.toMatch(/\b(system|user|prompt|answer|data|text)\b/i);
@@ -70,9 +77,16 @@ describe("AI gateway (phase 24B)", () => {
   });
 
   it("every migration function of the gateway has an empty search path and is granted to the worker only", () => {
-    const migration = readFileSync(new URL("../../../../../supabase/migrations/20261120150000_ai_gateway.sql", import.meta.url), "utf8");
+    const migration = readFileSync(
+      new URL("../../../../../supabase/migrations/20261120150000_ai_gateway.sql", import.meta.url),
+      "utf8",
+    );
     const fns = [...migration.matchAll(/create function (private\.\w+)\(/g)].map((m) => m[1]);
-    expect(fns.sort()).toEqual(["private.ai_budget_check", "private.ai_get_price", "private.ai_get_route"]);
+    expect(fns.sort()).toEqual([
+      "private.ai_budget_check",
+      "private.ai_get_price",
+      "private.ai_get_route",
+    ]);
     expect([...migration.matchAll(/set search_path = ''/g)]).toHaveLength(3);
     expect(migration).toMatch(/grant execute on function [^;]* to app_worker;/);
     expect(migration).not.toMatch(/grant execute on function [^;]* to [^;]*app_api/);

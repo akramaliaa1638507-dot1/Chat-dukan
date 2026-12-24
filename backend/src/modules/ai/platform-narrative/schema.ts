@@ -30,7 +30,12 @@ const jsonSchema = {
   },
 } as const;
 
-export const NARRATIVE_OUTPUT = defineOutputSchema<NarrativeAnswer>({ key: NARRATIVE_KEY, schemaName: "report_narrative", jsonSchema: jsonSchema as unknown as Record<string, unknown>, validator: narrativeSchema });
+export const NARRATIVE_OUTPUT = defineOutputSchema<NarrativeAnswer>({
+  key: NARRATIVE_KEY,
+  schemaName: "report_narrative",
+  jsonSchema: jsonSchema as unknown as Record<string, unknown>,
+  validator: narrativeSchema,
+});
 
 /** The stored text: the headline, a blank line, one dash line per point. Plain text, no markup (the check refuses markup). */
 export function composeNarrative(a: NarrativeAnswer): string {

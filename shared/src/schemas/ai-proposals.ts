@@ -5,7 +5,16 @@ import { z } from "zod";
  * `ai.approve` (and, to approve, the permission the tool itself needs). The shop and the person come from the verified membership, never from a
  * body. A decision has no body at all. A proposal holds ids, enum values and numbers only (33C-2): a screen looks names up by id.
  */
-export const PROPOSAL_STATUSES = ["proposed", "approved", "rejected", "expired", "executing", "executed", "failed", "cancelled"] as const;
+export const PROPOSAL_STATUSES = [
+  "proposed",
+  "approved",
+  "rejected",
+  "expired",
+  "executing",
+  "executed",
+  "failed",
+  "cancelled",
+] as const;
 export const proposalStatusSchema = z.enum(PROPOSAL_STATUSES);
 export type ProposalStatus = z.infer<typeof proposalStatusSchema>;
 
@@ -50,7 +59,9 @@ export type ProposalItem = z.infer<typeof proposalItemSchema>;
 export const proposalListSchema = z.object({ items: z.array(proposalItemSchema) });
 export type ProposalList = z.infer<typeof proposalListSchema>;
 
-export const proposalListQuerySchema = z.object({ status: proposalStatusSchema.optional() }).strict();
+export const proposalListQuerySchema = z
+  .object({ status: proposalStatusSchema.optional() })
+  .strict();
 export type ProposalListQuery = z.infer<typeof proposalListQuerySchema>;
 
 export const PROPOSAL_DECISIONS = ["approve", "reject", "cancel"] as const;

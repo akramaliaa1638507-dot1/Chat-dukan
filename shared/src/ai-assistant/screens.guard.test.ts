@@ -5,13 +5,29 @@ import { ur } from "../i18n/resources/ur.js";
 import { NAV_ITEMS } from "../navigation/nav.js";
 
 // Text checks over the merchant assistant screens of phase 33B-3a (web) and 33B-3b (phone). No browser, no phone.
-const panel = readFileSync(new URL("../../../frontend/app/assistant-panel.tsx", import.meta.url), "utf8");
-const mobile = readFileSync(new URL("../../../mobile/src/components/assistant-panel.tsx", import.meta.url), "utf8");
-const shell = readFileSync(new URL("../../../mobile/src/components/mobile-shell.tsx", import.meta.url), "utf8");
-const page = readFileSync(new URL("../../../frontend/app/dashboard/assistant/page.tsx", import.meta.url), "utf8");
+const panel = readFileSync(
+  new URL("../../../frontend/app/assistant-panel.tsx", import.meta.url),
+  "utf8",
+);
+const mobile = readFileSync(
+  new URL("../../../mobile/src/components/assistant-panel.tsx", import.meta.url),
+  "utf8",
+);
+const shell = readFileSync(
+  new URL("../../../mobile/src/components/mobile-shell.tsx", import.meta.url),
+  "utf8",
+);
+const page = readFileSync(
+  new URL("../../../frontend/app/dashboard/assistant/page.tsx", import.meta.url),
+  "utf8",
+);
 const hooks = readFileSync(new URL("../hooks/use-ai-assistant.ts", import.meta.url), "utf8");
-const endpoints = readFileSync(new URL("../api/ai-assistant-endpoints.ts", import.meta.url), "utf8");
-const bag = (r: unknown, path: string): unknown => path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], r);
+const endpoints = readFileSync(
+  new URL("../api/ai-assistant-endpoints.ts", import.meta.url),
+  "utf8",
+);
+const bag = (r: unknown, path: string): unknown =>
+  path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], r);
 
 describe("assistant screen (phase 33B-3a)", () => {
   it("only people with ai.use see it, and the text is shown as text", () => {
@@ -62,7 +78,14 @@ describe("assistant screen (phase 33B-3a)", () => {
   it("every text key the panel uses exists in English and Urdu, and Urdu differs from English", () => {
     const keys = new Set<string>(["nav.assistant"]);
     for (const m of panel.matchAll(/t\("(aiAssistant\.[A-Za-z.]+)"/g)) keys.add(m[1]!);
-    for (const e of ["thread_not_found", "thread_archived", "thread_full", "assistant_unavailable", "message_conflict"]) keys.add(`errors.${e}`);
+    for (const e of [
+      "thread_not_found",
+      "thread_archived",
+      "thread_full",
+      "assistant_unavailable",
+      "message_conflict",
+    ])
+      keys.add(`errors.${e}`);
     expect(keys.size).toBeGreaterThan(20);
     for (const k of keys) {
       const e = bag(en, k);

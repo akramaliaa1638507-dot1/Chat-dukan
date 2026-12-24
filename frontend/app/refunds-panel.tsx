@@ -1,8 +1,22 @@
 "use client";
 
-import { REFUND_FILTERS, actionNeedsReason, checkReason, formatMoney, refundActions, refundFilterQuery } from "@chatdukan/shared";
+import {
+  REFUND_FILTERS,
+  actionNeedsReason,
+  checkReason,
+  formatMoney,
+  refundActions,
+  refundFilterQuery,
+} from "@chatdukan/shared";
 import type { RefundAction, RefundFilter, RefundResponse, ShopMembership } from "@chatdukan/shared";
-import { useActiveShop, useApproveRefund, useCompleteRefund, useFailRefund, useRefunds, useRejectRefund } from "@chatdukan/shared/hooks";
+import {
+  useActiveShop,
+  useApproveRefund,
+  useCompleteRefund,
+  useFailRefund,
+  useRefunds,
+  useRejectRefund,
+} from "@chatdukan/shared/hooks";
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 
@@ -18,7 +32,12 @@ const plainButton = "self-start rounded border border-slate-300 px-3 py-1 disabl
  */
 export function RefundsPanel() {
   const { activeShop } = useActiveShop();
-  if (!activeShop || activeShop.status === "onboarding" || !activeShop.permissions.includes("payments.read")) return null;
+  if (
+    !activeShop ||
+    activeShop.status === "onboarding" ||
+    !activeShop.permissions.includes("payments.read")
+  )
+    return null;
   return <Refunds shop={activeShop} />;
 }
 
@@ -34,15 +53,34 @@ function Refunds({ shop }: { shop: ShopMembership }) {
       <p>{t("refunds.intro")}</p>
       <div className="flex flex-wrap items-center gap-2">
         {REFUND_FILTERS.map((f) => (
-          <button key={f} type="button" aria-pressed={filter === f} onClick={() => { setFilter(f); setNotice(null); }} className={`${plainButton} ${filter === f ? "bg-slate-100 font-medium" : ""}`}>
+          <button
+            key={f}
+            type="button"
+            aria-pressed={filter === f}
+            onClick={() => {
+              setFilter(f);
+              setNotice(null);
+            }}
+            className={`${plainButton} ${filter === f ? "bg-slate-100 font-medium" : ""}`}
+          >
             {t(`refunds.filter.${f}`)}
           </button>
         ))}
-        <button type="button" onClick={() => void list.refetch()} className={plainButton}>{t("refunds.refresh")}</button>
+        <button type="button" onClick={() => void list.refetch()} className={plainButton}>
+          {t("refunds.refresh")}
+        </button>
       </div>
-      {notice && <p role="status" className="rounded bg-slate-100 p-2">{notice}</p>}
+      {notice && (
+        <p role="status" className="rounded bg-slate-100 p-2">
+          {notice}
+        </p>
+      )}
       {list.isPending && <p>{t("refunds.loading")}</p>}
-      {list.isError && <p role="alert" className="text-red-700">{errorMessage(list.error)}</p>}
+      {list.isError && (
+        <p role="alert" className="text-red-700">
+          {errorMessage(list.error)}
+        </p>
+      )}
       {list.data && rows.length === 0 && <p>{t(`refunds.empty.${filter}`)}</p>}
       <ul className="flex flex-col gap-3">
         {rows.map((r) => (
@@ -55,7 +93,15 @@ function Refunds({ shop }: { shop: ShopMembership }) {
   );
 }
 
-function RefundCard({ shop, refund, onDone }: { shop: ShopMembership; refund: RefundResponse; onDone: (message: string) => void }) {
+function RefundCard({
+  shop,
+  refund,
+  onDone,
+}: {
+  shop: ShopMembership;
+  refund: RefundResponse;
+  onDone: (message: string) => void;
+}) {
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
   const { t } = useTranslation();
@@ -75,9 +121,13 @@ function RefundCard({ shop, refund, onDone }: { shop: ShopMembership; refund: Re
     const v = refund.version;
     if (actionNeedsReason(a)) {
       const check = checkReason(reason);
-      if (!check.ok) { setReasonError(t("refunds.reasonRequired")); return; }
+      if (!check.ok) {
+        setReasonError(t("refunds.reasonRequired"));
+        return;
+      }
       setReasonError(null);
-      if (a === "reject") reject.mutate({ id: refund.id, expectedVersion: v, reason: check.reason }, done);
+      if (a === "reject")
+        reject.mutate({ id: refund.id, expectedVersion: v, reason: check.reason }, done);
       else fail.mutate({ id: refund.id, expectedVersion: v, reason: check.reason }, done);
       return;
     }
@@ -88,35 +138,75 @@ function RefundCard({ shop, refund, onDone }: { shop: ShopMembership; refund: Re
   return (
     <div className="flex flex-col gap-2 rounded border border-slate-300 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">{t("refunds.order")} {refund.order_id.slice(0, 8)}</span>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">{t(`refunds.status.${refund.status}`)}</span>
+        <span className="font-medium">
+          {t("refunds.order")} {refund.order_id.slice(0, 8)}
+        </span>
+        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">
+          {t(`refunds.status.${refund.status}`)}
+        </span>
       </div>
-      <p className="text-xl font-semibold">{formatMoney({ amount_minor: refund.amount_minor, currency: refund.currency }, language)}</p>
+      <p className="text-xl font-semibold">
+        {formatMoney({ amount_minor: refund.amount_minor, currency: refund.currency }, language)}
+      </p>
       {/* the reason texts are the ones of the refund advice screen: the same codes */}
-      <p>{t("refunds.reason")}: {t(`recommendations.reasons.${refund.reason_code}`)}</p>
+      <p>
+        {t("refunds.reason")}: {t(`recommendations.reasons.${refund.reason_code}`)}
+      </p>
       <p className="text-xs text-slate-600">{t(`refunds.by.${refund.requested_by}`)}</p>
-      {refund.status_reason && <p>{t("refunds.givenReason")}: {refund.status_reason}</p>}
-      {refund.status === "approved" && <p className="text-xs text-slate-600">{t(refund.mode === "manual" ? "refunds.noteManual" : "refunds.noteGateway")}</p>}
-      {actions.length === 0 && (refund.status === "requested" || refund.status === "approved") && !shop.permissions.includes("refunds.approve") && <p>{t("refunds.readOnly")}</p>}
+      {refund.status_reason && (
+        <p>
+          {t("refunds.givenReason")}: {refund.status_reason}
+        </p>
+      )}
+      {refund.status === "approved" && (
+        <p className="text-xs text-slate-600">
+          {t(refund.mode === "manual" ? "refunds.noteManual" : "refunds.noteGateway")}
+        </p>
+      )}
+      {actions.length === 0 &&
+        (refund.status === "requested" || refund.status === "approved") &&
+        !shop.permissions.includes("refunds.approve") && <p>{t("refunds.readOnly")}</p>}
       {actions.length > 0 && (
         <div className="flex flex-col gap-2">
           {needsReason && (
             <label className="flex flex-col gap-1">
               <span>{t("refunds.reasonLabel")}</span>
-              <input value={reason} onChange={(e) => { setReason(e.target.value); setReasonError(null); }} maxLength={500} className={input} />
+              <input
+                value={reason}
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  setReasonError(null);
+                }}
+                maxLength={500}
+                className={input}
+              />
             </label>
           )}
-          {reasonError && <p role="alert" className="text-red-700">{reasonError}</p>}
+          {reasonError && (
+            <p role="alert" className="text-red-700">
+              {reasonError}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             {actions.map((a) => (
-              <button key={a} type="button" disabled={busy} onClick={() => run(a)} className={a === "approve" || a === "complete" ? button : plainButton}>
+              <button
+                key={a}
+                type="button"
+                disabled={busy}
+                onClick={() => run(a)}
+                className={a === "approve" || a === "complete" ? button : plainButton}
+              >
                 {busy ? t("refunds.working") : t(`refunds.${a}`)}
               </button>
             ))}
           </div>
         </div>
       )}
-      {failure && <p role="alert" className="text-red-700">{errorMessage(failure)}</p>}
+      {failure && (
+        <p role="alert" className="text-red-700">
+          {errorMessage(failure)}
+        </p>
+      )}
     </div>
   );
 }

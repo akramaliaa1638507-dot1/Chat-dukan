@@ -1,5 +1,11 @@
 import { budgetListSchema, killSwitchListSchema, usageSchema } from "../schemas/ai-limits.js";
-import type { BudgetList, KillSwitchList, SetBudgetRequest, SetKillSwitchRequest, Usage } from "../schemas/ai-limits.js";
+import type {
+  BudgetList,
+  KillSwitchList,
+  SetBudgetRequest,
+  SetKillSwitchRequest,
+  Usage,
+} from "../schemas/ai-limits.js";
 import type { ApiClient } from "./client.js";
 
 const base = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/ai/limits`;
@@ -11,12 +17,20 @@ export function getAiUsage(client: ApiClient, shopId: string, days: number): Pro
 export function listAiBudgets(client: ApiClient, shopId: string): Promise<BudgetList> {
   return client.get(`${base(shopId)}/budgets`, budgetListSchema);
 }
-export function setAiBudget(client: ApiClient, shopId: string, body: SetBudgetRequest): Promise<BudgetList> {
+export function setAiBudget(
+  client: ApiClient,
+  shopId: string,
+  body: SetBudgetRequest,
+): Promise<BudgetList> {
   return client.put(`${base(shopId)}/budgets`, body, budgetListSchema);
 }
 export function listAiSwitches(client: ApiClient, shopId: string): Promise<KillSwitchList> {
   return client.get(`${base(shopId)}/kill-switches`, killSwitchListSchema);
 }
-export function setAiSwitch(client: ApiClient, shopId: string, body: SetKillSwitchRequest): Promise<KillSwitchList> {
+export function setAiSwitch(
+  client: ApiClient,
+  shopId: string,
+  body: SetKillSwitchRequest,
+): Promise<KillSwitchList> {
   return client.put(`${base(shopId)}/kill-switches`, body, killSwitchListSchema);
 }

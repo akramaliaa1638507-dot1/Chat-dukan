@@ -60,21 +60,117 @@ export const QUEUE = {
 } as const;
 
 export const QUEUES: readonly QueueDef[] = [
-  { name: QUEUE.outboxDeliver, scope: "shop", source: "outbox", concurrency: 8, timeoutSeconds: 60 },
-  { name: QUEUE.webhookProcess, scope: "shop", source: "webhook", concurrency: 8, timeoutSeconds: 60 },
+  {
+    name: QUEUE.outboxDeliver,
+    scope: "shop",
+    source: "outbox",
+    concurrency: 8,
+    timeoutSeconds: 60,
+  },
+  {
+    name: QUEUE.webhookProcess,
+    scope: "shop",
+    source: "webhook",
+    concurrency: 8,
+    timeoutSeconds: 60,
+  },
   { name: QUEUE.agentRun, scope: "shop", source: "outbox", concurrency: 4, timeoutSeconds: 300 },
-  { name: QUEUE.stockExpire, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 120, cron: "* * * * *" },
-  { name: QUEUE.stockDrift, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 1800, cron: "30 2 * * *" },
-  { name: QUEUE.purgePayloads, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 300, cron: "15 3 * * *" },
-  { name: QUEUE.purgeOutbox, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 300, cron: "20 3 * * *" },
-  { name: QUEUE.purgeRequestKeys, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 120, cron: "25 3 * * *" },
-  { name: QUEUE.rewrapCredentials, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 600, cron: "40 3 * * *" },
-  { name: QUEUE.queueStats, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 60, cron: "*/5 * * * *" },
-  { name: QUEUE.retention, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 1800, cron: "50 3 * * *" },
-  { name: QUEUE.mediaDelete, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 600, cron: "*/10 * * * *" },
-  { name: QUEUE.proposalSweep, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 300, cron: "*/5 * * * *" },
-  { name: QUEUE.platformReports, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 1200, cron: "30 5 * * *" },
-  { name: QUEUE.accountErase, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 600, cron: "*/15 * * * *" },
+  {
+    name: QUEUE.stockExpire,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 120,
+    cron: "* * * * *",
+  },
+  {
+    name: QUEUE.stockDrift,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 1800,
+    cron: "30 2 * * *",
+  },
+  {
+    name: QUEUE.purgePayloads,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 300,
+    cron: "15 3 * * *",
+  },
+  {
+    name: QUEUE.purgeOutbox,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 300,
+    cron: "20 3 * * *",
+  },
+  {
+    name: QUEUE.purgeRequestKeys,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 120,
+    cron: "25 3 * * *",
+  },
+  {
+    name: QUEUE.rewrapCredentials,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 600,
+    cron: "40 3 * * *",
+  },
+  {
+    name: QUEUE.queueStats,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 60,
+    cron: "*/5 * * * *",
+  },
+  {
+    name: QUEUE.retention,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 1800,
+    cron: "50 3 * * *",
+  },
+  {
+    name: QUEUE.mediaDelete,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 600,
+    cron: "*/10 * * * *",
+  },
+  {
+    name: QUEUE.proposalSweep,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 300,
+    cron: "*/5 * * * *",
+  },
+  {
+    name: QUEUE.platformReports,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 1200,
+    cron: "30 5 * * *",
+  },
+  {
+    name: QUEUE.accountErase,
+    scope: "platform",
+    source: "schedule",
+    concurrency: 1,
+    timeoutSeconds: 600,
+    cron: "*/15 * * * *",
+  },
 ];
 
 export const queueDef = (name: string): QueueDef | undefined => QUEUES.find((q) => q.name === name);
@@ -90,7 +186,9 @@ export const leaseSecondsFor = (def: QueueDef): number => def.timeoutSeconds + L
 export const CLAIM_MAX_ATTEMPTS = 10;
 
 /** The data of a job that runs one row. Strict: an unknown key is a bug, not something to ignore. */
-export const rowJobDataSchema = z.object({ eventId: z.string().uuid(), shopId: z.string().uuid() }).strict();
+export const rowJobDataSchema = z
+  .object({ eventId: z.string().uuid(), shopId: z.string().uuid() })
+  .strict();
 export type RowJobData = z.infer<typeof rowJobDataSchema>;
 
 export const scheduledJobDataSchema = z.object({}).strict();

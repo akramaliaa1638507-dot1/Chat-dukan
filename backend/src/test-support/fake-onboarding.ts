@@ -20,12 +20,15 @@ export class FakeOnboardingRepo implements OnboardingRepo {
   constructor(private readonly env: FakePrivacyEnv) {}
 
   private get rows(): Record<string, Stored> {
-    return ((this.env.state["onboarding"] ??= {}) as Record<string, Stored>);
+    return (this.env.state["onboarding"] ??= {}) as Record<string, Stored>;
   }
 
   /** Shops and their status as the database would hold them. */
   get shops(): Record<string, { status: string; language?: string; currency?: string }> {
-    return ((this.env.state["shops"] ??= {}) as Record<string, { status: string; language?: string; currency?: string }>);
+    return (this.env.state["shops"] ??= {}) as Record<
+      string,
+      { status: string; language?: string; currency?: string }
+    >;
   }
 
   private toRow(s: Stored): OnboardingRow {
@@ -44,7 +47,12 @@ export class FakeOnboardingRepo implements OnboardingRepo {
     return Promise.resolve(this.toRow(s));
   }
 
-  markComplete(_q: Queryable, shopId: string, userId: string, answers: Record<string, unknown>): Promise<void> {
+  markComplete(
+    _q: Queryable,
+    shopId: string,
+    userId: string,
+    answers: Record<string, unknown>,
+  ): Promise<void> {
     const s = (this.rows[shopId] ??= { answers: {}, completedAt: null, completedBy: null });
     if (s.completedAt) return Promise.reject(new OnboardingFrozenError());
     s.answers = structuredClone(answers);
@@ -53,8 +61,16 @@ export class FakeOnboardingRepo implements OnboardingRepo {
     return Promise.resolve();
   }
 
-  recordTermsAcceptance(_q: Queryable, shopId: string, userId: string, versions: { terms: string; privacy: string }): Promise<void> {
-    for (const [purpose, v] of [["terms", versions.terms], ["privacy_notice", versions.privacy]] as const) {
+  recordTermsAcceptance(
+    _q: Queryable,
+    shopId: string,
+    userId: string,
+    versions: { terms: string; privacy: string },
+  ): Promise<void> {
+    for (const [purpose, v] of [
+      ["terms", versions.terms],
+      ["privacy_notice", versions.privacy],
+    ] as const) {
       this.env.consents.push({
         id: String(this.env.consents.length + 1),
         shop_id: shopId,

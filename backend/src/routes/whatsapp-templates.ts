@@ -1,6 +1,11 @@
 import { Router } from "express";
 import type { Request, RequestHandler } from "express";
-import { createWhatsAppTemplateRequestSchema, sendMessageResultSchema, sendWhatsAppTemplateRequestSchema, whatsAppTemplatesSchema } from "@chatdukan/shared";
+import {
+  createWhatsAppTemplateRequestSchema,
+  sendMessageResultSchema,
+  sendWhatsAppTemplateRequestSchema,
+  whatsAppTemplatesSchema,
+} from "@chatdukan/shared";
 import { getAuth } from "../auth/require-auth.js";
 import { getShop, requireShop } from "../identity/middleware.js";
 import type { IdentityStore } from "../identity/store.js";
@@ -22,36 +27,92 @@ export function whatsAppTemplatesRouter(
   const router = Router({ mergeParams: true });
   const shopOf = (req: Request): { id: string } => ({ id: getShop(req).id });
   const invalid = (issues: { path: PropertyKey[]; message: string }[]): HttpError =>
-    new HttpError(422, "validation_error", "Validation failed", undefined, {}, issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })));
+    new HttpError(
+      422,
+      "validation_error",
+      "Validation failed",
+      undefined,
+      {},
+      issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })),
+    );
 
-  router.get("/templates", requireShop(identity, "integrations.manage"), limits.shop, limits.settings, async (req, res) => {
-    res.json(whatsAppTemplatesSchema.parse(await templates.list(getAuth(req).userId, shopOf(req))));
-  });
+  router.get(
+    "/templates",
+    requireShop(identity, "integrations.manage"),
+    limits.shop,
+    limits.settings,
+    async (req, res) => {
+      res.json(
+        whatsAppTemplatesSchema.parse(await templates.list(getAuth(req).userId, shopOf(req))),
+      );
+    },
+  );
 
   // Phase 22E: the picker in the inbox is used by staff who send messages, who need not manage integrations. Approved templates only.
-  router.get("/templates/approved", requireShop(identity, "messages.send"), limits.shop, limits.conversations, async (req, res) => {
-    res.json(whatsAppTemplatesSchema.parse(await templates.listApproved(getAuth(req).userId, shopOf(req))));
-  });
+  router.get(
+    "/templates/approved",
+    requireShop(identity, "messages.send"),
+    limits.shop,
+    limits.conversations,
+    async (req, res) => {
+      res.json(
+        whatsAppTemplatesSchema.parse(
+          await templates.listApproved(getAuth(req).userId, shopOf(req)),
+        ),
+      );
+    },
+  );
 
-  router.post("/templates", requireShop(identity, "integrations.manage"), limits.shop, limits.settings, async (req, res) => {
-    const parsed = createWhatsAppTemplateRequestSchema.safeParse(req.body);
-    if (!parsed.success) throw invalid(parsed.error.issues);
-    res.status(201).json(whatsAppTemplatesSchema.parse(await templates.create(getAuth(req).userId, shopOf(req), parsed.data, req.requestId)));
-  });
+  router.post(
+    "/templates",
+    requireShop(identity, "integrations.manage"),
+    limits.shop,
+    limits.settings,
+    async (req, res) => {
+      const parsed = createWhatsAppTemplateRequestSchema.safeParse(req.body);
+      if (!parsed.success) throw invalid(parsed.error.issues);
+      res
+        .status(201)
+        .json(
+          whatsAppTemplatesSchema.parse(
+            await templates.create(getAuth(req).userId, shopOf(req), parsed.data, req.requestId),
+          ),
+        );
+    },
+  );
 
-  router.post("/templates/sync", requireShop(identity, "integrations.manage"), limits.shop, limits.settings, async (req, res) => {
-    res.json(whatsAppTemplatesSchema.parse(await templates.sync(getAuth(req).userId, shopOf(req))));
-  });
+  router.post(
+    "/templates/sync",
+    requireShop(identity, "integrations.manage"),
+    limits.shop,
+    limits.settings,
+    async (req, res) => {
+      res.json(
+        whatsAppTemplatesSchema.parse(await templates.sync(getAuth(req).userId, shopOf(req))),
+      );
+    },
+  );
 
-  router.post("/conversations/:conversationId/template", requireShop(identity, "messages.send"), limits.shop, limits.conversations, async (req, res) => {
-    const parsed = sendWhatsAppTemplateRequestSchema.safeParse(req.body);
-    if (!parsed.success) throw invalid(parsed.error.issues);
-    const shop = getShop(req);
-    const result = sendMessageResultSchema.parse(
-      await conversations.sendTemplate(getAuth(req).userId, { id: shop.id, canAssign: shop.permissions.includes("conversations.assign") }, String(req.params["conversationId"]), parsed.data),
-    );
-    res.status(result.replayed ? 200 : 201).json(result);
-  });
+  router.post(
+    "/conversations/:conversationId/template",
+    requireShop(identity, "messages.send"),
+    limits.shop,
+    limits.conversations,
+    async (req, res) => {
+      const parsed = sendWhatsAppTemplateRequestSchema.safeParse(req.body);
+      if (!parsed.success) throw invalid(parsed.error.issues);
+      const shop = getShop(req);
+      const result = sendMessageResultSchema.parse(
+        await conversations.sendTemplate(
+          getAuth(req).userId,
+          { id: shop.id, canAssign: shop.permissions.includes("conversations.assign") },
+          String(req.params["conversationId"]),
+          parsed.data,
+        ),
+      );
+      res.status(result.replayed ? 200 : 201).json(result);
+    },
+  );
 
   return router;
 }

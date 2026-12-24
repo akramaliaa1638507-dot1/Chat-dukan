@@ -12,15 +12,25 @@ const VERSION = "v1";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function sign(secret: string, shopId: string, visitorId: string): string {
-  return createHmac("sha256", secret).update(`web_chat\u0000${shopId}\u0000${visitorId}`).digest("base64url");
+  return createHmac("sha256", secret)
+    .update(`web_chat\u0000${shopId}\u0000${visitorId}`)
+    .digest("base64url");
 }
 
-export function issueVisitorToken(secret: string, shopId: string, visitorId: string = randomUUID()): string {
+export function issueVisitorToken(
+  secret: string,
+  shopId: string,
+  visitorId: string = randomUUID(),
+): string {
   return `${VERSION}.${visitorId}.${sign(secret, shopId, visitorId)}`;
 }
 
 /** The visitor id when the token is genuine and made for this shop, otherwise null. Never throws on garbage. */
-export function verifyVisitorToken(secret: string, shopId: string, token: string | undefined): string | null {
+export function verifyVisitorToken(
+  secret: string,
+  shopId: string,
+  token: string | undefined,
+): string | null {
   if (typeof token !== "string" || token.length > 200) return null;
   const parts = token.split(".");
   if (parts.length !== 3 || parts[0] !== VERSION) return null;

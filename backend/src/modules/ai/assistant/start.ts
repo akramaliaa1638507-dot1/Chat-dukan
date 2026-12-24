@@ -33,7 +33,10 @@ export interface AssistantStartReads {
 
 export const pgAssistantStartReads: AssistantStartReads = {
   async agentActive(q, shopId, agentId) {
-    const { rows } = await q.query<{ status: string }>(`select status from public.ai_agents where id = $1 and shop_id = $2 and kind = 'merchant_assistant'`, [agentId, shopId]);
+    const { rows } = await q.query<{ status: string }>(
+      `select status from public.ai_agents where id = $1 and shop_id = $2 and kind = 'merchant_assistant'`,
+      [agentId, shopId],
+    );
     return rows[0]?.status === "active";
   },
 };
@@ -53,7 +56,8 @@ export function createAssistantStartHandler(deps: {
       if (!thread || thread.status !== "open") return "gone" as const;
       const m = await deps.assistant.message(q, ctx.shopId, messageId);
       if (!m || m.threadId !== threadId || m.role !== "user") return "gone" as const;
-      if (!(await deps.reads.agentActive(q, ctx.shopId, thread.agentId))) return "inactive" as const;
+      if (!(await deps.reads.agentActive(q, ctx.shopId, thread.agentId)))
+        return "inactive" as const;
       const r = await start(ctx.outbox, q, {
         shopId: ctx.shopId,
         agentId: thread.agentId,

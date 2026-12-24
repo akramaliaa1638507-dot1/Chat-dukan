@@ -1,4 +1,9 @@
-import type { CreateMemoryRequest, MemoryItem, MemoryList, UpdateMemoryRequest } from "@chatdukan/shared";
+import type {
+  CreateMemoryRequest,
+  MemoryItem,
+  MemoryList,
+  UpdateMemoryRequest,
+} from "@chatdukan/shared";
 import { MEMORY_LIMITS } from "@chatdukan/shared";
 import { writeAudit } from "../../../audit/audit-log.js";
 import type { TxRunner } from "../../../db/pool.js";
@@ -7,13 +12,27 @@ import type { MemoryRepo, MemoryRow } from "./repo.js";
 
 export interface MemoryService {
   list(userId: string, shop: { id: string }): Promise<MemoryList>;
-  add(userId: string, shop: { id: string }, body: CreateMemoryRequest, requestId?: string): Promise<MemoryItem>;
-  update(userId: string, shop: { id: string }, itemId: string, body: UpdateMemoryRequest, requestId?: string): Promise<MemoryItem>;
+  add(
+    userId: string,
+    shop: { id: string },
+    body: CreateMemoryRequest,
+    requestId?: string,
+  ): Promise<MemoryItem>;
+  update(
+    userId: string,
+    shop: { id: string },
+    itemId: string,
+    body: UpdateMemoryRequest,
+    requestId?: string,
+  ): Promise<MemoryItem>;
   remove(userId: string, shop: { id: string }, itemId: string, requestId?: string): Promise<void>;
 }
 
 const unavailable = <T extends object>(): T =>
-  new Proxy({} as T, { get: () => () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")) });
+  new Proxy({} as T, {
+    get: () => () =>
+      Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured")),
+  });
 export const unavailableMemoryService: MemoryService = unavailable<MemoryService>();
 
 const notFound = (): HttpError => new HttpError(404, "memory_not_found", "Memory item not found");
@@ -34,17 +53,26 @@ export const toMemoryItem = (r: MemoryRow): MemoryItem => ({
  * the error handler (a 500 with no detail).
  */
 export function mapMemoryDbError(err: unknown): unknown {
-  const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+  const code =
+    typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
   switch (code) {
     case "CD030":
     case "CD033":
       return new HttpError(403, "forbidden", "You may not change the memory of this shop");
     case "CD036":
-      return new HttpError(409, "memory_full", "The memory of this shop is full, delete an item first");
+      return new HttpError(
+        409,
+        "memory_full",
+        "The memory of this shop is full, delete an item first",
+      );
     case "23505":
       return new HttpError(409, "memory_exists", "This memory item already exists");
     case "23514":
-      return new HttpError(422, "validation_error", "The text does not meet the rules of the memory");
+      return new HttpError(
+        422,
+        "validation_error",
+        "The text does not meet the rules of the memory",
+      );
     default:
       return err;
   }
@@ -59,23 +87,41 @@ export function mapMemoryDbError(err: unknown): unknown {
  */
 export function createMemoryService(deps: { tx: TxRunner; repo: MemoryRepo }): MemoryService {
   const { tx, repo } = deps;
-  const run = <T>(userId: string, shop: { id: string }, fn: (q: Parameters<MemoryRepo["list"]>[0]) => Promise<T>): Promise<T> =>
+  const run = <T>(
+    userId: string,
+    shop: { id: string },
+    fn: (q: Parameters<MemoryRepo["list"]>[0]) => Promise<T>,
+  ): Promise<T> =>
     tx.inShopTx(userId, shop.id, fn).catch((err: unknown) => {
       throw mapMemoryDbError(err);
     });
 
   return {
     list: (userId, shop) =>
-      run(userId, shop, async (q) => ({ items: (await repo.list(q, shop.id)).map(toMemoryItem), max_items: MEMORY_LIMITS.maxItems })),
+      run(userId, shop, async (q) => ({
+        items: (await repo.list(q, shop.id)).map(toMemoryItem),
+        max_items: MEMORY_LIMITS.maxItems,
+      })),
 
     add: (userId, shop, body, requestId) =>
       run(userId, shop, async (q) => {
         await repo.purgeExpired(q, shop.id, MEMORY_LIMITS.purgeAfterDays);
-        const row = await repo.add(q, shop.id, userId, { kind: body.kind, content: body.content }, MEMORY_LIMITS.defaultMonths);
+        const row = await repo.add(
+          q,
+          shop.id,
+          userId,
+          { kind: body.kind, content: body.content },
+          MEMORY_LIMITS.defaultMonths,
+        );
         if (!row) throw new HttpError(409, "memory_exists", "This memory item already exists");
         await writeAudit(q, {
-          shopId: shop.id, actor: { type: "user", id: userId }, action: "ai.memory.add", entityType: "ai_memory_item", entityId: row.id,
-          before: null, after: { kind: row.kind, length: row.content.length },
+          shopId: shop.id,
+          actor: { type: "user", id: userId },
+          action: "ai.memory.add",
+          entityType: "ai_memory_item",
+          entityId: row.id,
+          before: null,
+          after: { kind: row.kind, length: row.content.length },
           ...(requestId ? { requestId } : {}),
         });
         return toMemoryItem(row);
@@ -90,9 +136,18 @@ export function createMemoryService(deps: { tx: TxRunner; repo: MemoryRepo }): M
         });
         if (!row) throw notFound();
         await writeAudit(q, {
-          shopId: shop.id, actor: { type: "user", id: userId }, action: "ai.memory.update", entityType: "ai_memory_item", entityId: row.id,
+          shopId: shop.id,
+          actor: { type: "user", id: userId },
+          action: "ai.memory.update",
+          entityType: "ai_memory_item",
+          entityId: row.id,
           before: null,
-          after: { kind: row.kind, length: row.content.length, text_changed: body.content !== undefined, renewed: body.renew === true },
+          after: {
+            kind: row.kind,
+            length: row.content.length,
+            text_changed: body.content !== undefined,
+            renewed: body.renew === true,
+          },
           ...(requestId ? { requestId } : {}),
         });
         return toMemoryItem(row);
@@ -102,8 +157,13 @@ export function createMemoryService(deps: { tx: TxRunner; repo: MemoryRepo }): M
       run(userId, shop, async (q) => {
         if (!(await repo.remove(q, shop.id, itemId))) throw notFound();
         await writeAudit(q, {
-          shopId: shop.id, actor: { type: "user", id: userId }, action: "ai.memory.delete", entityType: "ai_memory_item", entityId: itemId,
-          before: null, after: null,
+          shopId: shop.id,
+          actor: { type: "user", id: userId },
+          action: "ai.memory.delete",
+          entityType: "ai_memory_item",
+          entityId: itemId,
+          before: null,
+          after: null,
           ...(requestId ? { requestId } : {}),
         });
       }),

@@ -38,7 +38,9 @@ export class AiRouteError extends Error {
     readonly fallback: AiProviderError | null,
     readonly attempts: number,
   ) {
-    super(`ai route failed: primary ${primary.kind} ${primary.reason}${fallback ? `, fallback ${fallback.kind} ${fallback.reason}` : ""}`);
+    super(
+      `ai route failed: primary ${primary.kind} ${primary.reason}${fallback ? `, fallback ${fallback.kind} ${fallback.reason}` : ""}`,
+    );
   }
   /** The kind that decides what the caller does next: a permanent primary stays permanent. */
   get kind(): AiProviderError["kind"] {
@@ -72,7 +74,8 @@ export async function callWithFallback<T>(
     const adapter = deps.adapters.get(target.provider);
     if (!adapter) throw new AiProviderError("auth", "auth", target.provider);
     for (let n = 1; ; n++) {
-      if (!deps.breaker.allow(key(target))) throw new AiProviderError("transient", "circuit_open", target.provider);
+      if (!deps.breaker.allow(key(target)))
+        throw new AiProviderError("transient", "circuit_open", target.provider);
       attempts += 1;
       try {
         const out = await op(adapter, target.model);
@@ -90,14 +93,25 @@ export async function callWithFallback<T>(
 
   let primaryError: AiProviderError;
   try {
-    return { result: await run(plan.primary), routeUsed: "primary", target: plan.primary, attempts };
+    return {
+      result: await run(plan.primary),
+      routeUsed: "primary",
+      target: plan.primary,
+      attempts,
+    };
   } catch (err) {
     if (!(err instanceof AiProviderError)) throw err;
     primaryError = err;
   }
-  if (primaryError.kind === "permanent" || !plan.fallback) throw new AiRouteError(primaryError, null, attempts);
+  if (primaryError.kind === "permanent" || !plan.fallback)
+    throw new AiRouteError(primaryError, null, attempts);
   try {
-    return { result: await run(plan.fallback), routeUsed: "fallback", target: plan.fallback, attempts };
+    return {
+      result: await run(plan.fallback),
+      routeUsed: "fallback",
+      target: plan.fallback,
+      attempts,
+    };
   } catch (err) {
     if (!(err instanceof AiProviderError)) throw err;
     throw new AiRouteError(primaryError, err, attempts);

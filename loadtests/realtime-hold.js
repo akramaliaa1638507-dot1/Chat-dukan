@@ -70,12 +70,31 @@ export default function () {
         JSON.stringify({
           topic,
           event: "phx_join",
-          payload: { config: { broadcast: { ack: false, self: false }, presence: { key: "" }, postgres_changes: [], private: true }, access_token: t.access_token },
+          payload: {
+            config: {
+              broadcast: { ack: false, self: false },
+              presence: { key: "" },
+              postgres_changes: [],
+              private: true,
+            },
+            access_token: t.access_token,
+          },
           ref: String(ref++),
           join_ref: "1",
         }),
       );
-      socket.setInterval(() => socket.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(ref++) })), 25000);
+      socket.setInterval(
+        () =>
+          socket.send(
+            JSON.stringify({
+              topic: "phoenix",
+              event: "heartbeat",
+              payload: {},
+              ref: String(ref++),
+            }),
+          ),
+        25000,
+      );
       socket.setTimeout(() => {
         if (!isJoined) fail(socket);
       }, JOIN_TIMEOUT * 1000);
@@ -115,7 +134,10 @@ export default function () {
 }
 
 export function handleSummary(data) {
-  const v = (name, key) => (data.metrics[name] && data.metrics[name].values[key] !== undefined ? data.metrics[name].values[key] : 0);
+  const v = (name, key) =>
+    data.metrics[name] && data.metrics[name].values[key] !== undefined
+      ? data.metrics[name].values[key]
+      : 0;
   const text = [
     `connections wanted ${CONNECTIONS}   joined ${v("realtime_joined", "count")}   failed ${v("realtime_join_failed", "count")}   signals received ${v("realtime_signals_received", "count")}`,
     "A signal count of 0 is fine unless you also ran webhook-burst.js against the same shops during the hold.",

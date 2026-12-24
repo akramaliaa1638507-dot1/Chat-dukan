@@ -1,7 +1,12 @@
 import { DEFAULT_TIMEOUT_MS, int, isObj, postJson } from "./http.js";
 import type { HttpOptions } from "./http.js";
 import { AiProviderError, assertStructuredRequest } from "./types.js";
-import type { AIProviderAdapter, ImageRequest, StructuredRequest, StructuredResult } from "./types.js";
+import type {
+  AIProviderAdapter,
+  ImageRequest,
+  StructuredRequest,
+  StructuredResult,
+} from "./types.js";
 
 const URL_MESSAGES = "https://api.anthropic.com/v1/messages";
 const VERSION = "2023-06-01";
@@ -28,19 +33,33 @@ export function createAnthropicAdapter(opts: HttpOptions & { apiKey: string }): 
         max_tokens: req.maxOutputTokens,
         system: req.system,
         messages: [{ role: "user", content: userContent }],
-        tools: [{ name: req.schemaName, description: "Return the answer in this exact shape.", input_schema: req.schema }],
+        tools: [
+          {
+            name: req.schemaName,
+            description: "Return the answer in this exact shape.",
+            input_schema: req.schema,
+          },
+        ],
         tool_choice: { type: "tool", name: req.schemaName },
       },
       req.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     );
-    if (!isObj(json) || !Array.isArray(json["content"])) throw new AiProviderError("transient", "bad_output", "anthropic");
-    if (json["stop_reason"] === "refusal") throw new AiProviderError("permanent", "refused", "anthropic");
-    const block = json["content"].find((b: unknown) => isObj(b) && b["type"] === "tool_use" && b["name"] === req.schemaName);
-    if (!isObj(block) || !isObj(block["input"])) throw new AiProviderError("transient", "bad_output", "anthropic");
+    if (!isObj(json) || !Array.isArray(json["content"]))
+      throw new AiProviderError("transient", "bad_output", "anthropic");
+    if (json["stop_reason"] === "refusal")
+      throw new AiProviderError("permanent", "refused", "anthropic");
+    const block = json["content"].find(
+      (b: unknown) => isObj(b) && b["type"] === "tool_use" && b["name"] === req.schemaName,
+    );
+    if (!isObj(block) || !isObj(block["input"]))
+      throw new AiProviderError("transient", "bad_output", "anthropic");
     const usage = isObj(json["usage"]) ? json["usage"] : {};
     return {
       data: block["input"],
-      usage: { input_tokens: int(usage["input_tokens"]), output_tokens: int(usage["output_tokens"]) },
+      usage: {
+        input_tokens: int(usage["input_tokens"]),
+        output_tokens: int(usage["output_tokens"]),
+      },
       model: typeof json["model"] === "string" ? json["model"] : req.model,
       provider: "anthropic",
     };
@@ -48,11 +67,19 @@ export function createAnthropicAdapter(opts: HttpOptions & { apiKey: string }): 
 
   return {
     key: "anthropic",
-    capabilities: { structuredOutput: true, nativeStructuredOutput: true, vision: true, audio: false },
+    capabilities: {
+      structuredOutput: true,
+      nativeStructuredOutput: true,
+      vision: true,
+      audio: false,
+    },
     extractStructured: (req) => call(req, req.user),
     describeImage: (req: ImageRequest) =>
       call(req, [
-        { type: "image", source: { type: "base64", media_type: req.image.mime, data: req.image.base64 } },
+        {
+          type: "image",
+          source: { type: "base64", media_type: req.image.mime, data: req.image.base64 },
+        },
         { type: "text", text: req.user },
       ]),
     transcribe: () => Promise.reject(new AiProviderError("permanent", "unsupported", "anthropic")),

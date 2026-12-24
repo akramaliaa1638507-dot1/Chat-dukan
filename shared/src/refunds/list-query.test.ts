@@ -11,12 +11,26 @@ describe("refund list query (phase 127)", () => {
     expect(listRefundsQuerySchema.safeParse({}).success).toBe(false);
   });
   it("takes one status or a comma list, with an optional limit from the URL text", () => {
-    expect(listRefundsQuerySchema.parse({ status: "requested" })).toEqual({ status: ["requested"] });
-    expect(listRefundsQuerySchema.parse({ status: "approved,processing", limit: "20" })).toEqual({ status: ["approved", "processing"], limit: 20 });
+    expect(listRefundsQuerySchema.parse({ status: "requested" })).toEqual({
+      status: ["requested"],
+    });
+    expect(listRefundsQuerySchema.parse({ status: "approved,processing", limit: "20" })).toEqual({
+      status: ["approved", "processing"],
+      limit: 20,
+    });
   });
   it("refuses an unknown or empty status, too many, a bad limit and any extra key", () => {
-    for (const bad of [{ status: "" }, { status: "deleted" }, { status: "requested,nope" }, { status: "requested,approved,rejected,processing,completed,failed,requested" },
-      { status: "requested", limit: "0" }, { status: "requested", limit: "51" }, { status: "requested", payment_id: ID }, { status: "requested", shop_id: ID }, { status: ["requested"] }]) {
+    for (const bad of [
+      { status: "" },
+      { status: "deleted" },
+      { status: "requested,nope" },
+      { status: "requested,approved,rejected,processing,completed,failed,requested" },
+      { status: "requested", limit: "0" },
+      { status: "requested", limit: "51" },
+      { status: "requested", payment_id: ID },
+      { status: "requested", shop_id: ID },
+      { status: ["requested"] },
+    ]) {
       expect(listRefundsQuerySchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
   });

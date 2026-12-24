@@ -37,7 +37,17 @@ describe("start", () => {
 });
 
 function makeJobEnvWithoutTask(t: ReturnType<typeof makeJobEnv>) {
-  return createJobRuntime({ tx: t.env.tx, queue: t.queue, outbox: t.outbox, inbox: t.inbox, outboxHandlers: t.handlers, webhookHandlers: { get: () => undefined, keys: () => [] }, maintenance: {}, logger: t.logger, aiBlocked: () => false });
+  return createJobRuntime({
+    tx: t.env.tx,
+    queue: t.queue,
+    outbox: t.outbox,
+    inbox: t.inbox,
+    outboxHandlers: t.handlers,
+    webhookHandlers: { get: () => undefined, keys: () => [] },
+    maintenance: {},
+    logger: t.logger,
+    aiBlocked: () => false,
+  });
 }
 
 describe("outbox jobs", () => {
@@ -57,7 +67,12 @@ describe("outbox jobs", () => {
     expect(seen).toEqual([{ shop: SHOP_A, payload: { orderId: "abc" }, attempts: 1 }]);
     expect(t.outboxRepo.byKey(SHOP_A, "o1")?.status).toBe("processed");
     // every transaction the job opened after the dispatch was for shop A
-    expect(t.env.contexts.slice(before).filter((c) => c.shopId !== null).every((c) => c.shopId === SHOP_A)).toBe(true);
+    expect(
+      t.env.contexts
+        .slice(before)
+        .filter((c) => c.shopId !== null)
+        .every((c) => c.shopId === SHOP_A),
+    ).toBe(true);
   });
   it("a handler can write a follow-up event only for its own shop", async () => {
     const t = makeJobEnv({
@@ -65,8 +80,20 @@ describe("outbox jobs", () => {
         {
           eventType: "step.one",
           handler: async (ctx) => {
-            await ctx.inTx((q) => ctx.outbox.enqueue(q, { shopId: ctx.shopId, eventType: "step.two", idempotencyKey: `two:${ctx.event.id}` }));
-            await ctx.inTx((q) => ctx.outbox.enqueue(q, { shopId: SHOP_B, eventType: "step.two", idempotencyKey: "evil" }));
+            await ctx.inTx((q) =>
+              ctx.outbox.enqueue(q, {
+                shopId: ctx.shopId,
+                eventType: "step.two",
+                idempotencyKey: `two:${ctx.event.id}`,
+              }),
+            );
+            await ctx.inTx((q) =>
+              ctx.outbox.enqueue(q, {
+                shopId: SHOP_B,
+                eventType: "step.two",
+                idempotencyKey: "evil",
+              }),
+            );
           },
         },
       ],
@@ -78,34 +105,58 @@ describe("outbox jobs", () => {
   });
   it("job data naming another shop finds no row: nothing runs", async () => {
     let called = false;
-    const t = makeJobEnv({ outboxEntries: [{ eventType: "a.b", handler: () => ((called = true), Promise.resolve()) }] });
+    const t = makeJobEnv({
+      outboxEntries: [{ eventType: "a.b", handler: () => ((called = true), Promise.resolve()) }],
+    });
     const w = await t.write(SHOP_A, "a.b", "x");
     await t.runtime.start();
     const [claimed] = await t.outbox.claim();
     expect(claimed?.id).toBe(w.id);
-    await t.runtime.runOutboxJob(def("outbox.deliver"), { id: "j", data: { eventId: w.id, shopId: SHOP_B } });
+    await t.runtime.runOutboxJob(def("outbox.deliver"), {
+      id: "j",
+      data: { eventId: w.id, shopId: SHOP_B },
+    });
     expect(called).toBe(false);
     expect(t.outboxRepo.byKey(SHOP_A, "x")?.status).toBe("processing");
   });
   it("refuses job data with anything beyond the two ids", async () => {
     const t = makeJobEnv();
-    await expect(t.runtime.runOutboxJob(def("outbox.deliver"), { id: "j", data: { eventId: RUN_ID, shopId: SHOP_A, text: "hi" } })).rejects.toThrow(/not \{ eventId, shopId \}/);
+    await expect(
+      t.runtime.runOutboxJob(def("outbox.deliver"), {
+        id: "j",
+        data: { eventId: RUN_ID, shopId: SHOP_A, text: "hi" },
+      }),
+    ).rejects.toThrow(/not \{ eventId, shopId \}/);
   });
   it("a stale job (row already finished) does nothing", async () => {
     let calls = 0;
-    const t = makeJobEnv({ outboxEntries: [{ eventType: "a.b", handler: () => ((calls += 1), Promise.resolve()) }] });
+    const t = makeJobEnv({
+      outboxEntries: [{ eventType: "a.b", handler: () => ((calls += 1), Promise.resolve()) }],
+    });
     await t.write(SHOP_A, "a.b", "x");
     await run(t);
     const row = t.outboxRepo.byKey(SHOP_A, "x")!;
-    await t.runtime.runOutboxJob(def("outbox.deliver"), { id: "again", data: { eventId: row.id, shopId: SHOP_A } });
+    await t.runtime.runOutboxJob(def("outbox.deliver"), {
+      id: "again",
+      data: { eventId: row.id, shopId: SHOP_A },
+    });
     expect(calls).toBe(1);
   });
   it("a thrown error fails the row with backoff and is not thrown to the queue; a permanent error is dead at once", async () => {
     const t = makeJobEnv({
       outboxEntries: [
-        { eventType: "flaky.one", handler: () => Promise.reject(new Error("provider down for 0300 1234567")) },
-        { eventType: "bad.one", handler: () => Promise.reject(new PermanentJobError("no such product")) },
-        { eventType: "slow.one", handler: () => Promise.reject(new RetryLaterError("rate limited", 120)) },
+        {
+          eventType: "flaky.one",
+          handler: () => Promise.reject(new Error("provider down for 0300 1234567")),
+        },
+        {
+          eventType: "bad.one",
+          handler: () => Promise.reject(new PermanentJobError("no such product")),
+        },
+        {
+          eventType: "slow.one",
+          handler: () => Promise.reject(new RetryLaterError("rate limited", 120)),
+        },
       ],
     });
     await t.write(SHOP_A, "flaky.one", "f");
@@ -128,7 +179,15 @@ describe("outbox jobs", () => {
     expect(row.last_error).toContain("no handler");
   });
   it("after the last attempt the row is dead and shows in the dead-letter list", async () => {
-    const t = makeJobEnv({ outboxEntries: [{ eventType: "a.b", retry: { maxAttempts: 2, baseSeconds: 5, capSeconds: 5 }, handler: () => Promise.reject(new Error("no")) }] });
+    const t = makeJobEnv({
+      outboxEntries: [
+        {
+          eventType: "a.b",
+          retry: { maxAttempts: 2, baseSeconds: 5, capSeconds: 5 },
+          handler: () => Promise.reject(new Error("no")),
+        },
+      ],
+    });
     await t.write(SHOP_A, "a.b", "x");
     await run(t);
     t.clock.now += 10_000;
@@ -138,9 +197,34 @@ describe("outbox jobs", () => {
   });
   it("an agent run goes through the agent queue and runs once per thread at a time", async () => {
     const order: string[] = [];
-    const t = makeJobEnv({ outboxEntries: [{ eventType: "agent.run", queue: "agent.run", ai: true, handler: (ctx) => ((order.push(String(ctx.event.payload["runId"])), Promise.resolve())) }] });
-    await t.env.tx.inJobTx(SHOP_A, (q) => enqueueAgentRun(t.outbox, q, { shopId: SHOP_A, agentId: AGENT, runId: RUN_ID, threadKey: "conv1", trigger: "message" }));
-    await t.env.tx.inJobTx(SHOP_A, (q) => enqueueAgentRun(t.outbox, q, { shopId: SHOP_A, agentId: AGENT, runId: "33333333-3333-4333-8333-333333333333", threadKey: "conv1", trigger: "message" }));
+    const t = makeJobEnv({
+      outboxEntries: [
+        {
+          eventType: "agent.run",
+          queue: "agent.run",
+          ai: true,
+          handler: (ctx) => (order.push(String(ctx.event.payload["runId"])), Promise.resolve()),
+        },
+      ],
+    });
+    await t.env.tx.inJobTx(SHOP_A, (q) =>
+      enqueueAgentRun(t.outbox, q, {
+        shopId: SHOP_A,
+        agentId: AGENT,
+        runId: RUN_ID,
+        threadKey: "conv1",
+        trigger: "message",
+      }),
+    );
+    await t.env.tx.inJobTx(SHOP_A, (q) =>
+      enqueueAgentRun(t.outbox, q, {
+        shopId: SHOP_A,
+        agentId: AGENT,
+        runId: "33333333-3333-4333-8333-333333333333",
+        threadKey: "conv1",
+        trigger: "message",
+      }),
+    );
     await run(t);
     expect(order).toEqual([RUN_ID]); // the second turn of the same thread waits
     await t.dispatcher.dispatchOnce();
@@ -153,19 +237,44 @@ describe("outbox jobs", () => {
 describe("enqueueAgentRun", () => {
   it("is idempotent per run id and refuses other fields", async () => {
     const t = makeJobEnv();
-    const input = { shopId: SHOP_A, agentId: AGENT, runId: RUN_ID, threadKey: "c", trigger: "message" };
+    const input = {
+      shopId: SHOP_A,
+      agentId: AGENT,
+      runId: RUN_ID,
+      threadKey: "c",
+      trigger: "message",
+    };
     const a = await t.env.tx.inJobTx(SHOP_A, (q) => enqueueAgentRun(t.outbox, q, input));
     const b = await t.env.tx.inJobTx(SHOP_A, (q) => enqueueAgentRun(t.outbox, q, input));
     expect(b).toEqual({ id: a.id, inserted: false });
-    expect(t.outboxRepo.events[0]).toMatchObject({ event_type: "agent.run", thread_key: "agent:c", aggregate_type: "agent_run", payload: { agentId: AGENT, runId: RUN_ID, trigger: "message" } });
-    await expect(t.env.tx.inJobTx(SHOP_A, (q) => enqueueAgentRun(t.outbox, q, { ...input, text: "hello" } as never))).rejects.toThrow();
+    expect(t.outboxRepo.events[0]).toMatchObject({
+      event_type: "agent.run",
+      thread_key: "agent:c",
+      aggregate_type: "agent_run",
+      payload: { agentId: AGENT, runId: RUN_ID, trigger: "message" },
+    });
+    await expect(
+      t.env.tx.inJobTx(SHOP_A, (q) =>
+        enqueueAgentRun(t.outbox, q, { ...input, text: "hello" } as never),
+      ),
+    ).rejects.toThrow();
   });
 });
 
 describe("webhook jobs", () => {
   it("reads the event in its shop, hands the payload to the provider's handler and completes it", async () => {
     const seen: unknown[] = [];
-    const t = makeJobEnv({ webhookEntries: [{ providerKey: "test_hook", handler: (ctx) => ((seen.push([ctx.shopId, ctx.event.providerKey, ctx.payload]), Promise.resolve())) }] });
+    const t = makeJobEnv({
+      webhookEntries: [
+        {
+          providerKey: "test_hook",
+          handler: (ctx) => (
+            seen.push([ctx.shopId, ctx.event.providerKey, ctx.payload]),
+            Promise.resolve()
+          ),
+        },
+      ],
+    });
     await t.putWebhook("e1");
     expect(await run(t)).toEqual([]);
     expect(seen).toEqual([[SHOP_A, "test_hook", { key: "e1" }]]);
@@ -177,18 +286,32 @@ describe("webhook jobs", () => {
     await t.putWebhook("e1");
     await run(t);
     expect(t.inboxRepo.events[0]?.status).toBe("failed");
-    const t2 = makeJobEnv({ webhookEntries: [{ providerKey: "test_hook", handler: () => Promise.reject(new PermanentJobError("unreadable")) }] });
+    const t2 = makeJobEnv({
+      webhookEntries: [
+        {
+          providerKey: "test_hook",
+          handler: () => Promise.reject(new PermanentJobError("unreadable")),
+        },
+      ],
+    });
     await t2.putWebhook("e1");
     await run(t2);
     expect(t2.inboxRepo.events[0]?.status).toBe("dead");
   });
   it("another shop's job data finds nothing", async () => {
     let called = false;
-    const t = makeJobEnv({ webhookEntries: [{ providerKey: "test_hook", handler: () => ((called = true), Promise.resolve()) }] });
+    const t = makeJobEnv({
+      webhookEntries: [
+        { providerKey: "test_hook", handler: () => ((called = true), Promise.resolve()) },
+      ],
+    });
     const a = await t.putWebhook("e1");
     await t.runtime.start();
     await t.inbox.claim();
-    await t.runtime.runWebhookJob(def("webhook.process"), { id: "j", data: { eventId: a.id, shopId: SHOP_B } });
+    await t.runtime.runWebhookJob(def("webhook.process"), {
+      id: "j",
+      data: { eventId: a.id, shopId: SHOP_B },
+    });
     expect(called).toBe(false);
   });
 });
@@ -196,21 +319,44 @@ describe("webhook jobs", () => {
 describe("scheduled jobs", () => {
   it("runs the task of its queue and lets a failure reach the queue (the next tick tries again)", async () => {
     let ran = 0;
-    const t = makeJobEnv({ maintenance: { "maintenance.purge_outbox": () => ((ran += 1), Promise.resolve({ deleted: 2 })), "maintenance.queue_stats": () => Promise.reject(new Error("db down")) } });
+    const t = makeJobEnv({
+      maintenance: {
+        "maintenance.purge_outbox": () => ((ran += 1), Promise.resolve({ deleted: 2 })),
+        "maintenance.queue_stats": () => Promise.reject(new Error("db down")),
+      },
+    });
     await t.runtime.runScheduledJob(def("maintenance.purge_outbox"), { id: "j", data: {} });
     expect(ran).toBe(1);
-    await expect(t.runtime.runScheduledJob(def("maintenance.queue_stats"), { id: "j", data: {} })).rejects.toThrow("db down");
+    await expect(
+      t.runtime.runScheduledJob(def("maintenance.queue_stats"), { id: "j", data: {} }),
+    ).rejects.toThrow("db down");
   });
   it("refuses data on a scheduled job", async () => {
     const t = makeJobEnv();
-    await expect(t.runtime.runScheduledJob(def("maintenance.purge_outbox"), { id: "j", data: { shopId: SHOP_A } })).rejects.toThrow(/must be empty/);
+    await expect(
+      t.runtime.runScheduledJob(def("maintenance.purge_outbox"), {
+        id: "j",
+        data: { shopId: SHOP_A },
+      }),
+    ).rejects.toThrow(/must be empty/);
   });
 });
 
 describe("a shop that does not run (phase 163)", () => {
   it("an outbox event of a closed or suspended shop is dropped: the handler is not called and the row is completed", async () => {
     let called = false;
-    const t = makeJobEnv({ outboxEntries: [{ eventType: "order.accepted", handler: () => { called = true; return Promise.resolve(); } }], shopRunning: async (shop) => shop !== SHOP_A });
+    const t = makeJobEnv({
+      outboxEntries: [
+        {
+          eventType: "order.accepted",
+          handler: () => {
+            called = true;
+            return Promise.resolve();
+          },
+        },
+      ],
+      shopRunning: async (shop) => shop !== SHOP_A,
+    });
     await t.write(SHOP_A, "order.accepted", "o1");
     expect(await run(t)).toEqual([]);
     expect(called).toBe(false);
@@ -218,7 +364,18 @@ describe("a shop that does not run (phase 163)", () => {
   });
   it("a webhook event of a closed or suspended shop is dropped and completed without the provider handler", async () => {
     let called = false;
-    const t = makeJobEnv({ webhookEntries: [{ providerKey: "test_hook", handler: () => { called = true; return Promise.resolve(); } }], shopRunning: async () => false });
+    const t = makeJobEnv({
+      webhookEntries: [
+        {
+          providerKey: "test_hook",
+          handler: () => {
+            called = true;
+            return Promise.resolve();
+          },
+        },
+      ],
+      shopRunning: async () => false,
+    });
     await t.putWebhook("e1");
     expect(await run(t)).toEqual([]);
     expect(called).toBe(false);
@@ -227,7 +384,21 @@ describe("a shop that does not run (phase 163)", () => {
   it("a shop that runs is handled as before, and the question is asked with the shop of the event", async () => {
     const asked: string[] = [];
     let called = false;
-    const t = makeJobEnv({ outboxEntries: [{ eventType: "order.accepted", handler: () => { called = true; return Promise.resolve(); } }], shopRunning: async (shop) => { asked.push(shop); return true; } });
+    const t = makeJobEnv({
+      outboxEntries: [
+        {
+          eventType: "order.accepted",
+          handler: () => {
+            called = true;
+            return Promise.resolve();
+          },
+        },
+      ],
+      shopRunning: async (shop) => {
+        asked.push(shop);
+        return true;
+      },
+    });
     await t.write(SHOP_A, "order.accepted", "o1");
     await run(t);
     expect(called).toBe(true);

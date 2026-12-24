@@ -23,7 +23,12 @@ describe("GET /v1/config/countries", () => {
     const app = appWith({ ENABLED_COUNTRIES: "PK, ae" });
     const res = await request(app).get("/v1/config/countries?enabled=all");
     const body = countriesResponseSchema.parse(res.body);
-    expect(body.countries.filter((c) => c.enabled).map((c) => c.code).sort()).toEqual(["AE", "PK"]);
+    expect(
+      body.countries
+        .filter((c) => c.enabled)
+        .map((c) => c.code)
+        .sort(),
+    ).toEqual(["AE", "PK"]);
   });
 
   it("refuses to start with an unknown country code", () => {

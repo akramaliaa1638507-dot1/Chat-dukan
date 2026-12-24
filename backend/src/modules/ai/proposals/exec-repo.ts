@@ -17,7 +17,16 @@ const rowSchema = z.object({
   run_id: z.string(),
   tool_key: z.string(),
   input: z.unknown(),
-  status: z.enum(["proposed", "approved", "rejected", "expired", "executing", "executed", "failed", "cancelled"]),
+  status: z.enum([
+    "proposed",
+    "approved",
+    "rejected",
+    "expired",
+    "executing",
+    "executed",
+    "failed",
+    "cancelled",
+  ]),
   past_expiry: z.boolean(),
   decided_by: z.string().nullable(),
   call_seq: z.number().int().nullable(),
@@ -37,7 +46,18 @@ export function pgExecPort(q: Queryable, disabledScopes: readonly string[]): Exe
       );
       if (!rows[0]) return null;
       const r = rowSchema.parse(rows[0]);
-      const out: ExecRow = { id: r.id, shopId: r.shop_id, agentId: r.agent_id, runId: r.run_id, toolKey: r.tool_key, input: r.input, status: r.status, pastExpiry: r.past_expiry, decidedBy: r.decided_by, callSeq: r.call_seq };
+      const out: ExecRow = {
+        id: r.id,
+        shopId: r.shop_id,
+        agentId: r.agent_id,
+        runId: r.run_id,
+        toolKey: r.tool_key,
+        input: r.input,
+        status: r.status,
+        pastExpiry: r.past_expiry,
+        decidedBy: r.decided_by,
+        callSeq: r.call_seq,
+      };
       return out;
     },
     agent: (agentId) => store.loadAgent(agentId),
@@ -45,9 +65,13 @@ export function pgExecPort(q: Queryable, disabledScopes: readonly string[]): Exe
       const g = await store.loadGrant(agentId, toolKey);
       return g ? { enabled: g.enabled, limits: g.limits } : null;
     },
-    blocked: (agent, shopId, toolKey) => store.isBlocked({ shopId, agentKind: agent.kind, toolKey }),
+    blocked: (agent, shopId, toolKey) =>
+      store.isBlocked({ shopId, agentKind: agent.kind, toolKey }),
     async memberPermissions(shopId, userId) {
-      const { rows } = await q.query("select private.member_permissions($1, $2) as perms", [shopId, userId]);
+      const { rows } = await q.query("select private.member_permissions($1, $2) as perms", [
+        shopId,
+        userId,
+      ]);
       return rows[0] ? permsRow.parse(rows[0]).perms : null;
     },
     async move(shopId, proposalId, to, reason) {
@@ -63,7 +87,12 @@ export function pgExecPort(q: Queryable, disabledScopes: readonly string[]): Exe
     async audit({ action, row, reason }) {
       await writeAudit(q, {
         shopId: row.shopId,
-        actor: { type: "ai", id: row.agentId, agentRunId: row.runId, ...(row.decidedBy ? { approvedBy: row.decidedBy } : {}) },
+        actor: {
+          type: "ai",
+          id: row.agentId,
+          agentRunId: row.runId,
+          ...(row.decidedBy ? { approvedBy: row.decidedBy } : {}),
+        },
         action,
         entityType: "ai_action_proposal",
         entityId: row.id,

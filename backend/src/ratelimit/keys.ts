@@ -42,6 +42,8 @@ export function normalizeIp(ip: string | undefined): string {
 
 /** req.ip is correct only when TRUST_PROXY_HOPS matches the real number of proxies (docs/03 section 19). */
 export const ipKey = (req: Request): string => principalKey("ip", normalizeIp(req.ip));
-export const userKey = (req: Request): string | null => (req.auth ? principalKey("user", req.auth.userId) : null);
+export const userKey = (req: Request): string | null =>
+  req.auth ? principalKey("user", req.auth.userId) : null;
 /** Only meaningful AFTER requireShop: the id comes from a real membership, never from the URL. */
-export const shopKey = (req: Request): string | null => (req.shop ? principalKey("shop", req.shop.id) : null);
+export const shopKey = (req: Request): string | null =>
+  req.shop ? principalKey("shop", req.shop.id) : null;

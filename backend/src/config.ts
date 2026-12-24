@@ -20,7 +20,9 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
     /** Browser origin allowed by CORS. Mobile does not use cookies or CORS. */
     WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
     /** Supabase project URL, used to find the public keys that verify sign-in tokens. */
@@ -72,7 +74,13 @@ const envSchema = z
      * event is NOT here: it is the variable WEBHOOK_SECRET_WHATSAPP (webhooks/secrets.ts).
      */
     /** Phase 167: the public HTTPS address of this API (for example https://api.example.com). Telegram calls `<it>/v1/webhooks/telegram`. Without it a shop cannot connect a Telegram bot. */
-    PUBLIC_API_URL: emptyToUndefined(z.string().url().refine((u) => u.startsWith("https://"), { message: "PUBLIC_API_URL must be https" }).optional()),
+    PUBLIC_API_URL: emptyToUndefined(
+      z
+        .string()
+        .url()
+        .refine((u) => u.startsWith("https://"), { message: "PUBLIC_API_URL must be https" })
+        .optional(),
+    ),
     WHATSAPP_VERIFY_TOKEN: emptyToUndefined(z.string().min(16).optional()),
     /**
      * Keys of the AI providers (phase 24A). SECRETS: only in the deployment environment of the process that makes AI calls (the worker), never in
@@ -107,9 +115,24 @@ const envSchema = z
      * WEBHOOK_SECRET_WHATSAPP and the secrets keys; without any of them the connect screen says "not set up". The App ID and the
      * configuration ID are public (they are in the page); the Graph version is written out on purpose (for example v23.0), never guessed.
      */
-    META_APP_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
-    META_EMBEDDED_SIGNUP_CONFIG_ID: emptyToUndefined(z.string().regex(/^[0-9]{5,30}$/).optional()),
-    META_GRAPH_VERSION: emptyToUndefined(z.string().regex(/^v[0-9]{1,2}\.[0-9]$/).optional()),
+    META_APP_ID: emptyToUndefined(
+      z
+        .string()
+        .regex(/^[0-9]{5,30}$/)
+        .optional(),
+    ),
+    META_EMBEDDED_SIGNUP_CONFIG_ID: emptyToUndefined(
+      z
+        .string()
+        .regex(/^[0-9]{5,30}$/)
+        .optional(),
+    ),
+    META_GRAPH_VERSION: emptyToUndefined(
+      z
+        .string()
+        .regex(/^v[0-9]{1,2}\.[0-9]$/)
+        .optional(),
+    ),
     /**
      * The service-role key of the Supabase project (phase 22F-2). It opens the PRIVATE bucket `customer-media` (customers' files): the
      * worker stores and deletes files with it, the API makes short links with it. A SECRET: set it only in the deployment environment
@@ -136,7 +159,12 @@ const envSchema = z
     AI_DISABLED_SCOPES: z
       .string()
       .default("")
-      .transform((v) => v.split(",").map((x) => x.trim().toLowerCase()).filter((x) => x.length > 0)),
+      .transform((v) =>
+        v
+          .split(",")
+          .map((x) => x.trim().toLowerCase())
+          .filter((x) => x.length > 0),
+      ),
     /** Phase 33-2B-1: the most AI calls one shop may make in a minute, and one conversation in an hour. The gateway refuses the next call. */
     AI_SHOP_CALLS_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(120),
     AI_CONVERSATION_CALLS_PER_HOUR: z.coerce.number().int().min(1).max(100_000).default(40),
@@ -159,10 +187,17 @@ const envSchema = z
     message: "SECRETS_KEYS and SECRETS_ACTIVE_KEY must be set together",
     path: ["SECRETS_KEYS"],
   })
-  .refine((c) => c.SECRETS_KEYS === undefined || c.SECRETS_ACTIVE_KEY === undefined || keyRingIsValid(c.SECRETS_KEYS, c.SECRETS_ACTIVE_KEY), {
-    message: "SECRETS_KEYS or SECRETS_ACTIVE_KEY is not valid (format: id:version:base64 of 32 bytes; active: id:version)",
-    path: ["SECRETS_KEYS"],
-  })
+  .refine(
+    (c) =>
+      c.SECRETS_KEYS === undefined ||
+      c.SECRETS_ACTIVE_KEY === undefined ||
+      keyRingIsValid(c.SECRETS_KEYS, c.SECRETS_ACTIVE_KEY),
+    {
+      message:
+        "SECRETS_KEYS or SECRETS_ACTIVE_KEY is not valid (format: id:version:base64 of 32 bytes; active: id:version)",
+      path: ["SECRETS_KEYS"],
+    },
+  )
   .refine((c) => c.AI_DISABLED_SCOPES.every((x) => ["all", "shops", "platform"].includes(x)), {
     message: "AI_DISABLED_SCOPES may only contain: all, shops, platform",
     path: ["AI_DISABLED_SCOPES"],

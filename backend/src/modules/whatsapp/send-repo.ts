@@ -31,7 +31,13 @@ export interface SendRepo {
   /** Moves queued to failed with a short code. False when the message was no longer queued. */
   markFailed(q: Queryable, shopId: string, messageId: string, reason: string): Promise<boolean>;
   /** A report from Meta by message id. Only moves forward; an older or repeated report, or an id we do not know, changes nothing. */
-  applyStatus(q: Queryable, shopId: string, externalId: string, status: WhatsAppStatus, reason: string | null): Promise<boolean>;
+  applyStatus(
+    q: Queryable,
+    shopId: string,
+    externalId: string,
+    status: WhatsAppStatus,
+    reason: string | null,
+  ): Promise<boolean>;
 }
 
 /** Which states a report may move FROM. The database trigger forbids going back; this keeps an out of order report from raising an error. */

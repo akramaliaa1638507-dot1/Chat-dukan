@@ -21,7 +21,10 @@ const SHOP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID = "00000000-0000-4000-8000-0000000000c1";
 
 /** Records the call and answers with a fixed value; the schema is not applied (the server contract is tested in the backend). */
-function recorder(): { client: ApiClient; calls: { method: string; path: string; body?: unknown }[] } {
+function recorder(): {
+  client: ApiClient;
+  calls: { method: string; path: string; body?: unknown }[];
+} {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const answer = (method: string) => (path: string, a: unknown, b?: unknown) => {
     calls.push({ method, path, ...(method === "GET" || method === "DELETE" ? {} : { body: a }) });
@@ -55,7 +58,11 @@ describe("customers", () => {
     const { client, calls } = recorder();
     await createCustomer(client, SHOP, { display_name: "Bilal" });
     await updateCustomer(client, SHOP, ID, { email: null });
-    await addCustomerAddress(client, SHOP, ID, { country_code: "PK", city: "Lahore", line1: "House 1" });
+    await addCustomerAddress(client, SHOP, ID, {
+      country_code: "PK",
+      city: "Lahore",
+      line1: "House 1",
+    });
     await updateCustomerAddress(client, SHOP, ID, "addr-1", { is_default: true });
     await deleteCustomerAddress(client, SHOP, ID, "addr-1");
     expect(calls.map((c) => `${c.method} ${c.path.replace(`/v1/shops/${SHOP}`, "")}`)).toEqual([
@@ -78,8 +85,17 @@ describe("customers", () => {
 describe("conversations", () => {
   it("lists with filters as query keys, booleans as text", async () => {
     const { client, calls } = recorder();
-    await listConversations(client, SHOP, { status: "open", unread: true, unassigned: false, q: "03", limit: 30, offset: 0 });
-    expect(calls[0]?.path).toBe(`/v1/shops/${SHOP}/conversations?status=open&unassigned=false&unread=true&q=03&limit=30&offset=0`);
+    await listConversations(client, SHOP, {
+      status: "open",
+      unread: true,
+      unassigned: false,
+      q: "03",
+      limit: 30,
+      offset: 0,
+    });
+    expect(calls[0]?.path).toBe(
+      `/v1/shops/${SHOP}/conversations?status=open&unassigned=false&unread=true&q=03&limit=30&offset=0`,
+    );
   });
 
   it("reads one conversation and pages its messages with the cursor", async () => {
@@ -96,11 +112,21 @@ describe("conversations", () => {
 
   it("replies, changes and marks read with the right verbs and bodies", async () => {
     const { client, calls } = recorder();
-    await sendConversationMessage(client, SHOP, ID, { text: "Salam", idempotency_key: "30000000-0000-4000-8000-000000000001" });
+    await sendConversationMessage(client, SHOP, ID, {
+      text: "Salam",
+      idempotency_key: "30000000-0000-4000-8000-000000000001",
+    });
     await updateConversation(client, SHOP, ID, { assigned_membership_id: "me" });
     await markConversationRead(client, SHOP, ID);
-    expect(calls.map((c) => `${c.method} ${c.path.replace(`/v1/shops/${SHOP}/conversations/${ID}`, "")}`)).toEqual(["POST /messages", "PATCH ", "POST /read"]);
-    expect(calls[0]?.body).toEqual({ text: "Salam", idempotency_key: "30000000-0000-4000-8000-000000000001" });
+    expect(
+      calls.map(
+        (c) => `${c.method} ${c.path.replace(`/v1/shops/${SHOP}/conversations/${ID}`, "")}`,
+      ),
+    ).toEqual(["POST /messages", "PATCH ", "POST /read"]);
+    expect(calls[0]?.body).toEqual({
+      text: "Salam",
+      idempotency_key: "30000000-0000-4000-8000-000000000001",
+    });
   });
 });
 
@@ -108,7 +134,13 @@ describe("file links (phase 22F)", () => {
   it("asks for a new link with a POST that carries nothing, for one message of one conversation", async () => {
     const { client, calls } = recorder();
     await createMessageMediaLink(client, SHOP, ID, "00000000-0000-4000-8000-0000000000d2");
-    expect(calls).toEqual([{ method: "POST", path: `/v1/shops/${SHOP}/conversations/${ID}/messages/00000000-0000-4000-8000-0000000000d2/media-link`, body: {} }]);
+    expect(calls).toEqual([
+      {
+        method: "POST",
+        path: `/v1/shops/${SHOP}/conversations/${ID}/messages/00000000-0000-4000-8000-0000000000d2/media-link`,
+        body: {},
+      },
+    ]);
   });
   it("escapes the ids it is given", async () => {
     const { client, calls } = recorder();

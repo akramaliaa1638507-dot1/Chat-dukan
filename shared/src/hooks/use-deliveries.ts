@@ -1,15 +1,39 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { assignDelivery, cancelDelivery, failDelivery, getDelivery, getDeliveryHistory, listDeliveries, openDelivery, recordDeliveryCash, stepDelivery } from "../api/endpoints.js";
-import type { AssignDeliveryRequest, CancelDeliveryRequest, DeliveryResponse, FailDeliveryRequest, OpenDeliveryRequest, RecordCashRequest, RecordCashResponse, StepDeliveryRequest } from "../deliveries/api.js";
+import {
+  assignDelivery,
+  cancelDelivery,
+  failDelivery,
+  getDelivery,
+  getDeliveryHistory,
+  listDeliveries,
+  openDelivery,
+  recordDeliveryCash,
+  stepDelivery,
+} from "../api/endpoints.js";
+import type {
+  AssignDeliveryRequest,
+  CancelDeliveryRequest,
+  DeliveryResponse,
+  FailDeliveryRequest,
+  OpenDeliveryRequest,
+  RecordCashRequest,
+  RecordCashResponse,
+  StepDeliveryRequest,
+} from "../deliveries/api.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
-const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "deliveries"] as const;
+const root = (userId: string | null, shopId: string | null) =>
+  ["me", userId, "shops", shopId, "deliveries"] as const;
 /** Used by the live channel to ask for the deliveries again. */
 export const deliveriesRoot = root;
 
 /** `enabled` is false for a person who may not read deliveries (the server would answer 403). */
-export function useDeliveries(shopId: string | null, query: { status?: string; limit?: number; orderId?: string } = {}, enabled = true) {
+export function useDeliveries(
+  shopId: string | null,
+  query: { status?: string; limit?: number; orderId?: string } = {},
+  enabled = true,
+) {
   const client = useApiClient();
   const { status, user } = useAuth();
   return useQuery({
@@ -42,7 +66,10 @@ export function useDeliveryHistory(shopId: string | null, id: string | null, ena
 }
 
 /** After any move the deliveries are loaded again, so the buttons always follow the server's state. */
-function useDeliveryMutation<V, R>(shopId: string | null, run: (client: ReturnType<typeof useApiClient>, shopId: string, v: V) => Promise<R>) {
+function useDeliveryMutation<V, R>(
+  shopId: string | null,
+  run: (client: ReturnType<typeof useApiClient>, shopId: string, v: V) => Promise<R>,
+) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -61,17 +88,40 @@ export function useOpenDelivery(shopId: string | null) {
   return useDeliveryMutation(shopId, (c, s, body: OpenDeliveryRequest) => openDelivery(c, s, body));
 }
 export function useAssignDelivery(shopId: string | null) {
-  return useDeliveryMutation(shopId, (c, s, v: { id: string; body: AssignDeliveryRequest }): Promise<DeliveryResponse> => assignDelivery(c, s, v.id, v.body));
+  return useDeliveryMutation(
+    shopId,
+    (c, s, v: { id: string; body: AssignDeliveryRequest }): Promise<DeliveryResponse> =>
+      assignDelivery(c, s, v.id, v.body),
+  );
 }
 export function useStepDelivery(shopId: string | null) {
-  return useDeliveryMutation(shopId, (c, s, v: { id: string; step: DeliveryStep; body: StepDeliveryRequest }): Promise<DeliveryResponse> => stepDelivery(c, s, v.id, v.step, v.body));
+  return useDeliveryMutation(
+    shopId,
+    (
+      c,
+      s,
+      v: { id: string; step: DeliveryStep; body: StepDeliveryRequest },
+    ): Promise<DeliveryResponse> => stepDelivery(c, s, v.id, v.step, v.body),
+  );
 }
 export function useFailDelivery(shopId: string | null) {
-  return useDeliveryMutation(shopId, (c, s, v: { id: string; body: FailDeliveryRequest }): Promise<DeliveryResponse> => failDelivery(c, s, v.id, v.body));
+  return useDeliveryMutation(
+    shopId,
+    (c, s, v: { id: string; body: FailDeliveryRequest }): Promise<DeliveryResponse> =>
+      failDelivery(c, s, v.id, v.body),
+  );
 }
 export function useCancelDelivery(shopId: string | null) {
-  return useDeliveryMutation(shopId, (c, s, v: { id: string; body: CancelDeliveryRequest }): Promise<DeliveryResponse> => cancelDelivery(c, s, v.id, v.body));
+  return useDeliveryMutation(
+    shopId,
+    (c, s, v: { id: string; body: CancelDeliveryRequest }): Promise<DeliveryResponse> =>
+      cancelDelivery(c, s, v.id, v.body),
+  );
 }
 export function useRecordDeliveryCash(shopId: string | null) {
-  return useDeliveryMutation(shopId, (c, s, v: { id: string; body: RecordCashRequest }): Promise<RecordCashResponse> => recordDeliveryCash(c, s, v.id, v.body));
+  return useDeliveryMutation(
+    shopId,
+    (c, s, v: { id: string; body: RecordCashRequest }): Promise<RecordCashResponse> =>
+      recordDeliveryCash(c, s, v.id, v.body),
+  );
 }

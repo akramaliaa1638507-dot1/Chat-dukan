@@ -16,10 +16,20 @@ const LANGUAGE_NAME: Readonly<Record<ReplyLanguage, string>> = Object.freeze({
 function deepDefang(v: unknown): unknown {
   if (typeof v === "string") return defang(v);
   if (Array.isArray(v)) return v.map(deepDefang);
-  if (v !== null && typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, deepDefang(x)]));
+  if (v !== null && typeof v === "object")
+    return Object.fromEntries(
+      Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, deepDefang(x)]),
+    );
   return v;
 }
 
 export function buildReplyUser(view: PromptFacts, language: ReplyLanguage): string {
-  return ["<reply_language>", LANGUAGE_NAME[language], "</reply_language>", "<reply_facts>", JSON.stringify(deepDefang(view)), "</reply_facts>"].join("\n");
+  return [
+    "<reply_language>",
+    LANGUAGE_NAME[language],
+    "</reply_language>",
+    "<reply_facts>",
+    JSON.stringify(deepDefang(view)),
+    "</reply_facts>",
+  ].join("\n");
 }

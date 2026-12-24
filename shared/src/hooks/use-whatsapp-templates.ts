@@ -1,11 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createWhatsAppTemplate, listApprovedWhatsAppTemplates, listWhatsAppTemplates, sendWhatsAppTemplate, syncWhatsAppTemplates } from "../api/whatsapp-templates-endpoints.js";
-import type { CreateWhatsAppTemplateRequest, SendWhatsAppTemplateRequest } from "../schemas/whatsapp-templates.js";
+import {
+  createWhatsAppTemplate,
+  listApprovedWhatsAppTemplates,
+  listWhatsAppTemplates,
+  sendWhatsAppTemplate,
+  syncWhatsAppTemplates,
+} from "../api/whatsapp-templates-endpoints.js";
+import type {
+  CreateWhatsAppTemplateRequest,
+  SendWhatsAppTemplateRequest,
+} from "../schemas/whatsapp-templates.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 import { conversationsRoot } from "./use-conversations.js";
 
-const listKey = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "whatsapp-templates"] as const;
+const listKey = (userId: string | null, shopId: string | null) =>
+  ["me", userId, "shops", shopId, "whatsapp-templates"] as const;
 
 export function useWhatsAppTemplates(shopId: string | null) {
   const client = useApiClient();
@@ -17,7 +27,10 @@ export function useWhatsAppTemplates(shopId: string | null) {
   });
 }
 
-function useTemplateMutation<T>(shopId: string | null, call: (client: ReturnType<typeof useApiClient>, shopId: string, input: T) => Promise<unknown>) {
+function useTemplateMutation<T>(
+  shopId: string | null,
+  call: (client: ReturnType<typeof useApiClient>, shopId: string, input: T) => Promise<unknown>,
+) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -33,7 +46,9 @@ function useTemplateMutation<T>(shopId: string | null, call: (client: ReturnType
 }
 
 export function useCreateWhatsAppTemplate(shopId: string | null) {
-  return useTemplateMutation<CreateWhatsAppTemplateRequest>(shopId, (c, s, body) => createWhatsAppTemplate(c, s, body));
+  return useTemplateMutation<CreateWhatsAppTemplateRequest>(shopId, (c, s, body) =>
+    createWhatsAppTemplate(c, s, body),
+  );
 }
 
 export function useSyncWhatsAppTemplates(shopId: string | null) {
@@ -61,6 +76,7 @@ export function useSendWhatsAppTemplate(shopId: string | null, conversationId: s
       if (shopId === null) return Promise.reject(new Error("no active shop"));
       return sendWhatsAppTemplate(client, shopId, conversationId, body);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: conversationsRoot(user?.id ?? null, shopId) }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: conversationsRoot(user?.id ?? null, shopId) }),
   });
 }

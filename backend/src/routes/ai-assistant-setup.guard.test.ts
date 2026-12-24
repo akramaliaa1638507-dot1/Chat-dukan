@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 // Phase 125: text checks over the assistant set-up routes, service and storage. They fail when a route loses `ai.manage` or its rate limits, reads the shop, the agent or a limit from the
 // request, reaches the database directly, lets the assistant or a job change its own set-up, grants a tool outside the catalog, sets an autonomy above 1, or deletes anything.
-const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const strip = (s: string): string =>
+  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), "utf8");
 const route = strip(read("./ai-assistant-setup.ts"));
 const service = strip(read("../modules/ai/setup/service.ts"));
@@ -17,15 +18,22 @@ describe("assistant set-up routes", () => {
   it("three routes, each needs ai.manage and both rate limits", () => {
     expect(count(route, /router\.(get|put|post|patch|delete)\(/g)).toBe(3);
     expect(count(route, /router\.(post|patch|delete)\(/g)).toBe(0);
-    expect(count(route, /requireShop\(identity, "ai\.manage"\), limits\.shop, limits\.settings,/g)).toBe(3);
+    expect(
+      count(route, /requireShop\(identity, "ai\.manage"\), limits\.shop, limits\.settings,/g),
+    ).toBe(3);
   });
   it("the person is the token, the shop is the membership; the body names no agent, shop, person or limit", () => {
     expect(count(route, /getAuth\(req\)\.userId/g)).toBe(3);
     expect(count(route, /getShop\(req\)\.id/g)).toBe(3);
     expect(route).not.toMatch(/req\.query|req\.params\["shop|req\.body\.(shop|agent|user)/);
-    const requests = [...contract.matchAll(/export const (setAssistant|setToolGrant)\w*Schema = z\.object\(\{([\s\S]*?)\}\)\.strict\(\)/g)].map((m) => m[2] ?? "");
+    const requests = [
+      ...contract.matchAll(
+        /export const (setAssistant|setToolGrant)\w*Schema = z\.object\(\{([\s\S]*?)\}\)\.strict\(\)/g,
+      ),
+    ].map((m) => m[2] ?? "");
     expect(requests).toHaveLength(2);
-    for (const r of requests) expect(r).not.toMatch(/agent_id|shop_id|user_id|granted_by|kind|scope|config_version/);
+    for (const r of requests)
+      expect(r).not.toMatch(/agent_id|shop_id|user_id|granted_by|kind|scope|config_version/);
     expect(contract).toContain("export const grantLimitsSchema = z.union([");
     expect(contract).toContain("z.object({ max_amount_minor:");
     expect(contract).toContain("z.object({ max_notes_per_day:");
@@ -34,18 +42,28 @@ describe("assistant set-up routes", () => {
     expect(contract).toContain("z.object({ max_followups_per_day:");
   });
   it("the route never reaches the database or the AI runtime", () => {
-    expect(route).not.toMatch(/\.query\(|inShopTx|inJobTx|inAgentTx|\bpool\b|outbox|gateway|executor/i);
+    expect(route).not.toMatch(
+      /\.query\(|inShopTx|inJobTx|inAgentTx|\bpool\b|outbox|gateway|executor/i,
+    );
   });
   it("autonomy above 3 cannot be set and the catalog holds no forbidden tool and exactly one sensitive tool (phase 145: the price change)", () => {
-    expect(contract).toContain("autonomy_level: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])");
+    expect(contract).toContain(
+      "autonomy_level: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])",
+    );
     expect(contract).not.toMatch(/risk_class: "forbidden"/);
     expect([...contract.matchAll(/risk_class: "sensitive"/g)]).toHaveLength(1);
-    expect(contract).toContain('{ key: "catalog.price_change", risk_class: "sensitive", required_permission: "catalog.write" }');
+    expect(contract).toContain(
+      '{ key: "catalog.price_change", risk_class: "sensitive", required_permission: "catalog.write" }',
+    );
     expect([...contract.matchAll(/risk_class: "bounded_write"/g)]).toHaveLength(5);
   });
   it("it is mounted on its own path, not on the thread routes, with the real service wired in the server", () => {
-    expect(app).toContain('api.use("/shops/:shopId/ai/assistant-setup", aiAssistantSetupRouter(store, deps.assistantSetupService ?? unavailableSetupService, limits));');
-    expect(server).toContain("assistantSetupService: createSetupService({ tx, repo: pgSetupRepo }),");
+    expect(app).toContain(
+      'api.use("/shops/:shopId/ai/assistant-setup", aiAssistantSetupRouter(store, deps.assistantSetupService ?? unavailableSetupService, limits));',
+    );
+    expect(server).toContain(
+      "assistantSetupService: createSetupService({ tx, repo: pgSetupRepo }),",
+    );
   });
 });
 

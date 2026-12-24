@@ -29,6 +29,8 @@ describe("ai limits guards (phase 33-1)", () => {
     expect(repo).not.toMatch(/\bdelete\s+from\b/i);
   });
   it("every statement names the shop", () => {
-    expect(repo.match(/shop_id = \$1|values \('shop', \$1|where id = \$1/g)!.length).toBeGreaterThanOrEqual(10);
+    expect(
+      repo.match(/shop_id = \$1|values \('shop', \$1|where id = \$1/g)!.length,
+    ).toBeGreaterThanOrEqual(10);
   });
 });

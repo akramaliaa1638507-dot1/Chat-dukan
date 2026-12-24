@@ -4,16 +4,26 @@ import { describe, expect, it } from "vitest";
 // Phase 33-2B-1: plain text checks over the call rate check.
 const g = readFileSync(new URL("./gateway.ts", import.meta.url), "utf8");
 const sqlPorts = readFileSync(new URL("./sql-ports.ts", import.meta.url), "utf8");
-const migration = readFileSync(new URL("../../../../../supabase/migrations/20261122140000_ai_run_conversation.sql", import.meta.url), "utf8");
+const migration = readFileSync(
+  new URL(
+    "../../../../../supabase/migrations/20261122140000_ai_run_conversation.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const config = readFileSync(new URL("../../../config.ts", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../../../worker.ts", import.meta.url), "utf8");
-const callers = ["../pipeline/handler.ts", "../voice/handler.ts", "../images/job.ts"].map((f) => [f, readFileSync(new URL(f, import.meta.url), "utf8")] as const);
+const callers = ["../pipeline/handler.ts", "../voice/handler.ts", "../images/job.ts"].map(
+  (f) => [f, readFileSync(new URL(f, import.meta.url), "utf8")] as const,
+);
 
 describe("call rate check (phase 33-2B-1)", () => {
   it("runs right after the budget and before the route, in the text call and in transcription", () => {
     expect(g.match(/await rateRefusal\(ctx\)/g)).toHaveLength(2);
     const parts = g.split("await rateRefusal(ctx)");
-    expect(parts[0]!.lastIndexOf("ports.budget(ctx)")).toBeGreaterThan(parts[0]!.lastIndexOf("ports.isBlocked"));
+    expect(parts[0]!.lastIndexOf("ports.budget(ctx)")).toBeGreaterThan(
+      parts[0]!.lastIndexOf("ports.isBlocked"),
+    );
     expect(g.indexOf("rateRefusal(ctx)")).toBeLessThan(g.indexOf("getActivePrompts("));
   });
   it("refuses as over_budget and fails closed when the rate cannot be read", () => {
@@ -26,7 +36,9 @@ describe("call rate check (phase 33-2B-1)", () => {
     expect(sql.length).toBeGreaterThan(300);
     expect(sql).not.toMatch(/\b(insert|update|delete|alter|drop)\b/i);
     expect(sql).toContain("'ok', 'provider_failed', 'bad_output'");
-    expect(sql).toMatch(/r\.status = 'over_budget' and r\.error_reason in \('shop_rate', 'conversation_rate'\)/);
+    expect(sql).toMatch(
+      /r\.status = 'over_budget' and r\.error_reason in \('shop_rate', 'conversation_rate'\)/,
+    );
   });
   it("the migration adds one nullable column with no foreign key and no other change", () => {
     expect(migration).toMatch(/add column conversation_id uuid;/);
@@ -34,7 +46,10 @@ describe("call rate check (phase 33-2B-1)", () => {
     expect(migration).not.toMatch(/references|drop |update public|delete from/i);
   });
   it("the three customer callers pass the conversation, and the worker passes the limits from the environment", () => {
-    for (const [f, src] of callers) expect(src, f).toMatch(/correlationId: `\$\{ctx\.event\.eventType\}:\$\{messageId\}`, conversationId \}/);
+    for (const [f, src] of callers)
+      expect(src, f).toMatch(
+        /correlationId: `\$\{ctx\.event\.eventType\}:\$\{messageId\}`, conversationId \}/,
+      );
     expect(worker).toContain("shopPerMinute: config.AI_SHOP_CALLS_PER_MINUTE");
     expect(worker).toContain("conversationPerHour: config.AI_CONVERSATION_CALLS_PER_HOUR");
     expect(config).toMatch(/AI_SHOP_CALLS_PER_MINUTE: z\.coerce/);
@@ -55,4 +70,3 @@ describe("call rate check (phase 33-2B-1)", () => {
     expect(worker).toContain("pauseAfterRefusals: config.AI_AUTO_PAUSE_REFUSALS");
   });
 });
-

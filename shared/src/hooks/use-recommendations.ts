@@ -1,13 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { convertRecommendation, dismissRecommendation, listRecommendations } from "../api/endpoints.js";
+import {
+  convertRecommendation,
+  dismissRecommendation,
+  listRecommendations,
+} from "../api/endpoints.js";
 import type { ConvertRecommendationRequest } from "../ai-recommendations/api.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
 // Phase 126: the refund advice of the merchant assistant. `enabled` is false for a person without payments.read (the server would answer 403).
-const root = (userId: string | null, shopId: string | null) => ["me", userId, "shops", shopId, "recommendations"] as const;
+const root = (userId: string | null, shopId: string | null) =>
+  ["me", userId, "shops", shopId, "recommendations"] as const;
 
-export function useRecommendations(shopId: string | null, query: { status?: string; limit?: number } = {}, enabled = true) {
+export function useRecommendations(
+  shopId: string | null,
+  query: { status?: string; limit?: number } = {},
+  enabled = true,
+) {
   const client = useApiClient();
   const { status, user } = useAuth();
   return useQuery({

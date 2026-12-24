@@ -14,10 +14,20 @@ import http from "node:http";
 const HOST = process.env.HOST ?? "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 8089);
 const state = { mode: process.env.MODE ?? "empty", delay_ms: 45000, status: 503 };
-if (!["empty", "slow", "error", "hang"].includes(state.mode)) throw new Error(`MODE must be empty, slow, error or hang, not ${state.mode}`);
-const stats = { requests: 0, in_flight: 0, max_in_flight: 0, by_mode: { empty: 0, slow: 0, error: 0, hang: 0 } };
+if (!["empty", "slow", "error", "hang"].includes(state.mode))
+  throw new Error(`MODE must be empty, slow, error or hang, not ${state.mode}`);
+const stats = {
+  requests: 0,
+  in_flight: 0,
+  max_in_flight: 0,
+  by_mode: { empty: 0, slow: 0, error: 0, hang: 0 },
+};
 
-const emptyAnswer = JSON.stringify({ model: "mock", choices: [{ message: { role: "assistant", content: "{}" } }], usage: { prompt_tokens: 10, completion_tokens: 2 } });
+const emptyAnswer = JSON.stringify({
+  model: "mock",
+  choices: [{ message: { role: "assistant", content: "{}" } }],
+  usage: { prompt_tokens: 10, completion_tokens: 2 },
+});
 const json = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(typeof body === "string" ? body : JSON.stringify(body));
@@ -25,17 +35,25 @@ const json = (res, status, body) => {
 
 http
   .createServer((req, res) => {
-    if (req.url === "/__stats") return json(res, 200, { ...stats, mode: state.mode, delay_ms: state.delay_ms, status: state.status });
+    if (req.url === "/__stats")
+      return json(res, 200, {
+        ...stats,
+        mode: state.mode,
+        delay_ms: state.delay_ms,
+        status: state.status,
+      });
     if (req.url === "/__mode" && req.method === "POST") {
       let raw = "";
       req.on("data", (c) => (raw += c));
       req.on("end", () => {
         try {
           const b = JSON.parse(raw);
-          if (!["empty", "slow", "error", "hang"].includes(b.mode)) return json(res, 422, { error: "mode must be empty, slow, error or hang" });
+          if (!["empty", "slow", "error", "hang"].includes(b.mode))
+            return json(res, 422, { error: "mode must be empty, slow, error or hang" });
           state.mode = b.mode;
           if (Number.isFinite(b.delay_ms) && b.delay_ms >= 0) state.delay_ms = b.delay_ms;
-          if (Number.isInteger(b.status) && b.status >= 400 && b.status <= 599) state.status = b.status;
+          if (Number.isInteger(b.status) && b.status >= 400 && b.status <= 599)
+            state.status = b.status;
           json(res, 200, state);
         } catch {
           json(res, 422, { error: "send JSON" });
@@ -59,11 +77,14 @@ http
     };
     res.on("close", finish);
     if (mode === "hang") return;
-    if (mode === "error") return json(res, state.status, { error: { message: "mock provider error" } });
+    if (mode === "error")
+      return json(res, state.status, { error: { message: "mock provider error" } });
     if (mode === "empty") return json(res, 200, emptyAnswer);
     // The delay comes from a request to /__mode, so it has an upper limit of 10 minutes.
     let delay = state.delay_ms;
     if (delay > 600_000) delay = 600_000;
     setTimeout(() => json(res, 200, emptyAnswer), delay);
   })
-  .listen(PORT, HOST, () => console.log(`mock provider on http://${HOST}:${PORT}, mode ${state.mode}`));
+  .listen(PORT, HOST, () =>
+    console.log(`mock provider on http://${HOST}:${PORT}, mode ${state.mode}`),
+  );

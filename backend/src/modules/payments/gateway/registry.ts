@@ -18,14 +18,22 @@ export class GatewayRegistry {
 
   register(g: PaymentGateway): this {
     const problems: string[] = [];
-    if (!KEY.test(g.key)) problems.push("key must be lower case letters, digits and _, 2 to 32 characters, starting with a letter");
+    if (!KEY.test(g.key))
+      problems.push(
+        "key must be lower case letters, digits and _, 2 to 32 characters, starting with a letter",
+      );
     if (this.gateways.has(g.key)) problems.push("registered twice");
     if (typeof g.createLink !== "function") problems.push("createLink() is missing");
     if (typeof g.fetchPayment !== "function") problems.push("fetchPayment() is missing");
     if (typeof g.paymentRefOf !== "function") problems.push("paymentRefOf() is missing");
-    if (!g.webhook || g.webhook.key !== g.key) problems.push("webhook must be the webhook provider with the same key");
-    else if (g.webhook.secretScope !== "account") problems.push('the webhook must have secretScope "account" (each merchant has the gateway\'s own secret)');
-    if (problems.length > 0) throw new GatewayRegistryError(`payment gateway "${g.key}": ${problems.join("; ")}`);
+    if (!g.webhook || g.webhook.key !== g.key)
+      problems.push("webhook must be the webhook provider with the same key");
+    else if (g.webhook.secretScope !== "account")
+      problems.push(
+        'the webhook must have secretScope "account" (each merchant has the gateway\'s own secret)',
+      );
+    if (problems.length > 0)
+      throw new GatewayRegistryError(`payment gateway "${g.key}": ${problems.join("; ")}`);
     this.gateways.set(g.key, g);
     return this;
   }

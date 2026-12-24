@@ -12,7 +12,8 @@ import {
 describe("parseAuthLevel", () => {
   it("only an exact aal2 counts as aal2", () => {
     expect(parseAuthLevel("aal2")).toBe("aal2");
-    for (const v of ["aal1", "AAL2", "", null, undefined, 2, {}]) expect(parseAuthLevel(v)).toBe("aal1");
+    for (const v of ["aal1", "AAL2", "", null, undefined, 2, {}])
+      expect(parseAuthLevel(v)).toBe("aal1");
   });
 });
 
@@ -34,7 +35,11 @@ describe("parseMfaState", () => {
   });
 
   it("survives missing or strange answers (cautious defaults)", () => {
-    expect(parseMfaState(null, undefined)).toEqual({ factors: [], currentLevel: "aal1", nextLevel: "aal1" });
+    expect(parseMfaState(null, undefined)).toEqual({
+      factors: [],
+      currentLevel: "aal1",
+      nextLevel: "aal1",
+    });
     expect(parseMfaState({ totp: "x" }, "y").factors).toEqual([]);
   });
 });
@@ -55,8 +60,16 @@ describe("staleUnverifiedFactorIds", () => {
 
 describe("parseTotpEnrollment", () => {
   it("reads id, secret, uri and qr", () => {
-    const e = parseTotpEnrollment({ id: "f9", totp: { secret: "ABC", uri: "otpauth://totp/x", qr_code: "data:image/svg+xml;utf-8,<svg/>" } });
-    expect(e).toEqual({ factorId: "f9", secret: "ABC", uri: "otpauth://totp/x", qrCode: "data:image/svg+xml;utf-8,<svg/>" });
+    const e = parseTotpEnrollment({
+      id: "f9",
+      totp: { secret: "ABC", uri: "otpauth://totp/x", qr_code: "data:image/svg+xml;utf-8,<svg/>" },
+    });
+    expect(e).toEqual({
+      factorId: "f9",
+      secret: "ABC",
+      uri: "otpauth://totp/x",
+      qrCode: "data:image/svg+xml;utf-8,<svg/>",
+    });
   });
   it("accepts a missing qr and refuses incomplete answers", () => {
     expect(parseTotpEnrollment({ id: "f", totp: { secret: "S", uri: "u" } }).qrCode).toBeNull();

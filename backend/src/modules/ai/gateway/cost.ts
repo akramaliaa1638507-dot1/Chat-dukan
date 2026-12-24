@@ -3,7 +3,9 @@ import type { Usage } from "../provider/index.js";
 
 /** Integer money only. Rounds UP so we never undercount. Prices are micro-units per million tokens. */
 export function computeCostMicro(usage: Usage, price: ModelPrice): number {
-  const raw = BigInt(usage.input_tokens) * BigInt(price.inputPerMillionMicro) + BigInt(usage.output_tokens) * BigInt(price.outputPerMillionMicro);
+  const raw =
+    BigInt(usage.input_tokens) * BigInt(price.inputPerMillionMicro) +
+    BigInt(usage.output_tokens) * BigInt(price.outputPerMillionMicro);
   const million = 1_000_000n;
   const cost = (raw + million - 1n) / million;
   if (cost > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("ai cost overflow");
@@ -47,6 +49,10 @@ export function estimateInputTokens(texts: readonly string[], hasImage: boolean)
   return n;
 }
 
-export function estimateCallCostMicro(inputTokens: number, maxOutputTokens: number, price: ModelPrice): number {
+export function estimateCallCostMicro(
+  inputTokens: number,
+  maxOutputTokens: number,
+  price: ModelPrice,
+): number {
   return computeCostMicro({ input_tokens: inputTokens, output_tokens: maxOutputTokens }, price);
 }

@@ -37,7 +37,11 @@ export function MfaChallenge() {
     <section className="mt-6 rounded border border-slate-200 p-4 text-sm">
       <h2 className="text-lg font-semibold">{t("auth.mfa.challengeTitle")}</h2>
       <p className="mt-1 text-slate-600">{t("auth.mfa.challengeIntro")}</p>
-      {state.isError && <p role="alert" className="mt-2 text-red-700">{errorMessage(state.error)}</p>}
+      {state.isError && (
+        <p role="alert" className="mt-2 text-red-700">
+          {errorMessage(state.error)}
+        </p>
+      )}
       <form onSubmit={onSubmit} className="mt-3 flex flex-col gap-3" noValidate>
         {factors.length > 1 && (
           <label>
@@ -67,7 +71,11 @@ export function MfaChallenge() {
             dir="ltr"
           />
         </label>
-        {message && <p role="alert" className="text-red-700">{message}</p>}
+        {message && (
+          <p role="alert" className="text-red-700">
+            {message}
+          </p>
+        )}
         <button
           type="submit"
           disabled={challenge.isPending || !chosen}
@@ -76,7 +84,11 @@ export function MfaChallenge() {
           {t("auth.mfa.confirm")}
         </button>
       </form>
-      <button type="button" onClick={() => void signOut().catch(() => undefined)} className="mt-3 text-slate-600 underline">
+      <button
+        type="button"
+        onClick={() => void signOut().catch(() => undefined)}
+        className="mt-3 text-slate-600 underline"
+      >
         {t("auth.signOut")}
       </button>
     </section>
