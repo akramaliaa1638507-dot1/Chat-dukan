@@ -1,15 +1,16 @@
 {
   "version": 2,
   "buildCommand": "pnpm run build:vercel",
-  "functions": {
-    "api/index.mjs": {
-      "includeFiles": "api/**"
-    }
-  },
-  "rewrites": [
+  "builds": [
     {
-      "source": "/(.*)",
-      "destination": "/api/index.mjs"
+      "src": "api/index.mjs",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.mjs"
     }
   ]
 }
