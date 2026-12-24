@@ -1133,3 +1133,4 @@ Notes:
 2026-12-23: fix 5 (database job image registry). CI #159: all required jobs green except database (never reached the migrations).
 2026-12-23: fix 7 (order_items key). Migrations have never run fully; more SQL errors may follow one at a time.
 2026-12-24: fix 11 (7 failing SQL files). One real bug: approved AI price change was refused by the product_variants guard (new migration 66). The other six were wrong test expectations or seed rows. Not run against a database.
+2026-12-24: CI #167 all required jobs green. Fix 12: 16 node-tar (tar) advisories added to pnpm.auditConfig.ignoreGhsas; the only fix is tar 8, and forcing it on Expo 54 is risky. The weakness stays. TO DO before launch: upgrade Expo (SDK 55 or later), then remove these ignores. Not run.
