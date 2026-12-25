@@ -1,10 +1,4 @@
 {
   "version": 2,
-  "buildCommand": "pnpm run build:vercel",
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index.mjs"
-    }
-  ]
+  "buildCommand": "pnpm run build:vercel"
 }
