@@ -1,4 +1,4 @@
-import type { RealtimeAdapter } from "@chatdukan/shared";
+ import type { RealtimeAdapter } from "@chatdukan/shared";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./supabase-auth";
 
