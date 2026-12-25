@@ -8,7 +8,9 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-25, after phase 178.
+Updated: 2026-12-25, after the first real CI run of phases 170 to 178 (run #208).
+
+- CI run #208 (2026-12-25): green: lint, typecheck, build, mobile bundle, database, secret scan. Red: 1 backend test (old guard "no courier route exists") and 2 shared tests (delivery screens compared a status themselves). Backend: 3695 passed; shared: 914 passed. FIXED after it (guard now lists the courier routes; the screens use `canBookCourier`); the fix is NOT yet run in CI.
 
 - Last finished: PHASE 178 (old 40B part 2; item 500; NO MIGRATION; 1 NEW ROUTE): hourly job `maintenance.delivery_exceptions` (minute 25) and `GET /v1/shops/:shopId/courier/exceptions`. Built: `modules/logistics-exceptions/{detect,detect.test}.ts`; wired in jobs, courier API, route, isolation registry. Run: courier and exception tests with a stand-in for vitest. NOT run: SQL, route, real vitest, typecheck, lint. First real CI run still pending. Next: phase 179 (migration for the agent kind).
 
@@ -1174,3 +1176,4 @@ Notes:
 498. Phase 176, Claude, 2026-12-25: the reliability job. Decision, owner to confirm: failures caused by the customer do not count against a courier. Open: on-time share needs a stored promised delivery time.
 499. Phase 177, Claude, 2026-12-25: old 40B split into 177 to 182 (docs/16). Thresholds to confirm: delay 72 hours, repeated failure 2.
 500. Phase 178, Claude, 2026-12-25: detection job and read route. A problem that returns after being resolved gets a new row.
+501. Claude, 2026-12-25: fixes for CI run #208.

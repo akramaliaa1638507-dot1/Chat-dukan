@@ -20,3 +20,7 @@ export function courierJobActions(job: Pick<CourierJob, "status" | "booking_unkn
 
 /** A job that still stands for its delivery: no second booking may be started. */
 export const isLiveCourierJob = (status: CourierJob["status"]): boolean => status === "queued" || status === "booking" || status === "booked" || status === "held";
+
+/** Whether "Book courier" is offered on a delivery. A courier booked by hand (`manual_courier`) is never booked from here. */
+export const canBookCourier = (d: { method: string; status: string; courier_key: string | null }): boolean =>
+  d.method === "courier" && d.status === "requested" && d.courier_key !== "manual_courier";

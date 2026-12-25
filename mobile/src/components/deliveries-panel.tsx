@@ -1,4 +1,4 @@
-import { DELIVERY_FAILURE_REASONS, DELIVERY_METHODS, DELIVERY_STATUSES, cashGap, deliveryActions, formatMoney, newIdempotencyKey, parseCashText } from "@chatdukan/shared";
+import { DELIVERY_FAILURE_REASONS, DELIVERY_METHODS, DELIVERY_STATUSES, canBookCourier, cashGap, deliveryActions, formatMoney, newIdempotencyKey, parseCashText } from "@chatdukan/shared";
 import type { DeliveryAction, DeliveryMethod, DeliveryResponse, ShopMembership } from "@chatdukan/shared";
 import { useActiveShop, useAssignDelivery, useAuth, useCancelDelivery, useDeliveries, useDelivery, useDeliveryHistory, useFailDelivery, useOpenDelivery, useRecordDeliveryCash, useStepDelivery } from "@chatdukan/shared/hooks";
 import type { DeliveryStep } from "@chatdukan/shared/hooks";
@@ -214,7 +214,7 @@ function DeliveryCard({ shop, d, isMerchant, userId }: { shop: ShopMembership; d
         </View>
       )}
       {(localError || failed) && <ErrorText>{localError ?? errorMessage(failed?.error)}</ErrorText>}
-      {isMerchant && d.method === "courier" && d.status === "requested" && d.courier_key !== "manual_courier" && <BookCourier shop={shop} delivery={d} />}
+      {isMerchant && canBookCourier(d) && <BookCourier shop={shop} delivery={d} />}
     </View>
   );
 }
