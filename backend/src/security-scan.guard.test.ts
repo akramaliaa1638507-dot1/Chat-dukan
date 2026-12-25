@@ -9,7 +9,7 @@ const read = (p: string) => readFileSync(resolve(root, p), "utf8");
 
 // Every tool an agent can call, reviewed in docs/08 section 5. A new key fails this test until a person adds it here on purpose, after checking it against docs/05 section 5.1.
 const REVIEWED_TOOLS = [
-  "catalog.price_change", "conversation.note_add", "conversation.request_human", "followup.create", "inventory.count_correct", "refund.recommend", "refund.request_create",
+  "catalog.price_change", "conversation.note_add", "conversation.request_human", "followup.create", "inventory.count_correct", "logistics.exception_advise", "logistics.exception_context", "refund.recommend", "refund.request_create",
   "shop.cod_cash_overview", "shop.delivery_overview", "shop.payment_overview", "shop.refund_candidates", "shop.refund_overview", "shop.sales_summary",
 ];
 // Never a tool key (docs/05 section 5.1: forbidden for agents, always).
