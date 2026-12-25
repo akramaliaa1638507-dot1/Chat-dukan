@@ -8,7 +8,9 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-26, after CI run #217.
+Updated: 2026-12-26, after CI run #218.
+
+- CI run #218: the isolation test fake of the logistics service did not record the shop. FIXED (item 512), not yet run.
 
 - CI run #217: lint, typecheck, build, mobile bundle, database and secret scan green. 8 tests red (6 backend, 2 shared), all from phases 180 to 182. FIXED (item 511), not yet run again.
 
@@ -1000,6 +1002,8 @@ Notes:
 510. Claude, 2026-12-26: route tests for the logistics routes.
 
 511. Claude, 2026-12-26: fixes for CI run #217 (menu order, reviewed tool list, courier route guard, isolation test fake).
+
+512. Claude, 2026-12-26: fix for CI run #218, test file only.
 
 ## 10. Phase log
 

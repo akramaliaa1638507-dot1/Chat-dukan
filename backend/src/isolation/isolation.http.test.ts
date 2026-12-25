@@ -144,7 +144,12 @@ beforeAll(async () => {
     whatsappTemplatesService: createWhatsAppTemplatesService({ tx: privacyEnv.tx, repo: new FakeTemplates(privacyEnv), accounts: new FakeWhatsAppAccounts(privacyEnv), graph: null, credentials: null }),
     whatsappConnectionService: createWhatsAppConnectionService({ tx: privacyEnv.tx, repo: new FakeWhatsAppAccounts(privacyEnv), graph: null, credentials: null, signup: null }),
     settingsService: createSettingsService({ tx: privacyEnv.tx, repo: new FakeSettingsRepo(privacyEnv) }),
-    logisticsAdviceService: { enabled: async () => false, setEnabled: async () => undefined, ask: async () => "asked", advice: async () => null, runEnded: async () => false },
+    // The two reads go through a shop transaction, so the two-shop check can see which shop was read.
+    logisticsAdviceService: {
+      enabled: (userId, shopId) => privacyEnv.tx.inShopTx(userId, shopId, async () => false),
+      advice: (userId, shopId) => privacyEnv.tx.inShopTx(userId, shopId, async () => null),
+      setEnabled: async () => undefined, ask: async () => "asked", runEnded: async () => false,
+    },
     privacyService: createPrivacyService({ tx: privacyEnv.tx, repo: privacyEnv.repo, handlers: privacyHandlers, customers: privacyEnv.directory }),
   });
   sign = (sub) =>
