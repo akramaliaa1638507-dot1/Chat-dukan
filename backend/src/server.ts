@@ -1,4 +1,4 @@
-import { createApp } from "./app.js";
+import { createApp, setDefaultApp, isServerless } from "./app.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { createFlagsAdminRepo, createFlagsAdminService } from "./modules/feature-flags/admin.js";
 import { loadConfig } from "./config.js";
@@ -211,21 +211,28 @@ if (config.NODE_ENV === "production" && config.TRUST_PROXY_HOPS === 0) {
   logger.warn("TRUST_PROXY_HOPS is 0 in production: behind a proxy every client looks the same to the per-IP limits");
 }
 
-const server = app.listen(config.PORT, () => {
-  logger.info({ port: config.PORT }, "api listening");
-});
+let server: ReturnType<typeof app.listen> | undefined;
+if (!isServerless) {
+  server = app.listen(config.PORT, () => {
+    logger.info({ port: config.PORT }, "api listening");
+  });
 
-// Slow-connection abuse (docs/03 section 7). Values are starting points; the keep-alive time must be longer
-// than the proxy's idle time (verify Railway's value), otherwise the proxy may reuse a closed connection.
-server.headersTimeout = 15_000;
-server.requestTimeout = 30_000;
-server.keepAliveTimeout = 65_000;
+  // Slow-connection abuse (docs/03 section 7). Values are starting points; the keep-alive time must be longer
+  // than the proxy's idle time (verify Railway's value), otherwise the proxy may reuse a closed connection.
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 65_000;
+}
 
 function shutdown(signal: string): void {
   logger.info({ signal }, "shutting down");
-  server.close(() => {
-    void (pool ? pool.end() : Promise.resolve()).finally(() => process.exit(0));
-  });
+  const closePool = () => void (pool ? pool.end() : Promise.resolve()).finally(() => process.exit(0));
+  if (server) {
+    server.close(closePool);
+  } else {
+    closePool();
+  }
 }
+
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
