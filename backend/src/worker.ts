@@ -53,6 +53,7 @@ import { PROPOSAL_APPROVED_EVENT } from "./modules/ai/proposals/events.js";
 import { createProposalExecuteHandler } from "./modules/ai/proposals/handler.js";
 import { pgShopsWithStaleProposals, pgSweepPort } from "./modules/ai/proposals/sweep-repo.js";
 import { registerInsightTools } from "./modules/ai/tools/insights.js";
+import { registerLogisticsExceptionTools } from "./modules/ai/tools/logistics-exceptions.js";
 import { registerRefundRecommendationTools } from "./modules/ai/tools/refund-recommendations.js";
 import { registerRefundRequestTools } from "./modules/ai/tools/refund-requests.js";
 import { registerCatalogPriceTools } from "./modules/ai/tools/catalog-prices.js";
@@ -62,6 +63,7 @@ import { registerConversationHandoffTools } from "./modules/ai/tools/conversatio
 import { registerConversationNoteTools } from "./modules/ai/tools/conversation-notes.js";
 import { toolRegistry } from "./modules/ai/tools/registry.js";
 import { ASSISTANT_MESSAGE_EVENT, ASSISTANT_START_RETRY, createAssistantStartHandler, pgAssistantStartReads } from "./modules/ai/assistant/index.js";
+import { createLogisticsStartHandler, LOGISTICS_ADVICE_EVENT } from "./modules/ai/runtime/logistics-run.js";
 import { createPromptEvalHandler, evalTaskFor, pgEvalPorts, pgPromptsRepo, PROMPT_EVAL_EVENT } from "./modules/ai/prompts/index.js";
 import { createMatchingService, pgMatchRepo } from "./modules/ai/matching/index.js";
 import { createOrderContextService, pgContextRepo } from "./modules/ai/validation/index.js";
@@ -200,6 +202,8 @@ const outboxHandlers = createOutboxHandlerRegistry([
   // Phase 33B-2: one stored user message of an assistant thread becomes one agent run (run row and agent.run event, one transaction). It calls no AI
   // itself, but it starts paid work, so the emergency AI switch holds these rows too (ai: true). A thread that is still busy is tried again later.
   { eventType: ASSISTANT_MESSAGE_EVENT, ai: true, retry: ASSISTANT_START_RETRY, handler: createAssistantStartHandler({ assistant: pgAssistantStore, reads: pgAssistantStartReads }) },
+  // Phase 180b: one run for one delivery problem, asked for by a person. No route writes this event yet (180c).
+  { eventType: LOGISTICS_ADVICE_EVENT, ai: true, retry: ASSISTANT_START_RETRY, handler: createLogisticsStartHandler() },
   // Phase 33C-3b-1: the execution of one APPROVED action proposal (re-validation, then the tool once). It calls no model, but it is paid AI work
   // a person asked for, so the emergency AI switch holds these rows too (ai: true): an approved action then waits, it is not lost.
   { eventType: PROPOSAL_APPROVED_EVENT, ai: true, retry: { maxAttempts: 3, baseSeconds: 30, capSeconds: 300 }, handler: createProposalExecuteHandler({ tx, disabledScopes: config.AI_DISABLED_SCOPES }) },
@@ -212,6 +216,8 @@ const aiBlocked = (): boolean => config.AI_DISABLED_SCOPES.includes("all") || co
 registerInsightTools(toolRegistry);
 // Phase 123: the refund candidates (read) and the refund recommendation (draft): the assistant prepares a case, a person decides. Nothing is refunded or sent.
 registerRefundRecommendationTools(toolRegistry);
+// Phase 180a: logistics exception tools (read, draft). Dormant: no agent, grant or run exists yet (phase 180b).
+registerLogisticsExceptionTools(toolRegistry);
 // Phase 130: the refund REQUEST tool (bounded write, level 2). Registered but dormant: a shop cannot grant it until phase 131 (level 2 and limits in the set-up). A person still approves the request.
 registerRefundRequestTools(toolRegistry);
 // Phase 134: the internal note tool (bounded write, level 2). Registered but dormant: not in the catalog of grantable tools yet (the set-up has no count limit). Never sent to the customer.

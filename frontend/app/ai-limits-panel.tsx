@@ -189,7 +189,7 @@ function AiLimits({ shop }: { shop: ShopMembership }) {
 }
 
 const STATUS_KEYS = { ok: 1, blocked: 1, over_budget: 1, scope_denied: 1, no_route: 1, no_prompt: 1, provider_failed: 1, bad_output: 1 } as const;
-const KIND_KEYS = { all: 1, customer_chat: 1, merchant_assistant: 1 } as const;
+const KIND_KEYS = { all: 1, customer_chat: 1, merchant_assistant: 1, logistics_exception: 1 } as const;
 
 function kindName(t: (key: never) => string, kind: string): string {
   const tr = t as unknown as (key: string) => string;

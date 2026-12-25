@@ -90,6 +90,7 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.tracking_events", kind: "tenant", clientRead: false },
   // Phase 177: problems of deliveries (the worker writes, the API reads).
   { name: "public.delivery_exceptions", kind: "tenant", clientRead: false },
+  { name: "public.delivery_exception_advice", kind: "tenant", clientRead: false },
   // Phase 33C-1: action proposals (a sensitive tool call waits here for a person with ai.approve).
   { name: "public.ai_action_proposals", kind: "tenant", clientRead: false },
   // Phase 123 (migration 51): refund recommendations of the merchant AI. Read by a person through RLS (routes: phase 124, screen: phase 126), written only by a database function; a person with refunds.approve may dismiss or convert one (migration 52).
@@ -284,6 +285,10 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/approve", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
   { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/reject", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
   { file: "ai-proposals.ts", method: "POST", path: "/:proposalId/cancel", mount: "/v1/shops/:shopId/ai/proposals", scope: "shop", permission: "ai.approve" },
+  { file: "ai-logistics.ts", method: "GET", path: "/agent", mount: "/v1/shops/:shopId/ai/logistics", scope: "shop", permission: "ai.manage" },
+  { file: "ai-logistics.ts", method: "PUT", path: "/agent", mount: "/v1/shops/:shopId/ai/logistics", scope: "shop", permission: "ai.manage" },
+  { file: "ai-logistics.ts", method: "POST", path: "/exceptions/:exceptionId/advice", mount: "/v1/shops/:shopId/ai/logistics", scope: "shop", permission: "delivery.assign" },
+  { file: "ai-logistics.ts", method: "GET", path: "/exceptions/:exceptionId/advice", mount: "/v1/shops/:shopId/ai/logistics", scope: "shop", permission: "delivery.assign" },
   { file: "ai-assistant-setup.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
   { file: "ai-assistant-setup.ts", method: "PUT", path: "/agent", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
   { file: "ai-assistant-setup.ts", method: "PUT", path: "/tools/:toolKey", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
@@ -390,7 +395,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups", "/v1/shops/:shopId/ai/logistics"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = ["customer-media"];

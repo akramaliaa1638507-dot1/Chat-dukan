@@ -12,9 +12,13 @@ function listIn(re: RegExp): string[][] {
 }
 
 describe("migration 6 and the shared vocabulary", () => {
-  it("every agent kind list in SQL equals AGENT_KINDS", () => {
-    const lists = listIn(/(?:kind|agent_kind) text (?:not null )?check \((?:agent_kind|kind) in \(([^)]*)\)\)/g);
-    expect(lists.length).toBeGreaterThanOrEqual(3);
+  it("the newest agent kind lists in SQL (migration 68) equal AGENT_KINDS", () => {
+    const latest = readFileSync(new URL("../../../../supabase/migrations/20261231120000_logistics_agent_kind.sql", import.meta.url), "utf8");
+    const lists = [...latest.matchAll(/(?:in \(|array\[)('customer_chat'[^)\]]*)[)\]]/g)].map((m) =>
+      [...(m[1] ?? "").matchAll(/'([^']+)'/g)].map((x) => x[1] as string),
+    );
+    // 6 table columns, ai_routes.allowed_kinds and 2 functions
+    expect(lists).toHaveLength(9);
     for (const l of lists) expect([...l].sort()).toEqual([...AGENT_KINDS].sort());
   });
   it("the agent status list equals AGENT_STATUSES", () => {

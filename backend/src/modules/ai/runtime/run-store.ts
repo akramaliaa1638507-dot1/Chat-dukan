@@ -12,7 +12,7 @@ export interface RunRow {
   id: string;
   agentId: string;
   shopId: string;
-  agentKind: "customer_chat" | "merchant_assistant" | "company_assistant";
+  agentKind: "customer_chat" | "merchant_assistant" | "company_assistant" | "logistics_exception";
   agentStatus: "active" | "paused" | "disabled";
   status: "running" | "succeeded" | "stopped" | "failed";
   triggerType: string;
@@ -45,7 +45,7 @@ const runRow = z.object({
   id: z.string(),
   agent_id: z.string(),
   shop_id: z.string(),
-  agent_kind: z.enum(["customer_chat", "merchant_assistant", "company_assistant"]),
+  agent_kind: z.enum(["customer_chat", "merchant_assistant", "company_assistant", "logistics_exception"]),
   agent_status: z.enum(["active", "paused", "disabled"]),
   status: z.enum(["running", "succeeded", "stopped", "failed"]),
   trigger_type: z.string(),

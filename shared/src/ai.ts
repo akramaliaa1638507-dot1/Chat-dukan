@@ -1,12 +1,12 @@
 /**
  * AI governance vocabulary (docs/05 sections 4, 5, 6). One list per concept, used by the backend now and by the
- * web and mobile apps later. The database has matching CHECK constraints (migration 6); backend tests compare them.
+ * web and mobile apps later. The database has matching CHECK constraints (migrations 6 and 68); backend tests compare them.
  */
 
 export const AGENT_SCOPES = ["shop", "platform"] as const;
 export type AgentScope = (typeof AGENT_SCOPES)[number];
 
-export const AGENT_KINDS = ["customer_chat", "merchant_assistant", "company_assistant"] as const;
+export const AGENT_KINDS = ["customer_chat", "merchant_assistant", "company_assistant", "logistics_exception"] as const;
 export type AgentKind = (typeof AGENT_KINDS)[number];
 
 /** Which scope each agent kind lives in. Company AI is the only platform agent. */
@@ -14,6 +14,7 @@ export const AGENT_KIND_SCOPE: Record<AgentKind, AgentScope> = {
   customer_chat: "shop",
   merchant_assistant: "shop",
   company_assistant: "platform",
+  logistics_exception: "shop",
 };
 
 export const AGENT_STATUSES = ["active", "paused", "disabled"] as const;

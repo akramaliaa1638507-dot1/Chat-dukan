@@ -13,7 +13,7 @@ const runRow = z.object({ agent_id: z.string(), shop_id: z.string().nullable(), 
 const agentRow = z.object({
   scope_type: z.enum(["shop", "platform"]),
   shop_id: z.string().nullable(),
-  kind: z.enum(["customer_chat", "merchant_assistant", "company_assistant"]),
+  kind: z.enum(["customer_chat", "merchant_assistant", "company_assistant", "logistics_exception"]),
   status: z.enum(["active", "paused", "disabled"]),
   autonomy_level: z.number().int().min(0).max(3),
 });

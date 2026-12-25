@@ -22,6 +22,7 @@ import { pgLogisticsRepo } from "./logistics/repo.js";
 import { createLogisticsService } from "./logistics/service.js";
 import { pgCourierApiRepo } from "./modules/courier-booking/api-repo.js";
 import { createCourierApiService } from "./modules/courier-booking/api.js";
+import { createLogisticsAdviceService } from "./modules/ai/runtime/logistics-api.js";
 import { shopCurrencyReader } from "./routes/courier.js";
 import { createDeliveriesService, pgDeliveriesRepo } from "./modules/deliveries/index.js";
 import { createRefundsService, pgRefundsRepo } from "./modules/refunds/index.js";
@@ -164,6 +165,7 @@ const app = createApp(
           returnsService: createReturnsService({ tx, repo: pgReturnsRepo }),
           // Phase 118: the merchant and rider path of deliveries. A courier may be named only when its adapter is registered (none is yet, so only own rider deliveries open).
           courierService: createCourierApiService({ tx, repo: pgCourierApiRepo, outbox: inboundOutbox, courierKnown: (key) => courierRegistry.get(key) !== undefined }),
+          logisticsAdviceService: createLogisticsAdviceService({ tx, outbox: inboundOutbox }),
           courierPolicy: { logistics: createLogisticsService({ tx, repo: pgLogisticsRepo, adapters: courierRegistry }), currencyOf: shopCurrencyReader(tx) },
           deliveriesService: createDeliveriesService({ tx, repo: pgDeliveriesRepo, outbox: inboundOutbox, courierKnown: (key) => courierRegistry.get(key) !== undefined }),
           // (the credentials of the merchant's own gateway accounts, read by the server only)

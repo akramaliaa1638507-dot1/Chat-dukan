@@ -461,6 +461,7 @@ export const ur: Translations = {
     },
   },
   courier: {"title": "کورئیر بکنگ", "settings": "کورئیر سیٹنگ", "book": "کورئیر بک کریں", "sent": "درخواست بھیج دی گئی۔ نتیجہ لسٹ میں آئے گا۔", "empty": "ابھی کوئی کورئیر بکنگ نہیں۔", "noCourier": "ابھی کوئی کورئیر دستیاب نہیں۔", "feeNote": "بکنگ سے پہلے ڈیلیوری فیس چیک نہیں ہوتی۔", "booked": "بکنگ", "unknown": "بکنگ کا پتا نہیں۔ کینسل کرنے سے پہلے کورئیر سے پوچھیں۔", "delivered": "کورئیر کے مطابق پارسل پہنچ گیا ہے۔", "enabled": "یہ کورئیر استعمال کریں", "country": "ملک کا کوڈ (2 حروف)", "city": "شہر", "line": "سامان اٹھانے کا پتہ", "name": "رابطے کا نام", "phone": "رابطہ نمبر", "attempts": "آپ سے پوچھنے سے پہلے بکنگ کی کوششیں (1 سے 5)", "save": "محفوظ کریں", "saved": "محفوظ ہو گیا۔", "status": {"queued": "انتظار میں", "booking": "بکنگ ہو رہی ہے", "booked": "بک ہو گیا", "held": "آپ کی ضرورت ہے", "failed": "ناکام", "cancelled": "کینسل"}, "action": {"cash": "رقم درج کریں", "retry": "دوبارہ کوشش", "cancel": "بکنگ کینسل کریں", "cancelChecked": "میں نے پوچھ لیا، کینسل کریں"}},
+  deliveryProblems: {"title": "ڈیلیوری کے مسائل", "on": "ڈیلیوری مسئلہ اسسٹنٹ آن ہے", "off": "ڈیلیوری مسئلہ اسسٹنٹ آف ہے", "turnOn": "آن کریں", "turnOff": "آف کریں", "empty": "کوئی کھلا مسئلہ نہیں۔", "order": "آرڈر", "open": "ڈیلیوریاں کھولیں", "found": "ملا", "advised": "مشورہ", "check": "دیکھ لیں کہ یہ اب بھی درست ہے۔", "get": "مشورہ لیں", "again": "دوبارہ پوچھیں", "cost": "AI بجٹ خرچ ہوتا ہے", "asked": "درخواست بھیج دی۔ ایک منٹ بعد تازہ کریں۔", "refresh": "تازہ کریں", "copy": "پیغام کاپی کریں", "share": "پیغام شیئر کریں", "failed": "اس بار مشورہ نہیں آیا۔ AI بجٹ اور سیٹنگ دیکھیں۔", "message": "آرڈر پہنچانے کے لیے یہ بھیج دیں:", "kind": {"ambiguous_address": "پتہ واضح نہیں", "unusual_delay": "3 دن سے کوئی خبر نہیں", "repeated_failure": "ایک سے زیادہ بار ناکام", "conflicting_tracking": "کوریئر کی معلومات میں تضاد", "complex_recovery": "بکنگ چیک کرنی ہے"}, "action": {"ask_customer_address": "گاہک سے پتے کی تفصیل پوچھیں", "contact_courier": "کوریئر سے رابطہ کریں", "retry_delivery": "ڈیلیوری دوبارہ آزمائیں", "return_to_shop": "دکان پر واپس منگوائیں", "wait": "انتظار کریں", "escalate_to_person": "کوئی شخص فیصلہ کرے"}, "ask": {"house_street": "مکان اور گلی", "city": "شہر", "landmark": "قریبی نشانی", "phone_confirm": "فون نمبر کی تصدیق"}},
   deliveries: {
     title: "ڈیلیوریاں",
     loading: "ڈیلیوریاں لوڈ ہو رہی ہیں...",
@@ -787,7 +788,7 @@ export const ur: Translations = {
     byStatus: "نتیجے کے حساب سے",
     byDay: "دن کے حساب سے",
     runsCount: "{{count}} کالیں",
-    kind: { all: "اس دکان کا پورا AI", customer_chat: "کسٹمر چیٹ اسسٹنٹ", merchant_assistant: "دکاندار کا اسسٹنٹ" },
+    kind: { all: "اس دکان کا پورا AI", customer_chat: "کسٹمر چیٹ اسسٹنٹ", merchant_assistant: "دکاندار کا اسسٹنٹ", logistics_exception: "ڈیلیوری مسئلہ اسسٹنٹ" },
     status: { ok: "جواب دیا", blocked: "سوئچ نے روکا", over_budget: "حد نے روکا", scope_denied: "اجازت نہیں", no_route: "کوئی ماڈل دستیاب نہیں", no_prompt: "قواعد دستیاب نہیں", provider_failed: "پرووائیڈر ناکام", bad_output: "غلط جواب" },
     switchesTitle: "AI روکیں",
     running: "چل رہا ہے",
@@ -994,6 +995,7 @@ export const ur: Translations = {
     },
   },
   nav: {
+    delivery_problems: "ڈیلیوری کے مسائل",
     home: "ہوم",
     conversations: "گفتگو",
     notifications: "اطلاعات",

@@ -16,7 +16,7 @@ const startInput = z
   .object({
     shopId: UUID,
     agentId: UUID,
-    agentKind: z.enum(["customer_chat", "merchant_assistant"]),
+    agentKind: z.enum(["customer_chat", "merchant_assistant", "logistics_exception"]),
     triggerType: z.enum(["customer_message", "merchant_message", "schedule", "event", "manual"]),
     /** Needed for an idempotent start: the same trigger never makes two runs. */
     triggerRef: z.string().min(1).max(100),

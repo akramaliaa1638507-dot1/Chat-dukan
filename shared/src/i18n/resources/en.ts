@@ -458,6 +458,7 @@ export const en = {
     },
   },
   courier: {"title": "Courier bookings", "settings": "Courier settings", "book": "Book courier", "sent": "Request sent. The list shows the result.", "empty": "No courier bookings yet.", "noCourier": "No courier is available yet.", "feeNote": "The delivery fee is not checked before booking.", "booked": "Booking", "unknown": "Booking unknown. Check with the courier before you cancel.", "delivered": "The courier reports it delivered.", "enabled": "Use this courier", "country": "Country code (2 letters)", "city": "City", "line": "Pickup address", "name": "Contact name", "phone": "Contact phone", "attempts": "Booking attempts before asking you (1 to 5)", "save": "Save", "saved": "Saved.", "status": {"queued": "Waiting", "booking": "Booking now", "booked": "Booked", "held": "Needs you", "failed": "Failed", "cancelled": "Cancelled"}, "action": {"cash": "Enter cash", "retry": "Try again", "cancel": "Cancel booking", "cancelChecked": "I checked, cancel"}},
+  deliveryProblems: {"title": "Delivery problems", "on": "Delivery problem assistant is on", "off": "Delivery problem assistant is off", "turnOn": "Turn on", "turnOff": "Turn off", "empty": "No open problems.", "order": "Order", "open": "open deliveries", "found": "Found", "advised": "Advised", "check": "Check it is still true.", "get": "Get suggestion", "again": "Ask again", "cost": "Uses AI budget", "asked": "Asked. The suggestion will appear here. Refresh in a minute.", "refresh": "Refresh", "copy": "Copy message", "share": "Share message", "failed": "No suggestion came this time. Check the AI budget and settings.", "message": "Please send these so we can deliver your order:", "kind": {"ambiguous_address": "Address is unclear", "unusual_delay": "No news for 3 days", "repeated_failure": "Failed more than once", "conflicting_tracking": "Courier information conflicts", "complex_recovery": "Booking needs checking"}, "action": {"ask_customer_address": "Ask the customer for the address details", "contact_courier": "Contact the courier", "retry_delivery": "Try the delivery again", "return_to_shop": "Return to the shop", "wait": "Wait", "escalate_to_person": "A person should decide"}, "ask": {"house_street": "house and street", "city": "city", "landmark": "a nearby landmark", "phone_confirm": "a confirmed phone number"}},
   deliveries: {
     title: "Deliveries",
     loading: "Loading deliveries...",
@@ -784,7 +785,7 @@ export const en = {
     byStatus: "By result",
     byDay: "By day",
     runsCount: "{{count}} calls",
-    kind: { all: "The whole AI of this shop", customer_chat: "Customer chat assistant", merchant_assistant: "Merchant assistant" },
+    kind: { all: "The whole AI of this shop", customer_chat: "Customer chat assistant", merchant_assistant: "Merchant assistant", logistics_exception: "Delivery problem assistant" },
     status: { ok: "Answered", blocked: "Blocked by a switch", over_budget: "Stopped by a limit", scope_denied: "Not allowed", no_route: "No model available", no_prompt: "No rules available", provider_failed: "Provider failed", bad_output: "Bad answer" },
     switchesTitle: "Pause the AI",
     running: "Running",
@@ -991,6 +992,7 @@ export const en = {
     },
   },
   nav: {
+    delivery_problems: "Delivery problems",
     home: "Home",
     conversations: "Conversations",
     notifications: "Notifications",
