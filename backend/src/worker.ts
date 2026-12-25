@@ -32,7 +32,13 @@ import { metaFromConfig } from "./modules/whatsapp-connection/index.js";
 import { createGraphMedia, createMediaDownloader, createMediaStorage, pgMediaRepo } from "./modules/media/index.js";
 import { createWebhookInbox, pgWebhookInboxRepo } from "./webhooks/index.js";
 import { ORDER_CANCELLED_EVENT } from "./modules/payments/index.js";
-import { deliveryEventAckHandlers, deliveryEventHandlers } from "./modules/deliveries/index.js";
+import { createDeliveriesService, deliveryEventAckHandlers, deliveryEventHandlers, pgDeliveriesRepo } from "./modules/deliveries/index.js";
+import { courierRegistry } from "./couriers/registry.js";
+import { courierActionHandlers } from "./modules/courier-booking/actions.js";
+import { courierBookingHandlers } from "./modules/courier-booking/handlers.js";
+import { courierTrackingEntries, pgTrackingRepo } from "./modules/courier-booking/tracking.js";
+import { pgCourierBookingReads } from "./modules/courier-booking/reads.js";
+import { pgCourierBookingRepo } from "./modules/courier-booking/repo.js";
 import { combineOutboxHandlers, createOrderCancelledRefundHandler, createRefundsService, pgRefundsRepo } from "./modules/refunds/index.js";
 import { createPaymentGatewayService, createPaymentsService, credentialStoreGatewayCredentials, gatewayWebhookEntries, paymentEventHandlers, paymentGateways, paymentProofEvent, pgPaymentsRepo } from "./modules/payments/index.js";
 import { adaptersFromConfig, createAdapterRegistry, createCircuitBreaker } from "./modules/ai/provider/index.js";
@@ -122,6 +128,8 @@ const webhookHandlers = createWebhookHandlerRegistry([
   // Phase 166: customer messages of a shop's own Telegram bot (the webhook route and the registration of the provider come in phase 167).
   { providerKey: TELEGRAM_PROVIDER_KEY, handler: createTelegramHandler({ inbound }) },
   ...gatewayWebhookEntries(paymentGateways, paymentGatewayService),
+  // Phase 173: tracking webhooks of couriers. Empty until a real courier adapter is registered.
+  ...courierTrackingEntries(courierRegistry, { repo: pgTrackingRepo, deliveries: createDeliveriesService({ tx, repo: pgDeliveriesRepo, outbox }) }),
   { providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound, statuses: pgSendRepo, voice: voiceTranscribeEvent, image: imageAnalyzeEvent, ...(mediaIntake ? { media: mediaIntake } : {}) }) },
 ]);
 
@@ -147,6 +155,24 @@ const outboxHandlers = createOutboxHandlerRegistry([
   ...orderEventAckHandlers,
   // Phase 118 and 119: `delivery.requested` and `delivery.failed` are acknowledged; the other four make the order move (fulfilling, stock sold, completed) and confirm the cash on delivery payment.
   ...deliveryEventAckHandlers,
+  // Phase 174: a merchant's retry, cancel and cash record of a courier job.
+  ...courierActionHandlers({
+    tx,
+    repo: pgCourierBookingRepo,
+    reads: pgCourierBookingReads,
+    couriers: courierRegistry,
+    deliveries: createDeliveriesService({ tx, repo: pgDeliveriesRepo, outbox }),
+    credentials: keyRing ? (shopId, accountId) => pgCredentialStore(tx, keyRing).get(shopId, accountId, { type: "system" }) : null,
+  }),
+  // Phase 172: courier booking. No real courier adapter is registered yet, so every job is held for a person.
+  ...courierBookingHandlers({
+    tx,
+    repo: pgCourierBookingRepo,
+    reads: pgCourierBookingReads,
+    couriers: courierRegistry,
+    deliveries: createDeliveriesService({ tx, repo: pgDeliveriesRepo, outbox }),
+    credentials: keyRing ? (shopId, accountId) => pgCredentialStore(tx, keyRing).get(shopId, accountId, { type: "system" }) : null,
+  }),
   ...deliveryEventHandlers({ fulfilment: createFulfilmentService({ tx, repo: pgOrdersRepo, stock: createStockOps(pgInventoryRepo), paid: pgOrderPaid }), payments: paymentsService }),
   // Phase 114: `order.cancelled` first cancels the waiting payments (phase 109), then opens refund requests for the money already paid. One handler per event type, so both run here.
   ...paymentEventHandlers(paymentsService).map((e) => (e.eventType === ORDER_CANCELLED_EVENT ? { ...e, handler: combineOutboxHandlers(e.handler, createOrderCancelledRefundHandler(createRefundsService({ tx, repo: pgRefundsRepo }))) } : e)),

@@ -67,7 +67,21 @@ describe("contract and routes", () => {
     expect(COURIER_CAPABILITIES).toContain("booking_lookup");
     expect(COURIER_CAPABILITIES).toContain("idempotent_booking");
   });
-  it("no courier or logistics route exists yet (delivery routes came in phase 118)", () => {
-    expect(ROUTES.filter((r) => /courier|logistics/.test(r.mount + r.path))).toHaveLength(0);
+  it("the courier routes are exactly these, each with its permission (phases 174 and 178)", () => {
+    const found = ROUTES.filter((r) => /courier|logistics/.test(r.mount + r.path)).map((r) => `${r.method} ${r.path} ${"permission" in r ? r.permission : ""}`);
+    expect(found.sort()).toEqual(
+      [
+        "GET /exceptions delivery.assign",
+        "GET /jobs delivery.assign",
+        "POST /jobs delivery.assign",
+        "POST /jobs/:jobId/retry delivery.assign",
+        "POST /jobs/:jobId/cancel delivery.assign",
+        "POST /jobs/:jobId/cash delivery.assign",
+        "GET /settings integrations.manage",
+        "PUT /settings/:courierKey integrations.manage",
+        "GET /policy integrations.manage",
+        "PUT /policy integrations.manage",
+      ].sort(),
+    );
   });
 });

@@ -18,6 +18,11 @@ import { createPlatformAdminRepo, createPlatformAdminService } from "./modules/p
 import { createAccountDeletionRepo, createAccountDeletionService } from "./modules/account-deletion/index.js";
 import { createOrderAcceptanceService, createOrdersService, pgOrdersRepo } from "./modules/orders/index.js";
 import { courierRegistry } from "./couriers/registry.js";
+import { pgLogisticsRepo } from "./logistics/repo.js";
+import { createLogisticsService } from "./logistics/service.js";
+import { pgCourierApiRepo } from "./modules/courier-booking/api-repo.js";
+import { createCourierApiService } from "./modules/courier-booking/api.js";
+import { shopCurrencyReader } from "./routes/courier.js";
 import { createDeliveriesService, pgDeliveriesRepo } from "./modules/deliveries/index.js";
 import { createRefundsService, pgRefundsRepo } from "./modules/refunds/index.js";
 import { createRecommendationsService, pgRecommendationsRepo } from "./modules/ai/recommendations/index.js";
@@ -34,6 +39,7 @@ import { pgProposalApiRepo } from "./modules/ai/proposals/api-repo.js";
 import { toolRegistry } from "./modules/ai/tools/registry.js";
 import { createWhatsAppTemplatesService, pgTemplatesRepo } from "./modules/whatsapp-templates/index.js";
 import { createConversationsService, pgConversationsRepo } from "./modules/conversations/index.js";
+import { courierWebhookSecrets, registerCourierWebhooks } from "./couriers/webhook-provider.js";
 import { createWebhookIngestService, envWebhookSecrets, pgWebhookInboxRepo, webhookProviders } from "./webhooks/index.js";
 import { createCatalogPageService, createPublicCatalogService, pgCatalogPageRepo, pgPublicCatalogRepo } from "./modules/public-catalog/index.js";
 import { createPublicWebChatService, createWebChatPageService, pgWebChatRepo } from "./modules/web-chat/index.js";
@@ -75,6 +81,8 @@ webhookProviders.register(createTelegramProvider());
 if (!process.env["WEBHOOK_SECRET_WHATSAPP"]) logger.warn("WEBHOOK_SECRET_WHATSAPP is not set: every WhatsApp event is refused");
 // Payment gateways (phase 108): the webhook provider of every registered gateway joins the same registry. No gateway is registered yet (the first adapter adds itself to `paymentGateways`).
 registerGatewayWebhooks(paymentGateways, webhookProviders);
+// Phase 173: every courier adapter that can receive webhooks joins it too. No courier is registered yet.
+registerCourierWebhooks(courierRegistry, webhookProviders);
 if (!config.WHATSAPP_VERIFY_TOKEN) logger.warn("WHATSAPP_VERIFY_TOKEN is not set: Meta cannot verify the WhatsApp webhook address");
 if (!config.WEB_CHAT_TOKEN_SECRET) logger.warn("WEB_CHAT_TOKEN_SECRET is not set: the website chat widget answers 503");
 
@@ -155,6 +163,8 @@ const app = createApp(
           recommendationsService: createRecommendationsService({ tx, repo: pgRecommendationsRepo, refunds: createRefundsService({ tx, repo: pgRefundsRepo }) }),
           returnsService: createReturnsService({ tx, repo: pgReturnsRepo }),
           // Phase 118: the merchant and rider path of deliveries. A courier may be named only when its adapter is registered (none is yet, so only own rider deliveries open).
+          courierService: createCourierApiService({ tx, repo: pgCourierApiRepo, outbox: inboundOutbox, courierKnown: (key) => courierRegistry.get(key) !== undefined }),
+          courierPolicy: { logistics: createLogisticsService({ tx, repo: pgLogisticsRepo, adapters: courierRegistry }), currencyOf: shopCurrencyReader(tx) },
           deliveriesService: createDeliveriesService({ tx, repo: pgDeliveriesRepo, outbox: inboundOutbox, courierKnown: (key) => courierRegistry.get(key) !== undefined }),
           // (the credentials of the merchant's own gateway accounts, read by the server only)
           // Phase 107 and 108: the gateway framework. The merchant's own credentials come from the encrypted credential store; without the secrets keys nothing is connected.
@@ -190,7 +200,7 @@ const app = createApp(
             credentials: keyRing ? pgCredentialStore(tx, keyRing) : null,
             signup: whatsappSignup,
           }),
-          webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: telegramWebhookSecrets(gatewayWebhookSecrets(envWebhookSecrets(process.env), paymentGateways, gatewayCredentials), keyRing ? pgCredentialStore(tx, keyRing) : null), logger }),
+          webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: courierWebhookSecrets(telegramWebhookSecrets(gatewayWebhookSecrets(envWebhookSecrets(process.env), paymentGateways, gatewayCredentials), keyRing ? pgCredentialStore(tx, keyRing) : null), courierRegistry, keyRing ? pgCredentialStore(tx, keyRing) : null), logger }),
           privacyService: createPrivacyService({ tx, repo: pgPrivacyRepo, handlers: privacyHandlers, customers: pgCustomerDirectory }),
         };
       })()
@@ -203,15 +213,15 @@ if (config.NODE_ENV === "production" && config.TRUST_PROXY_HOPS === 0) {
 
 let server: ReturnType<typeof app.listen> | undefined;
 if (!isServerless) {
-server = app.listen(config.PORT, () => {
-  logger.info({ port: config.PORT }, "api listening");
-});
+  server = app.listen(config.PORT, () => {
+    logger.info({ port: config.PORT }, "api listening");
+  });
 
-// Slow-connection abuse (docs/03 section 7). Values are starting points; the keep-alive time must be longer
-// than the proxy's idle time (verify Railway's value), otherwise the proxy may reuse a closed connection.
-server.headersTimeout = 15_000;
-server.requestTimeout = 30_000;
-server.keepAliveTimeout = 65_000;
+  // Slow-connection abuse (docs/03 section 7). Values are starting points; the keep-alive time must be longer
+  // than the proxy's idle time (verify Railway's value), otherwise the proxy may reuse a closed connection.
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 65_000;
 }
 
 function shutdown(signal: string): void {
@@ -223,9 +233,9 @@ function shutdown(signal: string): void {
     closePool();
   }
 }
+
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
-setDefaultApp(app);
 setDefaultApp(app);
 export default app;

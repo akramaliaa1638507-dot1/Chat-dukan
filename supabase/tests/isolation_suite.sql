@@ -93,6 +93,7 @@ insert into iso_registry (table_name, kind, client_read) values
   ('public.shop_delivery_policies', 'tenant', false),
   ('public.delivery_quotes', 'tenant', false),
   ('public.courier_selections', 'tenant', false),
+  ('public.delivery_exceptions', 'tenant', false),
   ('public.catalog_import_batches', 'tenant', false),
   ('public.inventory_levels', 'tenant', false),
   ('public.stock_reservations', 'tenant', false),

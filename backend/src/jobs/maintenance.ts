@@ -15,6 +15,8 @@ import type { RetentionTargets } from "../modules/privacy/retention.js";
 import type { PrivacyRepo } from "../modules/privacy/repo.js";
 import { type KeyRing, rewrapStaleCredentials } from "../secrets/index.js";
 import type { WebhookInbox } from "../webhooks/inbox.js";
+import { runCourierReliability } from "../modules/courier-booking/reliability.js";
+import { pgExceptionRepo, runExceptionDetection } from "../modules/logistics-exceptions/detect.js";
 import { QUEUE } from "./catalog.js";
 import type { DeadLetterService } from "./dead-letters.js";
 import { safeErrorMessage } from "./errors.js";
@@ -245,7 +247,15 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     return runAccountErase({ tx, repo: deps.accountErase.repo, authAdmin: deps.accountErase.authAdmin }, ctx);
   };
 
+  /** Delivered and failed counts per courier and shop (phase 176). Every day at 04:10 UTC. */
+  const courierReliability: MaintenanceRun = (ctx) => runCourierReliability({ tx, listShopIds: repo.listShopIds }, ctx);
+
+  /** Opens and resolves delivery problems (phase 178). Every hour at minute 25. */
+  const deliveryExceptions: MaintenanceRun = (ctx) => runExceptionDetection({ tx, repo: pgExceptionRepo, listShopIds: repo.listShopIds }, ctx);
+
   return {
+    [QUEUE.deliveryExceptions]: deliveryExceptions,
+    [QUEUE.courierReliability]: courierReliability,
     [QUEUE.accountErase]: accountErase,
     [QUEUE.platformReports]: platformReports,
     [QUEUE.proposalSweep]: proposalSweep,

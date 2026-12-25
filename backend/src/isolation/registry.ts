@@ -88,6 +88,8 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.delivery_jobs", kind: "tenant", clientRead: false },
   { name: "public.booking_attempts", kind: "tenant", clientRead: false },
   { name: "public.tracking_events", kind: "tenant", clientRead: false },
+  // Phase 177: problems of deliveries (the worker writes, the API reads).
+  { name: "public.delivery_exceptions", kind: "tenant", clientRead: false },
   // Phase 33C-1: action proposals (a sensitive tool call waits here for a person with ai.approve).
   { name: "public.ai_action_proposals", kind: "tenant", clientRead: false },
   // Phase 123 (migration 51): refund recommendations of the merchant AI. Read by a person through RLS (routes: phase 124, screen: phase 126), written only by a database function; a person with refunds.approve may dismiss or convert one (migration 52).
@@ -360,6 +362,17 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "conversations.ts", method: "PATCH", path: "/:conversationId", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "messages.send" },
   { file: "conversations.ts", method: "POST", path: "/:conversationId/read", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
   { file: "message-media.ts", method: "POST", path: "/:conversationId/messages/:messageId/media-link", mount: "/v1/shops/:shopId/conversations", scope: "shop", permission: "conversations.read" },
+  // Phase 174: the courier routes.
+  { file: "courier.ts", method: "GET", path: "/exceptions", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "delivery.assign" },
+  { file: "courier.ts", method: "GET", path: "/jobs", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "delivery.assign" },
+  { file: "courier.ts", method: "POST", path: "/jobs", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "delivery.assign" },
+  { file: "courier.ts", method: "POST", path: "/jobs/:jobId/retry", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "delivery.assign" },
+  { file: "courier.ts", method: "POST", path: "/jobs/:jobId/cancel", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "delivery.assign" },
+  { file: "courier.ts", method: "POST", path: "/jobs/:jobId/cash", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "delivery.assign" },
+  { file: "courier.ts", method: "GET", path: "/settings", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "integrations.manage" },
+  { file: "courier.ts", method: "PUT", path: "/settings/:courierKey", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "integrations.manage" },
+  { file: "courier.ts", method: "GET", path: "/policy", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "integrations.manage" },
+  { file: "courier.ts", method: "PUT", path: "/policy", mount: "/v1/shops/:shopId/courier", scope: "shop", permission: "integrations.manage" },
   // Phase 118: the delivery routes (one permission each).
   { file: "deliveries.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.assign" },
   { file: "deliveries.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/deliveries", scope: "shop", permission: "delivery.read" },
@@ -377,7 +390,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = ["customer-media"];
@@ -403,6 +416,8 @@ export const JOB_TYPES: readonly string[] = [
   "maintenance.proposal_sweep",
   "maintenance.platform_reports",
   "maintenance.account_erase",
+  "maintenance.courier_reliability",
+  "maintenance.delivery_exceptions",
 ];
 
 /** Admin surfaces (phase 51 and 52): none exist. Mounting /admin before they are registered fails the guard. */

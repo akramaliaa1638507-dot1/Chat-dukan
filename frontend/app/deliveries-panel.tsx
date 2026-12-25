@@ -1,11 +1,12 @@
 "use client";
 
-import { DELIVERY_FAILURE_REASONS, DELIVERY_METHODS, DELIVERY_STATUSES, cashGap, deliveryActions, formatMoney, newIdempotencyKey, parseCashText } from "@chatdukan/shared";
+import { DELIVERY_FAILURE_REASONS, DELIVERY_METHODS, DELIVERY_STATUSES, canBookCourier, cashGap, deliveryActions, formatMoney, newIdempotencyKey, parseCashText } from "@chatdukan/shared";
 import type { DeliveryAction, DeliveryMethod, DeliveryResponse, ShopMembership } from "@chatdukan/shared";
 import { useActiveShop, useAssignDelivery, useAuth, useCancelDelivery, useDeliveries, useDelivery, useDeliveryHistory, useFailDelivery, useOpenDelivery, useRecordDeliveryCash, useStepDelivery } from "@chatdukan/shared/hooks";
 import type { DeliveryStep } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
+import { BookCourier, CourierPanel } from "./courier-panel";
 
 const input = "rounded border border-slate-300 px-2 py-1";
 const button = "self-start rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50";
@@ -31,11 +32,13 @@ function Deliveries({ shop, isMerchant }: { shop: ShopMembership; isMerchant: bo
   const [openId, setOpenId] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [status, setStatus] = useState("");
+  const [couriers, setCouriers] = useState(false);
   const { t } = useTranslation();
   const { language } = useLanguage();
   const errorMessage = useErrorMessage();
   const list = useDeliveries(shop.id, { limit: 50, ...(status ? { status } : {}) });
 
+  if (couriers) return <CourierPanel shop={shop} onBack={() => setCouriers(false)} />;
   if (openId) return <DeliveryDetail shop={shop} id={openId} isMerchant={isMerchant} onBack={() => setOpenId(null)} />;
   if (opening) return <OpenDeliveryForm shop={shop} onDone={(id) => { setOpening(false); setOpenId(id); }} onBack={() => setOpening(false)} />;
 
@@ -50,6 +53,7 @@ function Deliveries({ shop, isMerchant }: { shop: ShopMembership; isMerchant: bo
         </select>
         <button type="button" onClick={() => void list.refetch()} className={plainButton}>{t("deliveries.refresh")}</button>
         {isMerchant && <button type="button" onClick={() => setOpening(true)} className={button}>{t("deliveries.openTitle")}</button>}
+        {isMerchant && <button type="button" onClick={() => setCouriers(true)} className={plainButton}>{t("courier.title")}</button>}
       </div>
       {list.isPending && <p>{t("deliveries.loading")}</p>}
       {list.isError && <p role="alert" className="text-red-700">{errorMessage(list.error)}</p>}
@@ -220,6 +224,7 @@ function DeliveryCard({ shop, d, isMerchant, userId }: { shop: ShopMembership; d
         </div>
       )}
       {(localError || failed) && <p role="alert" className="text-red-700">{localError ?? errorMessage(failed?.error)}</p>}
+      {isMerchant && canBookCourier(d) && <BookCourier shop={shop} delivery={d} />}
     </div>
   );
 }

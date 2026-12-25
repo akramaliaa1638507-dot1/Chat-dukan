@@ -457,6 +457,7 @@ export const en = {
       repeated: "This template was already saved.",
     },
   },
+  courier: {"title": "Courier bookings", "settings": "Courier settings", "book": "Book courier", "sent": "Request sent. The list shows the result.", "empty": "No courier bookings yet.", "noCourier": "No courier is available yet.", "feeNote": "The delivery fee is not checked before booking.", "booked": "Booking", "unknown": "Booking unknown. Check with the courier before you cancel.", "delivered": "The courier reports it delivered.", "enabled": "Use this courier", "country": "Country code (2 letters)", "city": "City", "line": "Pickup address", "name": "Contact name", "phone": "Contact phone", "attempts": "Booking attempts before asking you (1 to 5)", "save": "Save", "saved": "Saved.", "status": {"queued": "Waiting", "booking": "Booking now", "booked": "Booked", "held": "Needs you", "failed": "Failed", "cancelled": "Cancelled"}, "action": {"cash": "Enter cash", "retry": "Try again", "cancel": "Cancel booking", "cancelChecked": "I checked, cancel"}},
   deliveries: {
     title: "Deliveries",
     loading: "Loading deliveries...",
@@ -1088,6 +1089,15 @@ export const en = {
     keeping: "Please wait...",
   },
   errors: {
+    courier_job_exists: "This delivery already has a courier booking.",
+    booking_unknown: "Check with the courier first.",
+    courier_cash_not_due: "Cash can be entered only after the courier reports delivery.",
+    delivery_not_bookable: "This delivery can no longer be booked.",
+    not_a_courier_delivery: "This is not a courier delivery.",
+    courier_job_not_held: "This booking is not waiting for you.",
+    courier_job_not_cancellable: "This booking cannot be cancelled now.",
+    courier_job_not_found: "Courier booking not found.",
+    courier_unavailable: "This courier is not available yet.",
     delivery_not_found: "This delivery was not found.",
     delivery_active_exists: "This order already has a delivery on its way.",
     delivery_not_allowed: "A delivery cannot be opened for this order.",

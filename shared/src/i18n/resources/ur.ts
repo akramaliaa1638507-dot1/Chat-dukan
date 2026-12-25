@@ -460,6 +460,7 @@ export const ur: Translations = {
       repeated: "یہ ٹیمپلیٹ پہلے ہی محفوظ ہو چکا ہے۔",
     },
   },
+  courier: {"title": "کورئیر بکنگ", "settings": "کورئیر سیٹنگ", "book": "کورئیر بک کریں", "sent": "درخواست بھیج دی گئی۔ نتیجہ لسٹ میں آئے گا۔", "empty": "ابھی کوئی کورئیر بکنگ نہیں۔", "noCourier": "ابھی کوئی کورئیر دستیاب نہیں۔", "feeNote": "بکنگ سے پہلے ڈیلیوری فیس چیک نہیں ہوتی۔", "booked": "بکنگ", "unknown": "بکنگ کا پتا نہیں۔ کینسل کرنے سے پہلے کورئیر سے پوچھیں۔", "delivered": "کورئیر کے مطابق پارسل پہنچ گیا ہے۔", "enabled": "یہ کورئیر استعمال کریں", "country": "ملک کا کوڈ (2 حروف)", "city": "شہر", "line": "سامان اٹھانے کا پتہ", "name": "رابطے کا نام", "phone": "رابطہ نمبر", "attempts": "آپ سے پوچھنے سے پہلے بکنگ کی کوششیں (1 سے 5)", "save": "محفوظ کریں", "saved": "محفوظ ہو گیا۔", "status": {"queued": "انتظار میں", "booking": "بکنگ ہو رہی ہے", "booked": "بک ہو گیا", "held": "آپ کی ضرورت ہے", "failed": "ناکام", "cancelled": "کینسل"}, "action": {"cash": "رقم درج کریں", "retry": "دوبارہ کوشش", "cancel": "بکنگ کینسل کریں", "cancelChecked": "میں نے پوچھ لیا، کینسل کریں"}},
   deliveries: {
     title: "ڈیلیوریاں",
     loading: "ڈیلیوریاں لوڈ ہو رہی ہیں...",
@@ -1091,6 +1092,15 @@ export const ur: Translations = {
     keeping: "انتظار کریں...",
   },
   errors: {
+    courier_job_exists: "اس ڈیلیوری کی کورئیر بکنگ پہلے سے موجود ہے۔",
+    booking_unknown: "پہلے کورئیر سے پوچھیں۔",
+    courier_cash_not_due: "رقم تب درج ہوگی جب کورئیر پہنچانے کی خبر دے۔",
+    delivery_not_bookable: "یہ ڈیلیوری اب بک نہیں ہو سکتی۔",
+    not_a_courier_delivery: "یہ کورئیر ڈیلیوری نہیں ہے۔",
+    courier_job_not_held: "یہ بکنگ آپ کے انتظار میں نہیں ہے۔",
+    courier_job_not_cancellable: "یہ بکنگ ابھی کینسل نہیں ہو سکتی۔",
+    courier_job_not_found: "کورئیر بکنگ نہیں ملی۔",
+    courier_unavailable: "یہ کورئیر ابھی دستیاب نہیں۔",
     delivery_not_found: "یہ ڈیلیوری نہیں ملی۔",
     delivery_active_exists: "اس آرڈر کی ایک ڈیلیوری پہلے سے چل رہی ہے۔",
     delivery_not_allowed: "اس آرڈر کے لیے ڈیلیوری نہیں کھل سکتی۔",

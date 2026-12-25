@@ -95,6 +95,8 @@ export interface ShipmentEvent {
   status: ShipmentStatus;
   /** When the provider says it happened (ISO 8601). */
   occurred_at: string;
+  /** Cash the courier says it collected, in minor units. Only when the courier reports it. */
+  collected_minor?: number;
   provider_data?: Record<string, unknown>;
 }
 
@@ -120,6 +122,8 @@ export interface CourierAdapter {
   track?(externalId: string, creds: CourierCredentials): Promise<{ status: ShipmentStatus; provider_data?: Record<string, unknown> }>;
   /** True only when the signature of the RAW body is valid (constant time compare inside). Never throws for bad input. */
   verifyWebhook?(headers: Record<string, string | undefined>, rawBody: Buffer, secret: string): boolean;
+  /** The courier's account id a webhook is for, read WITHOUT trusting it: it only chooses which secret to check. */
+  webhookAccount?(headers: Record<string, string | undefined>, rawBody: Buffer): string | null;
   /** Turns a verified webhook body into events. Never trusts amounts or ids without the caller checking the shipment. */
   parseWebhook?(headers: Record<string, string | undefined>, rawBody: Buffer): ShipmentEvent[];
 }
