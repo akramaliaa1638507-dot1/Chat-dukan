@@ -355,7 +355,7 @@ export function setDefaultApp(a: express.Express): void {
 export default async function handler(req: express.Request, res: express.Response): Promise<void> {
   isServerless = true;
   if (!defaultApp) {
-    initPromise ??= import("./server.js").then(() => undefined);
+    initPromise ??= import("./server.js").then((m) => { defaultApp ??= m.default; });
     await initPromise;
   }
   if (!defaultApp) {
