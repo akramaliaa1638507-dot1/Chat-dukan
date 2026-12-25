@@ -5,7 +5,7 @@ import { z } from "zod";
  * All routes need `ai.manage`. Bodies are strict; no shop id and no user id is ever read from a body. Money is integer micro-units
  * (millionths of the shop's currency), never a float.
  */
-export const LIMIT_AGENT_KINDS = ["customer_chat", "merchant_assistant"] as const;
+export const LIMIT_AGENT_KINDS = ["customer_chat", "merchant_assistant", "logistics_exception"] as const;
 export const LIMIT_PERIODS = ["day", "month"] as const;
 export const KILL_SWITCH_STATES = ["blocked", "released"] as const;
 export const USAGE_DAYS_MAX = 90;

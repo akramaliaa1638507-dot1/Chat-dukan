@@ -53,7 +53,7 @@ export function courierRouter(identity: IdentityStore, courier: CourierApiServic
   router.get("/exceptions", requireShop(identity, "delivery.assign"), limits.shop, async (req, res) => {
     const { userId, shopId } = me(req);
     const list = await courier.exceptions(userId, shopId);
-    res.json(deliveryExceptionsResponseSchema.parse({ exceptions: list.map((x) => ({ id: x.id, delivery_id: x.deliveryId, order_id: x.orderId, kind: x.kind, detected_at: x.detectedAt })) }));
+    res.json(deliveryExceptionsResponseSchema.parse({ exceptions: list.map((x) => ({ id: x.id, delivery_id: x.deliveryId, order_id: x.orderId, order_number: x.orderNumber, kind: x.kind, detected_at: x.detectedAt })) }));
   });
 
   router.get("/jobs", requireShop(identity, "delivery.assign"), limits.shop, async (req, res) => {

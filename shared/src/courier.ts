@@ -63,6 +63,7 @@ export const deliveryExceptionsResponseSchema = z.object({
       id: z.string().uuid(),
       delivery_id: z.string().uuid(),
       order_id: z.string().uuid(),
+      order_number: z.number().int(),
       kind: z.enum(["ambiguous_address", "unusual_delay", "repeated_failure", "conflicting_tracking", "complex_recovery"]),
       detected_at: z.string(),
     }),

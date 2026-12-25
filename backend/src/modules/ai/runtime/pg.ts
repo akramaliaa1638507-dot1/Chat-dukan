@@ -10,6 +10,7 @@ import type { TurnReads } from "../pipeline/handler.js";
 import { createCustomerFinisher } from "./customer-finish.js";
 import { createCustomerPrepare } from "./customer-prepare.js";
 import { createMerchantFinisher } from "./merchant-finish.js";
+import { createLogisticsPrepare } from "./logistics-run.js";
 import { createMerchantPrepare } from "./merchant-prepare.js";
 import type { MemoryContextProvider } from "../context/memory-context.js";
 import type { ShopContextProvider } from "../context/shop-context.js";
@@ -50,11 +51,13 @@ export function pgAgentRunHandler(deps: {
   const customerFinish = deps.customerChat ? createCustomerFinisher(deps.customerChat) : null;
   const merchantPrepare = deps.merchantAssistant ? createMerchantPrepare({ assistant: deps.merchantAssistant.store, ...(deps.merchantAssistant.context ? { context: deps.merchantAssistant.context } : {}), ...(deps.merchantAssistant.memory ? { memory: deps.merchantAssistant.memory } : {}) }) : null;
   const merchantFinish = deps.merchantAssistant ? createMerchantFinisher({ assistant: deps.merchantAssistant.store }) : null;
-  // One handler serves both kinds of agent; the kind of the RUN decides, and a kind without its parts is closed as `blocked`.
-  const prepare: AgentRunDeps["prepare"] = async (ctx, run) => (run.agentKind === "merchant_assistant" ? (merchantPrepare ? merchantPrepare(ctx, run) : null) : customerPrepare ? customerPrepare(ctx, run) : null);
+  const logisticsPrepare = deps.merchantAssistant ? createLogisticsPrepare({ permissions: (q, s, u) => deps.merchantAssistant!.store.permissions(q, s, u) }) : null;
+  // One handler serves every kind of agent; the kind of the RUN decides, and a kind without its parts is closed as `blocked`.
+  const prepare: AgentRunDeps["prepare"] = async (ctx, run) => (run.agentKind === "logistics_exception" ? (logisticsPrepare ? logisticsPrepare(ctx, run) : null) : run.agentKind === "merchant_assistant" ? (merchantPrepare ? merchantPrepare(ctx, run) : null) : customerPrepare ? customerPrepare(ctx, run) : null);
   const onFinished: NonNullable<AgentRunDeps["onFinished"]> = async (q, run, result, ctx) => {
     if (run.agentKind === "merchant_assistant") await merchantFinish?.(q, run, result, ctx);
-    else await customerFinish?.(q, run, result, ctx);
+    // Only a customer run replies to a customer. A logistics run stores its advice through its tool and needs no finisher.
+    else if (run.agentKind === "customer_chat") await customerFinish?.(q, run, result, ctx);
   };
   const gateway = deps.gateway;
   const model: AgentRunDeps["model"] =

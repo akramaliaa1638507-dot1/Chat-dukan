@@ -42,7 +42,7 @@ Limit of the check: the scan only sees SQL texts that start and end on one line 
 
 ## 5. The agent tools (the real list)
 The tools that the code registers (each file in `backend/src/modules/ai/tools/` that calls `registry.register`) are 13:
-`catalog.price_change`, `conversation.note_add`, `conversation.request_human`, `followup.create`, `inventory.count_correct`, `refund.recommend`, `refund.request_create`, `shop.cod_cash_overview`, `shop.delivery_overview`, `shop.payment_overview`, `shop.refund_candidates`, `shop.refund_overview`, `shop.sales_summary`.
+`catalog.price_change`, `conversation.note_add`, `conversation.request_human`, `followup.create`, `inventory.count_correct`, `logistics.exception_advise`, `logistics.exception_context`, `refund.recommend`, `refund.request_create`, `shop.cod_cash_overview`, `shop.delivery_overview`, `shop.payment_overview`, `shop.refund_candidates`, `shop.refund_overview`, `shop.sales_summary`.
 No platform tool is registered yet (the company assistant reads reports through its own job, not through tools). Tool keys that appear only in test files (for example `shop.add_note`, `platform.ai_cost_report`, `shop.draft_reply`) are made up for tests and are not offered to a model.
 A new tool fails `backend/src/security-scan.guard.test.ts` until a person adds it to the list there on purpose. A refund is only recommended or requested; approval and execution are human routes (docs/05 section 8.5).
 

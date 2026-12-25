@@ -13,3 +13,4 @@ export * from "./ai-proposals-endpoints.js";
 export * from "./account-deletion-endpoints.js";
 export * from "./telegram-endpoints.js";
 export * from "./courier-endpoints.js";
+export * from "./logistics-endpoints.js";

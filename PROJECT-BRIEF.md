@@ -8,7 +8,35 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-25, after the first real CI run of phases 170 to 178 (run #208).
+Updated: 2026-12-26, after CI run #218.
+
+- CI run #218: the isolation test fake of the logistics service did not record the shop. FIXED (item 512), not yet run.
+
+- CI run #217: lint, typecheck, build, mobile bundle, database and secret scan green. 8 tests red (6 backend, 2 shared), all from phases 180 to 182. FIXED (item 511), not yet run again.
+
+- Added `backend/src/routes/ai-logistics.test.ts` (item 510). NOT run. Next: CI.
+
+- FIX (item 509): a run that ends without advice no longer leaves the web and phone screens on "asked". The advice read takes `request_key` and answers `run_ended`. Still stuck when the start job itself fails before a run exists. NOT run.
+
+- Last finished: PHASE 182 (item 508; NO MIGRATION): phone screen `mobile/src/components/delivery-problems-panel.tsx`, menu entry now web and mobile. Old 40B is complete in code and has NEVER run. NOT run: anything. Next: CI run and fixes; route tests are missing; do not start a new feature before that.
+
+- Last finished: PHASE 180d (item 507; NO MIGRATION): `supabase/tests/logistics_advice.sql` (in run-all.sh). NOT run. Before a first live run a person must add `logistics_exception` to `allowed_kinds` of the agent step model route and set a budget for it. Route tests are missing. Next: CI, then 182 (phone).
+
+- Last finished: PHASE 181 (item 506; MIGRATION 70): web screen `/dashboard/delivery-problems` (mockup approved), advice renewable after 24 hours (owner approved), order number in the exceptions list, `GET .../ai/logistics/agent`. NOT run: anything. Next: CI run, then 180d (tests), then 182 (phone).
+
+- Last finished: PHASE 180c (item 505; NO MIGRATION; 3 NEW ROUTES at `/v1/shops/:shopId/ai/logistics`): switch the agent on or off with its two grants, ask for advice, read advice; `logistics_exception` added to the budget kinds with texts. NOT run: vitest, typecheck, lint; no route test, no SQL test. Next: 180d (tests), then a CI run.
+
+- Last finished: PHASE 180b (item 504; NO MIGRATION): worker side of the logistics run (`ai/runtime/logistics-run.ts`: job `ai.logistics_advice`, prepare), dispatch in `pg.ts` (the customer finisher now runs for customer runs only). No route writes the event yet. NOT run: vitest, typecheck, lint. Next: 180c (route with userId from the token, agent row and grants, `LIMIT_AGENT_KINDS`, SQL test for migration 69).
+
+- Last finished: PHASE 180a (item 503; MIGRATION 69 `20270101120000_logistics_advice.sql`): table `delivery_exception_advice` (codes only) and tools `logistics.exception_context` (read) and `logistics.exception_advise` (draft), registered in the worker, dormant. NOT run: migration, vitest, typecheck, lint; no SQL test written. Next: 180b (run started by a person, since a schedule principal is level 0; agent row, grants, budget kind, prompt; SQL test).
+
+- OWNER RECORD (2026-12-25): PHASES 1 TO 178 ARE MERGED into `main`; CI green with `ci-ok` passed (commit b230405), Vercel green. This replaces every older "not run in CI" or "not merged" note about phases up to 178.
+- OWNER RULE (2026-12-25): do NOT ask the owner to run CI or tests after a step. He runs CI on his own when he has time. Still say plainly in one line what was not run.
+- Last finished: PHASE 179 (old 40B part 3; item 502; MIGRATION 68 `20261231120000_logistics_agent_kind.sql`): agent kind `logistics_exception` (shop scope) in all SQL checks, `ai_is_blocked`, `ai_get_active_prompts` and the TypeScript kind lists; guard test and SQL test. No agent, budget, grant, route or prompt row: nothing runs. NOT run: the migration, SQL test, vitest, typecheck, lint. Next: phase 180 (tools and run, level 1).
+
+Earlier notes (history):
+
+(older block) Updated: 2026-12-25, after the first real CI run of phases 170 to 178 (run #208).
 
 - CI run #208 (2026-12-25): green: lint, typecheck, build, mobile bundle, database, secret scan. Red: 1 backend test (old guard "no courier route exists") and 2 shared tests (delivery screens compared a status themselves). Backend: 3695 passed; shared: 914 passed. FIXED after it (guard now lists the courier routes; the screens use `canBookCourier`); the fix is NOT yet run in CI.
 
@@ -957,6 +985,26 @@ Notes:
 450. Phase 129, Claude, 2026-12-15, owner wrote "Next". The approved mockups were drawn at phone width, so no new mockup was shown (rule: only if something differs). Decisions, owner to confirm: (a) the two new menu entries are on the phone too; (b) the set-up block is the first thing on the assistant screen (needs `ai.manage`); (c) a row of choices replaces dropdowns (filters, dismiss reason, status, level); (d) tools are tap boxes that save at once, and before the assistant is saved a tap does nothing; (e) buttons one under another. CHECKED, plain stand-in with zod 4: 211 shared tests (guards over web and phone panels, RTL guard on the phone files, i18n, nav, contracts, refund rules) and 114 older guard tests that read the mobile shell pass. NOT run: the Expo build, a device, real vitest, lint, knip. Likely first failures: a type error in a phone panel (`approve.error ?? reject.error ?? ...`, `Choice` value types, `TextInput` props), `mobile-shell.tsx` imports, knip. The refund and assistant work of old 39A is finished. Open owner questions (still): proof of delivery, failed attempts limit, cash shortage, late wallet payment, riders and orders lists, the `customer_chat` agent row (item 300), and the orders and payments screens.
 451. Phase 130 (old 39B part 1), Claude, 2026-12-15. Owner (dictating) said he cannot send to CI now because he is not pushing to GitHub, and asked to start the next phase quickly. Old 39B is large (bounded actions of docs/05 section 8.3 plus approval actions), so it is split and this is the first part. Decisions, owner to confirm: (a) the tool needs the triggering person to hold `refunds.approve` (docs/05 does not name the permission); (b) the limit is one number, `max_amount_minor`, set on the grant by a person with `ai.manage` (phase 131 builds that); (c) the amount is always the recommendation's suggested amount, the model has no say; (d) one open AI request per payment by a database index, and the key `refund_req:<payment id>` makes a retry return the same request, even after it was rejected (a person can open another); (e) only the AI's requests are limited, a person may still open several; (f) the tool does not mark the recommendation converted (only a person may; migration 52); (g) the daily cap is the refund service's fixed one, no per-shop number yet; (h) dormant on purpose until the set-up can grant it with a limit. FOUND and fixed: the refund seeds of the SQL tests of phases 123 and 124 broke the table checks (`refunds_requested_by_pair`, `refunds_decided_pair`); they are corrected, still never run. CHECKED, plain stand-in with zod 4: 149 backend tests (tools, refund service, registry, catalog, guards that read the worker) and 8 new guard tests pass. NOT run: migration 53 and all SQL tests, real vitest, lint, knip, the tool through the real executor. Likely first failures: the SQL tests (seeds, `set local role`, triggers), `refunds.test.ts` (the fake service now needs `openIn`, added), knip on `REFUND_REQUEST_LIMITS` (exported and used by the test only), the `noTx` stub typing. Open owner questions (still): proof of delivery, failed attempts limit, cash shortage, late wallet payment, riders and orders lists, the `customer_chat` agent row (item 300), the orders and payments screens. You cannot run CI now: migrations 39 to 53 stay untested.
 
+503. Claude, 2026-12-26: phase 180 split into 180a (migration 69, two tools) and 180b (run). To confirm: advice and address questions are fixed codes, no model free text; one advice per exception, never replaced; the run is started by a person.
+
+504. Claude, 2026-12-26: phase 180b, worker side only; 180c split off.
+
+505. Claude, 2026-12-26: phase 180c. A shop needs a budget row for `logistics_exception` before a run can start. Migrations 68 and 69 never run.
+
+506. Claude, 2026-12-26: phase 181. Migrations 68 to 70 never run.
+
+507. Claude, 2026-12-26: phase 180d, SQL test only.
+
+508. Claude, 2026-12-26: phase 182, phone screen. Migrations 68 to 70 never run.
+
+509. Claude, 2026-12-26: fix for the stuck screen after a failed logistics run.
+
+510. Claude, 2026-12-26: route tests for the logistics routes.
+
+511. Claude, 2026-12-26: fixes for CI run #217 (menu order, reviewed tool list, courier route guard, isolation test fake).
+
+512. Claude, 2026-12-26: fix for CI run #218, test file only.
+
 ## 10. Phase log
 
 - Phase 0: brief and folder skeleton created. No application code. Nothing built or tested.
@@ -1177,3 +1225,4 @@ Notes:
 499. Phase 177, Claude, 2026-12-25: old 40B split into 177 to 182 (docs/16). Thresholds to confirm: delay 72 hours, repeated failure 2.
 500. Phase 178, Claude, 2026-12-25: detection job and read route. A problem that returns after being resolved gets a new row.
 501. Claude, 2026-12-25: fixes for CI run #208.
+502. Claude, 2026-12-25: phase 179, migration 68. Not added on purpose: the new kind in `LIMIT_AGENT_KINDS` (budget screen) and the start-run input; phase 180 needs both, or a run is refused for lack of a budget.

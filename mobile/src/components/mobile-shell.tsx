@@ -11,6 +11,7 @@ import { ConversationsPanel } from "./conversations-panel";
 import { CustomersPanel } from "./customers-panel";
 import { AssistantSetupPanel } from "./assistant-setup-panel";
 import { DeliveriesPanel } from "./deliveries-panel";
+import { DeliveryProblemsPanel } from "./delivery-problems-panel";
 import { RefundAdvicePanel } from "./refund-advice-panel";
 import { RefundsPanel } from "./refunds-panel";
 import { LanguageSwitcher } from "./language-switcher";
@@ -64,6 +65,7 @@ export function MobileShell() {
   else if (current === "notifications") content = <NotificationsPanel onOpenConversation={(id) => go("conversations", id)} />;
   else if (current === "customers") content = <CustomersPanel initialId={link?.key === "customers" ? link.id : null} onOpenConversation={(id) => go("conversations", id)} />;
   else if (current === "deliveries") content = <DeliveriesPanel />;
+  else if (current === "delivery_problems") content = <DeliveryProblemsPanel />;
   else if (current === "refund_advice") content = <RefundAdvicePanel />;
   else if (current === "refunds") content = <RefundsPanel />;
   else if (current === "products") content = <ProductsPanel />;

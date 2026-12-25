@@ -33,7 +33,7 @@ describe("navigation model", () => {
 
 describe("visibleNavItems", () => {
   it("an owner of a ready shop sees the built places in order", () => {
-    expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "web" }).map((i) => i.key)).toEqual(["home", "conversations", "notifications", "assistant", "deliveries", "refund_advice", "refunds", "products", "inventory", "catalog", "web_chat", "whatsapp", "telegram", "customers", "settings", "instructions", "ai_limits", "privacy", "account"]);
+    expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "web" }).map((i) => i.key)).toEqual(["home", "conversations", "notifications", "assistant", "deliveries", "delivery_problems", "refund_advice", "refunds", "products", "inventory", "catalog", "web_chat", "whatsapp", "telegram", "customers", "settings", "instructions", "ai_limits", "privacy", "account"]);
   });
   it("hides places that are not built yet, whatever the permissions", () => {
     const keys = visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "web" }).map((i) => i.key);
@@ -43,7 +43,7 @@ describe("visibleNavItems", () => {
     expect(visibleNavItems({ permissions: staff, settingUp: false, hasShop: true, platform: "web" }).map((i) => i.key)).toEqual(["home", "account"]);
   });
   it("mobile has the inbox and customers (19C) but no privacy or catalog link screen yet", () => {
-    expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "mobile" }).map((i) => i.key)).toEqual(["home", "conversations", "notifications", "assistant", "deliveries", "refund_advice", "refunds", "products", "inventory", "whatsapp", "telegram", "customers", "settings", "instructions", "ai_limits", "account"]);
+    expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "mobile" }).map((i) => i.key)).toEqual(["home", "conversations", "notifications", "assistant", "deliveries", "delivery_problems", "refund_advice", "refunds", "products", "inventory", "whatsapp", "telegram", "customers", "settings", "instructions", "ai_limits", "account"]);
   });
   it("without a shop only home and account are shown", () => {
     expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: false, platform: "web" }).map((i) => i.key)).toEqual(["home", "account"]);

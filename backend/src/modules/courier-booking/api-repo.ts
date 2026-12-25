@@ -29,7 +29,7 @@ export interface CourierSettingsView {
   pickup: Record<string, unknown> | null;
 }
 
-export interface DeliveryExceptionView {
+export interface DeliveryExceptionView { orderNumber: number;
   id: string;
   deliveryId: string;
   orderId: string;
@@ -47,13 +47,14 @@ export interface CourierApiRepo {
 
 export const pgCourierApiRepo: CourierApiRepo = {
   async exceptions(q, shopId) {
-    const { rows } = await q.query<{ id: string; delivery_id: string; order_id: string; kind: string; detected_at: Date | string }>(
-      `select x.id, x.delivery_id, d.order_id, x.kind, x.detected_at
+    const { rows } = await q.query<{ id: string; delivery_id: string; order_id: string; order_number: string | number; kind: string; detected_at: Date | string }>(
+      `select x.id, x.delivery_id, d.order_id, o.order_number, x.kind, x.detected_at
          from public.delivery_exceptions x join public.deliveries d on d.shop_id = x.shop_id and d.id = x.delivery_id
+         join public.orders o on o.shop_id = d.shop_id and o.id = d.order_id
         where x.shop_id = $1 and x.status = 'open' order by x.detected_at desc limit 100`,
       [shopId],
     );
-    return rows.map((r) => ({ id: r.id, deliveryId: r.delivery_id, orderId: r.order_id, kind: r.kind, detectedAt: new Date(r.detected_at).toISOString() }));
+    return rows.map((r) => ({ id: r.id, deliveryId: r.delivery_id, orderId: r.order_id, orderNumber: Number(r.order_number), kind: r.kind, detectedAt: new Date(r.detected_at).toISOString() }));
   },
   async jobs(q, shopId, jobId) {
     const { rows } = await q.query<{

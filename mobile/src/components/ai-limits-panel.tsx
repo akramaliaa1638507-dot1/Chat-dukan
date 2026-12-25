@@ -9,7 +9,7 @@ import { Btn, Choice, ErrorText, inputClass } from "./ui";
 const DAY_CHOICES = [7, 30, 90] as const;
 const EMPTY_FORM: BudgetForm = { agent_kind: "customer_chat", period: "day", limit: "", perCall: "", steps: "5" };
 const STATUS_KEYS = { ok: 1, blocked: 1, over_budget: 1, scope_denied: 1, no_route: 1, no_prompt: 1, provider_failed: 1, bad_output: 1 } as const;
-const KIND_KEYS = { all: 1, customer_chat: 1, merchant_assistant: 1 } as const;
+const KIND_KEYS = { all: 1, customer_chat: 1, merchant_assistant: 1, logistics_exception: 1 } as const;
 
 /** AI cost, pause switches and spending limits (phase 33-3B), same moves as the web page. Needs ai.manage; the server decides again on every call. */
 export function AiLimitsPanel() {

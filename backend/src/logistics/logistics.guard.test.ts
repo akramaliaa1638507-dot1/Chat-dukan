@@ -68,7 +68,7 @@ describe("contract and routes", () => {
     expect(COURIER_CAPABILITIES).toContain("idempotent_booking");
   });
   it("the courier routes are exactly these, each with its permission (phases 174 and 178)", () => {
-    const found = ROUTES.filter((r) => /courier|logistics/.test(r.mount + r.path)).map((r) => `${r.method} ${r.path} ${"permission" in r ? r.permission : ""}`);
+    const found = ROUTES.filter((r) => r.mount.endsWith("/courier")).map((r) => `${r.method} ${r.path} ${"permission" in r ? r.permission : ""}`);
     expect(found.sort()).toEqual(
       [
         "GET /exceptions delivery.assign",
@@ -83,5 +83,9 @@ describe("contract and routes", () => {
         "PUT /policy integrations.manage",
       ].sort(),
     );
+  });
+  it("the logistics agent routes are exactly these, each with its permission (phase 180)", () => {
+    const found = ROUTES.filter((r) => r.mount.endsWith("/ai/logistics")).map((r) => `${r.method} ${r.path} ${"permission" in r ? r.permission : ""}`);
+    expect(found.sort()).toEqual(["GET /agent ai.manage", "GET /exceptions/:exceptionId/advice delivery.assign", "POST /exceptions/:exceptionId/advice delivery.assign", "PUT /agent ai.manage"]);
   });
 });
