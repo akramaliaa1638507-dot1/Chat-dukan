@@ -66,7 +66,7 @@ let sign: (sub: string) => Promise<string>;
 const urlOf = (r: RouteEntry, shopId: string) => `${r.mount}${r.path === "/" ? "" : r.path}`.replace(":shopId", shopId).replace(":requestId", REQUEST_ID).replace(":productId", PRODUCT_ID).replace(":variantId", VARIANT_ID).replace(":customerId", CUSTOMER_ID).replace(":conversationId", CONVERSATION_ID).replace(":categoryKey", "clothing").replace(":threadId", THREAD_ID);
 // These routes have no fake service in this file (they answer 503, 404 or 422 to the owner). The sign-in, stranger (404) and missing-permission (403)
 // checks run for them; the "owner reads it" and "shop A and B stay apart" checks do NOT yet.
-const NOT_WIRED = new Set(["ai/prompts", "ai/proposals", "ai/assistant-setup", "ai/recommendations", "ai/limits", "ai/followups", "ai/notes", "telegram", "deliveries", "orders", "payments", "refunds", "returns"].map((x) => `/v1/shops/:shopId/${x}`));
+const NOT_WIRED = new Set(["ai/prompts", "ai/proposals", "ai/assistant-setup", "ai/recommendations", "ai/limits", "ai/followups", "ai/notes", "telegram", "courier", "deliveries", "orders", "payments", "refunds", "returns"].map((x) => `/v1/shops/:shopId/${x}`));
 
 const call = async (user: string | null, url: string) => {
   const req = request(app).get(url);

@@ -12,12 +12,12 @@ documents first (brief items 3 and 9); until then only a fake adapter for tests 
 | Phase | What | Status |
 |---|---|---|
 | 170 | Migration 65 `20261228120000_courier_booking.sql`: `delivery_jobs` (one live job per courier delivery), `booking_attempts` (our idempotency reference, the move table of `recovery.ts` repeated by a trigger, one open attempt per job), `tracking_events` (append only, one per courier event id). Worker writes, API reads, no personal data. SQL test `supabase/tests/courier_booking.sql`, guard test `backend/src/modules/courier-booking-migration.guard.test.ts`, isolation registry, privacy map, isolation suite. | written, not run |
-| 171 | The adapter port (booking, lookup by our reference, cancel, tracking mapping), a FAKE adapter for tests, the repo and service that use `recovery.ts` | not built |
-| 172 | The booking worker: dispatch event, one attempt per call, uncertain then lookup, retry or switch courier, hold for a person, the reliability job | not built |
-| 173 | Courier webhooks through the inbox (phase 17) and the reaction of the delivery to tracking events | not built |
-| 174 | Routes: dispatch, approve, cancel, list jobs, courier settings and policy | not built |
-| 175 | Screens on the web (after a mockup the owner approves) | not built |
-| 176 | Screens on the phone | not built |
+| 171 | The booking port (booking, lookup by our reference), a FAKE adapter for tests, the repo and service that use `recovery.ts`. Cancel and tracking mapping are left to 173 and 174 | written, not run in CI |
+| 172 | The booking worker: dispatch event, one attempt per call, uncertain then lookup, retry or switch courier, hold for a person, the reliability job | worker written, not run (no automatic courier switch by owner decision; reliability job after 173) |
+| 173 | Courier webhooks through the inbox (phase 17) and the reaction of the delivery to tracking events | written, not run |
+| 174 | Routes: dispatch, approve, cancel, list jobs, courier settings and policy | written, not run (no connect route) |
+| 175 | Screens on the web (after a mockup the owner approves) | written, not run |
+| 176 | Screens on the phone were built with 175. This number is used for the courier reliability job (left over from 172) | written, not run |
 | later | The first REAL courier adapter (which courier first: owner decision; blocked until the courier's documents and a test account exist), then one phase per courier | blocked |
 Estimate: 7 phases for old 40, then 1 or 2 per real courier. Old 40B (the logistics exception agent) comes after.
 

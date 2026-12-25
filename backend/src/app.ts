@@ -74,6 +74,10 @@ import { unavailableOrderAcceptanceService, unavailableOrdersService } from "./m
 import type { OrderAcceptanceService, OrdersService } from "./modules/orders/index.js";
 import { paymentsRouter } from "./routes/payments.js";
 import { deliveriesRouter } from "./routes/deliveries.js";
+import { courierRouter } from "./routes/courier.js";
+import type { CourierPolicyDeps } from "./routes/courier.js";
+import { unavailableCourierApiService } from "./modules/courier-booking/api.js";
+import type { CourierApiService } from "./modules/courier-booking/api.js";
 import { refundsRouter } from "./routes/refunds.js";
 import { aiRecommendationsRouter } from "./routes/ai-recommendations.js";
 import { aiAssistantSetupRouter } from "./routes/ai-assistant-setup.js";
@@ -190,6 +194,9 @@ export interface AppDeps {
   followupsService?: FollowupsService;
   /** Deliveries of a shop (phase 118): the merchant path and the rider path. Default: answers 503 until DATABASE_URL is set. */
   deliveriesService?: DeliveriesService;
+  /** Phase 174: courier jobs, settings and policy (503 until DATABASE_URL). */
+  courierService?: CourierApiService;
+  courierPolicy?: CourierPolicyDeps;
   returnsService?: ReturnsService;
   /** Checkout links from the merchant's own gateway (phase 107). Default: answers 503 until DATABASE_URL is set. */
   paymentGatewayService?: PaymentGatewayService;
@@ -303,6 +310,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/orders", ordersRouter(store, deps.ordersService ?? unavailableOrdersService, deps.orderAcceptanceService ?? unavailableOrderAcceptanceService, limits));
   api.use("/shops/:shopId/payments", paymentsRouter(store, deps.paymentsService ?? unavailablePaymentsService, deps.paymentGatewayService ?? unavailablePaymentGatewayService, limits));
   api.use("/shops/:shopId/refunds", refundsRouter(store, deps.refundsService ?? unavailableRefundsService, limits));
+  api.use("/shops/:shopId/courier", courierRouter(store, deps.courierService ?? unavailableCourierApiService, deps.courierPolicy ?? null, limits));
   api.use("/shops/:shopId/deliveries", deliveriesRouter(store, deps.deliveriesService ?? unavailableDeliveriesService, limits));
   api.use("/shops/:shopId/returns", returnsRouter(store, deps.returnsService ?? unavailableReturnsService, limits));
   api.use("/shops/:shopId/ai/assistant-setup", aiAssistantSetupRouter(store, deps.assistantSetupService ?? unavailableSetupService, limits));
