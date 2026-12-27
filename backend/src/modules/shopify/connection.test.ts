@@ -23,6 +23,9 @@ function setup(owner: string | null) {
     client: {
       refresh: async () => Promise.reject(new Error("unused")),
       productPage: async () => Promise.reject(new Error("unused")),
+      cancelOrder: async () => Promise.reject(new Error("unused")),
+      createOrder: async () => Promise.reject(new Error("unused")),
+      findOrderByTag: async () => Promise.reject(new Error("unused")),
       exchangeCode: async () => {
         calls.push("exchange");
         return { accessToken: "a", refreshToken: "r", accessExpiresAt: new Date(NOW), refreshExpiresAt: new Date(NOW), scopes: ["read_products"] };

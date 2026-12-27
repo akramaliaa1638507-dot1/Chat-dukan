@@ -8,3 +8,6 @@
 
 ## Open
 - Owner to confirm Twilio. Price and Pakistan sender name rules not checked. Next: 216 wiring.
+
+## CI #223 fixes
+- Typecheck, Lint, Database (migration 71) and 11 backend tests: fixed in code, NOT run. email-address owner/two-shop isolation checks are skipped (NOT_WIRED).

@@ -91,7 +91,7 @@ describe("route", () => {
 
   it("answers 200 only after the ingest call returned (the event is stored first)", () => {
     const post = route.slice(route.indexOf("router.post("), route.indexOf("router.get("));
-    expect(post.indexOf("await ingest.ingest(")).toBeLessThan(post.indexOf("res.status(200)"));
+    expect(post.indexOf("await ingest.ingest(")).toBeLessThan(post.lastIndexOf("res.status(200)")); // the first 200 is the WooCommerce ping, which stores nothing
   });
 
   it("is mounted before the global per-IP limit and before every JSON parser, and not under /v1", () => {

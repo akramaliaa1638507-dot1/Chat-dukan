@@ -2,7 +2,7 @@
 -- Which of our products and variants is which in the store, and the store's own time of the copy last applied (rules.ts isStale).
 -- One row with variant_id null is the product; a row with a variant_id is that variant. Real columns instead of the
 -- entity_type and entity_id of docs/01, so the database can refuse an id of another shop or a variant of another product.
-alter table public.product_variants add constraint product_variants_shop_product_id_key unique (shop_id, product_id, id);
+-- The unique key on (shop_id, product_id, id) already exists (20261121140000_product_aliases.sql).
 
 create table public.external_refs (
   id uuid primary key default gen_random_uuid(),

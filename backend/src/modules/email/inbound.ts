@@ -57,7 +57,7 @@ export function readInbound(fields: Map<string, string>, inboundDomain: string) 
   if (!shopKey || !from || isAutomatedMail(from, headers, inboundDomain)) return null;
   const dkim = [...(fields.get("dkim") ?? "").matchAll(/@([a-z0-9.-]+)\s*:\s*(pass|fail)/gi)].map((m) => ({ domain: m[1]!, pass: m[2]!.toLowerCase() === "pass" }));
   const identity = senderIdentity(from, { dkim });
-  const text = (fields.get("text") ?? "").replace(/\u0000/g, "").trim().slice(0, 4000);
+  const text = (fields.get("text") ?? "").split("\u0000").join("").trim().slice(0, 4000);
   if (!identity || !text) return null; // HTML-only mail is dropped for now (docs/20)
   const messageId = headers["message-id"]?.slice(0, 500);
   return { shopKey, identity, text, subject: (fields.get("subject") ?? "").slice(0, 200), messageId: messageId ?? null };

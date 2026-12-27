@@ -17,6 +17,9 @@ function deps(raw: string) {
         refresh: async () => ({ accessToken: "new", refreshToken: "r2", accessExpiresAt: new Date(NOW + 3_600_000), refreshExpiresAt: new Date(NOW + 86_400_000), scopes: [] }),
         exchangeCode: async () => Promise.reject(new Error("unused")),
         productPage: async () => Promise.reject(new Error("unused")),
+        cancelOrder: async () => Promise.reject(new Error("unused")),
+        createOrder: async () => Promise.reject(new Error("unused")),
+        findOrderByTag: async () => Promise.reject(new Error("unused")),
       },
     },
   };

@@ -97,7 +97,7 @@ export async function runGoogleSheetsSync(deps: { tx: TxRunner; outbox: Pick<Out
   let queued = 0;
   for (;;) {
     const cursor: string | null = after;
-    const page = await deps.tx.inJobTx(null, async (q) => (await q.query<{ shop_id: string; account_id: string }>("select shop_id, account_id from private.google_sheets_sync_page($1, $2)", [cursor, PAGE])).rows);
+    const page: { shop_id: string; account_id: string }[] = await deps.tx.inJobTx(null, async (q) => (await q.query<{ shop_id: string; account_id: string }>("select shop_id, account_id from private.google_sheets_sync_page($1, $2)", [cursor, PAGE])).rows);
     for (const row of page) {
       if (signal.aborted) return { queued, aborted: 1 };
       await deps.tx.inJobTx(row.shop_id, (q) => deps.outbox.enqueue(q, sheetsSyncEvent(row.shop_id, row.account_id, run)));
