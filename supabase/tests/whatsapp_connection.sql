@@ -49,7 +49,7 @@ values (current_setting('test.shop_b')::uuid, 'channel', 'whatsapp', 'connected'
 
 -- other providers keep their own rules: the same account id of another provider in two shops is allowed by this index
 insert into public.integration_accounts (shop_id, provider_type, provider_key, status, external_account_id)
-values (current_setting('test.shop_a')::uuid, 'commerce', 'shopify', 'connected', 'same-store'),
-       (current_setting('test.shop_b')::uuid, 'commerce', 'shopify', 'connected', 'same-store');
+values (current_setting('test.shop_a')::uuid, 'commerce', 'sheets', 'connected', 'same-store'),
+       (current_setting('test.shop_b')::uuid, 'commerce', 'sheets', 'connected', 'same-store');
 
 rollback;

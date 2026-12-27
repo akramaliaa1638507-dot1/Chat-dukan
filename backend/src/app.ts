@@ -2,6 +2,9 @@ import cors from "cors";
 import express, { Router } from "express";
 import type { Express, RequestHandler } from "express";
 import * as helmetModule from "helmet";
+import { emailAddressRouter } from "./routes/email-address.js";
+import { unavailableEmailAddressService } from "./modules/email/address.js";
+import type { EmailAddressService } from "./modules/email/address.js";
 import { createRemoteJWKSet } from "jose";
 import type { Logger } from "pino";
 import { unavailableAuditStore } from "./audit/store.js";
@@ -51,6 +54,15 @@ import { publicWebChatRouter } from "./routes/public-web-chat.js";
 import { webChatRouter } from "./routes/web-chat.js";
 import { whatsAppConnectionRouter } from "./routes/whatsapp-connection.js";
 import { telegramConnectionRouter } from "./routes/telegram-connection.js";
+import { shopifyConnectionRouter } from "./routes/shopify-connection.js";
+import { googleSheetsConnectionRouter } from "./routes/google-sheets-connection.js";
+import { unavailableGoogleSheetsConnectionService } from "./modules/google-sheets/connection.js";
+import type { GoogleSheetsConnectionService } from "./modules/google-sheets/connection.js";
+import { woocommerceConnectionRouter } from "./routes/woocommerce-connection.js";
+import { unavailableWooCommerceConnectionService } from "./modules/woocommerce/connection.js";
+import type { WooCommerceConnectionService } from "./modules/woocommerce/connection.js";
+import { unavailableShopifyConnectionService } from "./modules/shopify/connection.js";
+import type { ShopifyConnectionService } from "./modules/shopify/connection.js";
 import { unavailableTelegramConnectionService } from "./modules/telegram/connection.js";
 import type { TelegramConnectionService } from "./modules/telegram/connection.js";
 import { whatsAppTemplatesRouter } from "./routes/whatsapp-templates.js";
@@ -174,6 +186,13 @@ export interface AppDeps {
   whatsappConnectionService?: WhatsAppConnectionService;
   /** Phase 167: a shop's own Telegram bot (503 until DATABASE_URL). */
   telegramConnectionService?: TelegramConnectionService;
+  /** Phase 185: a shop's Shopify store (503 until DATABASE_URL). */
+  shopifyConnectionService?: ShopifyConnectionService;
+  /** Phase 194: a shop's WooCommerce store (503 until DATABASE_URL). */
+  woocommerceConnectionService?: WooCommerceConnectionService;
+  /** Phase 200: a shop's Google Sheets connection (503 until DATABASE_URL). */
+  googleSheetsConnectionService?: GoogleSheetsConnectionService;
+  emailAddressService?: EmailAddressService;
   whatsappTemplatesService?: WhatsAppTemplatesService;
   notificationsService?: NotificationsService;
   promptsService?: PromptsService;
@@ -301,6 +320,10 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/catalog-page", catalogPageRouter(store, deps.catalogPageService ?? unavailableCatalogPageService, limits));
   api.use("/shops/:shopId/web-chat", webChatRouter(store, deps.webChatPageService ?? unavailableWebChatPageService, limits));
   api.use("/shops/:shopId/whatsapp", whatsAppConnectionRouter(store, deps.whatsappConnectionService ?? unavailableWhatsAppConnectionService, limits));
+  api.use("/shops/:shopId/google-sheets", googleSheetsConnectionRouter(store, deps.googleSheetsConnectionService ?? unavailableGoogleSheetsConnectionService, limits));
+  api.use("/shops/:shopId/email-address", emailAddressRouter(store, deps.emailAddressService ?? unavailableEmailAddressService, limits));
+  api.use("/shops/:shopId/woocommerce", woocommerceConnectionRouter(store, deps.woocommerceConnectionService ?? unavailableWooCommerceConnectionService, limits));
+  api.use("/shops/:shopId/shopify", shopifyConnectionRouter(store, deps.shopifyConnectionService ?? unavailableShopifyConnectionService, limits));
   api.use("/shops/:shopId/telegram", telegramConnectionRouter(store, deps.telegramConnectionService ?? unavailableTelegramConnectionService, limits));
   api.use(
     "/shops/:shopId/whatsapp",

@@ -39,7 +39,7 @@ function view(rows: TelegramAccountRow[], configured: boolean): TelegramConnecti
  *  3. store the token and a NEW webhook secret encrypted (the previous secret is kept for the requests already on their way);
  *  4. `setWebhook` (outside call). If it fails the account goes to `error` with a short code and the merchant can press connect again: the same bot is the same row;
  *  5. one short transaction: connected and an audit row. Only a connected account receives messages (the webhook framework resolves connected accounts only).
- * The token and the secret are never returned, logged or audited. The webhook address is `<public api address>/v1/webhooks/telegram`.
+ * The token and the secret are never returned, logged or audited. The webhook address is `<public api address>/webhooks/telegram`.
  */
 export function createTelegramConnectionService(deps: {
   tx: TxRunner;
@@ -52,7 +52,7 @@ export function createTelegramConnectionService(deps: {
   const { tx, repo, client, credentials, publicApiUrl } = deps;
   const configured = client !== null && credentials !== null && publicApiUrl !== null;
   const list = (userId: string, shopId: string) => tx.inShopTx(userId, shopId, (q) => repo.list(q, shopId));
-  const webhookUrl = (): string => `${(publicApiUrl ?? "").replace(/\/+$/, "")}/v1/webhooks/${TELEGRAM_PROVIDER_KEY}`;
+  const webhookUrl = (): string => `${(publicApiUrl ?? "").replace(/\/+$/, "")}/webhooks/${TELEGRAM_PROVIDER_KEY}`;
 
   return {
     async state(userId, shop) {

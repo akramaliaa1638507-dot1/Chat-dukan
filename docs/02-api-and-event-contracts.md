@@ -1276,3 +1276,8 @@ The refund service gained `openIn(q, by, shopId, paymentId, body)`: the same bod
 
 Dormant: the worker registers the tool, but a shop cannot grant it yet (it is not in the grantable catalog and the set-up allows only autonomy levels 0 and 1 and no limits). Phase 131 opens it.
 
+
+
+## Email address (phase 209)
+
+`GET /v1/shops/:shopId/email-address` answers `{available, address}`. `POST` with `{local_part}` creates it once (201; 409 `email_address_unavailable`; 503 `email_not_configured`). Needs `integrations.manage`. It cannot be changed.

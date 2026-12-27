@@ -17,7 +17,7 @@ export class DeliveryError extends Error {
 }
 
 export interface EmailSender {
-  send(to: string, message: { subject: string; text: string }): Promise<void>;
+  send(to: string, message: { subject: string; text: string; from?: string }): Promise<void>;
 }
 export interface PushSender {
   /** Returns the tokens Expo says are dead, so the caller can switch them off. */
@@ -54,7 +54,7 @@ export function createSendGridSender(opts: Options & { apiKey: string; from: str
           headers: { authorization: `Bearer ${opts.apiKey}`, "content-type": "application/json" },
           body: JSON.stringify({
             personalizations: [{ to: [{ email: to }] }],
-            from: { email: opts.from },
+            from: { email: message.from ?? opts.from },
             subject: message.subject,
             content: [{ type: "text/plain", value: message.text }],
           }),

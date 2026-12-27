@@ -15,9 +15,9 @@ describe("telegram api requests", () => {
     expect(() => buildGetMe("nope")).toThrow("not a bot token");
   });
   it("setWebhook asks for messages only, drops the backlog, and sends the secret", () => {
-    const r = buildSetWebhook({ token: TOKEN, url: "https://api.example.com/v1/webhooks/telegram", secret: "123456789_" + "ab".repeat(24) });
+    const r = buildSetWebhook({ token: TOKEN, url: "https://api.example.com/webhooks/telegram", secret: "123456789_" + "ab".repeat(24) });
     expect(r.url).toBe(`https://api.telegram.org/bot${TOKEN}/setWebhook`);
-    expect(JSON.parse(r.body)).toEqual({ url: "https://api.example.com/v1/webhooks/telegram", secret_token: "123456789_" + "ab".repeat(24), allowed_updates: ["message"], drop_pending_updates: true, max_connections: 20 });
+    expect(JSON.parse(r.body)).toEqual({ url: "https://api.example.com/webhooks/telegram", secret_token: "123456789_" + "ab".repeat(24), allowed_updates: ["message"], drop_pending_updates: true, max_connections: 20 });
   });
   it("setWebhook refuses http, a port Telegram does not support and a secret with a bad character", () => {
     const base = { token: TOKEN, secret: "good_secret-1" };

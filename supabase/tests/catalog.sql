@@ -157,11 +157,13 @@ reset role;
 -- 5. the job role reads but never writes ----------------------------------------------------------------------------------------------
 set local role app_worker;
 select set_config('app.shop_id', current_setting('test.shop_a'), true);
+-- A job is the 'system' actor. Without a connected store account the actor guard refuses its writes (migration 72).
+select set_config('app.actor_type', 'system', true);
 do $$ begin
   if (select count(*) from public.products) <> 2 then raise exception 'job role cannot read'; end if;
 end $$;
-select pg_temp.expect_error($q$update public.products set name = 'x'$q$, '42501');
-select pg_temp.expect_error($q$insert into public.products (shop_id, name) values (current_setting('test.shop_a')::uuid, 'x')$q$, '42501');
+select pg_temp.expect_error($q$update public.products set name = 'x'$q$, 'CD020');
+select pg_temp.expect_error($q$insert into public.products (shop_id, name) values (current_setting('test.shop_a')::uuid, 'x')$q$, 'CD020');
 reset role;
 
 rollback;

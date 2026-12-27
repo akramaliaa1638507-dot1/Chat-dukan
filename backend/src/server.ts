@@ -1,3 +1,5 @@
+import { createEmailAddressService } from "./modules/email/address.js";
+import { createEmailProvider } from "./modules/email/inbound.js";
 import { createApp, setDefaultApp, isServerless } from "./app.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { createFlagsAdminRepo, createFlagsAdminService } from "./modules/feature-flags/admin.js";
@@ -52,6 +54,13 @@ import { createSettingsService, pgSettingsRepo } from "./modules/settings/index.
 import { keyRingFromConfig, pgCredentialStore } from "./secrets/index.js";
 import { createWhatsAppProvider } from "./modules/whatsapp/index.js";
 import { createTelegramClient, createTelegramConnectionService, createTelegramProvider, pgTelegramConnectionRepo, telegramWebhookSecrets } from "./modules/telegram/index.js";
+import { createShopifyClient, createShopifyConnectionService, createShopifyProvider, pgShopifyConnectionRepo, shopifyWebhookSecrets } from "./modules/shopify/index.js";
+import { createWooCommerceProvider, woocommerceWebhookSecrets } from "./modules/woocommerce/provider.js";
+import { createWooCommerceClient } from "./modules/woocommerce/client.js";
+import { createGoogleClient } from "./modules/google-sheets/client.js";
+import { createGoogleSheetsConnectionService } from "./modules/google-sheets/connection.js";
+import { createWooCommerceConnectionService } from "./modules/woocommerce/connection.js";
+import { safeGet } from "./modules/woocommerce/safe-http.js";
 import { createWhatsAppConnectionService, metaFromConfig, pgConnectionRepo } from "./modules/whatsapp-connection/index.js";
 import { createMediaLinkService, createMediaStorage, pgMediaRepo } from "./modules/media/index.js";
 
@@ -79,7 +88,13 @@ const serviceLimiter = new RateLimiter(rateLimitStore, { onStoreError: (err, pol
 webhookProviders.register(createWhatsAppProvider({ verifyToken: config.WHATSAPP_VERIFY_TOKEN }));
 // Phase 167: Telegram (a shop's own bot). Its requests are refused unless a connected account has stored credentials.
 webhookProviders.register(createTelegramProvider());
+// Phase 208: inbound email (docs/20). Refuses everything until WEBHOOK_SECRET_EMAIL is set.
+if (config.EMAIL_INBOUND_DOMAIN) webhookProviders.register(createEmailProvider(config.EMAIL_INBOUND_DOMAIN));
 if (!process.env["WEBHOOK_SECRET_WHATSAPP"]) logger.warn("WEBHOOK_SECRET_WHATSAPP is not set: every WhatsApp event is refused");
+// Phase 185: Shopify. Events are refused until SHOPIFY_CLIENT_SECRET is set.
+webhookProviders.register(createShopifyProvider());
+webhookProviders.register(createWooCommerceProvider());
+const shopifyApp = config.SHOPIFY_CLIENT_ID && config.SHOPIFY_CLIENT_SECRET ? { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } : null;
 // Payment gateways (phase 108): the webhook provider of every registered gateway joins the same registry. No gateway is registered yet (the first adapter adds itself to `paymentGateways`).
 registerGatewayWebhooks(paymentGateways, webhookProviders);
 // Phase 173: every courier adapter that can receive webhooks joins it too. No courier is registered yet.
@@ -195,6 +210,10 @@ const app = createApp(
           }),
           // Phase 167: connect, look at and disconnect a shop's own Telegram bot.
           telegramConnectionService: createTelegramConnectionService({ tx, repo: pgTelegramConnectionRepo, client: createTelegramClient(), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, publicApiUrl: config.PUBLIC_API_URL ?? null }),
+          googleSheetsConnectionService: createGoogleSheetsConnectionService({ tx, client: createGoogleClient(), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, app: config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET ? { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } : null, webOrigin: config.WEB_ORIGIN }),
+          emailAddressService: createEmailAddressService({ tx, domain: config.EMAIL_INBOUND_DOMAIN ?? null }),
+          woocommerceConnectionService: createWooCommerceConnectionService({ tx, client: createWooCommerceClient(safeGet), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null }),
+          shopifyConnectionService: createShopifyConnectionService({ tx, repo: pgShopifyConnectionRepo, accounts: pgWebhookInboxRepo, client: createShopifyClient(), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, app: shopifyApp, webOrigin: config.WEB_ORIGIN }),
           whatsappConnectionService: createWhatsAppConnectionService({
             tx,
             repo: pgConnectionRepo,
@@ -202,7 +221,7 @@ const app = createApp(
             credentials: keyRing ? pgCredentialStore(tx, keyRing) : null,
             signup: whatsappSignup,
           }),
-          webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: courierWebhookSecrets(telegramWebhookSecrets(gatewayWebhookSecrets(envWebhookSecrets(process.env), paymentGateways, gatewayCredentials), keyRing ? pgCredentialStore(tx, keyRing) : null), courierRegistry, keyRing ? pgCredentialStore(tx, keyRing) : null), logger }),
+          webhookIngestService: createWebhookIngestService({ tx, repo: pgWebhookInboxRepo, registry: webhookProviders, secrets: woocommerceWebhookSecrets(shopifyWebhookSecrets(courierWebhookSecrets(telegramWebhookSecrets(gatewayWebhookSecrets(envWebhookSecrets(process.env), paymentGateways, gatewayCredentials), keyRing ? pgCredentialStore(tx, keyRing) : null), courierRegistry, keyRing ? pgCredentialStore(tx, keyRing) : null), shopifyApp?.clientSecret ?? null), keyRing ? pgCredentialStore(tx, keyRing) : null), logger }),
           privacyService: createPrivacyService({ tx, repo: pgPrivacyRepo, handlers: privacyHandlers, customers: pgCustomerDirectory }),
         };
       })()

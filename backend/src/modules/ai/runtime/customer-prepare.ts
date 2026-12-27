@@ -60,7 +60,7 @@ export function createCustomerPrepare(deps: { reads: TurnReads; conversations: P
       const text = (m.text ?? "").trim();
       if (text === "") return null;
       const conv = await deps.conversations.get(q, run.shopId, conversationId);
-      if (!conv || conv.ai_mode !== "on") return null;
+      if (!conv || conv.ai_mode !== "on" || conv.channel_key === "email") return null;
       // Messages older than this one. A message that is not found in the conversation is "bad_cursor": fail closed.
       const earlier = await deps.conversations.listMessages(q, run.shopId, conversationId, messageId, EARLIER_MESSAGES + 1);
       if (earlier === "bad_cursor") return null;

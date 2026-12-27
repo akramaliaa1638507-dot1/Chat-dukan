@@ -14,7 +14,7 @@ const ctx = (eventType: string, payload: Record<string, unknown>): OutboxJobCont
 
 describe("payment events", () => {
   it("the order events and the payment events are registered together with no type twice and none missing", () => {
-    const entries = [...orderEventAckHandlers, ...paymentEventHandlers({ cancelForOrder: async () => ({ cancelled: 0, needsRefund: 0 }), recordProofForPicture: async () => ({ recorded: true }) })];
+    const entries = [...orderEventAckHandlers, { eventType: "order.accepted", handler: async () => undefined }, ...paymentEventHandlers({ cancelForOrder: async () => ({ cancelled: 0, needsRefund: 0 }), recordProofForPicture: async () => ({ recorded: true }) })];
     const reg = createOutboxHandlerRegistry(entries);
     for (const t of ORDER_EVENT_TYPES) expect(reg.get(t), t).toBeDefined();
     expect(reg.get(PAYMENT_PROOF_EVENT)).toBeDefined();
