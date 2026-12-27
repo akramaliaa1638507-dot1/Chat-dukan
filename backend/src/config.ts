@@ -71,7 +71,13 @@ const envSchema = z
      * and type the same value into the Meta app's webhook settings. Without it the check answers 404. The app SECRET that signs every
      * event is NOT here: it is the variable WEBHOOK_SECRET_WHATSAPP (webhooks/secrets.ts).
      */
-    /** Phase 167: the public HTTPS address of this API (for example https://api.example.com). Telegram calls `<it>/v1/webhooks/telegram`. Without it a shop cannot connect a Telegram bot. */
+    /** Phase 185: the public Shopify app (Dev Dashboard). The secret also signs every webhook. Set both or neither. */
+    SHOPIFY_CLIENT_ID: emptyToUndefined(z.string().min(10).max(100).optional()),
+    SHOPIFY_CLIENT_SECRET: emptyToUndefined(z.string().min(16).max(200).optional()),
+    /** Phase 200: the OAuth web client in Google Cloud (Google Sheets). SECRET: deployment environment only. Set both or neither. */
+    GOOGLE_CLIENT_ID: emptyToUndefined(z.string().min(10).max(200).optional()),
+    GOOGLE_CLIENT_SECRET: emptyToUndefined(z.string().min(16).max(200).optional()),
+    /** Phase 167: the public HTTPS address of this API (for example https://api.example.com). Telegram calls `<it>/webhooks/telegram`. Without it a shop cannot connect a Telegram bot. */
     PUBLIC_API_URL: emptyToUndefined(z.string().url().refine((u) => u.startsWith("https://"), { message: "PUBLIC_API_URL must be https" }).optional()),
     WHATSAPP_VERIFY_TOKEN: emptyToUndefined(z.string().min(16).optional()),
     /**
@@ -96,6 +102,8 @@ const envSchema = z
      */
     SENDGRID_API_KEY: emptyToUndefined(z.string().min(20).optional()),
     EMAIL_FROM: emptyToUndefined(z.string().email().optional()),
+    /** Phase 206: the domain of the shop email addresses (docs/20). Empty: email replies stay queued. */
+    EMAIL_INBOUND_DOMAIN: emptyToUndefined(z.string().min(3).max(200).optional()),
     /**
      * Phase 95: where the nightly platform reports and the alert about a failed report go (the company owner). Optional: without it (or without
      * SendGrid) the reports are made and stored but not emailed, and an alert is only a log line. It is the opt-in switch of the report emails.

@@ -34,8 +34,8 @@ describe("telegram client", () => {
   });
   it("setWebhook sends the address and the secret; deleteWebhook drops the backlog", async () => {
     const a = mk({ status: 200, body: { ok: true, result: true } });
-    await a.client.setWebhook(TOKEN, "https://api.example.com/v1/webhooks/telegram", SECRET);
-    expect(JSON.parse(String(a.calls[0]!.init.body))).toMatchObject({ url: "https://api.example.com/v1/webhooks/telegram", secret_token: SECRET, allowed_updates: ["message"] });
+    await a.client.setWebhook(TOKEN, "https://api.example.com/webhooks/telegram", SECRET);
+    expect(JSON.parse(String(a.calls[0]!.init.body))).toMatchObject({ url: "https://api.example.com/webhooks/telegram", secret_token: SECRET, allowed_updates: ["message"] });
     const b = mk({ status: 200, body: { ok: true, result: true } });
     await b.client.deleteWebhook(TOKEN);
     expect(b.calls[0]!.url).toContain("/deleteWebhook");

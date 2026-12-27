@@ -24,3 +24,4 @@ export * from "./ai-limits.js";
 export * from "./ai-assistant.js";
 export * from "./ai-memory.js";
 export * from "./ai-proposals.js";
+export * from "./email.js";

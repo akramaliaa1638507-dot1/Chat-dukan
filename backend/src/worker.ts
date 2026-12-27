@@ -1,3 +1,6 @@
+import { createEmailHandler } from "./modules/email/handler.js";
+import { EMAIL_SEND_EVENT } from "./modules/email/events.js";
+import { createEmailSendHandler } from "./modules/email/send.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { loadConfig } from "./config.js";
 import { assertRlsEnforced, createPool, createTxRunner } from "./db/pool.js";
@@ -24,6 +27,17 @@ import { pgCustomersRepo } from "./modules/customers/index.js";
 import { WHATSAPP_PROVIDER_KEY, WHATSAPP_SEND_EVENT, createWhatsAppHandler, createWhatsAppSendHandler, pgSendRepo } from "./modules/whatsapp/index.js";
 import { DEFAULT_POLICIES, MemoryRateLimitStore, RateLimiter } from "./ratelimit/index.js";
 import { TELEGRAM_PROVIDER_KEY, TELEGRAM_SEND_EVENT, createTelegramClient, createTelegramHandler, createTelegramSendHandler } from "./modules/telegram/index.js";
+import { SHOPIFY_IMPORT_EVENT, SHOPIFY_PROVIDER_KEY, createShopifyCancelHandler, createShopifyClient, createShopifyExportHandler, createShopifyHandler, createShopifyImportHandler } from "./modules/shopify/index.js";
+import { createWooCommerceClient } from "./modules/woocommerce/client.js";
+import { WOOCOMMERCE_IMPORT_EVENT, WOOCOMMERCE_PRODUCT_EVENT, WOOCOMMERCE_REGISTER_EVENT } from "./modules/woocommerce/events.js";
+import { createGoogleSheetsApi } from "./modules/google-sheets/api.js";
+import { GOOGLE_SHEETS_SYNC_EVENT } from "./modules/google-sheets/events.js";
+import { createSheetsSyncHandler } from "./modules/google-sheets/sync.js";
+import { createWooCommerceImportHandler } from "./modules/woocommerce/import.js";
+import { createWooCommerceProductHandler, createWooCommerceRegisterHandler, createWooCommerceWebhookHandler } from "./modules/woocommerce/webhooks.js";
+import { WOOCOMMERCE_PROVIDER_KEY } from "./modules/woocommerce/provider.js";
+import { createWooCommerceCancelHandler, createWooCommerceExportHandler } from "./modules/woocommerce/orders.js";
+import { safeGet } from "./modules/woocommerce/safe-http.js";
 import { pgShopRunning } from "./jobs/shop-running.js";
 import { createSupabaseAuthAdmin, pgAccountEraseRepo } from "./modules/account-deletion/index.js";
 import { pgPrivacyRepo, retentionTargets } from "./modules/privacy/index.js";
@@ -129,7 +143,11 @@ const paymentGatewayService = createPaymentGatewayService({
 const webhookHandlers = createWebhookHandlerRegistry([
   // Phase 166: customer messages of a shop's own Telegram bot (the webhook route and the registration of the provider come in phase 167).
   { providerKey: TELEGRAM_PROVIDER_KEY, handler: createTelegramHandler({ inbound }) },
+  { providerKey: "email", handler: createEmailHandler({ inbound }) },
   ...gatewayWebhookEntries(paymentGateways, paymentGatewayService),
+  // Phase 185: a removed Shopify app ends the connection. Product sync: phase 186.
+  { providerKey: WOOCOMMERCE_PROVIDER_KEY, handler: createWooCommerceWebhookHandler() },
+  { providerKey: SHOPIFY_PROVIDER_KEY, handler: createShopifyHandler({ credentials: keyRing ? pgCredentialStore(tx, keyRing) : null }) },
   // Phase 173: tracking webhooks of couriers. Empty until a real courier adapter is registered.
   ...courierTrackingEntries(courierRegistry, { repo: pgTrackingRepo, deliveries: createDeliveriesService({ tx, repo: pgDeliveriesRepo, outbox }) }),
   { providerKey: WHATSAPP_PROVIDER_KEY, handler: createWhatsAppHandler({ inbound, statuses: pgSendRepo, voice: voiceTranscribeEvent, image: imageAnalyzeEvent, ...(mediaIntake ? { media: mediaIntake } : {}) }) },
@@ -155,6 +173,19 @@ logger.info({ aiProviders: aiAdapters.map((a) => a.key) }, "AI gateway ready");
 const outboxHandlers = createOutboxHandlerRegistry([
   // Phase 102: the order events that have no listener yet are acknowledged so they do not retry and die (modules/orders/events.ts); `order.cancelled` has one since phase 109 (payments).
   ...orderEventAckHandlers,
+  // Phase 195: read a connected WooCommerce store. Needs the credential key; without it rows stay queued.
+  ...(keyRing
+    ? [{ eventType: WOOCOMMERCE_IMPORT_EVENT, retry: { maxAttempts: 8, baseSeconds: 60, capSeconds: 1800 }, handler: createWooCommerceImportHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) }) }]
+    : []),
+  // Phase 196: one changed product, and creating the webhooks in the store.
+  ...(keyRing
+    ? [
+        { eventType: WOOCOMMERCE_PRODUCT_EVENT, retry: { maxAttempts: 6, baseSeconds: 30, capSeconds: 900 }, handler: createWooCommerceProductHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) }) },
+        { eventType: WOOCOMMERCE_REGISTER_EVENT, retry: { maxAttempts: 6, baseSeconds: 60, capSeconds: 1800 }, handler: createWooCommerceRegisterHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing), publicApiUrl: config.PUBLIC_API_URL ?? null }) },
+      ]
+    : []),
+  // Phase 190: an accepted order of a shop with a connected Shopify store is created there; other shops: nothing happens.
+  { eventType: "order.accepted", retry: { maxAttempts: 8, baseSeconds: 30, capSeconds: 900 }, handler: combineOutboxHandlers(createShopifyExportHandler(keyRing && config.SHOPIFY_CLIENT_ID && config.SHOPIFY_CLIENT_SECRET ? { client: createShopifyClient(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } } : null, createStockOps(pgInventoryRepo)), createWooCommerceExportHandler(keyRing ? { client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) } : null, createStockOps(pgInventoryRepo))) },
   // Phase 118 and 119: `delivery.requested` and `delivery.failed` are acknowledged; the other four make the order move (fulfilling, stock sold, completed) and confirm the cash on delivery payment.
   ...deliveryEventAckHandlers,
   // Phase 174: a merchant's retry, cancel and cash record of a courier job.
@@ -177,13 +208,25 @@ const outboxHandlers = createOutboxHandlerRegistry([
   }),
   ...deliveryEventHandlers({ fulfilment: createFulfilmentService({ tx, repo: pgOrdersRepo, stock: createStockOps(pgInventoryRepo), paid: pgOrderPaid }), payments: paymentsService }),
   // Phase 114: `order.cancelled` first cancels the waiting payments (phase 109), then opens refund requests for the money already paid. One handler per event type, so both run here.
-  ...paymentEventHandlers(paymentsService).map((e) => (e.eventType === ORDER_CANCELLED_EVENT ? { ...e, handler: combineOutboxHandlers(e.handler, createOrderCancelledRefundHandler(createRefundsService({ tx, repo: pgRefundsRepo }))) } : e)),
+  ...paymentEventHandlers(paymentsService).map((e) => (e.eventType === ORDER_CANCELLED_EVENT ? { ...e, handler: combineOutboxHandlers(combineOutboxHandlers(combineOutboxHandlers(e.handler, createOrderCancelledRefundHandler(createRefundsService({ tx, repo: pgRefundsRepo }))), createShopifyCancelHandler(keyRing && config.SHOPIFY_CLIENT_ID && config.SHOPIFY_CLIENT_SECRET ? { client: createShopifyClient(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } } : null)), createWooCommerceCancelHandler(keyRing ? { client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) } : null)) } : e)),
   ...(meta && keyRing
     ? [{ eventType: WHATSAPP_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createWhatsAppSendHandler({ repo: pgSendRepo, graph: meta.graph, credentials: pgCredentialStore(tx, keyRing) }) }]
     : []),
   // Phase 168: replies on a shop's own Telegram bot. Needs the credential key (the bot token is stored encrypted); without it replies stay queued.
   ...(keyRing
     ? [{ eventType: TELEGRAM_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createTelegramSendHandler({ repo: pgSendRepo, client: createTelegramClient(), credentials: pgCredentialStore(tx, keyRing) }) }]
+    : []),
+  // Phase 206: merchant replies by email. Without the key or the domain they stay queued.
+  ...(config.SENDGRID_API_KEY && config.EMAIL_INBOUND_DOMAIN
+    ? [{ eventType: EMAIL_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 30, capSeconds: 900 }, handler: createEmailSendHandler({ repo: pgSendRepo, sender: createSendGridSender({ apiKey: config.SENDGRID_API_KEY, from: `noreply@${config.EMAIL_INBOUND_DOMAIN}` }), inboundDomain: config.EMAIL_INBOUND_DOMAIN }) }]
+    : []),
+  // Phase 201: the order sheet in Google. Needs the Google app and the credential key; without them rows stay queued.
+  ...(keyRing && config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
+    ? [{ eventType: GOOGLE_SHEETS_SYNC_EVENT, retry: { maxAttempts: 5, baseSeconds: 30, capSeconds: 900 }, handler: createSheetsSyncHandler({ api: createGoogleSheetsApi(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } }) }]
+    : []),
+  // Phase 186: the first import of a connected Shopify store. Needs the app and the credential key; without them rows stay queued.
+  ...(keyRing && config.SHOPIFY_CLIENT_ID && config.SHOPIFY_CLIENT_SECRET
+    ? [{ eventType: SHOPIFY_IMPORT_EVENT, retry: { maxAttempts: 8, baseSeconds: 30, capSeconds: 900 }, handler: createShopifyImportHandler({ client: createShopifyClient(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } }) }]
     : []),
   // Phase 23-1: the in app notification of a stored customer message. It needs no outside service, so it is always registered.
   { eventType: NOTIFY_MESSAGE_EVENT, handler: createNotifyMessageHandler({ repo: pgNotificationsRepo }) },

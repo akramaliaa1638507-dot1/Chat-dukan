@@ -95,6 +95,7 @@ insert into iso_registry (table_name, kind, client_read) values
   ('public.courier_selections', 'tenant', false),
   ('public.delivery_exceptions', 'tenant', false),
   ('public.delivery_exception_advice', 'tenant', false),
+  ('public.external_refs', 'tenant', false),
   ('public.catalog_import_batches', 'tenant', false),
   ('public.inventory_levels', 'tenant', false),
   ('public.stock_reservations', 'tenant', false),

@@ -143,3 +143,40 @@ Owner decision (revision 4, changed by revision 5 in the brief, section 3.15): t
 1. Do not tick a line unless the check really ran and passed.
 2. A failure is a fix patch: name the file first, then give the full corrected file.
 3. After the final run, replace "written" with the real status in the brief's phase table.
+
+- Phase 185 (Shopify): run typecheck, vitest, lint, knip; then with a development store test connect, a product webhook, uninstall, reconnect, and an invalid signature (must be 401).
+- Phase 186 part 1: apply migration 72, run shopify_sync.sql; with a development store check the import of more than 8 products, a product update, delete, and token renewal after one hour.
+- Phase 186 part 2: apply migration 73; change stock in a development store and see it after 15 minutes; run the nightly task once.
+- Phase 187: with a development store, open the app signed out and signed in, connect, see the status, disconnect; check the Urdu (right to left) view.
+- Phase 189: apply migration 74, run shopify_order_exports.sql.
+- Phase 190: with a development store, accept an order and check the Shopify order and stock; kill the worker mid call and confirm no duplicate.
+- Phase 191: apply migration 75; cancel an exported order in a development store and confirm the stock comes back.
+- Phase 194: apply migration 76; connect a real WooCommerce test store, try wrong keys and another currency.
+- Phase 195: apply migration 77; with a test store check the first read of more than 5 products and a variable product.
+- Phase 196: with a test store check that four webhooks are created, an edit and a delete arrive, and a wrong signature is 401.
+- Phase 197: with a test store accept and cancel an order; check stock both times and the total with taxes off and on.
+- Phase 198: on the web connect a test store (try a wrong key, then a right one), see the order list, make webhook creation fail and confirm the warning stays after the hourly read; check the Urdu (RTL) layout on a phone width.
+- Phase 199: on a real phone connect a test store (paste the keys), check the keyboard does not hide the button, Urdu layout, the order list and disconnect.
+- Phase 200: create the Google OAuth client, connect (after 202), refuse the permission once, disconnect and check the app is gone from the Google account; publish the consent screen out of "Testing" before real use.
+- Phase 201: apply migration 78; connect, check the sheet is created and filled, cancel an order and check it after the hour, delete the sheet and check a new one appears, remove access in the Google account and check reconnect_needed.
+- Phase 202: on the web connect Google, say no once, connect while signed out on the callback page, open the sheet link, disconnect; check Urdu layout.
+- Phase 203: on a real phone connect Google (an owner with two shops, connect the second), come back to the app and check it shows connected; open the sheet, disconnect; check Urdu layout.
+- Phase 204: rules only; run the vitest file. Real mail checks come with 206.
+
+- Phase 205: apply migration 79; check one shop cannot read another's address and reserved names are refused. A SQL test file is still to be written (207).
+
+- Phase 206: authenticate the domain in SendGrid, set EMAIL_INBOUND_DOMAIN, reply in an email conversation (after 207) and check sender, delivery and no duplicate.
+
+- Phase 207: capture one real SendGrid Inbound Parse request and compare field names, dkim format and Basic auth with inbound.ts.
+
+- Phase 208: apply migration 80; send a real mail to a test address, check one message appears, a resend does not duplicate, a wrong password is refused, and no AI reply is created.
+
+- Phase 209: create an address for two shops (the same name must give 409), then send mail to it.
+
+- Phase 210: on the web create an address, try a taken and a reserved name, check the Urdu (RTL) layout.
+
+- Phase 211: on a real phone create an address, switch shops while typing, check the keyboard does not hide the button and the Urdu layout.
+
+- Phase 212: run the vitest file; send an Urdu and an English sample through the chosen provider and compare the part count.
+
+- Phase 213: apply migration 81; check a shop cannot set approved_at or read another shop's rows.

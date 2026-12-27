@@ -36,7 +36,7 @@ export function createCustomerFinisher(deps: {
     const shopId = run.shopId;
     if (!(await deps.conversations.lock(q, shopId, conversationId))) return;
     const conv = await deps.conversations.get(q, shopId, conversationId);
-    if (!conv || conv.ai_mode !== "on") return;
+    if (!conv || conv.ai_mode !== "on" || conv.channel_key === "email") return;
     const key = replyClientKey(messageId);
     if (await deps.conversations.findMessageByClientKey(q, shopId, conversationId, key)) return;
 

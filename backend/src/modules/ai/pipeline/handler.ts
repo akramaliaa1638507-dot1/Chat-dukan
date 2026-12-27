@@ -128,7 +128,7 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
         if (text === "") return null;
       }
       const conv = await deps.conversations.get(q, shopId, conversationId);
-      if (!conv || conv.ai_mode !== "on") return null;
+      if (!conv || conv.ai_mode !== "on" || conv.channel_key === "email") return null;
       if (await deps.conversations.findMessageByClientKey(q, shopId, conversationId, key)) return null;
       const agentId = await deps.agents.agentOf(q, shopId, "customer_chat");
       const address = pickAddress(await deps.customers.addresses(q, shopId, conv.customer_id));
@@ -150,7 +150,7 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
     await ctx.inTx(async (q) => {
       if (!(await deps.conversations.lock(q, shopId, conversationId))) return;
       const conv = await deps.conversations.get(q, shopId, conversationId);
-      if (!conv || conv.ai_mode !== "on") return;
+      if (!conv || conv.ai_mode !== "on" || conv.channel_key === "email") return;
       if (await deps.conversations.findMessageByClientKey(q, shopId, conversationId, key)) return;
       let stored;
       try {

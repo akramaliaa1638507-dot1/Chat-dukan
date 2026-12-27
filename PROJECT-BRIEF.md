@@ -8,7 +8,46 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-26, after CI run #218.
+Updated: 2026-12-27, after phase 215.
+
+- OWNER RULE (2026-12-27): no mockups any more. The owner approves every future screen mockup in advance: build the screen directly, do not show a mockup and do not wait for approval. This replaces every older "mockup first" line in this file and in docs/. Screen changes the owner asks for are made after he sees the screen.
+- Last finished: PHASE 215 (item 547; NO MIGRATION; NOT WIRED): Twilio SMS adapter (`modules/sms/twilio.ts`), Twilio chosen by Claude, owner to confirm. Next: 216 wiring, 217 web settings, 218 phone settings. NOT run: migrations 72 to 81, typecheck, vitest, lint, CI for 183 to 215, no real Twilio account.
+- Before that: PHASE 214 (item 546; NO MIGRATION): email gap filling: audit row on address creation, tests for the address service and inbound handler. SMS moves to 215 to 217 (215 provider adapter, still BLOCKED on API docs). NOT run: migrations 72 to 81, typecheck, vitest, lint, CI for 183 to 214.
+- Before that: PHASE 213 (item 545; MIGRATION 81 `20270113120000_sms.sql`; NOT WIRED): SMS tables and at-most-once send logic. Plan now 212 to 216. BLOCKED for 214: SMS provider and its API docs. NOT run: migrations 72 to 81, typecheck, vitest, lint, CI for 183 to 213.
+- Before that: PHASE 212 (item 544; NO MIGRATION; NOT WIRED): send-only order SMS rules (`modules/sms/rules.ts`), plan 212 to 215 in docs/21. NOT run: migrations 72 to 80, typecheck, vitest, lint, CI for 183 to 212. Next: a CI run and SMS provider choice, then 213.
+- Before that: PHASE 211 (item 543; NO MIGRATION): phone screen for the email address. Old 44 is written, never run; known gaps in docs/20. NOT run: migrations 72 to 80, typecheck, vitest, lint, CI for 183 to 211, no device, no SendGrid. Next: a CI run and a real SendGrid test, then old 45 (SMS; say the split first).
+- Before that: PHASE 210 (item 542; NO MIGRATION): web screen `/dashboard/email` (create and show the address). NOT run: migrations 72 to 80, typecheck, vitest, lint, CI for 183 to 210. Next: a CI run, then 211 (phone screen).
+- Before that: PHASE 209 (item 541; NO MIGRATION): API to read and create a shop's email address. Plan now 204 to 211. NOT run: migrations 72 to 80, typecheck, vitest, lint, CI for 183 to 209. Next: a CI run, then 210 (web screen).
+- Before that: PHASE 208 (item 540; MIGRATION 80 `20270112120000_email_accounts.sql`): inbound email wired (provider, worker handler, shop lookup); AI off for email. Missing: no way to create an address yet (209, with API and web screen). NOT run: migrations 72 to 80, typecheck, vitest, lint, CI for 183 to 208, SendGrid format never checked. Next: a CI run and one real captured request, then 209.
+- Before that: PHASE 207 (item 539; NO MIGRATION; NOT WIRED): inbound email parsing and secret check (`modules/email/inbound.ts`). Plan now 204 to 210; limits in docs/20. NOT run: migrations 72 to 79, typecheck, vitest, lint, CI for 183 to 207, SendGrid format. Next: a CI run and one real captured SendGrid request, then 208.
+- Before that: PHASE 206 (item 538; NO MIGRATION): merchant email replies sent by the worker (`modules/email/send.ts`, `EMAIL_INBOUND_DOMAIN`). Missing: nothing creates a shop address or an email conversation yet (207), fixed subject, no In-Reply-To. NOT run: migrations 72 to 79, typecheck, vitest, lint, CI for 183 to 206. Next: a CI run, then 207 (inbound).
+- Before that: PHASE 205 (item 537; MIGRATION 79 `20270111120000_email_addresses.sql`): shop email address table; fixed 204 threading (one conversation per identity, so unsigned mail uses an `unverified:` identity; reply tokens removed). Plan now 204 to 209. NOT run: migrations 72 to 79, typecheck, vitest, lint, CI for 183 to 205. Next: a CI run, then 206 (sending).
+- Before that: PHASE 204 (item 536; NO MIGRATION; NOT WIRED): email channel pure rules (`modules/email/rules.ts`), plan 204 to 208 in docs/20 (assumes a ChatDukan subdomain; owner to confirm). Later numbers move by the extra phases. NOT run: migrations 72 to 78, typecheck, vitest, lint, CI for 183 to 204. Next: a CI run, then 205 (database and sending).
+- Before that: PHASE 203 (item 535; NO MIGRATION): phone screen `mobile/src/components/google-sheets-panel.tsx`; the web callback now takes the shop from `state`, so a connection started on the phone finishes for the right shop. Old 43 is complete in code, never run. NOT run: migrations 72 to 78, typecheck, vitest, lint, CI for 183 to 203, no device. Next: a CI run and a real Google test, then phase 204 (next in the old plan; show the split before building).
+- Last finished: PHASE 202 (item 534; NO MIGRATION): web screen `/dashboard/google-sheets` and `/google-sheets/callback`, built without a mockup. NOT run: migrations 72 to 78, typecheck, vitest, lint, CI for 183 to 202. Next: a CI run, then 203 (phone screen).
+- Last finished: PHASE 201 (item 533; MIGRATION 78 `20270110120000_google_sheets_sync.sql`): newest 1000 orders written to a Google Sheet on connect and hourly. NOT run: migrations 72 to 78, typecheck, vitest, lint, CI for 183 to 201. Next: a CI run, then 202 (web screen and callback page, mockup first).
+- Last finished: PHASE 200 (item 532; NO MIGRATION): Google Sheets connect API (4 routes, `drive.file`), plan 200 to 203 in docs/19 (approved). NOT usable from the app until the callback page of 202. NOT run: migrations 72 to 77, typecheck, vitest, lint, CI for 183 to 200. Next: a CI run, then 201 (send orders).
+- Last finished: PHASE 199 (item 531; NO MIGRATION): phone screen `mobile/src/components/woocommerce-panel.tsx`; old phase 42 (WooCommerce) is complete in code, never run. NOT run: migrations 72 to 77, typecheck, vitest, lint, CI for 183 to 199, no device or emulator. Next: a CI run and a test store, then phase 200 (old 43, Google Sheets; say the split and show the plan before building).
+- Last finished: PHASE 198 (item 530; NO MIGRATION): WooCommerce web screen `/dashboard/woocommerce` (mockup approved), `GET .../woocommerce/orders`, `last_error` and `last_sync_at` in the state, fix: a product read no longer wipes `webhooks_failed`. Split said before starting: phone screen is phase 199, later numbers move by one. NOT run: migrations 72 to 77, typecheck, vitest, lint, CI for 183 to 198. Next: a CI run, then 199 (phone screen).
+- Last finished: PHASE 197 (item 529; NO MIGRATION): WooCommerce order create and cancel, reusing `shopify_order_exports`. NOT run: migrations 72 to 77, typecheck, vitest, lint, CI for 183 to 197. Next: a CI run, then 198 (screens, mockup first).
+- Last finished: PHASE 196 (item 528; NO MIGRATION): WooCommerce product webhooks (created in the store, per store secret), single product read, deleted products archived. NOT run: migrations 72 to 77, typecheck, vitest, lint, CI for 183 to 196. Next: a CI run, then 197 (orders).
+- Last finished: PHASE 195 (item 527; MIGRATION 77 `20270109120000_woocommerce_sync.sql`): WooCommerce product and stock read, hourly. Plan: 196 webhooks, 197 orders, 198 screens. NOT run: migrations 72 to 77, typecheck, vitest, lint, CI for 183 to 195. Next: a CI run, then 196.
+- Last finished: PHASE 194 (item 526; MIGRATION 76 `20270108120000_woocommerce_connection.sql`): WooCommerce connect (3 routes), guarded outgoing requests. NOT run: migrations 72 to 76, typecheck, vitest, lint, CI for 183 to 194. Next: phase 195 (webhooks and sync), after a CI run.
+- Last finished: PHASE 193 (item 525; NO MIGRATION; NOT WIRED): WooCommerce pure rules (`modules/woocommerce/rules.ts`), plan 193 to 197 in docs/18. NOT run: typecheck, vitest, lint, and CI for 183 to 193. Next: a CI run, then phase 194 (connect).
+- Last finished: PHASE 192 (item 524; NO MIGRATION): `GET /v1/shops/:shopId/shopify/orders` and a list of the last 20 orders with their Shopify state on the web and phone Shopify page. This ends the Shopify split (183 to 192). NOT run: migrations 72 to 75, typecheck, vitest, lint, CI for 183 to 192. Next: a CI run and a development store test before any new phase.
+- Last finished: PHASE 191 (item 523; MIGRATION 75 `20270107120000_shopify_order_cancel.sql`): a cancelled order is cancelled and restocked in Shopify. NOT run: migrations 72 to 75, typecheck, vitest, lint, CI for 183 to 191. Next: phase 192 (screens, mockup first). No real selling until CI is green and a development store test passed.
+- Last finished: PHASE 190 (item 522; NO MIGRATION): accepted orders are created in Shopify (`modules/shopify/export.ts`), scope `write_orders`, hold becomes a sale. Order: 191 cancel and restock, 192 screens. NOT run: typecheck, vitest, lint, CI for 183 to 190. No real selling before 191.
+- Last finished: PHASE 189 (item 521; MIGRATION 74 `20270106120000_shopify_order_exports.sql`; NOT WIRED): table of order exports and the pure builder of `orderCreate` (no customer data). Orders into Shopify are THREE phases: 189, 190 (sending, cancel, stock holds, scope), 191 (screens). NOT run: migration, SQL test, typecheck, vitest, lint, and CI for 183 to 189. Next: phase 190.
+- Last finished: PHASE 188 (item 520; NO MIGRATION): phone screen `mobile/src/components/shopify-panel.tsx`, menu entry now web and mobile. NOT run: build, typecheck, vitest, lint, mobile bundle. Next: phase 189 (orders into Shopify); first a CI run for 183 to 188 is advised.
+- Last finished: PHASE 187 (item 519; NO MIGRATION): web screens `/shopify` (App URL), `/shopify/callback`, `/dashboard/shopify` with menu entry, en and ur texts; the connection answer now has `last_sync_at`. NOT run: build, typecheck, vitest, lint. Next: phase 188 (phone), then 189 (orders into Shopify).
+- DECIDED (Claude, owner left it to Claude): orders of a Shopify shop are created in Shopify, so its stock goes down (as section "Stock source of truth" says). New phase 189; later work moves forward. No real selling for a Shopify shop before it. Phase 187 (web screen) is in progress: mockup first.
+- Last finished: PHASE 186 PART 2 (item 517; MIGRATION 73 `20270105120000_shopify_reconcile.sql`): stock sync, nightly run `maintenance.shopify_reconcile`, removal of old store links. NOT run: migrations 72 and 73, SQL tests, typecheck, vitest, lint. OPEN: ChatDukan orders do not reduce Shopify stock (docs/17). Next: phase 187 (web screen, mockup first).
+- Last finished: PHASE 186 PART 1 (old 41 part 4; item 516; MIGRATION 72 `20270104120000_shopify_sync.sql`): first product import, product webhooks, token renewal (docs/17). Migration 72 also gives app_worker the currency of its shop (it had no access to `shops`, although worker code reads `default_currency`). NOT run: migration, SQL test, typecheck, vitest, lint. Next: phase 186 part 2 (stock, reconciliation, shop/redact).
+- Last finished: PHASE 185 (old 41 part 3; item 515; NO MIGRATION): Shopify connect (4 routes at `/v1/shops/:shopId/shopify`), webhooks at `/webhooks/shopify`, uninstall handling. Public app (Claude's choice, owner left it to Claude). Also fixed: the Telegram webhook address had a wrong `/v1` (phase 167). NOT run: typecheck, vitest, lint, knip. OPEN before app review: Shopify billing rule (docs/17). Next: phase 186 (sync worker).
+- Last finished: PHASE 184 (old 41 part 2; item 514; MIGRATION 71 `20270103120000_external_refs.sql`): table `external_refs`, one live Shopify store per shop and one shop per store, SQL test, isolation registry and suite, data map; `whatsapp_connection.sql` now uses `woocommerce` where it used `shopify` as a provider with no extra rule. Run: `scripts/security-scan.mjs`. NOT run: the migration, SQL tests, vitest, typecheck, lint. BEFORE phase 185: the owner's app decision (docs/17). Next: phase 185.
+
+- Last finished: PHASE 183 (old 41 part 1; item 513; NO MIGRATION; NOT WIRED): Shopify pure rules `backend/src/modules/shopify/{rules,rules.test}.ts`, facts and split in docs/17-shopify.md. Run: the 8 new tests with a stand-in for vitest. NOT run: real vitest, typecheck, lint, knip. BEFORE phase 185 the owner must decide: one public ChatDukan app, or a custom app per merchant. Next: phase 184 (migration 71, tables and privacy).
+- Owner reports 2026-12-26: CI green up to phase 182 (screenshot: `CI` #221 and `CodeQL` green on `main`, commit eb73cb1). This replaces the "not run" notes below for what CI covers. Production state not reported.
 
 - CI run #218: the isolation test fake of the logistics service did not record the shop. FIXED (item 512), not yet run.
 
@@ -121,6 +160,8 @@ NOTE 2026-12-22 (2): old 55 (load tests and security review) is phases 150 to 15
 
 The owner could not follow names like 33C-3b-2. From now on EVERY piece of work is one plain phase number, with no letters and no steps. This section is the only place that changes for this; no code, file name, migration, report or older text was renamed. Older names in this brief, in `docs/` and in `docs/history/` keep their old names; this table says which new number each one is.
 
+OWNER RULE (2026-12-26, repeated): NO "part 1 / part 2", no A/B/C, no 1/2 steps. Big work = more phase NUMBERS (like 186 and 187), said before starting. This also replaces the "steps inside a phase" wording of the working rules below. (Phase 186 was delivered as two parts by mistake.)
+
 Rules:
 1. One piece of work that fits one reply = one phase number. Claude says before starting how many phases a plan will take.
 2. When a phase turns out too big, it is split by taking the next numbers: the later phases move forward by plain addition, and this table is rewritten. Claude never adds a letter or a step again.
@@ -149,7 +190,7 @@ Sum of the estimate: about 95 phases for the 38 left, so about 195 phases in tot
 
 1. The owner uploads the latest project ZIP and writes only "next" (or "continue", or nothing).
 2. Read section 0A first, then this whole file, then do the next pending phase in section 8.
-3. Do exactly ONE phase per "next". A phase is delivered once, complete. Steps inside a phase (A, B, 1, 2) exist only when Claude announced the split before starting (rule 6) or the owner asked for it; each step is then delivered complete, as a full project ZIP (rule 9).
+3. Do exactly ONE phase per "next". A phase is delivered once, complete. A phase never has steps (owner, 2026-12-26): work that is too big takes more phase numbers.
 4. At the end of the phase or step: update this file (section 0A, section 8 status, section 9 open items, section 10 log), then deliver the FULL updated project as one ZIP. The newest `CHANGES-phase-N.md` is in the root; when a NEW phase starts, the previous phase's report moves into `docs/history/` (archive, never delete). Steps of the same phase stay in ONE root report that lists every step with done or not done. Do NOT open `docs/history/` unless debugging that phase or the owner asks; this brief already holds all decisions, status and blockers.
 5. Finish every phase reply with: "Phase N complete. Write next for phase N+1." (for a step: "Step N-X complete. Write next for N-Y.").
 6. If a phase will not fit in one reply, say so BEFORE starting and propose a split, and write the step list into 0A and section 8 first. Never deliver half a phase or half a step.
@@ -160,6 +201,7 @@ Sum of the estimate: about 95 phases for the 38 left, so about 195 phases in tot
 
 ## 1. Working rules for Claude
 
+- OWNER RULE (2026-12-27): no mockups any more. The owner approves every future screen mockup in advance: build the screen directly, do not show a mockup and do not wait for approval. This replaces every older "mockup first" line in this file and in docs/. Screen changes the owner asks for are made after he sees the screen.
 - Reply in Urdu (short, numbered, simple words). The owner may write Hindi, Urdu or English. If he says he did not understand, re-explain simply, do not repeat.
 - No em dashes. Be direct.
 - Every phase report has exactly four parts: (1) what was built, (2) what was tested, (3) what was NOT tested, (4) problems still open.
@@ -466,11 +508,11 @@ Build order note (owner decision, revision 4): phase numbers are identifiers, no
 | 40 | Courier adapters on the 40A foundation: first adapter, `delivery_jobs`, `booking_attempts` (one live booking per job), `tracking_events`, delivery status history, retry records, courier webhooks through the inbox of 17, the booking recovery worker and the reliability job; routes and screens for courier settings, rates and policy. Needs orders (34, 35), delivery states (39) and 40A | B W M | Pending |
 | 40A | NEW (owner decision rev 4). Database-driven logistics foundation, built early because nothing in it needs orders: migration 11 (provider settings, serviceability, rate cards, shop courier settings, reliability, merchant delivery policy with limits and approvals, delivery quotes with expiry, append-only selection records), backend rules in `backend/src/logistics` (pricing, deterministic provider selection, quote validation, booking recovery rules where a timeout is never treated as a failure) and the extended adapter contract (booking lookup, idempotent booking). No routes or screens yet | B | WRITTEN, not built or run (owner testing policy); docs/01 section 25, docs/02 section 31 |
 | 40B | NEW (owner decision rev 4). Logistics Exception Agent: exceptions only (ambiguous address, unusual delay, repeated failure, conflicting tracking, complex recovery); recommends or performs explicitly granted actions through tools; never bypasses authorization, merchant policy, spending limits, approvals, provider restrictions, idempotency or audit (docs/05 section 25). Needs 33A, 33C, 40 and a forward migration that adds the agent kind `logistics_exception` | B W M | Pending (after 40) |
-| 41 | Shopify (sync, source-of-truth rules) | B W M | Pending |
-| 42 | WooCommerce | B W M | Pending |
-| 43 | Google Sheets | B W M | Pending |
-| 44 | Email: sending, then inbound with privacy checks | B W M | Pending |
-| 45 | SMS | B W M | Pending |
+| 41 | Shopify (sync, source-of-truth rules). Flat phases 183 to 188, docs/17 | B W M | In progress: 183, 184 written |
+| 42 | WooCommerce. Flat phases 193 to 199, docs/18 | B W M | Code complete: 193 to 199 written (not run) |
+| 43 | Google Sheets. Flat phases 200 to 203, docs/19 | B W M | In progress: 200 to 202 written (not run); 203 phone screen pending |
+| 44 | Email: sending, then inbound with privacy checks | B W M | In progress: flat phases 204 to 211, docs/20; all written (not run) |
+| 45 | SMS | B W M | In progress: flat phases 212, 213, 215 to 218, docs/21; 212, 213, 215 written (not run) |
 | 46 | Instagram and Messenger | B W M | Pending |
 | 47 | Plans, limits, usage records, entitlements. Updated: meter `assistant_run` (if D3 default accepted) | B W M | Pending |
 | 48 | Lemon Squeezy subscriptions and webhooks | B W M | Pending |
@@ -1226,3 +1268,71 @@ Notes:
 500. Phase 178, Claude, 2026-12-25: detection job and read route. A problem that returns after being resolved gets a new row.
 501. Claude, 2026-12-25: fixes for CI run #208.
 502. Claude, 2026-12-25: phase 179, migration 68. Not added on purpose: the new kind in `LIMIT_AGENT_KINDS` (budget screen) and the start-run input; phase 180 needs both, or a run is refused for lack of a budget.
+
+513. Claude, 2026-12-26: phase 183. Old 41 is split into 183 to 188 (docs/17). To confirm: (a) `unlisted` Shopify products become drafts; (b) a connection in `error` keeps Shopify the source of truth; (c) a product with more than 100 variants is refused, not cut; (d) a variant with price 0 is skipped; (e) product SKUs are unique per shop in our database, so phase 186 must handle a SKU repeated across Shopify products.
+
+514. Claude, 2026-12-26: phase 184, migration 71. To confirm: (a) one live Shopify store per shop; (b) a `pending` connection does not reserve a store domain.
+
+515. Claude, 2026-12-26: phase 185, no migration. Owner said to choose what is right for the app: one public Shopify app. Telegram webhook address fixed (`/webhooks/telegram`, was `/v1/webhooks/telegram`, which the server never served). To confirm: Shopify billing versus Lemon Squeezy before app review (docs/17).
+
+516. Claude, 2026-12-26: phase 186 part 1, migration 72. Split into two parts by Claude. To confirm: (a) a store currency that differs from the shop currency imports nothing; (b) imported products can duplicate hand-made ones.
+
+517. Claude, 2026-12-26: phase 186 part 2, migration 73. To confirm: how to treat orders taken in ChatDukan for a Shopify store (write them to Shopify needs a write scope), before real selling.
+
+518. Claude, 2026-12-26: owner said to decide and to start 187, and repeated: no parts or letters, only phase numbers. Decision: order write-back to Shopify = phase 189 (needs write scopes and Shopify protected customer data approval; check before building).
+
+519. Claude, 2026-12-26: phase 187, mockup approved by "Ok". Web only; phone is 188. A new sign-up that must confirm its email opens ChatDukan from Shopify again afterwards.
+
+520. Claude, 2026-12-26: phase 188, same screen states as the web mockup approved for 187; no separate phone mockup.
+
+521. Claude, 2026-12-26: phase 189, migration 74. To confirm in 190: a ChatDukan order that mixes store and hand-made items, or has a discount or tax, is not sent to Shopify.
+
+522. Claude, 2026-12-26: phase 190. Cancel moved to its own phase 191 (screens 192), said before starting.
+
+523. Claude, 2026-12-26: phase 191, migration 75. To test: restock of an unpaid order on cancel.
+
+524. Claude, 2026-12-26: phase 192. The approved mockup drew a box on an order page; no order page exists (nav `orders` is not available), so the six states are a list on the Shopify page. Owner to confirm.
+
+525. Claude, 2026-12-26: phase 193 (old 42 begins). Kept pure because CI has not run since phase 182.
+
+526. Claude, 2026-12-26: phase 194, migration 76. Keys are typed by the merchant (not `/wc-auth`). One live commerce store per shop.
+
+527. Claude, 2026-12-27: phase 195, migration 77. Sync and webhooks are two phases (195, 196), said before starting.
+
+528. Claude, 2026-12-27: phase 196, no migration.
+
+529. Claude, 2026-12-27: phase 197. The export table keeps its Shopify name for both stores (no rename of working schema).
+
+530. Claude, 2026-12-27: phase 198, no migration. Owner approved the mockup. Split: 198 backend gaps and web, 199 phone. The WooCommerce menu entry is web only until 199. Open: reconnecting a store in error with a different address is refused until it is disconnected; without PUBLIC_API_URL no webhooks are created and the screen shows no warning.
+
+531. Claude, 2026-12-27: phase 199, no migration, no new mockup (the approved 198 mockup was drawn at phone width). Keys stay in the fields after a failed connect, as on the web.
+
+532. Claude, 2026-12-27: phase 200. Owner approved the plan: orders only, one way, no customer name or phone. The plan said "new migration"; none was needed. Web and phone come in 202 and 203 (written reason for the delay of screens: no sync to show before 201).
+
+533. Claude, 2026-12-27: phase 201, migration 78. The sheet is rewritten whole (newest 1000 orders) instead of row by row: no duplicates and no mapping table. Older orders leave the sheet; owner to confirm.
+
+534. Claude, 2026-12-27: phase 202. Owner: no mockups from today, approval given in advance (rule in 0A and section 1). The Google Sheets menu entry is web only until 203.
+
+535. Claude, 2026-12-27: phase 203. Google sign-in from the phone runs in the browser and ends on the web callback page; the person signs in there with the same account. No deep link back into the app.
+536. Claude, 2026-12-27: phase 204, owner wrote "Next". Email split into 204 to 208. Shop addresses on a ChatDukan subdomain is Claude's assumption.
+
+537. Claude, 2026-12-27: phase 205, owner wrote "Next". Database only; sending moved to 206, later email numbers move by one.
+
+538. Claude, 2026-12-27: phase 206, owner wrote "Next". Only merchant replies are emailed, never AI replies.
+
+539. Claude, 2026-12-27: phase 207, owner wrote "Next". Inbound split into 207 (parsing) and 208 (wiring).
+
+540. Claude, 2026-12-27: phase 208, owner wrote "Next". Built without the captured SendGrid request.
+
+541. Claude, 2026-12-27: phase 209, owner wrote "Next". API only; web is 210, phone 211.
+
+542. Claude, 2026-12-27: phase 210, owner wrote "Next". Built without a mockup (owner rule).
+
+543. Claude, 2026-12-27: phase 211, owner wrote "Next". This ends the email split.
+544. Claude, 2026-12-27: phase 212, owner wrote "Next". SMS assumptions in docs/21.
+
+545. Claude, 2026-12-27: phase 213, owner wrote "Next". No provider adapter; 214 needs the provider's API docs.
+
+546. Claude, 2026-12-27: phase 214, owner wrote "Next" while SMS was blocked. Email gaps filled; remaining SMS numbers moved by one.
+
+547. Claude, 2026-12-27: phase 215, owner wrote "215start". Twilio adapter only, not wired; SMS now ends at 218.

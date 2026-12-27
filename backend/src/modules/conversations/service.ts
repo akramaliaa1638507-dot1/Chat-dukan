@@ -15,6 +15,7 @@ import type { Queryable, TxRunner } from "../../db/pool.js";
 import type { Outbox } from "../../jobs/outbox.js";
 import { HttpError } from "../../problem.js";
 import { TELEGRAM_SEND_EVENT } from "../telegram/events.js";
+import { EMAIL_SEND_EVENT } from "../email/events.js";
 import { WHATSAPP_SEND_EVENT } from "../whatsapp/events.js";
 import type { TemplatesRepo } from "../whatsapp-templates/repo.js";
 import { DuplicateMessageError } from "./repo.js";
@@ -131,6 +132,10 @@ export function createConversationsService(deps: { tx: TxRunner; repo: Conversat
         // Phase 168: the same for a Telegram conversation (sent by the worker through the shop's own bot).
         if (outbox && conv.channel_key === "telegram") {
           await outbox.enqueue(q, { shopId: shop.id, eventType: TELEGRAM_SEND_EVENT, idempotencyKey: `telegram.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
+        }
+        // Phase 206: a merchant reply on an email conversation. AI replies are deliberately not sent by email.
+        if (outbox && conv.channel_key === "email") {
+          await outbox.enqueue(q, { shopId: shop.id, eventType: EMAIL_SEND_EVENT, idempotencyKey: `email.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
         }
         return { message: toMessage(message), replayed: false };
       });

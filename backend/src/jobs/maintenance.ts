@@ -1,4 +1,7 @@
 import type { Logger } from "pino";
+import { runGoogleSheetsSync } from "../modules/google-sheets/sync.js";
+import { runWooCommerceSync } from "../modules/woocommerce/reconcile.js";
+import { runShopifyReconcile } from "../modules/shopify/reconcile.js";
 import type { Queryable, TxRunner } from "../db/pool.js";
 import type { StockOps } from "../modules/inventory/stock.js";
 import { runPlatformReports } from "../modules/ai/platform-job/index.js";
@@ -261,6 +264,9 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
     [QUEUE.proposalSweep]: proposalSweep,
     [QUEUE.stockExpire]: stockExpire,
     [QUEUE.stockDrift]: stockDrift,
+    [QUEUE.googleSheetsSync]: ({ signal }) => runGoogleSheetsSync({ tx, outbox: deps.outbox, ...(deps.now ? { now: () => deps.now!().getTime() } : {}) }, signal),
+    [QUEUE.woocommerceSync]: ({ signal }) => runWooCommerceSync({ tx, outbox: deps.outbox, ...(deps.now ? { now: () => deps.now!().getTime() } : {}) }, signal),
+    [QUEUE.shopifyReconcile]: ({ signal }) => runShopifyReconcile({ tx, outbox: deps.outbox, ...(deps.now ? { now: () => deps.now!().getTime() } : {}) }, signal),
     [QUEUE.purgePayloads]: purgePayloads,
     [QUEUE.purgeOutbox]: purgeOutbox,
     [QUEUE.purgeRequestKeys]: purgeRequestKeys,

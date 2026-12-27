@@ -1,6 +1,7 @@
 import express, { Router } from "express";
 import type { RequestHandler } from "express";
 import { HttpError } from "../problem.js";
+import { WOOCOMMERCE_PROVIDER_KEY, isWooPing } from "../modules/woocommerce/provider.js";
 import type { WebhookIngestService } from "../webhooks/service.js";
 
 /** One read, one limit. A provider that wants more asks for it in its own registration (never above 1 MiB, see webhooks/provider.ts). */
@@ -22,6 +23,11 @@ export function webhooksRouter(ingest: WebhookIngestService, limits: { webhook: 
   router.post("/:provider", limits.webhookFailures, limits.webhook, rawBody, async (req, res) => {
     const providerKey = String(req.params["provider"]);
     const raw = Buffer.isBuffer(req.body) ? (req.body as Buffer) : Buffer.alloc(0);
+    // WooCommerce tests a new webhook with an unsigned call; it must get 200 and nothing is stored (docs/18).
+    if (providerKey === WOOCOMMERCE_PROVIDER_KEY && isWooPing(raw)) {
+      res.status(200).json({ received: true });
+      return;
+    }
     try {
       await ingest.ingest({ providerKey, raw, headers: req.headers });
     } catch (err) {

@@ -91,7 +91,7 @@ describe("telegram connection: connect", () => {
   it("asks Telegram who the bot is, stores the account and the encrypted credentials, sets the webhook, and ends connected", async () => {
     const out = await make().connect(USER, { id: SHOP_A }, { bot_token: TOKEN }, "req-1");
     expect(out.accounts[0]?.status).toBe("connected");
-    expect(client.calls).toEqual(["getMe", `set:${URL_}/v1/webhooks/telegram:123456789`]);
+    expect(client.calls).toEqual(["getMe", `set:${URL_}/webhooks/telegram:123456789`]);
     const stored = parseTelegramCredentials(creds.puts[0]!.secret);
     expect(stored).toMatchObject({ botToken: TOKEN, previousWebhookSecret: null });
     expect(stored?.webhookSecret.startsWith("123456789_")).toBe(true);

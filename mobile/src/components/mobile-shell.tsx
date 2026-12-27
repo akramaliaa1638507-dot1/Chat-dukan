@@ -28,6 +28,10 @@ import { MemoryPanel } from "./memory-panel";
 import { ProposalsPanel } from "./proposals-panel";
 import { InstructionsPanel } from "./instructions-panel";
 import { TelegramPanel } from "./telegram-panel";
+import { ShopifyPanel } from "./shopify-panel";
+import { WooCommercePanel } from "./woocommerce-panel";
+import { GoogleSheetsPanel } from "./google-sheets-panel";
+import { EmailAddressPanel } from "./email-address-panel";
 import { WhatsAppPanel } from "./whatsapp-panel";
 
 /**
@@ -72,6 +76,10 @@ export function MobileShell() {
   else if (current === "inventory") content = <InventoryPanel />;
   else if (current === "whatsapp") content = <WhatsAppPanel />;
   else if (current === "telegram") content = <TelegramPanel />;
+  else if (current === "shopify") content = <ShopifyPanel />;
+  else if (current === "woocommerce") content = <WooCommercePanel />;
+  else if (current === "google_sheets") content = <GoogleSheetsPanel />;
+  else if (current === "email") content = <EmailAddressPanel />;
   else if (current === "instructions") content = <InstructionsPanel />;
   else if (current === "assistant") content = <><AssistantSetupPanel /><ProposalsPanel /><AssistantPanel /><MemoryPanel /></>;
   else if (current === "ai_limits") content = <AiLimitsPanel />;
