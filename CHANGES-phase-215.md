@@ -11,3 +11,4 @@
 
 ## CI #223 fixes
 - Typecheck, Lint, Database (migration 71) and 11 backend tests: fixed in code, NOT run. email-address owner/two-shop isolation checks are skipped (NOT_WIRED).
+- CI #225: fixed tests/catalog.sql and tests/external_refs.sql (test errors). NOT run.

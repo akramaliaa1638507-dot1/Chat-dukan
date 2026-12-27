@@ -27,13 +27,14 @@ select pg_temp.expect_error($q$insert into public.integration_accounts (shop_id,
 
 set local role app_worker;
 select set_config('app.shop_id', '71000000-0000-4000-8000-000000000001', true);
+-- a variant under the wrong product (before any reference exists, so the foreign key is what refuses it)
+select pg_temp.expect_error($q$insert into public.external_refs (shop_id, integration_account_id, product_id, variant_id, external_id, external_updated_at) values ('71000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-0000000000c1', '71000000-0000-4000-8000-0000000000a2', '71000000-0000-4000-8000-0000000000b1', '8', now())$q$, '23503');
 insert into public.external_refs (shop_id, integration_account_id, product_id, external_id, external_updated_at) values ('71000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-0000000000c1', '71000000-0000-4000-8000-0000000000a1', '7', now());
 -- the same number as a variant id is allowed
 insert into public.external_refs (shop_id, integration_account_id, product_id, variant_id, external_id, external_updated_at) values ('71000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-0000000000c1', '71000000-0000-4000-8000-0000000000a1', '71000000-0000-4000-8000-0000000000b1', '7', now());
 update public.external_refs set external_updated_at = now() where external_id = '7';
 select pg_temp.expect_error($q$insert into public.external_refs (shop_id, integration_account_id, product_id, external_id, external_updated_at) values ('71000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-0000000000c1', '71000000-0000-4000-8000-0000000000a2', '7', now())$q$, '23505');
--- a variant under the wrong product, and the account of another shop
-select pg_temp.expect_error($q$insert into public.external_refs (shop_id, integration_account_id, product_id, variant_id, external_id, external_updated_at) values ('71000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-0000000000c1', '71000000-0000-4000-8000-0000000000a2', '71000000-0000-4000-8000-0000000000b1', '8', now())$q$, '23503');
+-- the account of another shop
 select pg_temp.expect_error($q$insert into public.external_refs (shop_id, integration_account_id, product_id, external_id, external_updated_at) values ('71000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-0000000000c2', '71000000-0000-4000-8000-0000000000a2', '9', now())$q$, '23503');
 select pg_temp.expect_error($q$update public.external_refs set external_id = '10'$q$, '42501');
 select pg_temp.expect_error($q$delete from public.external_refs$q$, '42501');
