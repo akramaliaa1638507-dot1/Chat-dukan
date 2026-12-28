@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Queryable } from "../../../db/pool.js";
+import type { UsageGate } from "../../billing/usage.js";
 import { PermanentJobError } from "../../../jobs/errors.js";
 import type { OutboxHandler } from "../../../jobs/registry.js";
 import { DuplicateMessageError } from "../../conversations/repo.js";
@@ -74,6 +75,8 @@ export interface CustomerTurnDeps {
   agents: Pick<PromptsRepo, "agentOf">;
   /** Phase 28B-3b: writes the `handover` notification (only `insert` is used). */
   notifications: Pick<NotificationsRepo, "insert">;
+  /** Phase 229: the plan limit. Absent: nothing is limited. */
+  usage?: UsageGate;
 }
 
 /**
@@ -136,11 +139,14 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
     });
     if (!snap) return;
 
+    // Counted only when the model would be called. Over the limit: the fixed text and a hand-over, so the customer is not left waiting.
+    const overLimit = snap.agentId !== null && !snap.hold && deps.usage !== undefined && !(await deps.usage(ctx.inTx, { shopId, meter: "ai_message", quantity: 1, key: `ai_message:${messageId}` }));
+
     const result: TurnResult =
       snap.agentId === null
         ? { intent: "unclear", extractionStatus: "no_agent", mode: "fixed", reply: { text: fixedText("en"), source: "fixed", needsMerchant: true, reason: "no_agent" } }
-        : snap.hold
-          ? { intent: "unclear", extractionStatus: null, mode: "fixed", reply: { text: fixedText("en"), source: "fixed", needsMerchant: true, reason: snap.hold } }
+        : snap.hold || overLimit
+          ? { intent: "unclear", extractionStatus: null, mode: "fixed", reply: { text: fixedText("en"), source: "fixed", needsMerchant: true, reason: snap.hold ?? "plan_limit" } }
           : await runReplyTurn(deps.turn, {
             ctx: { scope: "shop", agentKind: "customer_chat", agentId: snap.agentId, shopId, correlationId: `${ctx.event.eventType}:${messageId}`, conversationId },
             text: snap.text,

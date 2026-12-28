@@ -1,4 +1,11 @@
 import { createEmailAddressService } from "./modules/email/address.js";
+import { createMetaConnectionService } from "./modules/meta-chat/connection.js";
+import { createSmsSettingsService } from "./modules/sms/settings.js";
+import { createBillingService } from "./modules/billing/service.js";
+import { createBillingWebhookService } from "./modules/billing/webhook.js";
+import { createPaddleProvider } from "./modules/billing/paddle.js";
+import { createBillingManualService } from "./modules/billing/manual.js";
+import { createBillingCheckoutService } from "./modules/billing/checkout.js";
 import { createEmailProvider } from "./modules/email/inbound.js";
 import { createApp, setDefaultApp, isServerless } from "./app.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
@@ -53,6 +60,7 @@ import { createCatalogImportService, createCatalogRegistryService, createCatalog
 import { createSettingsService, pgSettingsRepo } from "./modules/settings/index.js";
 import { keyRingFromConfig, pgCredentialStore } from "./secrets/index.js";
 import { createWhatsAppProvider } from "./modules/whatsapp/index.js";
+import { createMetaProvider } from "./modules/meta-chat/provider.js";
 import { createTelegramClient, createTelegramConnectionService, createTelegramProvider, pgTelegramConnectionRepo, telegramWebhookSecrets } from "./modules/telegram/index.js";
 import { createShopifyClient, createShopifyConnectionService, createShopifyProvider, pgShopifyConnectionRepo, shopifyWebhookSecrets } from "./modules/shopify/index.js";
 import { createWooCommerceProvider, woocommerceWebhookSecrets } from "./modules/woocommerce/provider.js";
@@ -85,9 +93,17 @@ else logger.warn("SECRETS_KEYS is not set: integration secrets cannot be stored"
 const rateLimitStore = new MemoryRateLimitStore();
 const serviceLimiter = new RateLimiter(rateLimitStore, { onStoreError: (err, policy) => logger.warn({ err, policy: policy.name }, "rate limit store failed") });
 // WhatsApp (phase 22A): the provider joins the webhook registry here, with the verify token of this deployment.
+// Phase 234: our Paddle webhook secret (several, comma separated, while changing it). Without it the route answers 404.
+const paddleSecrets = (config.WEBHOOK_SECRET_PADDLE ?? "").split(",").map((v) => v.trim()).filter((v) => v.length >= 16);
+// The one place that says which provider sells our subscriptions. Another provider: build it here instead.
+const paddle = paddleSecrets.length > 0 || config.PADDLE_API_KEY
+  ? createPaddleProvider(paddleSecrets, config.PADDLE_API_KEY ? { apiKey: config.PADDLE_API_KEY, environment: config.PADDLE_ENVIRONMENT ?? "sandbox" } : undefined)
+  : null;
 webhookProviders.register(createWhatsAppProvider({ verifyToken: config.WHATSAPP_VERIFY_TOKEN }));
 // Phase 167: Telegram (a shop's own bot). Its requests are refused unless a connected account has stored credentials.
 webhookProviders.register(createTelegramProvider());
+// Phase 221: Messenger and Instagram. Refused until their app secrets are set.
+for (const channel of ["messenger", "instagram"] as const) webhookProviders.register(createMetaProvider(channel, { verifyToken: config.META_VERIFY_TOKEN }));
 // Phase 208: inbound email (docs/20). Refuses everything until WEBHOOK_SECRET_EMAIL is set.
 if (config.EMAIL_INBOUND_DOMAIN) webhookProviders.register(createEmailProvider(config.EMAIL_INBOUND_DOMAIN));
 if (!process.env["WEBHOOK_SECRET_WHATSAPP"]) logger.warn("WEBHOOK_SECRET_WHATSAPP is not set: every WhatsApp event is refused");
@@ -160,7 +176,7 @@ const app = createApp(
           // Phase 160: account deletion of the signed-in person (migration 61 functions).
           accountDeletionService: createAccountDeletionService({ repo: createAccountDeletionRepo(tx) }),
           // Phase 33B-2: the threads of the merchant assistant. Sending a message writes the event that starts a run in the same transaction.
-          assistantService: createAssistantService({ tx, repo: pgAssistantApiRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }) }),
+          assistantService: createAssistantService({ tx, repo: pgAssistantApiRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }), billingEnforced: config.BILLING_ENFORCED === "true" }),
           memoryService: createMemoryService({ tx, repo: pgMemoryRepo }),
           // Phase 102: the merchant path of orders. Acceptance holds stock and writes the order events in the same transaction.
           ordersService: createOrdersService({ tx, repo: pgOrdersRepo }),
@@ -197,7 +213,7 @@ const app = createApp(
           inventoryService: createInventoryService({ tx, repo: pgInventoryRepo }),
           customersService: createCustomersService({ tx, repo: pgCustomersRepo }),
           // Replies on WhatsApp are written to the outbox in the same transaction and sent by the worker (phase 22C).
-          conversationsService: createConversationsService({ tx, repo: pgConversationsRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }), templates: pgTemplatesRepo }),
+          conversationsService: createConversationsService({ tx, repo: pgConversationsRepo, outbox: createOutbox({ tx, repo: pgOutboxRepo }), templates: pgTemplatesRepo, billingEnforced: config.BILLING_ENFORCED === "true" }),
           ...(mediaStorage ? { mediaLinkService: createMediaLinkService({ tx, repo: pgMediaRepo, storage: mediaStorage }) } : {}),
           publicCatalogService: createPublicCatalogService({ tx, repo: pgPublicCatalogRepo }),
           catalogPageService: createCatalogPageService({ tx, repo: pgCatalogPageRepo }),
@@ -211,6 +227,12 @@ const app = createApp(
           // Phase 167: connect, look at and disconnect a shop's own Telegram bot.
           telegramConnectionService: createTelegramConnectionService({ tx, repo: pgTelegramConnectionRepo, client: createTelegramClient(), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, publicApiUrl: config.PUBLIC_API_URL ?? null }),
           googleSheetsConnectionService: createGoogleSheetsConnectionService({ tx, client: createGoogleClient(), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, app: config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET ? { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } : null, webOrigin: config.WEB_ORIGIN }),
+          smsSettingsService: createSmsSettingsService({ tx }),
+          billingService: createBillingService({ tx, enforced: config.BILLING_ENFORCED === "true" }),
+          billingWebhookService: createBillingWebhookService({ tx, providers: paddle ? [paddle] : [], logger }),
+          billingCheckoutService: createBillingCheckoutService({ tx, provider: paddle }),
+          billingManualService: createBillingManualService({ tx, instructions: config.BILLING_MANUAL_INSTRUCTIONS ?? null }),
+          metaConnectionService: createMetaConnectionService({ tx, credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, version: config.META_GRAPH_VERSION ?? null }),
           emailAddressService: createEmailAddressService({ tx, domain: config.EMAIL_INBOUND_DOMAIN ?? null }),
           woocommerceConnectionService: createWooCommerceConnectionService({ tx, client: createWooCommerceClient(safeGet), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null }),
           shopifyConnectionService: createShopifyConnectionService({ tx, repo: pgShopifyConnectionRepo, accounts: pgWebhookInboxRepo, client: createShopifyClient(), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, app: shopifyApp, webOrigin: config.WEB_ORIGIN }),

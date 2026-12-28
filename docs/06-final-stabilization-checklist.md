@@ -180,3 +180,5 @@ Owner decision (revision 4, changed by revision 5 in the brief, section 3.15): t
 - Phase 212: run the vitest file; send an Urdu and an English sample through the chosen provider and compare the part count.
 
 - Phase 213: apply migration 81; check a shop cannot set approved_at or read another shop's rows.
+
+- Phase 229: with BILLING_ENFORCED=true, hit each limit once (reply, voice, picture, template, assistant); check the job retries count once and the web and phone show a readable message for 402.

@@ -54,3 +54,6 @@ export * from "./courier.js";
 export * from "./courier-actions.js";
 export * from "./google-sheets.js";
 export * from "./api/email-endpoints.js";
+export * from "./sms.js";
+export * from "./meta-chat.js";
+export * from "./billing.js";

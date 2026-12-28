@@ -13,8 +13,10 @@ import { renderTemplate, templateVariableCount } from "@chatdukan/shared";
 import { writeAudit } from "../../audit/audit-log.js";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import type { Outbox } from "../../jobs/outbox.js";
+import { consumeUsage, UsageRefused } from "../billing/usage.js";
 import { HttpError } from "../../problem.js";
 import { TELEGRAM_SEND_EVENT } from "../telegram/events.js";
+import { META_SEND_EVENT } from "../meta-chat/events.js";
 import { EMAIL_SEND_EVENT } from "../email/events.js";
 import { WHATSAPP_SEND_EVENT } from "../whatsapp/events.js";
 import type { TemplatesRepo } from "../whatsapp-templates/repo.js";
@@ -69,8 +71,8 @@ const toMessage = (r: MessageRow) => ({ ...r });
  * this phase starts no outside call. When a member replies the AI steps back (ai_mode `human`) and the thread is marked read:
  * an assumption chosen by Claude, brief item 158.
  */
-export function createConversationsService(deps: { tx: TxRunner; repo: ConversationsRepo; outbox?: Pick<Outbox, "enqueue">; templates?: Pick<TemplatesRepo, "get"> }): ConversationsService {
-  const { tx, repo, outbox, templates } = deps;
+export function createConversationsService(deps: { tx: TxRunner; repo: ConversationsRepo; outbox?: Pick<Outbox, "enqueue">; templates?: Pick<TemplatesRepo, "get">; billingEnforced?: boolean }): ConversationsService {
+  const { tx, repo, outbox, templates, billingEnforced } = deps;
 
   async function mustGet(q: Queryable, shopId: string, id: string): Promise<ConversationRow> {
     const row = await repo.get(q, shopId, id);
@@ -133,6 +135,10 @@ export function createConversationsService(deps: { tx: TxRunner; repo: Conversat
         if (outbox && conv.channel_key === "telegram") {
           await outbox.enqueue(q, { shopId: shop.id, eventType: TELEGRAM_SEND_EVENT, idempotencyKey: `telegram.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
         }
+        // Phase 222: Messenger and Instagram.
+        if (outbox && (conv.channel_key === "messenger" || conv.channel_key === "instagram")) {
+          await outbox.enqueue(q, { shopId: shop.id, eventType: META_SEND_EVENT, idempotencyKey: `meta.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
+        }
         // Phase 206: a merchant reply on an email conversation. AI replies are deliberately not sent by email.
         if (outbox && conv.channel_key === "email") {
           await outbox.enqueue(q, { shopId: shop.id, eventType: EMAIL_SEND_EVENT, idempotencyKey: `email.send:${message.id}`, aggregateType: "message", aggregateId: message.id, threadKey: `conv:${conversationId}`, payload: { messageId: message.id } });
@@ -142,6 +148,7 @@ export function createConversationsService(deps: { tx: TxRunner; repo: Conversat
     } catch (err) {
       // Two presses of Send at the same moment: the database let one in. The other answers as a repeat.
       if (err instanceof DuplicateMessageError && err.which === "client") return replay();
+      if (err instanceof UsageRefused) throw new HttpError(402, "plan_limit_reached", "Your plan limit is used up");
       throw err;
     }
   };
@@ -188,6 +195,8 @@ export function createConversationsService(deps: { tx: TxRunner; repo: Conversat
         if (t.integration_account_id !== conv.integration_account_id) throw new HttpError(409, "whatsapp_template_other_number", "This template belongs to another number");
         const n = templateVariableCount(t.body);
         if (n === null || body.params.length !== n) throw new HttpError(422, "validation_error", "Validation failed", undefined, {}, [{ path: "params", message: "one value per placeholder" }]);
+        // Phase 229: the throw rolls the whole reply back.
+        if (billingEnforced) await consumeUsage(q, { shopId: shop.id, meter: "template_message", quantity: 1, key: `template:${conversationId}:${body.idempotency_key}` });
         return { contentType: "template" as const, text: renderTemplate(t.body, body.params), templateId: t.id, templateParams: body.params };
       }),
 

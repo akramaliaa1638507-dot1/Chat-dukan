@@ -1,3 +1,4 @@
+import type { UsageGate } from "../../billing/usage.js";
 import { PermanentJobError } from "../../../jobs/errors.js";
 import type { OutboxEventInput } from "../../../jobs/outbox.js";
 import type { OutboxHandler } from "../../../jobs/registry.js";
@@ -27,6 +28,8 @@ export interface AnalyzeDeps {
   turnEvent(shopId: string, conversationId: string, messageId: string, unreadable: boolean): OutboxEventInput;
   /** Phase 109: when the picture was read as a payment screenshot, this event hands it to the payment service (ids only). Without it nothing is handed over. */
   paymentProof?: (shopId: string, conversationId: string, messageId: string, mediaId: string) => OutboxEventInput;
+  /** Phase 229: the plan limit. Absent: nothing is limited. */
+  usage?: UsageGate;
 }
 
 type Plan =
@@ -92,7 +95,7 @@ export function createAnalyzeHandler(deps: AnalyzeDeps): OutboxHandler {
       }
       if (bytes !== null) {
         const image = toImageToSend(plan.mime, bytes);
-        if (image === null) {
+        if (image === null || (deps.usage && !(await deps.usage(ctx.inTx, { shopId, meter: "image_analysis", quantity: 1, key: `image:${messageId}` })))) {
           unreadable = true;
         } else {
           const out = await analyzeImage(deps.gateway, {

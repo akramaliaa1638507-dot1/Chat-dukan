@@ -1,6 +1,7 @@
 import express, { Router } from "express";
 import type { RequestHandler } from "express";
 import { HttpError } from "../problem.js";
+import type { BillingWebhookService } from "../modules/billing/webhook.js";
 import { WOOCOMMERCE_PROVIDER_KEY, isWooPing } from "../modules/woocommerce/provider.js";
 import type { WebhookIngestService } from "../webhooks/service.js";
 
@@ -16,9 +17,22 @@ const READ_LIMIT_BYTES = 1024 * 1024;
  *    global per-IP limit does not apply, because a provider sends many events from few addresses;
  *  - the answer is 200 only after the event is stored; duplicates and unresolved events also get 200 (the provider must stop retrying).
  */
-export function webhooksRouter(ingest: WebhookIngestService, limits: { webhook: RequestHandler; webhookFailures: RequestHandler }): Router {
+export function webhooksRouter(ingest: WebhookIngestService, limits: { webhook: RequestHandler; webhookFailures: RequestHandler }, billing: BillingWebhookService): Router {
   const router = Router();
   const rawBody = express.raw({ type: () => true, limit: READ_LIMIT_BYTES });
+
+  // Phase 234: our own subscription billing. The same raw body and limits; no shop inbox, because the account is ours.
+  router.post("/billing/:provider", limits.webhookFailures, limits.webhook, rawBody, async (req, res) => {
+    const raw = Buffer.isBuffer(req.body) ? (req.body as Buffer) : Buffer.alloc(0);
+    try {
+      await billing.receive(String(req.params["provider"]), raw, req.headers);
+    } catch (err) {
+      if (err instanceof HttpError && (err.status === 401 || err.status === 404)) res.locals["webhookRejected"] = true;
+      throw err;
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({ received: true });
+  });
 
   router.post("/:provider", limits.webhookFailures, limits.webhook, rawBody, async (req, res) => {
     const providerKey = String(req.params["provider"]);

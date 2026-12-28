@@ -1,4 +1,4 @@
-/** Pure rules for send-only order SMS (phase 212, docs/21). NOT WIRED. */
+/** Pure rules for send-only order SMS (phase 212, docs/21). Wired in phase 216 (handler.ts). */
 export type SmsEvent = "accepted" | "out_for_delivery" | "delivered" | "cancelled";
 export type SmsLanguage = "en" | "ur";
 

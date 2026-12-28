@@ -32,6 +32,12 @@ export interface TableEntry {
 
 export const TABLES: readonly TableEntry[] = [
   { name: "public.countries", kind: "reference", clientRead: true },
+  { name: "public.plans", kind: "reference", clientRead: false },
+  { name: "public.shop_limit_overrides", kind: "tenant", clientRead: false },
+  { name: "public.subscriptions", kind: "tenant", clientRead: false },
+  { name: "public.subscription_payment_claims", kind: "tenant", clientRead: false },
+  { name: "public.usage_records", kind: "tenant", clientRead: false },
+  { name: "public.usage_rollups", kind: "tenant", clientRead: false },
   { name: "public.currencies", kind: "reference", clientRead: true },
   { name: "public.languages", kind: "reference", clientRead: true },
   { name: "public.permissions", kind: "reference", clientRead: true },
@@ -158,6 +164,9 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.feature_flags", kind: "platform", clientRead: false },
   // Phase 148: the append-only log of flag changes. Closed to every role; written only by the two admin write functions of migration 60.
   { name: "public.feature_flag_changes", kind: "platform", clientRead: false },
+  { name: "public.billing_admin_changes", kind: "platform", clientRead: false },
+  { name: "public.billing_plan_prices", kind: "platform", clientRead: false },
+  { name: "public.billing_events", kind: "platform", clientRead: false },
   // Phase 159: account deletion requests (the person, the 14 day wait, the choices per shop). Closed to every role; only the four definer functions of migration 61 touch it.
   { name: "private.account_deletion_requests", kind: "platform", clientRead: false },
   // Phase 89 (old 33D-1): hand-entered platform costs and the stored Company AI reports. Closed to every backend role; the report job writes through three worker-only functions.
@@ -216,6 +225,7 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "public-web-chat.ts", method: "POST", path: "/:slug/session", mount: "/v1/public/chat", scope: "public_chat" },
   { file: "public-web-chat.ts", method: "POST", path: "/:slug/messages", mount: "/v1/public/chat", scope: "public_chat" },
   { file: "public-web-chat.ts", method: "GET", path: "/:slug/messages", mount: "/v1/public/chat", scope: "public_chat" },
+  { file: "webhooks.ts", method: "POST", path: "/billing/:provider", mount: "/webhooks", scope: "provider" },
   { file: "webhooks.ts", method: "POST", path: "/:provider", mount: "/webhooks", scope: "provider" },
   { file: "webhooks.ts", method: "GET", path: "/:provider", mount: "/webhooks", scope: "provider" },
   { file: "me.ts", method: "GET", path: "/me", mount: "/v1", scope: "user" },
@@ -353,6 +363,9 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "ai-limits.ts", method: "PUT", path: "/kill-switches", mount: "/v1/shops/:shopId/ai/limits", scope: "shop", permission: "ai.manage" },
   { file: "whatsapp-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
   { file: "whatsapp-connection.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/whatsapp", scope: "shop", permission: "integrations.manage" },
+  { file: "meta-chat.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/meta-chat", scope: "shop", permission: "integrations.manage" },
+  { file: "meta-chat.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/meta-chat", scope: "shop", permission: "integrations.manage" },
+  { file: "meta-chat.ts", method: "POST", path: "/disconnect", mount: "/v1/shops/:shopId/meta-chat", scope: "shop", permission: "integrations.manage" },
   { file: "telegram-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
   { file: "telegram-connection.ts", method: "POST", path: "/connect", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
   { file: "telegram-connection.ts", method: "POST", path: "/disconnect", mount: "/v1/shops/:shopId/telegram", scope: "shop", permission: "integrations.manage" },
@@ -364,6 +377,25 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "google-sheets-connection.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/google-sheets", scope: "shop", permission: "integrations.manage" },
   { file: "google-sheets-connection.ts", method: "POST", path: "/start", mount: "/v1/shops/:shopId/google-sheets", scope: "shop", permission: "integrations.manage" },
   { file: "google-sheets-connection.ts", method: "POST", path: "/complete", mount: "/v1/shops/:shopId/google-sheets", scope: "shop", permission: "integrations.manage" },
+  { file: "sms.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/sms", scope: "shop", permission: "integrations.manage" },
+  { file: "sms.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/sms", scope: "shop", permission: "integrations.manage" },
+  { file: "sms.ts", method: "GET", path: "/", mount: "/v1/admin/sms", scope: "user" },
+  { file: "sms.ts", method: "POST", path: "/", mount: "/v1/admin/sms", scope: "user" },
+  { file: "billing.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.read" },
+  { file: "billing.ts", method: "GET", path: "/manual", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.manage" },
+  { file: "billing.ts", method: "POST", path: "/manual", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.manage" },
+  { file: "billing.ts", method: "GET", path: "/claims", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "POST", path: "/claims", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "GET", path: "/offers", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.read" },
+  { file: "billing.ts", method: "POST", path: "/checkout", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.manage" },
+  { file: "billing.ts", method: "POST", path: "/manage", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.manage" },
+  { file: "billing.ts", method: "GET", path: "/prices", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "POST", path: "/prices", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "GET", path: "/plans", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "POST", path: "/plans", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "GET", path: "/shops", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "POST", path: "/subscription", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "POST", path: "/override", mount: "/v1/admin/billing", scope: "user" },
   { file: "email-address.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/email-address", scope: "shop", permission: "integrations.manage" },
   { file: "email-address.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/email-address", scope: "shop", permission: "integrations.manage" },
   { file: "google-sheets-connection.ts", method: "POST", path: "/disconnect", mount: "/v1/shops/:shopId/google-sheets", scope: "shop", permission: "integrations.manage" },
@@ -416,7 +448,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1/shops/:shopId/email-address", "/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/shopify", "/v1/shops/:shopId/woocommerce", "/v1/shops/:shopId/google-sheets", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups", "/v1/shops/:shopId/ai/logistics"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1/shops/:shopId/meta-chat", "/v1/shops/:shopId/sms", "/v1/admin/sms", "/v1/shops/:shopId/billing", "/v1/admin/billing", "/v1/shops/:shopId/email-address", "/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/shopify", "/v1/shops/:shopId/woocommerce", "/v1/shops/:shopId/google-sheets", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups", "/v1/shops/:shopId/ai/logistics"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = ["customer-media"];

@@ -123,7 +123,8 @@ describe("the services and routes", () => {
     expect(files.inbound).not.toMatch(/fetch\(|https?:\/\/|enqueue|agent-run|node:http/);
     // Phase 22C: the reply service enqueues only the send event of the channel (WhatsApp, Telegram or email), and still makes no outside call itself.
     expect(files.conversationsService).not.toMatch(/fetch\(/);
-    expect(files.conversationsService.match(/enqueue\(/g)).toHaveLength(3);
+    expect(files.conversationsService.match(/enqueue\(/g)).toHaveLength(4);
+    expect(files.conversationsService).toContain("eventType: META_SEND_EVENT");
     expect(files.conversationsService).toContain("eventType: EMAIL_SEND_EVENT");
     expect(files.conversationsService).toContain("eventType: WHATSAPP_SEND_EVENT");
     expect(files.conversationsService).toContain("eventType: TELEGRAM_SEND_EVENT");

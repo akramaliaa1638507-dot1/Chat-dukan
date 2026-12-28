@@ -8,10 +8,36 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-27, after phase 215.
+Updated: 2026-12-28, after phase 240.
 
 - OWNER RULE (2026-12-27): no mockups any more. The owner approves every future screen mockup in advance: build the screen directly, do not show a mockup and do not wait for approval. This replaces every older "mockup first" line in this file and in docs/. Screen changes the owner asks for are made after he sees the screen.
-- Last finished: PHASE 215 (item 547; NO MIGRATION; NOT WIRED): Twilio SMS adapter (`modules/sms/twilio.ts`), Twilio chosen by Claude, owner to confirm. Next: 216 wiring, 217 web settings, 218 phone settings. NOT run: migrations 72 to 81, typecheck, vitest, lint, CI for 183 to 215, no real Twilio account.
+- CI: everything up to and including PHASE 215 PASSED on GitHub (PR #38, all jobs green, 2026-12-27). Owner's decision: further CI runs happen when all the work is complete. "NOT run" notes for 215 and earlier in older lines below are history. Real accounts and devices are still untested.
+- Last finished: PHASE 240 (item 572; NO MIGRATION): staff screen `/admin/claims`. Old 49 is written for manual payment; a Pakistani gateway is NOT chosen. Next: run CI on 216 to 240. NOT run: everything of 216 to 240.
+- Before that: PHASE 239 (item 571; NO MIGRATION): web owner screen for manual fee payment. Next: 240 admin screen (approve claims). NOT run: everything of 216 to 239.
+- Before that: PHASE 238 (item 570; MIGRATION 91 `20270123120000_manual_payment_claims.sql`): manual fee payment with staff approval, API only. Next: 239 web owner screen, 240 admin screen; Pakistani gateway not chosen. NOT run: everything of 216 to 238.
+- Before that: PHASE 237 (item 569; NO CODE): no buying in the phone app. Old 48 (subscriptions) is written for Paddle, never run. Next: run CI on 216 to 237 and try Paddle sandbox; then old 49. NOT run: everything of 216 to 237.
+- Before that: PHASE 236 (item 568; NO MIGRATION): web buy and manage buttons, public `/pay` page with Paddle.js. Not tried with Paddle. Next: 237 phone. NOT run: everything of 216 to 236.
+- Before that: PHASE 235 (item 567; MIGRATION 90 `20270122120000_billing_prices_admin.sql`): price mapping admin API, checkout and manage links. Not tried with Paddle. Next: 236 web (buy buttons and the Paddle.js payment page), 237 phone. NOT run: everything of 216 to 235.
+- Before that: PHASE 234 (item 566; MIGRATION 89 `20270121120000_billing_event_grant.sql`): Paddle adapter and `/webhooks/billing/paddle` (off without `WEBHOOK_SECRET_PADDLE`). Not tried with Paddle. Next: 235 checkout and price mapping API, 236 web, 237 phone. NOT run: everything of 216 to 234.
+- Before that: PHASE 233 (item 565; MIGRATION 88 `20270120120000_billing_provider_events.sql`; NOT WIRED): provider-neutral subscription core for any payment provider; a paid period now ends on its own (3 days extra, assumption). Paddle replaces Lemon Squeezy (owner). RISK: Paddle may refuse ChatDukan (docs/23). Next: 234 Paddle adapter and webhook route (needs Paddle's official webhook docs), 235 checkout API, 236 web, 237 phone. NOT run: everything of 216 to 233.
+- Before that: PHASE 232 (item 564; NO MIGRATION): phone screen `mobile/src/components/billing-panel.tsx`. Old 47 (plans and limits) is written in code, never run; the period-end gap of 230 is still OPEN. Next in the old plan: 48 Lemon Squeezy (say the split first; needs their API docs). NOT run: everything of 216 to 232.
+- Before that: PHASE 231 (item 563; NO MIGRATION): web screen `/dashboard/billing` (plan and use, read only, permission billing.read). Next: 232 phone screen (add "mobile" to the billing menu entry). The period-end gap of 230 is still OPEN. NOT run: everything of 216 to 231.
+- Before that: PHASE 230 (item 562; MIGRATION 87 `20270119120000_plans_admin.sql`): shop billing read API and admin API for plans, subscriptions and exceptions (docs/23). OPEN: the end of a paid period is not enforced and counters do not restart by themselves. No admin screen. Next: 231 web screen (shop plan and use), 232 phone. NOT run: everything of 216 to 230.
+- Before that: PHASE 229 (item 561; NO MIGRATION): the other meters (ai_message, voice_minute, image_analysis, template_message, assistant_run), OFF unless BILLING_ENFORCED=true. Voice is stored in seconds. Open for the owner: existing shops older than 14 days are refused as soon as it is turned on. Next: 230 API and admin, 231 web, 232 phone. NOT run: everything of 216 to 229.
+- Before that: PHASE 228 (item 560; MIGRATION 86 `20270118120000_trial_plan.sql`): usage counting and limits, applied to order SMS only, OFF unless BILLING_ENFORCED=true. Owner chose "a" (free days then stop); 14 days and the trial limits are Claude's proposal. Next: 229 the other meters, then 230 API and admin, 231 web, 232 phone. NOT run: everything of 216 to 228.
+- Before that: PHASE 227 (item 559; MIGRATION 85 `20270117120000_plans_limits.sql`): tables for plans, subscriptions, exceptions and usage. NOT run: everything of 216 to 227. Still open before 228: what a shop without a plan may do.
+- Before that: PHASE 226 (item 558; NO MIGRATION; NOT WIRED): plan and limit rules (`modules/billing/plan-rules.ts`, docs/23), phases 226 to 231 (estimate). Open for the owner: what a shop without a plan may do. NOT run: everything of 216 to 226.
+- Before that: PHASE 225 (item 557; NO MIGRATION): phone screen for Messenger and Instagram. Old 46 is written in code, never run, never tried against Meta. NOT run: everything of 216 to 225.
+- Before that: PHASE 224 (item 556; NO MIGRATION): web screen `/dashboard/meta-chat`. Built without a mockup. NOT run: everything of 216 to 224. Next: 225 phone screen.
+- Before that: PHASE 223 (item 555; NO MIGRATION): connect and disconnect API for Messenger and Instagram (`/v1/shops/:shopId/meta-chat`), by pasted Page access token. NOT run: everything of 216 to 223.
+- Before that: PHASE 222 (item 554; NO MIGRATION): merchant replies on Messenger and Instagram are sent by the worker. AI replies are not sent on these channels, and what the AI does with such a conversation is NOT checked. NOT run: everything of 216 to 222.
+- Before that: PHASE 221 (item 553; MIGRATION 84 `20270116120000_meta_account_unique.sql`): Messenger and Instagram receive (webhook providers, worker handlers). Nothing arrives until accounts can be connected (223). NOT run: everything of 216 to 221.
+- Before that: PHASE 220 (item 552; NO MIGRATION; NOT WIRED): Instagram and Messenger rules and plan (docs/22), phases 220 to 225 (estimate). NOT run: everything of 216 to 220.
+- Before that: PHASE 219 (item 551; NO MIGRATION): SMS consent on the customer screen (web and phone), needs privacy.manage. NOT run: everything of 216 to 219, no device or real Twilio account.
+- Before that: PHASE 218 (item 550; NO MIGRATION): phone screen `mobile/src/components/sms-panel.tsx`. SMS (old 45) is written in code, never run. NOT run: everything of 216 to 218, no device or real Twilio account. Open before any SMS can go out: no screen records a customer's SMS consent.
+- Before that: PHASE 217 (item 549; MIGRATION 83 `20270115120000_sms_approval.sql`): web screen `/dashboard/sms`, our approval at `/admin/sms`, approval tied to the shop name. Built without a mockup. NOT run: everything of 216 and 217. Open: no screen records a customer's SMS consent yet. Next: 218 phone settings.
+- Before that: PHASE 216 (item 548; MIGRATION 82 `20270114120000_sms_context.sql`): order SMS wired in the worker (accepted, out for delivery, delivered, cancelled). Sends only with Twilio settings, shop enabled AND approved, and the customer's `sms` consent; no screen sets these yet (217). NOT run: everything of 216.
+- Before that: PHASE 215 (item 547; NO MIGRATION; NOT WIRED): Twilio SMS adapter (`modules/sms/twilio.ts`), Twilio chosen by Claude, owner to confirm. Next: 216 wiring, 217 web settings, 218 phone settings. CI passed (see above); no real Twilio account.
 - Before that: PHASE 214 (item 546; NO MIGRATION): email gap filling: audit row on address creation, tests for the address service and inbound handler. SMS moves to 215 to 217 (215 provider adapter, still BLOCKED on API docs). NOT run: migrations 72 to 81, typecheck, vitest, lint, CI for 183 to 214.
 - Before that: PHASE 213 (item 545; MIGRATION 81 `20270113120000_sms.sql`; NOT WIRED): SMS tables and at-most-once send logic. Plan now 212 to 216. BLOCKED for 214: SMS provider and its API docs. NOT run: migrations 72 to 81, typecheck, vitest, lint, CI for 183 to 213.
 - Before that: PHASE 212 (item 544; NO MIGRATION; NOT WIRED): send-only order SMS rules (`modules/sms/rules.ts`), plan 212 to 215 in docs/21. NOT run: migrations 72 to 80, typecheck, vitest, lint, CI for 183 to 212. Next: a CI run and SMS provider choice, then 213.
@@ -280,7 +306,8 @@ Sum of the estimate: about 95 phases for the 38 left, so about 195 phases in tot
 
 ### 3.7 SaaS billing (our own revenue)
 - Separate system from merchant customer payments.
-- Provider adapters: Lemon Squeezy; one Pakistani gateway (Safepay, XPay or PayFast, whichever approves us most easily AND supports auto-renew); EasyPaisa with manual approval from the admin panel. Other gateways must be addable any time.
+- Owner, 2026-12-28: Lemon Squeezy is dropped (it stops processing on 31 March 2027). Build for Paddle, behind one provider interface, so another provider needs only a new adapter. Paddle's approval of ChatDukan is NOT known.
+- Provider adapters: Paddle; one Pakistani gateway (Safepay, XPay or PayFast, whichever approves us most easily AND supports auto-renew); EasyPaisa with manual approval from the admin panel. Other gateways must be addable any time.
 - The design supports four billing models: fixed monthly package, package plus extra usage, pure pay-per-use, prepaid balance. Launch default in Pakistan: prepaid monthly package with limits, and prepaid top-up for extra usage (no pay-later bills). Billing differs per country.
 - Wallet payments usually cannot auto-charge: the merchant pays each month after a reminder, with a grace period.
 - Subscription status changes only from verified provider webhooks, never from client requests.
@@ -512,11 +539,11 @@ Build order note (owner decision, revision 4): phase numbers are identifiers, no
 | 42 | WooCommerce. Flat phases 193 to 199, docs/18 | B W M | Code complete: 193 to 199 written (not run) |
 | 43 | Google Sheets. Flat phases 200 to 203, docs/19 | B W M | In progress: 200 to 202 written (not run); 203 phone screen pending |
 | 44 | Email: sending, then inbound with privacy checks | B W M | In progress: flat phases 204 to 211, docs/20; all written (not run) |
-| 45 | SMS | B W M | In progress: flat phases 212, 213, 215 to 218, docs/21; 212, 213, 215 written (not run) |
+| 45 | SMS | B W M | In progress: flat phases 212, 213, 215 to 218, docs/21; 212, 213, 215, 216 written (not run) |
 | 46 | Instagram and Messenger | B W M | Pending |
 | 47 | Plans, limits, usage records, entitlements. Updated: meter `assistant_run` (if D3 default accepted) | B W M | Pending |
-| 48 | Lemon Squeezy subscriptions and webhooks | B W M | Pending |
-| 49 | Pakistani gateway and EasyPaisa manual approval for our fees | B W M | Pending |
+| 48 | Subscriptions through a payment provider (Paddle first; was Lemon Squeezy): phases 233 to 237 | B W M | 233 to 237 written, not run |
+| 49 | Pakistani gateway and EasyPaisa manual approval for our fees | B W M | Manual part 238 to 240 written; gateway pending |
 | 50 | Prepaid balance, top-ups, usage billing | B W M | Pending |
 | 51 | Admin panel: merchants, plans, usage. Updated: `admin_users` roles with `platform_ai.*`, AI kill switches and budgets | B W | Pending |
 | 52 | Admin: support tools, suspend and enable, failed jobs, audited impersonation. Updated: platform approval inbox, agent run history | B W | Pending |
@@ -548,7 +575,7 @@ Notes:
 ## 9. Open items (must be verified or decided)
 
 1. Which Pakistani gateway accepts us and supports auto-renewal (Safepay, XPay, PayFast); test recurring billing in practice.
-2. Whether Lemon Squeezy can pay out to a Pakistani company and what it requires.
+2. Whether Paddle approves ChatDukan (its policy bans message app and SMS marketing) and pays out to the owner. Lemon Squeezy is closing.
 3. Current API terms: TikTok Shop, Apple Messages for Business, WeChat, VK, Telegram, Instagram.
 4. AI provider availability and data rules per country, and the default model after our own evaluation.
 5. Final product name, domain, trademark check. Company registration. Meta business verification (needs the registered company).
@@ -1049,6 +1076,17 @@ Notes:
 
 ## 10. Phase log
 
+- Phase 240: staff approval screen. Not run (see CHANGES-phase-240.md).
+- Phase 239: web owner screen for manual payment. Not run (see CHANGES-phase-239.md).
+- Phase 238: manual fee payment API, migration 91. Not run (see CHANGES-phase-238.md).
+- Phase 237: decision only, no buying in the phone app.
+- Phase 236: web buy buttons and payment page. Not run (see CHANGES-phase-236.md).
+- Phase 235: checkout link and price mapping, migration 90. Not run (see CHANGES-phase-235.md).
+- Phase 234: Paddle adapter and webhook, migration 89. Not run (see CHANGES-phase-234.md).
+- Phase 233: provider-neutral billing core, migration 88, not wired. Not run (see CHANGES-phase-233.md).
+- Phase 232: phone plan and usage screen. Not run (see CHANGES-phase-232.md).
+- Phase 231: web plan and usage screen. Not run (see CHANGES-phase-231.md).
+- Phase 230: plans API and admin, migration 87. Not run (see CHANGES-phase-230.md).
 - Phase 0: brief and folder skeleton created. No application code. Nothing built or tested.
 - Phase 1: four design documents written in docs/ (database design, API and event contracts, security and operations plan, MVP scope and implementation plan). Text only. No SQL or code written, nothing run. Awaiting owner approval; phase 2 starts on "next" (approval assumed unless the owner lists changes).
 - Phase 2: root tooling (pnpm 9 workspaces, Turborepo, strict TS base, ESLint flat config, Prettier, Gitleaks, Dependabot, GitHub Actions CI), `shared/` package (Zod health and problem schemas, typed API client, TanStack hooks, product name constant), backend (Express 5 `/health`, problem+json errors, request id, Helmet, CORS allow-list, Pino, config validation, 5 tests), web (Next.js page calling /health), mobile (Expo Router and NativeWind screen calling /health, eas.json). Docs corrected for the mobile decision. Nothing installed, built, typechecked or run. Owner's computer question unanswered.
@@ -1336,3 +1374,53 @@ Notes:
 546. Claude, 2026-12-27: phase 214, owner wrote "Next" while SMS was blocked. Email gaps filled; remaining SMS numbers moved by one.
 
 547. Claude, 2026-12-27: phase 215, owner wrote "215start". Twilio adapter only, not wired; SMS now ends at 218.
+
+548. Owner, 2026-12-27: CI is green up to phase 215; write that here. Remaining CI runs are done after all work is complete. Then phase 216 started.
+
+549. Claude, 2026-12-27: phase 217 after owner wrote "Start".
+
+550. Claude, 2026-12-27: phase 218 after owner wrote "Start".
+
+551. Claude, 2026-12-27: phase 219 (SMS consent screen) after owner wrote "Start".
+
+552. Claude, 2026-12-27: phase 220 after owner wrote "Start".
+
+553. Claude, 2026-12-27: phase 221 after owner wrote "Next Start".
+
+554. Claude, 2026-12-27: phase 222 after owner wrote "Start Next".
+
+555. Claude, 2026-12-27: phase 223 after owner wrote "Start".
+
+556. Claude, 2026-12-27: phase 224 after owner wrote "Start".
+
+557. Claude, 2026-12-27: phase 225 after owner wrote "Start".
+
+558. Claude, 2026-12-27: phase 226 after owner wrote "Start".
+
+559. Claude, 2026-12-27: phase 227 after owner wrote "Start".
+
+560. Owner (dictating), 2026-12-27: choice "a" as understood by Claude, and start. Phase 228.
+
+561. Claude, 2026-12-27: phase 229 after owner asked to check the brief and start 229. Choices by Claude: voice counted in seconds; over the limit the customer chat goes to a person.
+
+562. Claude, 2026-12-28: phase 230 after owner wrote "next phase 230 now". Admin roles for billing are Claude's proposal (read support, finance, super_admin; change finance, super_admin).
+
+563. Claude, 2026-12-28: phase 231 after owner wrote "Next".
+
+564. Claude, 2026-12-28: phase 232 after owner wrote "Next".
+
+565. Owner, 2026-12-28: Lemon Squeezy is closing, build for Paddle, keep the code independent of the provider, start phase 233 and write it in this file. Split 233 to 237 and the 3 day leeway are Claude's.
+
+566. Claude, 2026-12-28: phase 234 after owner wrote "Next". 7 days of grace and 5 minutes signature age are Claude's choices.
+
+567. Claude, 2026-12-28: phase 235 after owner wrote "Next". One price per plan (monthly or yearly, not both) is Claude's choice.
+
+568. Claude, 2026-12-28: phase 236 after owner wrote "Next".
+
+569. Owner, 2026-12-28: wrote "Next" after Claude advised no buy button in the phone app.
+
+570. Claude, 2026-12-28: phase 238 (part of old 49) after owner wrote "Next". 30 days per approval is Claude's choice.
+
+571. Claude, 2026-12-28: phase 239 after owner wrote "Next".
+
+572. Claude, 2026-12-28: phase 240 after owner wrote "Next".
