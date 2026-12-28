@@ -9,7 +9,7 @@ describe("meta chat receive", () => {
     const provider = createMetaProvider("messenger", { verifyToken: "v".repeat(16) });
     expect(provider.parse(raw("page"), {}).externalAccountId).toBe("PAGE");
     expect(() => provider.parse(raw("instagram"), {})).toThrow();
-    expect(await provider.challenge?.({ "hub.mode": "subscribe", "hub.verify_token": "v".repeat(16), "hub.challenge": "42" })).toEqual({ status: 200, body: "42" });
+    expect(await provider.challenge?.({ "hub.mode": "subscribe", "hub.verify_token": "v".repeat(16), "hub.challenge": "42" }, { appSecrets: () => Promise.resolve([]) })).toEqual({ status: 200, body: "42" });
   });
   it("shortens a long message id", () => {
     expect(storedMessageId("m")).toBe("m");

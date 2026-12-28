@@ -12,6 +12,7 @@ Updated: 2026-12-28, after phase 240.
 
 - OWNER RULE (2026-12-27): no mockups any more. The owner approves every future screen mockup in advance: build the screen directly, do not show a mockup and do not wait for approval. This replaces every older "mockup first" line in this file and in docs/. Screen changes the owner asks for are made after he sees the screen.
 - CI: everything up to and including PHASE 215 PASSED on GitHub (PR #38, all jobs green, 2026-12-27). Owner's decision: further CI runs happen when all the work is complete. "NOT run" notes for 215 and earlier in older lines below are history. Real accounts and devices are still untested.
+- CI run #229 (2026-12-28): failed in one typecheck line (meta-chat/receive.test.ts) and 12 backend tests (test rate limit too low for the new routes; webhook route list). Fixed, not yet re-run. Mobile and web typecheck passed.
 - Last finished: PHASE 240 (item 572; NO MIGRATION): staff screen `/admin/claims`. Old 49 is written for manual payment; a Pakistani gateway is NOT chosen. Next: run CI on 216 to 240. NOT run: everything of 216 to 240.
 - Before that: PHASE 239 (item 571; NO MIGRATION): web owner screen for manual fee payment. Next: 240 admin screen (approve claims). NOT run: everything of 216 to 239.
 - Before that: PHASE 238 (item 570; MIGRATION 91 `20270123120000_manual_payment_claims.sql`): manual fee payment with staff approval, API only. Next: 239 web owner screen, 240 admin screen; Pakistani gateway not chosen. NOT run: everything of 216 to 238.

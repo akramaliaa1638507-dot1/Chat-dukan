@@ -102,11 +102,11 @@ describe("route", () => {
     expect(app).not.toContain('"/v1/webhooks');
   });
 
-  it("the registry lists the two provider routes, both without a permission, and only the provider scope uses /webhooks", () => {
+  it("the registry lists the three provider routes, both without a permission, and only the provider scope uses /webhooks", () => {
     const rows = ROUTES.filter((r) => r.mount === "/webhooks");
-    expect(rows.map((r) => `${r.method} ${r.path} ${r.scope}`).sort()).toEqual(["GET /:provider provider", "POST /:provider provider"]);
+    expect(rows.map((r) => `${r.method} ${r.path} ${r.scope}`).sort()).toEqual(["GET /:provider provider", "POST /:provider provider", "POST /billing/:provider provider"]);
     for (const r of rows) expect(r.permission).toBeUndefined();
-    expect(ROUTES.filter((r) => r.scope === "provider")).toHaveLength(2);
+    expect(ROUTES.filter((r) => r.scope === "provider")).toHaveLength(3);
   });
 
   it("no route reaches the claim, complete, fail or purge side of the inbox (the worker of phase 18 does)", () => {

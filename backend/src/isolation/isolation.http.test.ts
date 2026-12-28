@@ -128,7 +128,7 @@ beforeAll(async () => {
   memoryRepo.seed(SHOP_B, "business_fact", "Bravo closing rule");
   app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }), createLogger("silent"), {
     // One person calls every route here, far above the real per-minute limits (those are tested in ratelimit/).
-    rateLimitPolicies: { ...DEFAULT_POLICIES, user: { ...DEFAULT_POLICIES.user, limit: 100_000 }, shop: { ...DEFAULT_POLICIES.shop, limit: 100_000 } },
+    rateLimitPolicies: { ...DEFAULT_POLICIES, ip: { ...DEFAULT_POLICIES.ip, limit: 100_000 }, user: { ...DEFAULT_POLICIES.user, limit: 100_000 }, shop: { ...DEFAULT_POLICIES.shop, limit: 100_000 } },
     tokenVerifier: createJwksVerifier({ getKey: createLocalJWKSet({ keys: [jwk] }), issuer: ISSUER }),
     identityStore: ids,
     auditStore: audit,
