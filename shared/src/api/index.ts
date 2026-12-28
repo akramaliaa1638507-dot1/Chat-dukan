@@ -17,3 +17,7 @@ export * from "./courier-endpoints.js";
 export * from "./logistics-endpoints.js";
 export * from "./woocommerce-endpoints.js";
 export * from "./google-sheets-endpoints.js";
+export * from "./sms-endpoints.js";
+export * from "./consent-endpoints.js";
+export * from "./meta-chat-endpoints.js";
+export * from "./billing-endpoints.js";

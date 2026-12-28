@@ -13,6 +13,7 @@ import type {
 import { ASSISTANT_LIMITS } from "@chatdukan/shared";
 import type { Queryable, TxRunner } from "../../../db/pool.js";
 import type { Outbox } from "../../../jobs/outbox.js";
+import { consumeUsage, UsageRefused } from "../../billing/usage.js";
 import { HttpError } from "../../../problem.js";
 import { assistantMessageEvent } from "./events.js";
 import type { AssistantApiRepo, MessageRow, ThreadRow } from "./repo.js";
@@ -77,10 +78,11 @@ export function mapAssistantDbError(err: unknown): unknown {
  * calls the AI or starts a run; the worker job `ai.assistant_message` (start.ts) does, with the permissions of the person at that moment.
  * No audit row: a thread is private and a message is not a change of the shop (the run and its tool calls are recorded by the runtime).
  */
-export function createAssistantService(deps: { tx: TxRunner; repo: AssistantApiRepo; outbox: Pick<Outbox, "enqueue"> }): AssistantService {
-  const { tx, repo, outbox } = deps;
+export function createAssistantService(deps: { tx: TxRunner; repo: AssistantApiRepo; outbox: Pick<Outbox, "enqueue">; billingEnforced?: boolean }): AssistantService {
+  const { tx, repo, outbox, billingEnforced } = deps;
   const run = <T>(userId: string, shop: { id: string }, fn: (q: Queryable) => Promise<T>): Promise<T> =>
     tx.inShopTx(userId, shop.id, fn).catch((err: unknown) => {
+      if (err instanceof UsageRefused) throw new HttpError(402, "plan_limit_reached", "Your plan limit is used up");
       throw mapAssistantDbError(err);
     });
   const owned = async (q: Queryable, userId: string, shop: { id: string }, threadId: string): Promise<ThreadRow> => {
@@ -142,6 +144,8 @@ export function createAssistantService(deps: { tx: TxRunner; repo: AssistantApiR
           if (!same) throw new HttpError(409, "message_conflict", "Another message was sent at the same moment, try again");
           return { message: toMessage(same), replayed: true };
         }
+        // Phase 229: one question to the assistant is one run. The throw takes the message back.
+        if (billingEnforced) await consumeUsage(q, { shopId: shop.id, meter: "assistant_run", quantity: 1, key: `assistant:${added.id}` });
         await outbox.enqueue(q, assistantMessageEvent(shop.id, threadId, added.id));
         return { message: toMessage(added), replayed: false };
       }),

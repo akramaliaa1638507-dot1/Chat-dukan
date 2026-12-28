@@ -1,7 +1,9 @@
+import type { UsageGate } from "../../billing/usage.js";
 import { PermanentJobError } from "../../../jobs/errors.js";
 import type { OutboxEventInput } from "../../../jobs/outbox.js";
 import type { OutboxHandler } from "../../../jobs/registry.js";
 import type { ConversationsRepo } from "../../conversations/repo.js";
+import { estimateAudioSeconds } from "../gateway/cost.js";
 import { StorageError } from "../../media/index.js";
 import type { MediaReader } from "../../media/index.js";
 import type { AiGateway } from "../gateway/index.js";
@@ -41,6 +43,8 @@ export interface TranscribeDeps {
   storage: MediaReader | null;
   /** The follow-up event: the AI reply on the transcript. `unreadable` true asks for the fixed text and a hand-over instead. Built by the pipeline module (worker.ts passes it in). */
   turnEvent(shopId: string, conversationId: string, messageId: string, unreadable: boolean): OutboxEventInput;
+  /** Phase 229: the plan limit. Absent: nothing is limited. */
+  usage?: UsageGate;
 }
 
 type Plan =
@@ -94,6 +98,11 @@ export function createTranscribeHandler(deps: TranscribeDeps): OutboxHandler {
         if (!(err instanceof StorageError)) throw err;
         if (err.kind === "unavailable" && !lastTry) throw err;
         unreadable = true;
+      }
+      // Over the plan's limit: no call; a person listens (same path as an unreadable note).
+      if (bytes !== null && deps.usage && !(await deps.usage(ctx.inTx, { shopId, meter: "voice_minute", quantity: estimateAudioSeconds(bytes.byteLength) || 1, key: `voice:${messageId}` }))) {
+        unreadable = true;
+        bytes = null;
       }
       if (bytes !== null) {
         const out = await deps.gateway.transcribe({

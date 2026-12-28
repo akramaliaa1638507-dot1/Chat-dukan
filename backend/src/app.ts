@@ -3,6 +3,14 @@ import express, { Router } from "express";
 import type { Express, RequestHandler } from "express";
 import * as helmetModule from "helmet";
 import { emailAddressRouter } from "./routes/email-address.js";
+import { adminSmsRouter, smsRouter } from "./routes/sms.js";
+import { adminBillingRouter, billingRouter } from "./routes/billing.js";
+import { unavailableBillingCheckoutService, type BillingCheckoutService } from "./modules/billing/checkout.js";
+import { unavailableBillingManualService, type BillingManualService } from "./modules/billing/manual.js";
+import { unavailableBillingService, type BillingService } from "./modules/billing/service.js";
+import { metaChatRouter } from "./routes/meta-chat.js";
+import { unavailableMetaConnectionService, type MetaConnectionService } from "./modules/meta-chat/connection.js";
+import { unavailableSmsSettingsService, type SmsSettingsService } from "./modules/sms/settings.js";
 import { unavailableEmailAddressService } from "./modules/email/address.js";
 import type { EmailAddressService } from "./modules/email/address.js";
 import { createRemoteJWKSet } from "jose";
@@ -133,6 +141,7 @@ import type { WhatsAppConnectionService } from "./modules/whatsapp-connection/se
 import { unavailablePublicWebChatService, unavailableWebChatPageService } from "./modules/web-chat/service.js";
 import type { PublicWebChatService, WebChatPageService } from "./modules/web-chat/service.js";
 import { webhooksRouter } from "./routes/webhooks.js";
+import { noBillingWebhooks, type BillingWebhookService } from "./modules/billing/webhook.js";
 import { unavailableWebhookIngestService } from "./webhooks/service.js";
 import type { WebhookIngestService } from "./webhooks/service.js";
 import { unavailableCatalogPageService, unavailablePublicCatalogService } from "./modules/public-catalog/service.js";
@@ -193,6 +202,12 @@ export interface AppDeps {
   /** Phase 200: a shop's Google Sheets connection (503 until DATABASE_URL). */
   googleSheetsConnectionService?: GoogleSheetsConnectionService;
   emailAddressService?: EmailAddressService;
+  smsSettingsService?: SmsSettingsService;
+  billingService?: BillingService;
+  billingManualService?: BillingManualService;
+  billingCheckoutService?: BillingCheckoutService;
+  billingWebhookService?: BillingWebhookService;
+  metaConnectionService?: MetaConnectionService;
   whatsappTemplatesService?: WhatsAppTemplatesService;
   notificationsService?: NotificationsService;
   promptsService?: PromptsService;
@@ -277,7 +292,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
 
   // Webhooks (phase 17): raw body, their own limits, NOT the global per-IP limit (a provider sends many events from few addresses) and
   // NOT under /v1. Mounted before every JSON parser, because the signature covers the exact bytes.
-  app.use("/webhooks", webhooksRouter(deps.webhookIngestService ?? unavailableWebhookIngestService, limits));
+  app.use("/webhooks", webhooksRouter(deps.webhookIngestService ?? unavailableWebhookIngestService, limits, deps.billingWebhookService ?? noBillingWebhooks));
 
   // Before the body is read: a flood is refused without parsing anything.
   app.use(limits.ip);
@@ -313,6 +328,8 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   // Before /shops so the longer path is matched by its own router (permission audit.read).
   // Phase 97: staff only, no shop. The database decides who may do what; before /shops so the longer path is matched first.
   api.use("/admin/company-ai", adminCompanyAiRouter(deps.platformAdminService ?? unavailablePlatformAdminService, limits));
+  api.use("/admin/sms", adminSmsRouter(deps.smsSettingsService ?? unavailableSmsSettingsService, limits));
+  api.use("/admin/billing", adminBillingRouter(deps.billingService ?? unavailableBillingService, limits, deps.billingCheckoutService ?? unavailableBillingCheckoutService, deps.billingManualService ?? unavailableBillingManualService));
   api.use("/admin/feature-flags", adminFeatureFlagsRouter(deps.flagsAdminService ?? unavailableFlagsAdminService, limits));
   api.use("/shops/:shopId/audit", auditRouter(store, deps.auditStore ?? unavailableAuditStore, limits));
   api.use("/catalog", catalogRouter(deps.catalogRegistryService ?? unavailableCatalogRegistryService, limits));
@@ -321,9 +338,12 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/web-chat", webChatRouter(store, deps.webChatPageService ?? unavailableWebChatPageService, limits));
   api.use("/shops/:shopId/whatsapp", whatsAppConnectionRouter(store, deps.whatsappConnectionService ?? unavailableWhatsAppConnectionService, limits));
   api.use("/shops/:shopId/google-sheets", googleSheetsConnectionRouter(store, deps.googleSheetsConnectionService ?? unavailableGoogleSheetsConnectionService, limits));
+  api.use("/shops/:shopId/billing", billingRouter(store, deps.billingService ?? unavailableBillingService, limits, deps.billingCheckoutService ?? unavailableBillingCheckoutService, deps.billingManualService ?? unavailableBillingManualService));
+  api.use("/shops/:shopId/sms", smsRouter(store, deps.smsSettingsService ?? unavailableSmsSettingsService, limits));
   api.use("/shops/:shopId/email-address", emailAddressRouter(store, deps.emailAddressService ?? unavailableEmailAddressService, limits));
   api.use("/shops/:shopId/woocommerce", woocommerceConnectionRouter(store, deps.woocommerceConnectionService ?? unavailableWooCommerceConnectionService, limits));
   api.use("/shops/:shopId/shopify", shopifyConnectionRouter(store, deps.shopifyConnectionService ?? unavailableShopifyConnectionService, limits));
+  api.use("/shops/:shopId/meta-chat", metaChatRouter(store, deps.metaConnectionService ?? unavailableMetaConnectionService, limits));
   api.use("/shops/:shopId/telegram", telegramConnectionRouter(store, deps.telegramConnectionService ?? unavailableTelegramConnectionService, limits));
   api.use(
     "/shops/:shopId/whatsapp",

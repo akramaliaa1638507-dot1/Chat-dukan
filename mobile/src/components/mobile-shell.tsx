@@ -23,11 +23,14 @@ import { ProductsPanel } from "./product-panel";
 import { SettingsPanel } from "./settings-panel";
 import { ShopPanel } from "./shop-panel";
 import { AiLimitsPanel } from "./ai-limits-panel";
+import { BillingPanel } from "./billing-panel";
 import { AssistantPanel } from "./assistant-panel";
 import { MemoryPanel } from "./memory-panel";
 import { ProposalsPanel } from "./proposals-panel";
 import { InstructionsPanel } from "./instructions-panel";
 import { TelegramPanel } from "./telegram-panel";
+import { SmsPanel } from "./sms-panel";
+import { MetaChatPanel } from "./meta-chat-panel";
 import { ShopifyPanel } from "./shopify-panel";
 import { WooCommercePanel } from "./woocommerce-panel";
 import { GoogleSheetsPanel } from "./google-sheets-panel";
@@ -80,9 +83,12 @@ export function MobileShell() {
   else if (current === "woocommerce") content = <WooCommercePanel />;
   else if (current === "google_sheets") content = <GoogleSheetsPanel />;
   else if (current === "email") content = <EmailAddressPanel />;
+  else if (current === "sms") content = <SmsPanel />;
+  else if (current === "meta_chat") content = <MetaChatPanel />;
   else if (current === "instructions") content = <InstructionsPanel />;
   else if (current === "assistant") content = <><AssistantSetupPanel /><ProposalsPanel /><AssistantPanel /><MemoryPanel /></>;
   else if (current === "ai_limits") content = <AiLimitsPanel />;
+  else if (current === "billing") content = <BillingPanel />;
   else if (current === "account") {
     content = (
       <>

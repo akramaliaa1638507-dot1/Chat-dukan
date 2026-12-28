@@ -2,6 +2,7 @@ import { addressDraftToRequest, customerDraftToCreate, customerDraftToUpdate, cu
 import type { AddressDraft, CustomerAddress, CustomerDetail, CustomerDraft, ShopMembership } from "@chatdukan/shared";
 import { useActiveShop, useAddAddress, useCountries, useCreateCustomer, useCustomer, useCustomers, useDeleteAddress, useUpdateAddress, useUpdateCustomer } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
+import { SmsConsent } from "./sms-consent";
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Btn, Check, Choice, ErrorText, inputClass } from "./ui";
@@ -230,6 +231,7 @@ function Detail({ shop, customer, canWrite, onOpenConversation, onBack }: { shop
         </View>
       )}
 
+      {!customer.anonymized && shop.permissions.includes("privacy.manage") && <SmsConsent key={customer.id} shopId={shop.id} customerId={customer.id} />}
       {!customer.anonymized && <Addresses shop={shop} customer={customer} canWrite={canWrite} />}
     </View>
   );

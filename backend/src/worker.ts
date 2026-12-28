@@ -1,5 +1,11 @@
 import { createEmailHandler } from "./modules/email/handler.js";
 import { EMAIL_SEND_EVENT } from "./modules/email/events.js";
+import { createMetaHandler } from "./modules/meta-chat/handler.js";
+import { createMetaClient } from "./modules/meta-chat/client.js";
+import { META_SEND_EVENT } from "./modules/meta-chat/events.js";
+import { createMetaSendHandler } from "./modules/meta-chat/send.js";
+import { withOrderSms } from "./modules/sms/handler.js";
+import { createTwilioSmsSender } from "./modules/sms/twilio.js";
 import { createEmailSendHandler } from "./modules/email/send.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { loadConfig } from "./config.js";
@@ -85,6 +91,8 @@ import { CUSTOMER_TURN_EVENT, aiTurnOnStoredMessage, composeAfterStore, createCu
 import { IMAGE_ANALYZE_EVENT, IMAGE_MAX_ATTEMPTS, createAnalyzeHandler, imageAnalyzeEvent, pgImageReads } from "./modules/ai/images/index.js";
 import { VOICE_MAX_ATTEMPTS, VOICE_TRANSCRIBE_EVENT, createTranscribeHandler, pgVoiceReads, voiceTranscribeEvent } from "./modules/ai/voice/index.js";
 
+import { usageGate } from "./modules/billing/usage.js";
+
 /**
  * The worker: the second service of the same code (docs/03 section 11). It runs the dispatcher, the job queue workers and the cron
  * schedules. It serves no HTTP. Start command: `pnpm --filter @chatdukan/backend start:worker`.
@@ -143,6 +151,9 @@ const paymentGatewayService = createPaymentGatewayService({
 const webhookHandlers = createWebhookHandlerRegistry([
   // Phase 166: customer messages of a shop's own Telegram bot (the webhook route and the registration of the provider come in phase 167).
   { providerKey: TELEGRAM_PROVIDER_KEY, handler: createTelegramHandler({ inbound }) },
+  // Phase 221: Messenger and Instagram text messages.
+  { providerKey: "messenger", handler: createMetaHandler({ channel: "messenger", inbound }) },
+  { providerKey: "instagram", handler: createMetaHandler({ channel: "instagram", inbound }) },
   { providerKey: "email", handler: createEmailHandler({ inbound }) },
   ...gatewayWebhookEntries(paymentGateways, paymentGatewayService),
   // Phase 185: a removed Shopify app ends the connection. Product sync: phase 186.
@@ -164,13 +175,19 @@ const pushSender = createExpoSender(config.EXPO_ACCESS_TOKEN ? { accessToken: co
 // Phase 24B: the AI gateway, the only caller of a provider. A provider without a key is simply not registered. Its first user is the
 // evaluation of prompt versions (phase 25C, below); the agent runtime (phase 33A) comes later and receives it from here too.
 const aiAdapters = adaptersFromConfig(config);
+const planUsage = config.BILLING_ENFORCED === "true" ? { usage: usageGate } : {};
 const aiGateway = createAiGateway(pgGatewayPorts({ tx, flags: createFeatureFlagsService({ tx }), disabledScopes: config.AI_DISABLED_SCOPES, rates: { shopPerMinute: config.AI_SHOP_CALLS_PER_MINUTE, conversationPerHour: config.AI_CONVERSATION_CALLS_PER_HOUR, pauseAfterRefusals: config.AI_AUTO_PAUSE_REFUSALS } }), {
   adapters: createAdapterRegistry(aiAdapters),
   breaker: createCircuitBreaker(),
 });
 logger.info({ aiProviders: aiAdapters.map((a) => a.key) }, "AI gateway ready");
 
-const outboxHandlers = createOutboxHandlerRegistry([
+// Phase 216: order SMS. Needs all three Twilio settings; without them nothing is texted and the other listeners run as before.
+const smsSender = config.TWILIO_ACCOUNT_SID && config.TWILIO_AUTH_TOKEN && config.TWILIO_SENDER
+  ? createTwilioSmsSender({ accountSid: config.TWILIO_ACCOUNT_SID, authToken: config.TWILIO_AUTH_TOKEN, sender: config.TWILIO_SENDER })
+  : null;
+
+const outboxHandlers = createOutboxHandlerRegistry(withOrderSms([
   // Phase 102: the order events that have no listener yet are acknowledged so they do not retry and die (modules/orders/events.ts); `order.cancelled` has one since phase 109 (payments).
   ...orderEventAckHandlers,
   // Phase 195: read a connected WooCommerce store. Needs the credential key; without it rows stay queued.
@@ -216,6 +233,10 @@ const outboxHandlers = createOutboxHandlerRegistry([
   ...(keyRing
     ? [{ eventType: TELEGRAM_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createTelegramSendHandler({ repo: pgSendRepo, client: createTelegramClient(), credentials: pgCredentialStore(tx, keyRing) }) }]
     : []),
+  // Phase 222: Messenger and Instagram replies. Needs the credential key and the Graph version.
+  ...(keyRing && config.META_GRAPH_VERSION
+    ? [{ eventType: META_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createMetaSendHandler({ repo: pgSendRepo, client: createMetaClient({ version: config.META_GRAPH_VERSION }), credentials: pgCredentialStore(tx, keyRing) }) }]
+    : []),
   // Phase 206: merchant replies by email. Without the key or the domain they stay queued.
   ...(config.SENDGRID_API_KEY && config.EMAIL_INBOUND_DOMAIN
     ? [{ eventType: EMAIL_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 30, capSeconds: 900 }, handler: createEmailSendHandler({ repo: pgSendRepo, sender: createSendGridSender({ apiKey: config.SENDGRID_API_KEY, from: `noreply@${config.EMAIL_INBOUND_DOMAIN}` }), inboundDomain: config.EMAIL_INBOUND_DOMAIN }) }]
@@ -234,11 +255,11 @@ const outboxHandlers = createOutboxHandlerRegistry([
   // Phase 25C: the evaluation of a prompt version. It calls the AI gateway, so the emergency AI switch holds these rows back (ai: true).
   { eventType: PROMPT_EVAL_EVENT, ai: true, retry: { maxAttempts: 3, baseSeconds: 60, capSeconds: 600 }, handler: createPromptEvalHandler({ repo: pgPromptsRepo, ports: pgEvalPorts(tx), gateway: aiGateway, tasks: evalTaskFor }) },
   // Phase 28B-2: the AI reply to one stored customer message (extraction, matching, address check, reply). Calls the AI gateway, so ai: true.
-  { eventType: CUSTOMER_TURN_EVENT, ai: true, retry: { maxAttempts: 3, baseSeconds: 30, capSeconds: 300 }, handler: createCustomerTurnHandler({ turn: { gateway: aiGateway, matching: createMatchingService({ tx, repo: pgMatchRepo }), context: createOrderContextService({ tx, repo: pgContextRepo }) }, reads: pgTurnReads, conversations: pgConversationsRepo, customers: pgCustomersRepo, agents: pgPromptsRepo, notifications: pgNotificationsRepo }) },
+  { eventType: CUSTOMER_TURN_EVENT, ai: true, retry: { maxAttempts: 3, baseSeconds: 30, capSeconds: 300 }, handler: createCustomerTurnHandler({ turn: { gateway: aiGateway, matching: createMatchingService({ tx, repo: pgMatchRepo }), context: createOrderContextService({ tx, repo: pgContextRepo }) }, reads: pgTurnReads, conversations: pgConversationsRepo, customers: pgCustomersRepo, agents: pgPromptsRepo, notifications: pgNotificationsRepo, ...planUsage }) },
   // Phase 31B: the transcript of one stored voice note, then the follow-up event of the reply turn. Calls the AI gateway, so ai: true.
-  { eventType: VOICE_TRANSCRIBE_EVENT, ai: true, retry: { maxAttempts: VOICE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createTranscribeHandler({ reads: pgVoiceReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: voiceTurnEvent }) },
+  { eventType: VOICE_TRANSCRIBE_EVENT, ai: true, retry: { maxAttempts: VOICE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createTranscribeHandler({ reads: pgVoiceReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: voiceTurnEvent, ...planUsage }) },
   // Phase 32B: the analysis of one stored customer picture, then the follow-up event of the reply turn. Calls the AI gateway, so ai: true.
-  { eventType: IMAGE_ANALYZE_EVENT, ai: true, retry: { maxAttempts: IMAGE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createAnalyzeHandler({ reads: pgImageReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: imageTurnEvent, paymentProof: paymentProofEvent }) },
+  { eventType: IMAGE_ANALYZE_EVENT, ai: true, retry: { maxAttempts: IMAGE_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: createAnalyzeHandler({ reads: pgImageReads, conversations: pgConversationsRepo, agents: pgPromptsRepo, gateway: aiGateway, storage: mediaStorage, turnEvent: imageTurnEvent, paymentProof: paymentProofEvent, ...planUsage }) },
   // Phase 33A-3b-1: one run of an AI agent (bounded loop, tool executor). Phase 33A-3b-2: the model is the AI gateway (task agent_step). The
   // message building is NOT wired yet (prepare returns null), so every run still closes as blocked before any model call; nothing creates an
   // agent.run event yet (33A-3c). Own queue, marked ai: the emergency AI switch holds these rows.
@@ -251,7 +272,7 @@ const outboxHandlers = createOutboxHandlerRegistry([
   // a person asked for, so the emergency AI switch holds these rows too (ai: true): an approved action then waits, it is not lost.
   { eventType: PROPOSAL_APPROVED_EVENT, ai: true, retry: { maxAttempts: 3, baseSeconds: 30, capSeconds: 300 }, handler: createProposalExecuteHandler({ tx, disabledScopes: config.AI_DISABLED_SCOPES }) },
   { eventType: AGENT_RUN_EVENT_TYPE, queue: QUEUE.agentRun, ai: true, retry: { maxAttempts: AGENT_RUN_MAX_ATTEMPTS, baseSeconds: 30, capSeconds: 300 }, handler: pgAgentRunHandler({ executor: createPgToolExecutor({ tx, disabledScopes: config.AI_DISABLED_SCOPES }), disabledScopes: config.AI_DISABLED_SCOPES, gateway: aiGateway, customerChat: { reads: pgTurnReads, conversations: pgConversationsRepo, notifications: pgNotificationsRepo }, merchantAssistant: { store: pgAssistantStore, context: createShopContextProvider({ reads: pgShopContextReads }), memory: createMemoryContextProvider({ reads: pgMemoryContextReads }) } }) },
-]);
+], smsSender, { billingEnforced: config.BILLING_ENFORCED === "true" }));
 
 const aiBlocked = (): boolean => config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("shops");
 

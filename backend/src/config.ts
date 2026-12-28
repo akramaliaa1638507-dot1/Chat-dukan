@@ -80,6 +80,15 @@ const envSchema = z
     /** Phase 167: the public HTTPS address of this API (for example https://api.example.com). Telegram calls `<it>/webhooks/telegram`. Without it a shop cannot connect a Telegram bot. */
     PUBLIC_API_URL: emptyToUndefined(z.string().url().refine((u) => u.startsWith("https://"), { message: "PUBLIC_API_URL must be https" }).optional()),
     WHATSAPP_VERIFY_TOKEN: emptyToUndefined(z.string().min(16).optional()),
+    /** Webhook handshake of Messenger and Instagram (phase 221). */
+    META_VERIFY_TOKEN: emptyToUndefined(z.string().min(16).optional()),
+    /** Our Paddle webhook secret for subscriptions (phase 234); several, comma separated, while changing it. */
+    WEBHOOK_SECRET_PADDLE: emptyToUndefined(z.string().optional()),
+    /** Shown to shop owners: where to send our fee by hand (phase 238). Empty: not offered. */
+    BILLING_MANUAL_INSTRUCTIONS: emptyToUndefined(z.string().max(600).optional()),
+    /** Paddle API key (phase 235). SECRET. Without it no payment link can be made. */
+    PADDLE_API_KEY: emptyToUndefined(z.string().min(16).optional()),
+    PADDLE_ENVIRONMENT: emptyToUndefined(z.enum(["sandbox", "live"]).optional()),
     /**
      * Keys of the AI providers (phase 24A). SECRETS: only in the deployment environment of the process that makes AI calls (the worker), never in
      * git, never in the browser or the mobile app. A provider without a key is not registered: a route that names it uses its fallback. With no
@@ -102,6 +111,12 @@ const envSchema = z
      */
     SENDGRID_API_KEY: emptyToUndefined(z.string().min(20).optional()),
     EMAIL_FROM: emptyToUndefined(z.string().email().optional()),
+    /** Order SMS (phase 216), worker only. All three or nothing. */
+    TWILIO_ACCOUNT_SID: emptyToUndefined(z.string().regex(/^AC[0-9a-fA-F]{32}$/).optional()),
+    TWILIO_AUTH_TOKEN: emptyToUndefined(z.string().min(20).optional()),
+    /** Plan limits are applied only when "true" (phase 228). Off until plans are ready. */
+    BILLING_ENFORCED: emptyToUndefined(z.enum(["true", "false"]).optional()),
+    TWILIO_SENDER: emptyToUndefined(z.string().min(1).max(40).optional()),
     /** Phase 206: the domain of the shop email addresses (docs/20). Empty: email replies stay queued. */
     EMAIL_INBOUND_DOMAIN: emptyToUndefined(z.string().min(3).max(200).optional()),
     /**
