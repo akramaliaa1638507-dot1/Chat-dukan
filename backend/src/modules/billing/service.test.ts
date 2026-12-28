@@ -13,7 +13,7 @@ describe("billing state", () => {
   it("shows voice in minutes, a shop exception wins and 80 percent warns", async () => {
     const s = billingStateSchema.parse(await readBillingState(fake(trial, [{ meter_key: "sms", max_per_period: null }], [{ meter_key: "voice_minute", quantity: 1500 }]), SHOP, true, NOW));
     expect(s.in_force).toBe(true);
-    expect(s.meters.find((m) => m.meter === "voice_minute")).toEqual({ meter: "voice_minute", used: 25, limit: 30, near_limit: true });
+    expect(s.meters.find((m) => m.meter === "voice_minute")).toEqual({ meter: "voice_minute", used: 25, limit: 30, near_limit: true, extra: 0 });
     expect(s.meters.find((m) => m.meter === "sms")?.limit).toBeNull();
     expect(s.meters.find((m) => m.meter === "ai_message")?.limit).toBe(0);
   });

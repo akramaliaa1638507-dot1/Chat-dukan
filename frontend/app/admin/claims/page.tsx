@@ -37,7 +37,7 @@ function Claim({ claim: c }: { claim: AdminClaimList["claims"][number] }) {
   return (
     <li className="rounded border border-slate-200 p-4">
       <p className="font-semibold">{c.shop_name}</p>
-      <p className="mt-1">{t("billing.plan", { name: c.plan_code })} · {t(STATUS[c.status])}</p>
+      <p className="mt-1">{t("billing.plan", { name: c.plan_code ?? c.pack_code ?? "" })} · {t(STATUS[c.status])}</p>
       <p>{t(METHODS[c.method])} · <span dir="ltr">{c.reference}</span> · PKR {c.amount_pkr} · {new Date(c.submitted_at).toLocaleString(i18n.language)}</p>
       {c.note && <p className="mt-1">{c.note}</p>}
       {c.status === "pending" && (

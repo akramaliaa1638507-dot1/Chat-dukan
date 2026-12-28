@@ -45,9 +45,10 @@ export function BillingPanel() {
       {!enforced && <p className="mt-3 rounded bg-slate-100 p-3">{t("billing.notEnforced")}</p>}
       {enforced && !in_force && <p role="alert" className="mt-3 rounded bg-red-50 p-3 text-red-700">{t("billing.stopped")}</p>}
       <ul className="mt-4 space-y-3">
-        {meters.map(({ meter, used, limit, near_limit }) => (
+        {meters.map(({ meter, used, limit, near_limit, extra }) => (
           <li key={meter} className="rounded border border-slate-200 p-4">
             <p className="font-semibold">{t(METERS[meter])}</p>
+            {extra > 0 && <p className="mt-1">{t("billing.extra", { extra })}</p>}
             <p className="mt-1">{limit === null ? t("billing.unlimited", { used }) : limit === 0 ? t("billing.notIncluded") : t("billing.used", { used, limit })}</p>
             {limit !== null && limit > 0 && (
               <>

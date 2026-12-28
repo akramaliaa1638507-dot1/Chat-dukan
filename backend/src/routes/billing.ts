@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { RequestHandler } from "express";
-import { adminBillingResultSchema, adminClaimListSchema, billingManualSchema, adminPlanListSchema, adminPriceListSchema, adminShopPlanListSchema, billingCheckoutSchema, billingManageSchema, billingOffersSchema, billingStateSchema } from "@chatdukan/shared";
+import { adminBillingResultSchema, adminClaimListSchema, adminPackListSchema, billingManualSchema, adminPlanListSchema, adminPriceListSchema, adminShopPlanListSchema, billingCheckoutSchema, billingManageSchema, billingOffersSchema, billingStateSchema } from "@chatdukan/shared";
 import { getAuth } from "../auth/require-auth.js";
 import { getShop, requireShop } from "../identity/middleware.js";
 import type { IdentityStore } from "../identity/store.js";
@@ -42,6 +42,20 @@ export function adminBillingRouter(service: BillingService, limits: { settings: 
   });
   router.post("/plans", limits.settings, async (req, res) => {
     await service.adminSavePlan(getAuth(req).userId, req.body);
+    res.json(saved);
+  });
+  router.get("/usage", limits.settings, async (req, res) => {
+    res.json(billingStateSchema.parse(await service.adminShopUsage(getAuth(req).userId, req.query)));
+  });
+  router.post("/topups", limits.settings, async (req, res) => {
+    await service.adminAddTopup(getAuth(req).userId, req.body);
+    res.json(saved);
+  });
+  router.get("/packs", limits.settings, async (req, res) => {
+    res.json(adminPackListSchema.parse(await manual.adminPacks(getAuth(req).userId)));
+  });
+  router.post("/packs", limits.settings, async (req, res) => {
+    await manual.adminSavePack(getAuth(req).userId, req.body);
     res.json(saved);
   });
   router.get("/claims", limits.settings, async (req, res) => {

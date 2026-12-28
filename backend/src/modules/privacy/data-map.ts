@@ -52,6 +52,7 @@ const ref = (table: string): DataMapEntry => ({
 export const DATA_MAP: readonly DataMapEntry[] = [
   ref("public.countries"),
   ref("public.plans"),
+  { table: "public.usage_topups", subject: "shop", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Prepaid extra units of the shop (phase 241)." },
   { table: "public.subscription_payment_claims", subject: "shop", personal: ["submitted_by", "decided_by"], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Fee payments the owner reports: transaction id and amount, no account numbers (phase 238)." },
   { table: "public.subscriptions", subject: "shop", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Which plan the shop has and until when. No customer data." },
   { table: "public.shop_limit_overrides", subject: "shop", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Our exceptions to a plan for one shop." },
@@ -171,6 +172,7 @@ export const DATA_MAP: readonly DataMapEntry[] = [
   { table: "public.prompt_eval_runs", subject: "none", personal: [], erase: "shop_cascade", retention: { kind: "while_shop_exists" }, note: "Result of testing a prompt version against the fixed evaluation set: counts and scores only." },
   { table: "public.feature_flags", subject: "user", personal: ["updated_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Feature flags set by platform staff (phase 146, migration 59): flag key, scope, on or off. Only the staff user id is personal. Not reachable by any shop." },
   { table: "public.billing_plan_prices", subject: "none", personal: [], erase: "not_personal", retention: { kind: "permanent" }, note: "Which provider price means which plan (phase 233)." },
+  { table: "public.topup_packs", subject: "none", personal: [], erase: "not_personal", retention: { kind: "permanent" }, note: "Top-up packs and prices (phase 242)." },
   { table: "public.billing_events", subject: "shop", personal: [], erase: "not_personal", retention: { kind: "permanent" }, note: "Handled payment provider events: ids and outcome only, kept so none is applied twice (phase 233)." },
   { table: "public.billing_admin_changes", subject: "user", personal: ["changed_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Log of plan, subscription and limit changes by platform staff (phase 230)." },
   { table: "public.feature_flag_changes", subject: "user", personal: ["changed_by"], erase: "user_account_flow", retention: { kind: "permanent" }, note: "Log of feature flag changes by platform staff (phase 148, migration 60): which flag, old and new value, the written reason. Kept as the record of who switched what; only the staff user id is personal. Not reachable by any shop." },

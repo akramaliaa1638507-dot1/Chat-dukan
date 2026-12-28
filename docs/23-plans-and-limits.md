@@ -85,3 +85,34 @@ The phone app only shows the plan and use (phase 232). No buy button, price, pay
 ## Phase 240: staff screen
 
 `/admin/claims`: list, note, approve or reject. Approving needs the box "I saw this money". No menu link, like the other admin screens: open the address.
+
+## Phase 241: prepaid top-up, the base (migration 92)
+
+- When the plan's monthly limit is finished, the extra part is taken from `usage_topups`. No balance: refused as before.
+- The balance works only while the plan is in force. It does not expire (assumption).
+- Staff add units: `POST /v1/admin/billing/topups` (finance, super_admin), logged.
+- Next: 242 top-up packs and buying them with a manual payment; 243 web and phone screens showing the balance.
+
+## Phase 242: top-up packs (migration 93)
+
+- Staff: `GET` and `POST /v1/admin/billing/packs` (code, meter, units, price in PKR, active).
+- Owner: `GET /billing/manual` also lists the packs; `POST` takes `pack_code` instead of `plan_code`, amount = price.
+- Approval adds the units and leaves the subscription alone. Still one open claim per shop.
+- Screens: 243.
+
+## Phase 243: screens for packs and balance
+
+- Owner: the payment form offers plans and packs; a pack's amount is filled in. The usage list shows the extra balance (web and phone).
+- Staff: `/admin/packs`.
+
+## Phase 244: staff screen for shops
+
+`/admin/shops`: search shops; give a plan for N days, set or remove a special limit, add or take back units. A reason is needed. Old 51 split: 244 shops, 245 plans and prices, 246 usage per shop.
+
+## Phase 245: staff screen for plans and prices
+
+`/admin/plans`: add or change a plan (limit per item: a number, "no limit", or empty = not included) and connect a provider price ID. A reason is needed.
+
+## Phase 246: staff see a shop's use (migration 94)
+
+`GET /v1/admin/billing/usage?shop_id=` and the shop's box on `/admin/shops`. `supabase/tests/billing_flow.sql` runs the billing functions with a real shop.

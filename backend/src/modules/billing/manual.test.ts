@@ -17,6 +17,10 @@ describe("manual payment", () => {
     const s = createBillingManualService({ tx: txFailing("never"), instructions: null });
     await expect(s.submit(ID, ID, body)).rejects.toMatchObject({ status: 503 });
   });
+  it("wants a plan or a pack, not both", async () => {
+    const s = createBillingManualService({ tx: txFailing("never"), instructions: "x" });
+    await expect(s.submit(ID, ID, { ...body, pack_code: "sms_100" })).rejects.toMatchObject({ status: 422 });
+  });
   it("refuses a bad transaction id before the database", async () => {
     const s = createBillingManualService({ tx: txFailing("never"), instructions: "x" });
     await expect(s.submit(ID, ID, { ...body, reference: "a b" })).rejects.toMatchObject({ status: 422 });

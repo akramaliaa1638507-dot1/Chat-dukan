@@ -17,7 +17,7 @@ export const billingStateSchema = z.object({
   plan: z.object({ code: z.string(), name: z.string() }).strict().nullable(),
   status: status.nullable(), // null: no subscription, the free trial rules apply
   ends_at: time.nullable(),
-  meters: z.array(z.object({ meter, used: z.number().min(0), limit: max.nullable(), near_limit: z.boolean() }).strict()),
+  meters: z.array(z.object({ meter, used: z.number().min(0), limit: max.nullable(), near_limit: z.boolean(), extra: z.number().min(0) }).strict()),
 }).strict();
 export type BillingState = z.infer<typeof billingStateSchema>;
 
@@ -43,6 +43,7 @@ export const adminOverrideRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set"), shop_id: z.string().uuid(), meter, max: max.nullable(), reason }).strict(),
   z.object({ action: z.literal("clear"), shop_id: z.string().uuid(), meter, reason }).strict(),
 ]);
+export type AdminSubscriptionRequest = z.infer<typeof adminSubscriptionRequestSchema>;
 export const adminBillingResultSchema = z.object({ saved: z.literal(true) }).strict();
 
 /** Phase 235: buying a plan. The provider shows the price on its own payment page. */
@@ -64,19 +65,38 @@ export const adminPriceRequestSchema = z.object({ provider, plan_code: code, pri
 /** Phase 238: paying our fee by hand (EasyPaisa, JazzCash, bank). */
 const method = z.enum(["easypaisa", "jazzcash", "bank"]);
 const claim = z.object({
-  id: z.string().uuid(), plan_code: code, method, reference: z.string(), amount_pkr: z.number().int().positive(),
+  id: z.string().uuid(), plan_code: code.nullable(), pack_code: code.nullable(), method, reference: z.string(), amount_pkr: z.number().int().positive(),
   status: z.enum(["pending", "approved", "rejected"]), note: z.string().nullable(), submitted_at: time,
 }).strict();
 export const billingManualSchema = z.object({
   instructions: z.string().nullable(), // where to send the money; null: paying by hand is not offered
   plans: z.array(z.object({ plan_code: code, name: z.string() }).strict()),
+  packs: z.array(z.object({ pack_code: code, meter, units: z.number().int().positive(), price_pkr: z.number().int().positive() }).strict()),
   claims: z.array(claim),
 }).strict();
 export type BillingManual = z.infer<typeof billingManualSchema>;
 export const billingClaimRequestSchema = z.object({
-  plan_code: code, method, reference: z.string().trim().regex(/^[A-Za-z0-9-]{4,60}$/), amount_pkr: z.number().int().min(1).max(100_000_000),
-}).strict();
+  // Exactly one of the two. For a pack the amount must be the pack's price.
+  plan_code: code.optional(), pack_code: code.optional(), method, reference: z.string().trim().regex(/^[A-Za-z0-9-]{4,60}$/), amount_pkr: z.number().int().min(1).max(100_000_000),
+}).strict().refine((v) => (v.plan_code === undefined) !== (v.pack_code === undefined), { message: "choose a plan or a pack", path: ["plan_code"] });
 export type BillingClaimRequest = z.infer<typeof billingClaimRequestSchema>;
 export const adminClaimListSchema = z.object({ claims: z.array(claim.extend({ shop_id: z.string().uuid(), shop_name: z.string() }).strict()) }).strict();
 export type AdminClaimList = z.infer<typeof adminClaimListSchema>;
 export const adminClaimDecisionSchema = z.object({ claim_id: z.string().uuid(), approve: z.boolean(), note: reason }).strict();
+
+/** Phase 241: staff add prepaid units (minutes for voice); a negative number takes them back. */
+export const adminTopupRequestSchema = z.object({ shop_id: z.string().uuid(), meter, units: z.number().int().min(-1_000_000).max(1_000_000).refine((n) => n !== 0), reason }).strict();
+
+/** Phase 242: top-up packs, entered by staff. units: minutes for voice. */
+const pack = z.object({ code, meter, units: z.number().int().min(1).max(1_000_000), price_pkr: z.number().int().min(1).max(100_000_000), active: z.boolean() }).strict();
+export const adminPackListSchema = z.object({ packs: z.array(pack) }).strict();
+export type AdminPackList = z.infer<typeof adminPackListSchema>;
+export const adminPackSaveRequestSchema = pack.extend({ reason }).strict();
+export type AdminPackSave = z.infer<typeof adminPackSaveRequestSchema>;
+export type AdminOverrideRequest = z.infer<typeof adminOverrideRequestSchema>;
+export type AdminTopupRequest = z.infer<typeof adminTopupRequestSchema>;
+export type AdminPlanSave = z.infer<typeof adminPlanSaveRequestSchema>;
+export type AdminPriceRequest = z.infer<typeof adminPriceRequestSchema>;
+
+/** Phase 246: staff see one shop's use. Same shape as the shop's own view. */
+export const adminShopUsageQuerySchema = z.object({ shop_id: z.string().uuid() }).strict();

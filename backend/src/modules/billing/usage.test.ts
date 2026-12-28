@@ -30,6 +30,20 @@ describe("usage", () => {
     expect(await usageGate((fn) => fn(voice(60)), input)).toBe(true);
     expect(await usageGate((fn) => fn(voice(61)), input)).toBe(false);
   });
+  it("takes only the part above the limit from the prepaid balance", async () => {
+    const spent: unknown[] = [];
+    const withBalance = {
+      query: async (sql: string, params?: unknown[]) => {
+        if (sql.startsWith("update public.usage_topups")) {
+          spent.push(params?.[2]);
+          return { rows: [], rowCount: 1 };
+        }
+        return db({ usedAfter: 7 }).query(sql, params);
+      },
+    } as unknown as Queryable;
+    await expect(consumeUsage(withBalance, { shopId: "s", meter: "sms", quantity: 3, key: "t", nowMs: Date.parse("2027-01-02") })).resolves.toBeUndefined();
+    expect(spent).toEqual([2]);
+  });
   it("stops after the trial and counts a key once", async () => {
     await expect(use(db({ trialEnds: "2027-01-01" }))).rejects.toThrow("no_plan");
     await expect(use(db({ seen: true, usedAfter: 99 }))).resolves.toBeUndefined();

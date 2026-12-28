@@ -2,7 +2,9 @@ import {
   adminOverrideRequestSchema,
   adminPlanSaveRequestSchema,
   adminShopPlanQuerySchema,
+  adminShopUsageQuerySchema,
   adminSubscriptionRequestSchema,
+  adminTopupRequestSchema,
   METER_KEYS,
   type AdminPlanList,
   type AdminShopPlanList,
@@ -20,10 +22,12 @@ export interface BillingService {
   adminShops(userId: string, query: unknown): Promise<AdminShopPlanList>;
   adminSetSubscription(userId: string, body: unknown): Promise<void>;
   adminSetOverride(userId: string, body: unknown): Promise<void>;
+  adminAddTopup(userId: string, body: unknown): Promise<void>;
+  adminShopUsage(userId: string, query: unknown): Promise<BillingState>;
 }
 
 const down = () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured"));
-export const unavailableBillingService: BillingService = { state: down, adminPlans: down, adminSavePlan: down, adminShops: down, adminSetSubscription: down, adminSetOverride: down };
+export const unavailableBillingService: BillingService = { state: down, adminPlans: down, adminSavePlan: down, adminShops: down, adminSetSubscription: down, adminSetOverride: down, adminAddTopup: down, adminShopUsage: down };
 
 type PlanRow = { code: string; name: string; limits: Limits; status: SubscriptionStatus | null; grace_until: Date | string | null; period_start: Date | string; period_end: Date | string | null; trial_ends: Date | string | null };
 type ShopRow = { shop_id: string; shop_name: string; created_at: Date | string; plan_code: string | null; status: SubscriptionStatus | null; current_period_start: Date | string | null; current_period_end: Date | string | null; grace_until: Date | string | null; overrides: Limits };
@@ -48,15 +52,27 @@ export async function readBillingState(q: Queryable, shopId: string, enforced: b
   );
   const plan = rows[0];
   if (!plan) return { enforced, in_force: false, plan: null, status: null, ends_at: null, meters: [] };
-  const inForce = plan.status === null
-    ? plan.trial_ends !== null && nowMs < new Date(plan.trial_ends).getTime()
-    : planInForce({ status: plan.status, graceUntilMs: plan.grace_until === null ? null : new Date(plan.grace_until).getTime(), periodEndMs: plan.period_end === null ? null : new Date(plan.period_end).getTime() }, nowMs);
 
   const overrides = await q.query<{ meter_key: MeterKey; max_per_period: number | null }>("select meter_key, max_per_period from public.shop_limit_overrides where shop_id = $1", [shopId]);
   const used = await q.query<{ meter_key: MeterKey; quantity: number }>("select meter_key, quantity from public.usage_rollups where shop_id = $1 and period_start = $2", [shopId, plan.period_start]);
-  const own: Limits = Object.fromEntries(overrides.rows.map((r) => [r.meter_key, r.max_per_period]));
-  const counted = new Map(used.rows.map((r) => [r.meter_key, r.quantity]));
+  const topups = await q.query<{ meter_key: MeterKey; balance?: number }>("select meter_key, balance from public.usage_topups where shop_id = $1", [shopId]);
+  return buildBillingState(
+    plan,
+    Object.fromEntries(overrides.rows.map((r) => [r.meter_key, r.max_per_period])),
+    Object.fromEntries(used.rows.map((r) => [r.meter_key, r.quantity])),
+    Object.fromEntries(topups.rows.map((r) => [r.meter_key, r.balance ?? 0])),
+    enforced,
+    nowMs,
+  );
+}
 
+type Counts = Partial<Record<MeterKey, number>>;
+
+/** The one calculation behind the shop's own view and the staff view. */
+function buildBillingState(plan: Omit<PlanRow, "period_start">, own: Limits, counted: Counts, extra: Counts, enforced: boolean, nowMs: number): BillingState {
+  const inForce = plan.status === null
+    ? plan.trial_ends !== null && nowMs < new Date(plan.trial_ends).getTime()
+    : planInForce({ status: plan.status, graceUntilMs: plan.grace_until === null ? null : new Date(plan.grace_until).getTime(), periodEndMs: plan.period_end === null ? null : new Date(plan.period_end).getTime() }, nowMs);
   return {
     enforced,
     in_force: inForce,
@@ -65,10 +81,11 @@ export async function readBillingState(q: Queryable, shopId: string, enforced: b
     ends_at: iso(plan.status === null ? plan.trial_ends : plan.period_end),
     meters: METER_KEYS.map((meter) => {
       const limit = limitFor(plan.limits, own, meter);
-      const raw = counted.get(meter) ?? 0;
+      const raw = counted[meter] ?? 0;
       // Voice is stored in seconds; the limit is in minutes.
       const amount = meter === "voice_minute" ? Math.ceil((raw / 60) * 10) / 10 : raw;
-      return { meter, used: amount, limit, near_limit: nearLimit(amount, limit) };
+      const left = extra[meter] ?? 0;
+      return { meter, used: amount, limit, near_limit: nearLimit(amount, limit), extra: meter === "voice_minute" ? Math.floor((left / 60) * 10) / 10 : left };
     }),
   };
 }
@@ -102,6 +119,19 @@ export function createBillingService(deps: { tx: Pick<TxRunner, "inShopTx" | "in
     async adminSetSubscription(userId, body) {
       const s = parse(adminSubscriptionRequestSchema, body);
       await admin(userId, (q) => q.query("select private.admin_set_subscription($1, $2, $3, $4, $5, $6, $7)", [s.shop_id, s.plan_code, s.status, s.current_period_start, s.current_period_end, s.grace_until, s.reason]));
+    },
+    async adminShopUsage(userId, query) {
+      const { shop_id } = parse(adminShopUsageQuerySchema, query);
+      return admin(userId, async (q) => {
+        const { rows } = await q.query<Omit<PlanRow, "period_start"> & { overrides: Limits; used: Counts; extra: Counts }>("select * from private.admin_shop_usage($1)", [shop_id]);
+        const r = rows[0];
+        if (!r) return { enforced, in_force: false, plan: null, status: null, ends_at: null, meters: [] };
+        return buildBillingState(r, r.overrides, r.used, r.extra, enforced, now());
+      });
+    },
+    async adminAddTopup(userId, body) {
+      const top = parse(adminTopupRequestSchema, body);
+      await admin(userId, (q) => q.query("select private.admin_add_topup($1, $2, $3, $4)", [top.shop_id, top.meter, top.units, top.reason]));
     },
     async adminSetOverride(userId, body) {
       const o = parse(adminOverrideRequestSchema, body);

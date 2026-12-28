@@ -51,7 +51,13 @@ export async function consumeUsage(q: Queryable, input: { shopId: string; meter:
   // Voice is counted in SECONDS; the plan's number is in minutes (phase 229).
   const cap = meter === "voice_minute" && limit !== null ? limit * 60 : limit;
   const decision = decideUsage({ inForce, limit: cap, used, quantity });
-  if (!decision.allowed) throw new UsageRefused(decision.reason);
+  if (decision.allowed) return;
+  if (decision.reason !== "limit_reached" || cap === null) throw new UsageRefused(decision.reason);
+
+  // Phase 241: the part above the plan's limit comes out of the prepaid balance, or the whole call is refused.
+  const over = Math.min(quantity, used + quantity - cap);
+  const paid = await q.query("update public.usage_topups set balance = balance - $3 where shop_id = $1 and meter_key = $2 and balance >= $3", [shopId, meter, over]);
+  if ((paid.rowCount ?? 0) !== 1) throw new UsageRefused("limit_reached");
 }
 
 type InTx = <T>(fn: (q: Queryable) => Promise<T>) => Promise<T>;

@@ -36,6 +36,7 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.shop_limit_overrides", kind: "tenant", clientRead: false },
   { name: "public.subscriptions", kind: "tenant", clientRead: false },
   { name: "public.subscription_payment_claims", kind: "tenant", clientRead: false },
+  { name: "public.usage_topups", kind: "tenant", clientRead: false },
   { name: "public.usage_records", kind: "tenant", clientRead: false },
   { name: "public.usage_rollups", kind: "tenant", clientRead: false },
   { name: "public.currencies", kind: "reference", clientRead: true },
@@ -167,6 +168,7 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.billing_admin_changes", kind: "platform", clientRead: false },
   { name: "public.billing_plan_prices", kind: "platform", clientRead: false },
   { name: "public.billing_events", kind: "platform", clientRead: false },
+  { name: "public.topup_packs", kind: "platform", clientRead: false },
   // Phase 159: account deletion requests (the person, the 14 day wait, the choices per shop). Closed to every role; only the four definer functions of migration 61 touch it.
   { name: "private.account_deletion_requests", kind: "platform", clientRead: false },
   // Phase 89 (old 33D-1): hand-entered platform costs and the stored Company AI reports. Closed to every backend role; the report job writes through three worker-only functions.
@@ -384,6 +386,10 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "billing.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.read" },
   { file: "billing.ts", method: "GET", path: "/manual", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.manage" },
   { file: "billing.ts", method: "POST", path: "/manual", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.manage" },
+  { file: "billing.ts", method: "GET", path: "/usage", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "POST", path: "/topups", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "GET", path: "/packs", mount: "/v1/admin/billing", scope: "user" },
+  { file: "billing.ts", method: "POST", path: "/packs", mount: "/v1/admin/billing", scope: "user" },
   { file: "billing.ts", method: "GET", path: "/claims", mount: "/v1/admin/billing", scope: "user" },
   { file: "billing.ts", method: "POST", path: "/claims", mount: "/v1/admin/billing", scope: "user" },
   { file: "billing.ts", method: "GET", path: "/offers", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.read" },

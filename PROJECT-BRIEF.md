@@ -8,10 +8,17 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-28, after phase 240.
+Updated: 2026-12-28, after phase 246.
 
 - OWNER RULE (2026-12-27): no mockups any more. The owner approves every future screen mockup in advance: build the screen directly, do not show a mockup and do not wait for approval. This replaces every older "mockup first" line in this file and in docs/. Screen changes the owner asks for are made after he sees the screen.
 - CI: everything up to and including PHASE 215 PASSED on GitHub (PR #38, all jobs green, 2026-12-27). Owner's decision: further CI runs happen when all the work is complete. "NOT run" notes for 215 and earlier in older lines below are history. Real accounts and devices are still untested.
+- Last finished: PHASE 246 (item 578; MIGRATION 94 `20270126120000_admin_shop_usage.sql`): staff see a shop's use; SQL test of the whole billing flow. NOT run: 241 to 246; run CI next.
+- Before that: PHASE 245 (item 577; NO MIGRATION): staff screen `/admin/plans`. Next: 246 usage per shop. NOT run: 241 to 245.
+- Before that: PHASE 244 (item 576; NO MIGRATION): staff screen `/admin/shops` (old 51, part 1 of 3). Next: 245 plans and prices screen, 246 usage per shop. NOT run: 241 to 244.
+- Before that: PHASE 243 (item 575; NO MIGRATION): screens for packs and balance. Old 50 is written (241 to 243). Next: run CI; then old 51. NOT run: 241 to 243.
+- Before that: PHASE 242 (item 574; MIGRATION 93 `20270125120000_topup_packs.sql`): top-up packs bought by manual payment, API only. Next: 243 web screens. NOT run: 241, 242.
+- Before that: PHASE 241 (item 573; MIGRATION 92 `20270124120000_usage_topups.sql`): prepaid extra units (old 50, part 1 of 3). Next: 242 packs and buying, 243 screens. NOT run: 241.
+- CI run #230 (2026-12-28, after the fix): all jobs green, so 216 to 240 pass CI (not tried with real Paddle, on a phone, or live).
 - CI run #229 (2026-12-28): failed in one typecheck line (meta-chat/receive.test.ts) and 12 backend tests (test rate limit too low for the new routes; webhook route list). Fixed, not yet re-run. Mobile and web typecheck passed.
 - Last finished: PHASE 240 (item 572; NO MIGRATION): staff screen `/admin/claims`. Old 49 is written for manual payment; a Pakistani gateway is NOT chosen. Next: run CI on 216 to 240. NOT run: everything of 216 to 240.
 - Before that: PHASE 239 (item 571; NO MIGRATION): web owner screen for manual fee payment. Next: 240 admin screen (approve claims). NOT run: everything of 216 to 239.
@@ -545,7 +552,7 @@ Build order note (owner decision, revision 4): phase numbers are identifiers, no
 | 47 | Plans, limits, usage records, entitlements. Updated: meter `assistant_run` (if D3 default accepted) | B W M | Pending |
 | 48 | Subscriptions through a payment provider (Paddle first; was Lemon Squeezy): phases 233 to 237 | B W M | 233 to 237 written, not run |
 | 49 | Pakistani gateway and EasyPaisa manual approval for our fees | B W M | Manual part 238 to 240 written; gateway pending |
-| 50 | Prepaid balance, top-ups, usage billing | B W M | Pending |
+| 50 | Prepaid balance, top-ups, usage billing | B W M | 241 to 243 written, not run |
 | 51 | Admin panel: merchants, plans, usage. Updated: `admin_users` roles with `platform_ai.*`, AI kill switches and budgets | B W | Pending |
 | 52 | Admin: support tools, suspend and enable, failed jobs, audited impersonation. Updated: platform approval inbox, agent run history | B W | Pending |
 | 53 | Observability: Pino logs, Sentry, metrics, alerts, per-tenant usage. Updated: per-scope and per-agent AI metrics and alerts | B | Pending |
@@ -1077,6 +1084,12 @@ Notes:
 
 ## 10. Phase log
 
+- Phase 246: staff usage view, migration 94. Not run (see CHANGES-phase-246.md).
+- Phase 245: staff plans and prices screen. Not run (see CHANGES-phase-245.md).
+- Phase 244: staff shops screen. Not run (see CHANGES-phase-244.md).
+- Phase 243: pack and balance screens. Not run (see CHANGES-phase-243.md).
+- Phase 242: top-up packs, migration 93. Not run (see CHANGES-phase-242.md).
+- Phase 241: prepaid top-up base, migration 92. Not run (see CHANGES-phase-241.md).
 - Phase 240: staff approval screen. Not run (see CHANGES-phase-240.md).
 - Phase 239: web owner screen for manual payment. Not run (see CHANGES-phase-239.md).
 - Phase 238: manual fee payment API, migration 91. Not run (see CHANGES-phase-238.md).
@@ -1425,3 +1438,15 @@ Notes:
 571. Claude, 2026-12-28: phase 239 after owner wrote "Next".
 
 572. Claude, 2026-12-28: phase 240 after owner wrote "Next".
+
+573. Owner, 2026-12-28: showed CI #230 green and wrote "Next". Units that do not expire are Claude's assumption.
+
+574. Claude, 2026-12-28: phase 242 after owner wrote "Next".
+
+575. Claude, 2026-12-28: phase 243 after owner wrote "Next".
+
+576. Claude, 2026-12-28: phase 244 after owner wrote "Next".
+
+577. Claude, 2026-12-28: phase 245 after owner wrote "Next".
+
+578. Claude, 2026-12-28: phase 246 after owner wrote "Next".

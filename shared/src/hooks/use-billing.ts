@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BillingClaimRequest } from "../billing.js";
-import { getBillingManage, getBillingOffers, startBillingCheckout, getBillingState, getBillingManual, submitBillingClaim, getAdminClaims, decideAdminClaim } from "../api/billing-endpoints.js";
+import type { AdminPackSave, AdminPlanSave, AdminPriceRequest, BillingClaimRequest } from "../billing.js";
+import { getBillingManage, getBillingOffers, startBillingCheckout, getBillingState, getBillingManual, submitBillingClaim, getAdminClaims, decideAdminClaim, getAdminPacks, saveAdminPack, getAdminPlans, getAdminShopPlans, changeAdminShop, type AdminShopChange, saveAdminPlan, getAdminPrices, saveAdminPrice, getAdminShopUsage } from "../api/billing-endpoints.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
@@ -58,4 +58,74 @@ export function useDecideAdminClaim() {
     mutationFn: (input: { claim_id: string; approve: boolean; note: string }) => decideAdminClaim(client, input),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["me", user?.id ?? null, "admin", "claims"] }),
   });
+}
+
+export function useAdminPacks() {
+  const client = useApiClient();
+  const { status, user } = useAuth();
+  return useQuery({ queryKey: ["me", user?.id ?? null, "admin", "packs"] as const, queryFn: () => getAdminPacks(client), enabled: status === "signedIn", retry: false });
+}
+
+export function useSaveAdminPack() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: (input: AdminPackSave) => saveAdminPack(client, input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["me", user?.id ?? null, "admin", "packs"] }),
+  });
+}
+
+export function useAdminPlans() {
+  const client = useApiClient();
+  const { status, user } = useAuth();
+  return useQuery({ queryKey: ["me", user?.id ?? null, "admin", "plans"] as const, queryFn: () => getAdminPlans(client), enabled: status === "signedIn", retry: false });
+}
+
+export function useAdminShopPlans(search: string) {
+  const client = useApiClient();
+  const { status, user } = useAuth();
+  return useQuery({ queryKey: ["me", user?.id ?? null, "admin", "shop-plans", search] as const, queryFn: () => getAdminShopPlans(client, search), enabled: status === "signedIn", retry: false });
+}
+
+export function useChangeAdminShop() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: (change: AdminShopChange) => changeAdminShop(client, change),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["me", user?.id ?? null, "admin", "shop-plans"] }),
+  });
+}
+
+export function useSaveAdminPlan() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: (input: AdminPlanSave) => saveAdminPlan(client, input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["me", user?.id ?? null, "admin", "plans"] }),
+  });
+}
+
+export function useAdminPrices() {
+  const client = useApiClient();
+  const { status, user } = useAuth();
+  return useQuery({ queryKey: ["me", user?.id ?? null, "admin", "prices"] as const, queryFn: () => getAdminPrices(client), enabled: status === "signedIn", retry: false });
+}
+
+export function useSaveAdminPrice() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: (input: AdminPriceRequest) => saveAdminPrice(client, input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["me", user?.id ?? null, "admin", "prices"] }),
+  });
+}
+
+export function useAdminShopUsage(shopId: string) {
+  const client = useApiClient();
+  const { status, user } = useAuth();
+  return useQuery({ queryKey: ["me", user?.id ?? null, "admin", "shop-plans", "usage", shopId] as const, queryFn: () => getAdminShopUsage(client, shopId), enabled: status === "signedIn", retry: false });
 }
