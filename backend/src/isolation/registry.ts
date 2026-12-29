@@ -161,6 +161,7 @@ export const TABLES: readonly TableEntry[] = [
   { name: "private.outbox_events", kind: "tenant", clientRead: false },
   // Our staff. Closed to every backend role; the admin panel (phases 51, 52) gets its own role.
   { name: "private.admin_users", kind: "platform", clientRead: false },
+  { name: "private.ai_fx_rates", kind: "platform", clientRead: false },
   // Phase 146 (old 54): feature flags. Closed to every role; the backend and the worker read all rows through one definer function; nobody writes until phase 148.
   { name: "public.feature_flags", kind: "platform", clientRead: false },
   // Phase 148: the append-only log of flag changes. Closed to every role; written only by the two admin write functions of migration 60.
@@ -403,6 +404,8 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "client-errors.ts", method: "POST", path: "/report", mount: "/v1/client-errors", scope: "user" },
   { file: "admin-ai-setup.ts", method: "GET", path: "/agent", mount: "/v1/admin/ai-setup", scope: "user" },
   { file: "admin-ai-setup.ts", method: "POST", path: "/agent", mount: "/v1/admin/ai-setup", scope: "user" },
+  { file: "admin-ai-setup.ts", method: "GET", path: "/rates", mount: "/v1/admin/ai-setup", scope: "user" },
+  { file: "admin-ai-setup.ts", method: "POST", path: "/rates", mount: "/v1/admin/ai-setup", scope: "user" },
   { file: "admin-ai-setup.ts", method: "GET", path: "/models", mount: "/v1/admin/ai-setup", scope: "user" },
   { file: "admin-ai-setup.ts", method: "POST", path: "/models", mount: "/v1/admin/ai-setup", scope: "user" },
   { file: "admin-ai-setup.ts", method: "POST", path: "/routes", mount: "/v1/admin/ai-setup", scope: "user" },

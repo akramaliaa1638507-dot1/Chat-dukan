@@ -1,6 +1,6 @@
 import {
-  adminAiSetupSchema, adminPlatformAgentSchema, adminPromptDetailSchema, adminPromptListSchema, adminPromptSavedSchema,
-  type AdminAiSetup, type AdminPlatformAgent, type AdminPlatformAgentRequest, type AdminPromptDetail, type AdminPromptList,
+  adminAiSetupSchema, adminFxRatesSchema, adminPlatformAgentSchema, adminPromptDetailSchema, adminPromptListSchema, adminPromptSavedSchema,
+  type AdminAiSetup, type AdminFxRateRequest, type AdminFxRates, type AdminPlatformAgent, type AdminPlatformAgentRequest, type AdminPromptDetail, type AdminPromptList,
 } from "../admin-ai-setup.js";
 import type { adminAiModelRequestSchema, adminAiRouteRequestSchema, adminPromptChangeSchema, adminPromptCreateSchema } from "../admin-ai-setup.js";
 import { adminBillingResultSchema } from "../billing.js";
@@ -38,4 +38,10 @@ export function getAdminPlatformAgent(client: ApiClient): Promise<AdminPlatformA
 }
 export function setAdminPlatformAgent(client: ApiClient, body: AdminPlatformAgentRequest) {
   return client.post(`${BASE}/agent`, body, adminBillingResultSchema);
+}
+export function getAdminFxRates(client: ApiClient): Promise<AdminFxRates> {
+  return client.get(`${BASE}/rates`, adminFxRatesSchema);
+}
+export function setAdminFxRate(client: ApiClient, body: AdminFxRateRequest) {
+  return client.post(`${BASE}/rates`, body, adminBillingResultSchema);
 }

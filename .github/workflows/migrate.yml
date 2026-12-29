@@ -1,0 +1,39 @@
+name: Migrate database
+
+# Run by hand (Actions tab, Migrate database, Run workflow). Applies supabase/migrations of the chosen branch to the
+# real database. "check" only lists what would be applied and changes nothing. Needs the repository secret SUPABASE_DB_URL:
+# the SESSION POOLER connection string (port 5432) of the postgres user, password percent-encoded.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = change nothing, apply = write to the real database"
+        type: choice
+        options: [check, apply]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-database
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Check the secret
+        run: test -n "$SUPABASE_DB_URL" || { echo "::error::Secret SUPABASE_DB_URL is missing"; exit 1; }
+      - name: List pending migrations
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
+      - name: Apply migrations
+        if: inputs.mode == 'apply'
+        run: yes | supabase db push --db-url "$SUPABASE_DB_URL"

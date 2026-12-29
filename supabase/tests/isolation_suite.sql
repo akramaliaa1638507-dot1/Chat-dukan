@@ -57,6 +57,7 @@ insert into iso_registry (table_name, kind, client_read) values
   ('public.billing_events', 'platform', false),
   ('public.topup_packs', 'platform', false),
   ('private.health_alert_sends', 'platform', false),
+  ('private.ai_fx_rates', 'platform', false),
   ('private.account_deletion_requests', 'platform', false),
   ('public.ai_runs', 'tenant', false),
   ('public.ai_agent_runs', 'tenant', false),

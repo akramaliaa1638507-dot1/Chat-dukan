@@ -1033,6 +1033,10 @@ export const en = {
     enable: "Enable shop",
   },
   adminAiSetup: {
+    rates: "Exchange rate",
+    ratesNote: "Enter model prices in USD. A shop with another currency needs a rate here, and you must keep it up to date.",
+    perUsd: "1 USD equals",
+    saveRate: "Save rate",
     agent: "Company AI",
     agentOn: "On. Instruction checks can run.",
     agentOff: "Off. No instruction can be checked.",
