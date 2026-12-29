@@ -8,9 +8,17 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-29, after phase 266.
+Updated: 2026-12-29, after phase 270.
 
-- Last finished: PHASE 266 (item 600; MIGRATION 107 `20270208120000_platform_prompts.sql`): shared prompts, part 1: staff functions and the worker evaluation. Choice A (owner gave no preference). CI was green before this phase (run #237, owner screenshot). NOT run: 266. Next: 267 admin routes for prompts, models and routes; 268 web screen.
+- Last finished: PHASE 270 (item 604; MIGRATION 109 `20270210120000_admin_ai_platform_agent.sql`): on/off switch for the platform agent on `/admin/ai-setup` (it was seeded disabled, so no shared prompt could be checked). CI run #243 (269): all jobs green in owner screenshot, `ci-ok` still queued. NOT run: 270.
+
+- Last finished: PHASE 269 (item 603; NO MIGRATION): the `authFailures` block no longer stops valid tokens (bad or missing ones get 429). Closes the OPEN point of 268. NOT run: vitest, typecheck, lint, CI for 268 and 269.
+
+- Last finished: PHASE 268 (item 602; NO MIGRATION): web screen `/admin/ai-setup`; CI run #241 fix (isolation test hit the `authFailures` limit). NOT run: vitest, typecheck, lint, build, CI. Next: CI run, then set up model, route, prompt rows and the provider key. OPEN: `authFailures` can block valid users behind a shared IP.
+
+- Last finished: PHASE 267 (item 601; MIGRATION 108 `20270209120000_admin_ai_setup.sql`): admin routes `/v1/admin/ai-setup` for models, routes and shared prompts. CI was green before this phase (run #239, owner screenshot). NOT run: 267. Next: 268 web screen.
+
+- Earlier: PHASE 266 (item 600; MIGRATION 107 `20270208120000_platform_prompts.sql`): shared prompts, part 1: staff functions and the worker evaluation. Choice A (owner gave no preference). CI was green before this phase (run #237, owner screenshot). NOT run: 266. Next: 267 admin routes for prompts, models and routes; 268 web screen.
 
 - Earlier: CI FIX (item 599; MIGRATION 106 `20270207120000_health_alerts_dedupe.sql`), from the first real CI run after 247: unused import in `routes/support-access.ts`; health alert SQL with a repeated code; `ai/customer-chat` missing from `ALLOWED_MOUNTS`; `ai/customer-chat` and `support-access` marked NOT_WIRED in the isolation HTTP test (their tenant read there is not tested); non UUID ids in `customer-chat.test.ts`. NOT run yet: CI. Phase 266 still waits for the owner (blocker below).
 
@@ -1508,3 +1516,4 @@ Notes:
 - Phase 265 (2026-12-29): no-budget warning. Report: CHANGES-phase-265.md.
 599. Claude, 2026-12-29: CI fix after the owner sent the red CI log and then the latest next-migration ZIP. Not counted as a phase; 266 stays reserved for the prompt blocker.
 600. Claude, 2026-12-29: phase 266. Owner wrote "Next start", then gave no preference on A or B; Claude took A.
+601. Claude, 2026-12-29: phase 267 after owner wrote "Next". Roles and the /v1/admin/ai-setup address are Claude's choices.
