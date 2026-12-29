@@ -8,8 +8,9 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-29, after phase 271.
+Updated: 2026-12-29, after phase 272.
 
+- Last finished: PHASE 272 (item 607; NO MIGRATION): manual workflow `.github/workflows/migrate.yml` ("Migrate database": check, then apply) so the owner can update the real database from his phone. Needs secret `SUPABASE_DB_URL` (session pooler). NOT run. CI ok after the 271 fix (owner). The owner thinks the real database has no migrations yet. Next: run check, then apply, then backend role logins, then the AI set-up.
 - Last finished: PHASE 271 (item 605; MIGRATION 110 `20270211120000_ai_fx_rates.sql`): exchange rate, so a PKR shop can use USD model prices (before: every call `currency_mismatch`). Claude chose this over USD budgets; the owner left the choice. CI green for 270 (owner). NOT run: 271. Owner: do not mention CI unless really needed.
 - Phase 271 fix (item 606, 2026-12-29): the CI test `privacy/data-map.guard.test.ts` failed because `private.ai_fx_rates` was missing in `privacy/data-map.ts`. Added. No migration. Not run after the fix.
 
