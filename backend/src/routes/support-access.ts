@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { RequestHandler } from "express";
-import { adminSupportViewSchema, supportAccessRequestSchema, supportAccessStateSchema } from "@chatdukan/shared";
+import { supportAccessRequestSchema, supportAccessStateSchema } from "@chatdukan/shared";
 import { getAuth } from "../auth/require-auth.js";
 import { getShop, requireShop } from "../identity/middleware.js";
 import type { IdentityStore } from "../identity/store.js";

@@ -18,20 +18,24 @@ const make = (budget = false) => {
   return { s: createCustomerChatService({ tx }), writes };
 };
 
+// The audit writer refuses anything but a UUID.
+const U = "11111111-1111-4111-8111-111111111111";
+const S = "22222222-2222-4222-8222-222222222222";
+
 describe("customer chat switch", () => {
   it("is off until the shop turns it on; repeats write nothing", async () => {
     const { s, writes } = make();
-    expect(await s.get("u", "s")).toEqual({ enabled: false, budget_set: false });
-    await s.set("u", "s", false);
+    expect(await s.get(U, S)).toEqual({ enabled: false, budget_set: false });
+    await s.set(U, S, false);
     expect(writes).toEqual([]);
-    await s.set("u", "s", true);
-    await s.set("u", "s", true);
-    await s.set("u", "s", false);
+    await s.set(U, S, true);
+    await s.set(U, S, true);
+    await s.set(U, S, false);
     expect(writes).toEqual(["active", "disabled"]);
-    expect(await s.get("u", "s")).toEqual({ enabled: false, budget_set: false });
+    expect(await s.get(U, S)).toEqual({ enabled: false, budget_set: false });
   });
 
   it("says whether a budget exists (phase 265)", async () => {
-    expect(await make(true).s.get("u", "s")).toEqual({ enabled: false, budget_set: true });
+    expect(await make(true).s.get(U, S)).toEqual({ enabled: false, budget_set: true });
   });
 });

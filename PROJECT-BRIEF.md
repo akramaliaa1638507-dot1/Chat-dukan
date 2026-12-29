@@ -8,7 +8,9 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-29, after phase 265.
+Updated: 2026-12-29, after the CI fix that followed phase 265.
+
+- Last finished: CI FIX (item 599; MIGRATION 106 `20270207120000_health_alerts_dedupe.sql`), from the first real CI run after 247: unused import in `routes/support-access.ts`; health alert SQL with a repeated code; `ai/customer-chat` missing from `ALLOWED_MOUNTS`; `ai/customer-chat` and `support-access` marked NOT_WIRED in the isolation HTTP test (their tenant read there is not tested); non UUID ids in `customer-chat.test.ts`. NOT run yet: CI. Phase 266 still waits for the owner (blocker below).
 
 - BLOCKER found before phase 266 (item 598): a gateway prompt call needs an active SHARED (platform) prompt, and no code creates, evaluates, approves or activates one; `ai_models` and `ai_routes` also have no screen or route. So AI customer replies cannot work. Phase 266 WAITS for the owner: (A, recommended) real evaluation of platform prompts plus admin screen, about 3 phases (266 database and evaluation, 267 admin routes, 268 web; admin is web only); (B) a manual approval without evaluation, clearly labelled, about 1 phase. Never insert a made-up passed evaluation run.
 
@@ -1502,3 +1504,4 @@ Notes:
 - Phase 263 (2026-12-29): offline type check of web, phone and shared. No code change. Report: CHANGES-phase-263.md.
 - Phase 264 (2026-12-29): customer AI reply switch. Report: CHANGES-phase-264.md.
 - Phase 265 (2026-12-29): no-budget warning. Report: CHANGES-phase-265.md.
+599. Claude, 2026-12-29: CI fix after the owner sent the red CI log and then the latest next-migration ZIP. Not counted as a phase; 266 stays reserved for the prompt blocker.
