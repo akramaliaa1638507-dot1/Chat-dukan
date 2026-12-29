@@ -65,7 +65,7 @@ describe("telegram module (phases 165 and 166)", () => {
   it("phase 168: the worker registers the send handler only with the credential key, with retries", () => {
     const w = readFileSync(resolve(dir, "../../worker.ts"), "utf8");
     expect(w).toMatch(/\.\.\.\(keyRing\s*\?\s*\[\{ eventType: TELEGRAM_SEND_EVENT, retry: \{ maxAttempts: 5/);
-    expect(w).toContain("createTelegramSendHandler({ repo: pgSendRepo, client: createTelegramClient(), credentials: pgCredentialStore(tx, keyRing) })");
+    expect(w).toContain("createTelegramSendHandler({ repo: pgSendRepo, client: createTelegramClient(), credentials: pgCredentialStore(tx, keyRing), gate: channelGate })");
   });
   it("phase 168: the send handler never logs or stores the token or the text", () => {
     const h = src("send.ts");

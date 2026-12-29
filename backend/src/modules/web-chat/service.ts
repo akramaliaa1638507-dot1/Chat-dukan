@@ -3,6 +3,7 @@ import type { PublicChatConfig, PublicChatMessages, PublicChatSendRequest, Publi
 import { writeAudit } from "../../audit/audit-log.js";
 import type { TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
+import type { ChannelGate } from "../feature-flags/channel-gate.js";
 import type { Policy } from "../../ratelimit/limiter.js";
 import { InboundError } from "../conversations/inbound.js";
 import type { InboundService } from "../conversations/inbound.js";
@@ -52,6 +53,8 @@ export function createPublicWebChatService(deps: {
   /** Counted per shop: the whole widget of one shop cannot flood its inbox, whatever the visitors do. */
   shopPolicy: Policy;
   secret: string;
+  /** Phase 259: off = no new visitor session and no new message. Reading old messages stays. */
+  gate?: ChannelGate;
 }): PublicWebChatService {
   const { tx, repo, conversations, inbound, limiter, shopPolicy, secret } = deps;
 
@@ -68,6 +71,10 @@ export function createPublicWebChatService(deps: {
     return visitor;
   }
 
+  async function requireOn(shopId: string): Promise<void> {
+    if (deps.gate && !(await deps.gate.isOn(shopId, "web_chat"))) throw new HttpError(503, "channel_off", "This chat is switched off for now");
+  }
+
   return {
     async config(slug) {
       const shop = await resolve(slug);
@@ -76,6 +83,7 @@ export function createPublicWebChatService(deps: {
 
     async session(slug) {
       const shop = await resolve(slug);
+      await requireOn(shop.shop_id);
       return { token: issueVisitorToken(secret, shop.shop_id) };
     },
 
@@ -83,6 +91,7 @@ export function createPublicWebChatService(deps: {
       const shop = await resolve(slug);
       const visitorId = visitorOf(shop.shop_id, token);
       if (!(await limiter.check(shopPolicy, shop.shop_id)).allowed) throw new HttpError(429, "rate_limited", "Too many messages, try again in a moment");
+      await requireOn(shop.shop_id);
       let result: Awaited<ReturnType<InboundService["recordInbound"]>>;
       try {
         result = await inbound.recordInbound(shop.shop_id, {

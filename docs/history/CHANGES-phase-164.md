@@ -1,0 +1,4 @@
+# Phase 164: account deletion screens (no migration, no route). NOT RUN (syntax parse only).
+New: shared/src/{account-deletion-flow,account-deletion-flow.test}.ts, shared/src/api/account-deletion-endpoints.ts, shared/src/hooks/use-account-deletion.ts, frontend/app/{account-deletion-panel,deletion-gate}.tsx, frontend/app/delete-account/page.tsx, mobile/src/components/{account-deletion-panel,deletion-gate}.tsx, backend/src/account-deletion-screens.guard.test.ts
+Changed: shared/src/{index.ts,api/index.ts,hooks/index.ts,i18n/resources/en.ts,i18n/resources/ur.ts}, frontend/app/{access-gate.tsx,dashboard/account/page.tsx}, mobile/src/components/{access-gate,mobile-shell}.tsx, scripts/store/preflight.mjs, docs/12-store-publishing.md, docs/13-account-deletion.md, PROJECT-BRIEF.md, this file.
+Preflight RUN: S6 is gone (4 blockers left: S1 twice, S2, S3).

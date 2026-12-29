@@ -7,6 +7,7 @@ import { createMetaSendHandler } from "./modules/meta-chat/send.js";
 import { withOrderSms } from "./modules/sms/handler.js";
 import { createTwilioSmsSender } from "./modules/sms/twilio.js";
 import { createEmailSendHandler } from "./modules/email/send.js";
+import { createChannelGate, gatedHandler } from "./modules/feature-flags/channel-gate.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { loadConfig } from "./config.js";
 import { assertRlsEnforced, createPool, createTxRunner } from "./db/pool.js";
@@ -92,6 +93,7 @@ import { IMAGE_ANALYZE_EVENT, IMAGE_MAX_ATTEMPTS, createAnalyzeHandler, imageAna
 import { VOICE_MAX_ATTEMPTS, VOICE_TRANSCRIBE_EVENT, createTranscribeHandler, pgVoiceReads, voiceTranscribeEvent } from "./modules/ai/voice/index.js";
 
 import { usageGate } from "./modules/billing/usage.js";
+import { startErrorReporting } from "./observability/start.js";
 
 /**
  * The worker: the second service of the same code (docs/03 section 11). It runs the dispatcher, the job queue workers and the cron
@@ -99,6 +101,7 @@ import { usageGate } from "./modules/billing/usage.js";
  */
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
+const errorReporter = startErrorReporting(config, logger);
 
 if (!config.WORKER_DATABASE_URL) {
   logger.fatal("WORKER_DATABASE_URL is not set: the worker cannot start");
@@ -176,6 +179,8 @@ const pushSender = createExpoSender(config.EXPO_ACCESS_TOKEN ? { accessToken: co
 // evaluation of prompt versions (phase 25C, below); the agent runtime (phase 33A) comes later and receives it from here too.
 const aiAdapters = adaptersFromConfig(config);
 const planUsage = config.BILLING_ENFORCED === "true" ? { usage: usageGate } : {};
+/** Phase 259/260: the channel switches, asked by the send handlers. */
+const channelGate = createChannelGate({ tx, flags: createFeatureFlagsService({ tx }) });
 const aiGateway = createAiGateway(pgGatewayPorts({ tx, flags: createFeatureFlagsService({ tx }), disabledScopes: config.AI_DISABLED_SCOPES, rates: { shopPerMinute: config.AI_SHOP_CALLS_PER_MINUTE, conversationPerHour: config.AI_CONVERSATION_CALLS_PER_HOUR, pauseAfterRefusals: config.AI_AUTO_PAUSE_REFUSALS } }), {
   adapters: createAdapterRegistry(aiAdapters),
   breaker: createCircuitBreaker(),
@@ -192,17 +197,17 @@ const outboxHandlers = createOutboxHandlerRegistry(withOrderSms([
   ...orderEventAckHandlers,
   // Phase 195: read a connected WooCommerce store. Needs the credential key; without it rows stay queued.
   ...(keyRing
-    ? [{ eventType: WOOCOMMERCE_IMPORT_EVENT, retry: { maxAttempts: 8, baseSeconds: 60, capSeconds: 1800 }, handler: createWooCommerceImportHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) }) }]
+    ? [{ eventType: WOOCOMMERCE_IMPORT_EVENT, retry: { maxAttempts: 8, baseSeconds: 60, capSeconds: 1800 }, handler: gatedHandler(channelGate, "woocommerce", createWooCommerceImportHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) })) }]
     : []),
   // Phase 196: one changed product, and creating the webhooks in the store.
   ...(keyRing
     ? [
-        { eventType: WOOCOMMERCE_PRODUCT_EVENT, retry: { maxAttempts: 6, baseSeconds: 30, capSeconds: 900 }, handler: createWooCommerceProductHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) }) },
-        { eventType: WOOCOMMERCE_REGISTER_EVENT, retry: { maxAttempts: 6, baseSeconds: 60, capSeconds: 1800 }, handler: createWooCommerceRegisterHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing), publicApiUrl: config.PUBLIC_API_URL ?? null }) },
+        { eventType: WOOCOMMERCE_PRODUCT_EVENT, retry: { maxAttempts: 6, baseSeconds: 30, capSeconds: 900 }, handler: gatedHandler(channelGate, "woocommerce", createWooCommerceProductHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) })) },
+        { eventType: WOOCOMMERCE_REGISTER_EVENT, retry: { maxAttempts: 6, baseSeconds: 60, capSeconds: 1800 }, handler: gatedHandler(channelGate, "woocommerce", createWooCommerceRegisterHandler({ client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing), publicApiUrl: config.PUBLIC_API_URL ?? null })) },
       ]
     : []),
   // Phase 190: an accepted order of a shop with a connected Shopify store is created there; other shops: nothing happens.
-  { eventType: "order.accepted", retry: { maxAttempts: 8, baseSeconds: 30, capSeconds: 900 }, handler: combineOutboxHandlers(createShopifyExportHandler(keyRing && config.SHOPIFY_CLIENT_ID && config.SHOPIFY_CLIENT_SECRET ? { client: createShopifyClient(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } } : null, createStockOps(pgInventoryRepo)), createWooCommerceExportHandler(keyRing ? { client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) } : null, createStockOps(pgInventoryRepo))) },
+  { eventType: "order.accepted", retry: { maxAttempts: 8, baseSeconds: 30, capSeconds: 900 }, handler: combineOutboxHandlers(gatedHandler(channelGate, "shopify", createShopifyExportHandler(keyRing && config.SHOPIFY_CLIENT_ID && config.SHOPIFY_CLIENT_SECRET ? { client: createShopifyClient(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } } : null, createStockOps(pgInventoryRepo))), gatedHandler(channelGate, "woocommerce", createWooCommerceExportHandler(keyRing ? { client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) } : null, createStockOps(pgInventoryRepo)))) },
   // Phase 118 and 119: `delivery.requested` and `delivery.failed` are acknowledged; the other four make the order move (fulfilling, stock sold, completed) and confirm the cash on delivery payment.
   ...deliveryEventAckHandlers,
   // Phase 174: a merchant's retry, cancel and cash record of a courier job.
@@ -227,15 +232,15 @@ const outboxHandlers = createOutboxHandlerRegistry(withOrderSms([
   // Phase 114: `order.cancelled` first cancels the waiting payments (phase 109), then opens refund requests for the money already paid. One handler per event type, so both run here.
   ...paymentEventHandlers(paymentsService).map((e) => (e.eventType === ORDER_CANCELLED_EVENT ? { ...e, handler: combineOutboxHandlers(combineOutboxHandlers(combineOutboxHandlers(e.handler, createOrderCancelledRefundHandler(createRefundsService({ tx, repo: pgRefundsRepo }))), createShopifyCancelHandler(keyRing && config.SHOPIFY_CLIENT_ID && config.SHOPIFY_CLIENT_SECRET ? { client: createShopifyClient(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } } : null)), createWooCommerceCancelHandler(keyRing ? { client: createWooCommerceClient(safeGet), credentials: pgCredentialStore(tx, keyRing) } : null)) } : e)),
   ...(meta && keyRing
-    ? [{ eventType: WHATSAPP_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createWhatsAppSendHandler({ repo: pgSendRepo, graph: meta.graph, credentials: pgCredentialStore(tx, keyRing) }) }]
+    ? [{ eventType: WHATSAPP_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createWhatsAppSendHandler({ repo: pgSendRepo, graph: meta.graph, credentials: pgCredentialStore(tx, keyRing), gate: channelGate }) }]
     : []),
   // Phase 168: replies on a shop's own Telegram bot. Needs the credential key (the bot token is stored encrypted); without it replies stay queued.
   ...(keyRing
-    ? [{ eventType: TELEGRAM_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createTelegramSendHandler({ repo: pgSendRepo, client: createTelegramClient(), credentials: pgCredentialStore(tx, keyRing) }) }]
+    ? [{ eventType: TELEGRAM_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createTelegramSendHandler({ repo: pgSendRepo, client: createTelegramClient(), credentials: pgCredentialStore(tx, keyRing), gate: channelGate }) }]
     : []),
   // Phase 222: Messenger and Instagram replies. Needs the credential key and the Graph version.
   ...(keyRing && config.META_GRAPH_VERSION
-    ? [{ eventType: META_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createMetaSendHandler({ repo: pgSendRepo, client: createMetaClient({ version: config.META_GRAPH_VERSION }), credentials: pgCredentialStore(tx, keyRing) }) }]
+    ? [{ eventType: META_SEND_EVENT, retry: { maxAttempts: 5, baseSeconds: 15, capSeconds: 600 }, handler: createMetaSendHandler({ repo: pgSendRepo, client: createMetaClient({ version: config.META_GRAPH_VERSION }), credentials: pgCredentialStore(tx, keyRing), gate: channelGate }) }]
     : []),
   // Phase 206: merchant replies by email. Without the key or the domain they stay queued.
   ...(config.SENDGRID_API_KEY && config.EMAIL_INBOUND_DOMAIN
@@ -243,11 +248,11 @@ const outboxHandlers = createOutboxHandlerRegistry(withOrderSms([
     : []),
   // Phase 201: the order sheet in Google. Needs the Google app and the credential key; without them rows stay queued.
   ...(keyRing && config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
-    ? [{ eventType: GOOGLE_SHEETS_SYNC_EVENT, retry: { maxAttempts: 5, baseSeconds: 30, capSeconds: 900 }, handler: createSheetsSyncHandler({ api: createGoogleSheetsApi(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } }) }]
+    ? [{ eventType: GOOGLE_SHEETS_SYNC_EVENT, retry: { maxAttempts: 5, baseSeconds: 30, capSeconds: 900 }, handler: gatedHandler(channelGate, "google_sheets", createSheetsSyncHandler({ api: createGoogleSheetsApi(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } })) }]
     : []),
   // Phase 186: the first import of a connected Shopify store. Needs the app and the credential key; without them rows stay queued.
   ...(keyRing && config.SHOPIFY_CLIENT_ID && config.SHOPIFY_CLIENT_SECRET
-    ? [{ eventType: SHOPIFY_IMPORT_EVENT, retry: { maxAttempts: 8, baseSeconds: 30, capSeconds: 900 }, handler: createShopifyImportHandler({ client: createShopifyClient(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } }) }]
+    ? [{ eventType: SHOPIFY_IMPORT_EVENT, retry: { maxAttempts: 8, baseSeconds: 30, capSeconds: 900 }, handler: gatedHandler(channelGate, "shopify", createShopifyImportHandler({ client: createShopifyClient(), credentials: pgCredentialStore(tx, keyRing), app: { clientId: config.SHOPIFY_CLIENT_ID, clientSecret: config.SHOPIFY_CLIENT_SECRET } })) }]
     : []),
   // Phase 23-1: the in app notification of a stored customer message. It needs no outside service, so it is always registered.
   { eventType: NOTIFY_MESSAGE_EVENT, handler: createNotifyMessageHandler({ repo: pgNotificationsRepo }) },
@@ -297,12 +302,13 @@ registerCatalogPriceTools(toolRegistry);
 
 const runtime = createJobRuntime({
   tx,
+  ...(errorReporter ? { report: (err: unknown, tags: Parameters<typeof errorReporter.capture>[1]) => void errorReporter.capture(err, tags) } : {}),
   queue: createPgBossQueue({ connectionString: config.WORKER_DATABASE_URL, logger }),
   outbox,
   inbox,
   outboxHandlers,
   webhookHandlers,
-  maintenance: createMaintenance({ tx, repo: pgMaintenanceRepo, accountErase: { repo: pgAccountEraseRepo, authAdmin: config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY ? createSupabaseAuthAdmin({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY }) : null }, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets }, proposals: { shopsWithStale: pgShopsWithStaleProposals, portFor: pgSweepPort }, platformReports: { repo: createPlatformJobRepo(tx), source: createRoleScopedSource(tx), store: createReportStore(tx), narrator: createNarrator({ gateway: aiGateway }), email: emailSender, ownerEmail: config.PLATFORM_OWNER_EMAIL ?? null, aiDisabled: config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("platform") }, ...(mediaStorage ? { media: { repo: pgMediaRepo, storage: mediaStorage } } : {}) }),
+  maintenance: createMaintenance({ platformPromptEval: { gateway: aiGateway, tasks: evalTaskFor, agentId: () => createPlatformJobRepo(tx).agentId(), aiDisabled: config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("platform") }, healthAlert: { email: emailSender, ownerEmail: config.PLATFORM_OWNER_EMAIL ?? null }, tx, repo: pgMaintenanceRepo, accountErase: { repo: pgAccountEraseRepo, authAdmin: config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY ? createSupabaseAuthAdmin({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY }) : null }, stock: createStockOps(pgInventoryRepo), inbox, outbox, deadLetters, keyRing, retention: { repo: pgPrivacyRepo, targets: retentionTargets }, proposals: { shopsWithStale: pgShopsWithStaleProposals, portFor: pgSweepPort }, platformReports: { repo: createPlatformJobRepo(tx), source: createRoleScopedSource(tx), store: createReportStore(tx), narrator: createNarrator({ gateway: aiGateway }), email: emailSender, ownerEmail: config.PLATFORM_OWNER_EMAIL ?? null, aiDisabled: config.AI_DISABLED_SCOPES.includes("all") || config.AI_DISABLED_SCOPES.includes("platform") }, ...(mediaStorage ? { media: { repo: pgMediaRepo, storage: mediaStorage } } : {}) }),
   logger,
   aiBlocked,
   // Phase 163: a closed or suspended shop runs no job (the AI, WhatsApp in and out, everything).

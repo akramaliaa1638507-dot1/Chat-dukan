@@ -20,10 +20,11 @@ function setup(opts: { dbError?: unknown } = {}) {
   };
   const repo: LimitsRepo = {
     currency: async () => "PKR",
-    listBudgets: async () => [{ id: ROW, agent_kind: "customer_chat", period: "day", limit_micros: "5000000", max_run_micros: 1000000, max_steps: 5, spent_micros: "250" }],
+    listBudgets: async () => [{ id: ROW, agent_kind: "customer_chat", period: "day", limit_micros: "5000000", max_run_micros: 1000000, max_steps: 5, spent_micros: "250", staff_limit_micros: "6000000", staff_max_run_micros: "2000000", staff_max_steps: 8 }],
     upsertBudget: async (_q, _s, b) => { if (opts.dbError) throw opts.dbError; calls.push(`upsertBudget ${b.agentKind} ${b.period} ${b.limit}`); return { id: ROW }; },
     budgetBefore: async () => ({ limit_micros: "100", max_run_micros: "10", max_steps: 3 }),
     listSwitches: async () => [{ id: ROW, agent_kind: null, state: "blocked", reason: "test", set_at: new Date("2026-11-21T10:00:00Z") }],
+    staffStopped: async () => true,
     switchBefore: async () => null,
     upsertSwitch: async (_q, _s, b) => { calls.push(`upsertSwitch ${b.agentKind} ${b.state} ${b.userId}`); return { id: ROW }; },
     usageByKind: async () => [{ agent_kind: "customer_chat", runs: "3", cost_micro: "900", input_tokens: "100", output_tokens: "50" }, { agent_kind: "merchant_assistant", runs: 1, cost_micro: 100, input_tokens: 10, output_tokens: 5 }],
@@ -49,7 +50,8 @@ describe("limits service", () => {
     const { svc } = setup();
     const l = await svc.listBudgets(USER, SHOP);
     expect(l.currency).toBe("PKR");
-    expect(l.budgets[0]).toMatchObject({ limit_micros: 5000000, spent_micros: 250 });
+    expect(l.budgets[0]).toMatchObject({ limit_micros: 5000000, spent_micros: 250, ceiling: { limit_micros: 6000000, max_run_micros: 2000000, max_steps: 8 } });
+    expect((await svc.listSwitches(USER, SHOP)).staff_stopped).toBe(true);
   });
 
   it("setting a budget runs in one shop transaction and writes one audit row without the shop id in the body", async () => {

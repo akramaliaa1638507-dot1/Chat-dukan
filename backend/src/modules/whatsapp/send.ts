@@ -1,6 +1,7 @@
 import { whatsAppWindow } from "@chatdukan/shared";
 import { PermanentJobError, RetryLaterError } from "../../jobs/errors.js";
 import type { OutboxHandler } from "../../jobs/registry.js";
+import type { ChannelGate } from "../feature-flags/channel-gate.js";
 import type { CredentialStore } from "../../secrets/credentials.js";
 import { GraphError } from "../whatsapp-connection/graph.js";
 import type { GraphClient } from "../whatsapp-connection/graph.js";
@@ -21,7 +22,7 @@ import type { SendRepo } from "./send-repo.js";
  * A message that is no longer `queued` (already sent, failed or edited by a retry) is left alone. Known gap (brief item 213): if the worker
  * dies between steps 3 and 5 the retry sends the text again, because Meta's send call has no way to say "this is a repeat".
  */
-export function createWhatsAppSendHandler(deps: { repo: SendRepo; graph: GraphClient; credentials: CredentialStore; now?: () => Date }): OutboxHandler {
+export function createWhatsAppSendHandler(deps: { repo: SendRepo; graph: GraphClient; credentials: CredentialStore; now?: () => Date; gate?: ChannelGate }): OutboxHandler {
   const { repo, graph, credentials } = deps;
   const now = deps.now ?? (() => new Date());
 
@@ -41,6 +42,9 @@ export function createWhatsAppSendHandler(deps: { repo: SendRepo; graph: GraphCl
       await ctx.inTx((q) => repo.markFailed(q, ctx.shopId, messageId, reason));
       ctx.logger.info({ reason }, "whatsapp reply failed without being sent");
     };
+
+    // Phase 259: WhatsApp switched off by platform staff. Final, so nothing goes out late when it is switched on again.
+    if (deps.gate && !(await deps.gate.isOn(ctx.shopId, "whatsapp"))) return fail("channel_off");
 
     const isTemplate = job.content_type === "template";
     if (isTemplate) {

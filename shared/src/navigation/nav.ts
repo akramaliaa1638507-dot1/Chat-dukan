@@ -36,6 +36,7 @@ export const NAV_KEYS = [
   "ai_limits",
   "billing",
   "privacy",
+  "support_access",
   "account",
 ] as const;
 export type NavKey = (typeof NAV_KEYS)[number];
@@ -95,6 +96,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "ai_limits", labelKey: "nav.ai_limits", path: `${DASHBOARD_ROOT}/ai-limits`, group: "manage", permission: "ai.manage", available: true, duringSetup: false, phase: "33-3A", platforms: ["web", "mobile"] },
   { key: "billing", labelKey: "nav.billing", path: `${DASHBOARD_ROOT}/billing`, group: "manage", permission: "billing.read", available: true, duringSetup: false, phase: "231", platforms: ["web", "mobile"] },
   { key: "privacy", labelKey: "nav.privacy", path: `${DASHBOARD_ROOT}/privacy`, group: "manage", permission: "privacy.manage", available: true, duringSetup: false, phase: "9", platforms: ["web"] },
+  { key: "support_access", labelKey: "nav.support_access", path: `${DASHBOARD_ROOT}/support-access`, group: "manage", permission: "privacy.manage", available: true, duringSetup: false, phase: "252", platforms: ["web", "mobile"] },
   { key: "account", labelKey: "nav.account", path: `${DASHBOARD_ROOT}/account`, group: "account", available: true, duringSetup: true, phase: "5", platforms: ["web", "mobile"] },
 ];
 

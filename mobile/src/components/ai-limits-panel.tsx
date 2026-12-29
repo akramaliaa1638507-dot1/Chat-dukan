@@ -95,6 +95,7 @@ function AiLimits({ shop }: { shop: ShopMembership }) {
 
       <View className="gap-3">
         <Text className="text-lg font-semibold text-slate-900">{t("aiLimits.switchesTitle")}</Text>
+        {switches.data.staff_stopped ? <ErrorText>{t("aiLimits.staffStopped")}</ErrorText> : null}
         {wholePaused ? <Text className="text-sm text-slate-900">{t("aiLimits.pausedWhole")}</Text> : null}
         {views.map((v) => (
           <View key={v.target} className="gap-1 rounded border border-slate-200 p-3">
@@ -129,6 +130,7 @@ function AiLimits({ shop }: { shop: ShopMembership }) {
             <Text className="text-sm font-medium text-slate-900">{kindName(b.agent_kind)}, {t(`aiLimits.period.${b.period}`)}</Text>
             <Text className="text-sm text-slate-900">{t("aiLimits.spent")}: {money(b.spent_micros)} / {t("aiLimits.limit")}: {money(b.limit_micros)}</Text>
             <Text className="text-sm text-slate-900">{t("aiLimits.perCall")}: {money(b.max_run_micros)}. {t("aiLimits.steps")}: {b.max_steps}</Text>
+            {b.ceiling ? <Text className="text-sm text-slate-600">{t("aiLimits.ceiling", { amount: money(b.ceiling.limit_micros), perCall: money(b.ceiling.max_run_micros), steps: b.ceiling.max_steps })}</Text> : null}
             <Btn label={t("aiLimits.edit")} onPress={() => edit(b)} />
           </View>
         ))}

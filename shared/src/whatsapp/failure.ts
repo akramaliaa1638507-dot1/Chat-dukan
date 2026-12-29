@@ -4,7 +4,7 @@
  * `meta_<digits>` (Meta's own error number from a status report) or `meta_error`. This file only turns that code into the key of a
  * sentence both screens translate, so web and mobile say the same thing. The code is never shown raw except Meta's number.
  */
-const OWN_REASONS = ["window_closed", "not_connected", "no_credential", "rejected", "template_not_approved", "unsupported_content",
+const OWN_REASONS = ["window_closed", "not_connected", "no_credential", "rejected", "template_not_approved", "unsupported_content", "channel_off",
   // Telegram (phase 169): written by modules/telegram/send.ts. Own codes so the sentence does not name WhatsApp.
   "bot_blocked", "chat_not_found", "bad_token", "telegram_not_connected", "telegram_no_credential", "telegram_rejected"] as const;
 

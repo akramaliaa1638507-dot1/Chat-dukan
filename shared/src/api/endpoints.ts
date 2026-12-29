@@ -42,6 +42,7 @@ import type { ConvertRecommendationRequest, RecommendationResponse } from "../ai
 import { followupDoneResponseSchema, listFollowupsResponseSchema } from "../ai-followups/api.js";
 import { listAiNotesResponseSchema } from "../ai-notes/api.js";
 import { assistantSetupSchema } from "../ai-setup/api.js";
+import { customerChatSchema, type CustomerChatSetting, type SetCustomerChat } from "../ai-setup/customer-chat.js";
 import type { AssistantSetupResponse, SetAssistantRequest } from "../ai-setup/api.js";
 import { deliveryHistoryResponseSchema, deliverySchema, listDeliveriesResponseSchema, openDeliveryResponseSchema, recordCashResponseSchema } from "../deliveries/api.js";
 import type { AssignDeliveryRequest, CancelDeliveryRequest, DeliveryHistoryResponse, DeliveryResponse, FailDeliveryRequest, ListDeliveriesResponse, OpenDeliveryRequest, OpenDeliveryResponse, RecordCashRequest, RecordCashResponse, StepDeliveryRequest } from "../deliveries/api.js";
@@ -434,6 +435,14 @@ export function setAssistant(client: ApiClient, shopId: string, body: SetAssista
 }
 export function setAssistantTool(client: ApiClient, shopId: string, toolKey: string, enabled: boolean, limits?: Readonly<Record<string, number>>): Promise<AssistantSetupResponse> {
   return client.put(`${assistantSetupBase(shopId)}/tools/${encodeURIComponent(toolKey)}`, limits ? { enabled, limits } : { enabled }, assistantSetupSchema);
+}
+
+const customerChatPath = (shopId: string) => `/v1/shops/${encodeURIComponent(shopId)}/ai/customer-chat`;
+export function getCustomerChat(client: ApiClient, shopId: string): Promise<CustomerChatSetting> {
+  return client.get(customerChatPath(shopId), customerChatSchema);
+}
+export function setCustomerChat(client: ApiClient, shopId: string, body: SetCustomerChat): Promise<CustomerChatSetting> {
+  return client.put(customerChatPath(shopId), body, customerChatSchema);
 }
 
 // ---------------------------------------------------------------- refunds (phase 128)

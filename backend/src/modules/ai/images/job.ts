@@ -75,7 +75,7 @@ export function createAnalyzeHandler(deps: AnalyzeDeps): OutboxHandler {
       const mime = (m.mime ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
       const size = Number(m.size_bytes);
       if (!deps.storage || m.media_id === null || m.file_state !== "stored" || m.storage_path === null || !SENDABLE_MIMES.includes(mime) || !(size > 0 && size <= IMAGE_MAX_BYTES)) return { kind: "unreadable" };
-      const agentId = await deps.agents.agentOf(q, shopId, "customer_chat");
+      const agentId = await deps.agents.agentOf(q, shopId, "customer_chat", true);
       if (agentId === null) return { kind: "unreadable" };
       return { kind: "analyze", agentId, mediaId: m.media_id, storagePath: m.storage_path, mime, caption: captionOf(m.text) };
     });

@@ -8,7 +8,38 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-28, after phase 246.
+Updated: 2026-12-29, after phase 266.
+
+- Last finished: PHASE 266 (item 600; MIGRATION 107 `20270208120000_platform_prompts.sql`): shared prompts, part 1: staff functions and the worker evaluation. Choice A (owner gave no preference). CI was green before this phase (run #237, owner screenshot). NOT run: 266. Next: 267 admin routes for prompts, models and routes; 268 web screen.
+
+- Earlier: CI FIX (item 599; MIGRATION 106 `20270207120000_health_alerts_dedupe.sql`), from the first real CI run after 247: unused import in `routes/support-access.ts`; health alert SQL with a repeated code; `ai/customer-chat` missing from `ALLOWED_MOUNTS`; `ai/customer-chat` and `support-access` marked NOT_WIRED in the isolation HTTP test (their tenant read there is not tested); non UUID ids in `customer-chat.test.ts`. NOT run yet: CI. Phase 266 still waits for the owner (blocker below).
+
+- Blocker of item 598 (no path for shared prompts): choice A taken, phases 266 to 268. AI customer replies still cannot work until 268 and the set-up are done.
+
+- Last finished: PHASE 265 (item 597; NO MIGRATION): the customer reply switch warns when the shop has no `customer_chat` budget (without one every call is refused). NOT run: tests, SQL, build, CI. Next: CI run.
+
+- Last finished: PHASE 264 (item 596; NO MIGRATION): switch for AI replies to customers (API, web, phone; closes item 300 part 1); reply paths now require an active `customer_chat` agent. NOT run: vitest, SQL, isolation, build, CI. Still by hand before replies work: model, route and prompt rows, provider key. Next: CI run.
+
+- Last finished: PHASE 263 (item 595; NO MIGRATION, NO CODE CHANGE): offline type check of web, phone and shared with stand-ins for outside libraries; no real error found, zod shapes NOT checked. Next: the owner runs CI (docs/07) and sends the first red job's log. Do not add more offline check phases.
+
+- Last finished: PHASE 262 (item 594; NO MIGRATION): checked phases 247 to 261 offline; fixed three guard tests that would fail CI (unregistered admin mounts, old admin SQL rule, Telegram wiring line). NOT run: CI, lint, migrations, SQL tests, web and mobile typecheck and build. Next: CI run.
+
+- Last finished: PHASE 261 (item 593; NO MIGRATION): switches for Shopify, WooCommerce and Google Sheets; FIXED the phase 259 WhatsApp send switch, which had been wired to the wrong handler. NOT run: 247 to 261. Next: CI run.
+- Last finished: PHASE 260 (item 592; NO MIGRATION): switches for Telegram, Messenger and Instagram. NOT run: 247 to 260. Next: 261 the same for Shopify, WooCommerce and Google Sheets. CI run first.
+- Last finished: PHASE 259 (item 591; MIGRATION 105 `20270206120000_shop_country_for_flags.sql`): the flags `channel.whatsapp.enabled` and `channel.web_chat.enabled` are now enforced. Old 54 was built in 146 to 149; other integrations have no flag yet (proposal for 260). NOT run: 247 to 259. CI run first.
+- Last finished: PHASE 258 (item 590; MIGRATION 104 `20270205120000_admin_ai_usage.sql`): AI figures on `/admin/ai-usage`. Old 53 is written. NOT run: 247 to 258. Next: CI run first, then the next pending row of section 8 (53A to 53D are proposed for after launch; say which and the split before building).
+- Last finished: PHASE 257 (item 589; NO MIGRATION): web and phone crash reports through `POST /v1/client-errors/report` to Sentry. NOT run: 247 to 257. Next: 258 AI metrics and per shop usage (ends old 53). CI run advised first.
+- Last finished: PHASE 256 (item 588; NO MIGRATION): request logs and server error reports to Sentry (`SENTRY_DSN`, no SDK, no message text). NOT run: 247 to 256. Next: 257 web and phone error reports, then 258 AI metrics and per shop usage. CI run advised first.
+- Last finished: PHASE 255 (item 587; MIGRATION 103 `20270204120000_health_alerts.sql`): the worker emails health alerts to `PLATFORM_OWNER_EMAIL`, at most once in 3 hours per check. NOT run: 247 to 255. Next: 256 request logs and error reporting (Sentry), then 257 AI metrics and per shop usage. CI run advised first.
+- Last finished: PHASE 254 (item 586; MIGRATION 102 `20270203120000_admin_health.sql`): health alerts on `/admin/health` (old 53, first of four phases). NOT run: 247 to 254. Next: 255 alert email to staff; then 256 request logs and error reporting, 257 AI metrics and per shop usage. CI run advised first.
+- CI OK UP TO PHASE 246: phase 246 was pushed (next-migration) and merged into main (PR #39, commit f3070ec); CI run #233 on main: Success, ci-ok passed. This replaces every older "NOT run" note for 246 and earlier. Real accounts, Paddle and devices are still untested.
+- Last finished: PHASE 253 (item 585; MIGRATION 101 `20270202120000_admin_ai_runs.sql`): agent run history on `/admin/runs`. The platform approval inbox moved to 53C (nothing can create platform proposals yet). Old 52 is written. NOT run: 247 to 253. Next: CI run, then old 53 observability (say the split first).
+- Before that: PHASE 252 (item 584; MIGRATION 100 `20270201120000_support_access.sql`): owner-granted, read-only support view. NOT run: 247 to 252. Next: 253 approval inbox.
+- Before that: PHASE 251 (item 583; MIGRATION 99 `20270131120000_admin_dead_jobs.sql`): failed jobs on `/admin/jobs`, retry with a log. NOT run: 247 to 251. Next: 252 audited support view.
+- Before that: PHASE 250 (item 582; MIGRATION 98 `20270130120000_admin_shop_suspend.sql`): suspend and enable a shop. Old 52 is split: 250 this, 251 failed jobs, 252 audited support view, 253 approval inbox, 254 agent run history. NOT run: 247 to 250.
+- Before that: PHASE 249 (item 581; MIGRATION 97 `20270129120000_admin_company_ai_budget.sql`): company AI budget on `/admin/ai`. Old 51 is written. NOT run: 247 to 249. Next: CI run, then old 52 (say the split first).
+- Before that: PHASE 248 (item 580; MIGRATION 96 `20270128120000_admin_ai_ceiling.sql`): a staff budget is a ceiling for the shop owner; the owner sees a staff AI stop (web and phone). NOT run: 247, 248. Next: 249 company AI budget screen (the last gap of old 51), then old 52.
+- Before that: PHASE 247 (item 579; MIGRATION 95 `20270127120000_admin_ai_controls.sql`): staff AI switches, shop hold and shop budgets (`/admin/ai`). NOT run: 247.
 
 - OWNER RULE (2026-12-27): no mockups any more. The owner approves every future screen mockup in advance: build the screen directly, do not show a mockup and do not wait for approval. This replaces every older "mockup first" line in this file and in docs/. Screen changes the owner asks for are made after he sees the screen.
 - CI: everything up to and including PHASE 215 PASSED on GitHub (PR #38, all jobs green, 2026-12-27). Owner's decision: further CI runs happen when all the work is complete. "NOT run" notes for 215 and earlier in older lines below are history. Real accounts and devices are still untested.
@@ -553,14 +584,14 @@ Build order note (owner decision, revision 4): phase numbers are identifiers, no
 | 48 | Subscriptions through a payment provider (Paddle first; was Lemon Squeezy): phases 233 to 237 | B W M | 233 to 237 written, not run |
 | 49 | Pakistani gateway and EasyPaisa manual approval for our fees | B W M | Manual part 238 to 240 written; gateway pending |
 | 50 | Prepaid balance, top-ups, usage billing | B W M | 241 to 243 written, not run |
-| 51 | Admin panel: merchants, plans, usage. Updated: `admin_users` roles with `platform_ai.*`, AI kill switches and budgets | B W | Pending |
-| 52 | Admin: support tools, suspend and enable, failed jobs, audited impersonation. Updated: platform approval inbox, agent run history | B W | Pending |
-| 53 | Observability: Pino logs, Sentry, metrics, alerts, per-tenant usage. Updated: per-scope and per-agent AI metrics and alerts | B | Pending |
+| 51 | Admin panel: merchants, plans, usage. Updated: `admin_users` roles with `platform_ai.*`, AI kill switches and budgets | B W | 244 to 249 written; 247 to 249 not run |
+| 52 | Admin: support tools, suspend and enable, failed jobs, audited impersonation. Updated: platform approval inbox, agent run history | B W | 250 to 253 written, not run; approval inbox moved to 53C |
+| 53 | Observability: Pino logs, Sentry, metrics, alerts, per-tenant usage. Updated: per-scope and per-agent AI metrics and alerts | B | 254 to 258 written, not run |
 | 53A | NEW. Platform data layer: remaining `platform_ops` views, `platform_agg` job, aggregation thresholds and re-identification tests (docs/05 section 9.3) | B | Pending (proposal: after launch) |
 | 53B | NEW. Company AI: interactive chat, extended reporting and drafting (levels 0 and 1) in the admin panel, builds on 33D, web only | B W | Pending (proposal: after launch) |
 | 53C | NEW. Company AI: approved automation (levels 2 and 3), all outward actions as proposals | B W | Pending (after launch) |
 | 53D | NEW. Controlled self-improvement for both systems: proposals, evaluation, human approval, versioning, rollback | B W | Pending (after launch) |
-| 54 | Server-side feature flags per integration and country. Updated: `ai.merchant_assistant.enabled`, `ai.company_assistant.enabled` | B W | Pending |
+| 54 | Server-side feature flags per integration and country. Updated: `ai.merchant_assistant.enabled`, `ai.company_assistant.enabled` | B W | 146 to 149, 259 to 261 written, not run |
 | 55 | Load tests (k6) and security review. Updated: agent red-team checklist | B W M | Pending |
 | 56 | Backups, restore drill, runbooks. Updated: AI runbooks (runaway cost, agent cross-scope leak, bad prompt rollback) | B | Pending |
 | 57 | Pakistan launch checklist (company, terms, privacy, tax, Meta verification) | docs | Pending |
@@ -1081,9 +1112,14 @@ Notes:
 511. Claude, 2026-12-26: fixes for CI run #217 (menu order, reviewed tool list, courier route guard, isolation test fake).
 
 512. Claude, 2026-12-26: fix for CI run #218, test file only.
+595. Claude, 2026-12-29: phase 263, offline type check of web, phone and shared (Claude's choice, said before starting). Section 8 has stale Pending rows (for example 39A, 55); check section 10 before picking work from it.
+596. Claude, 2026-12-29: phase 264 after owner wrote "Next". Decisions to confirm: (a) the switch is off until the shop turns it on; (b) autonomy level 1; (c) when off, the customer gets the existing fixed text and hand-over; (d) needs `ai.manage`.
+597. Claude, 2026-12-29: phase 265 after owner wrote "Next". Fixes a gap Claude understated in 264: no budget means no AI reply at all. No automatic budget (owner's money decision).
+598. Claude, 2026-12-29: before phase 266. No path for shared prompts, models or routes. Asked the owner to choose A or B (see 0A). No phase number used.
 
 ## 10. Phase log
 
+- Phase 247: staff AI controls, migration 95. Not run (see CHANGES-phase-247.md). CI was green up to 246 (run #233).
 - Phase 246: staff usage view, migration 94. Not run (see CHANGES-phase-246.md).
 - Phase 245: staff plans and prices screen. Not run (see CHANGES-phase-245.md).
 - Phase 244: staff shops screen. Not run (see CHANGES-phase-244.md).
@@ -1450,3 +1486,25 @@ Notes:
 577. Claude, 2026-12-28: phase 245 after owner wrote "Next".
 
 578. Claude, 2026-12-28: phase 246 after owner wrote "Next".
+
+579. Owner, 2026-12-28: showed CI run #233 green on main (246 merged, commit f3070ec, PR #39) and asked for phase 247. CI is OK up to phase 246. Role rules for the AI controls are Claude's proposal.
+580. Claude, 2026-12-29: phase 248 after owner wrote "start next phase 248 now". No scope was written for 248, so Claude took the two open control gaps of 247. Claude's proposal, owner to confirm: the owner may lower a staff budget but not raise it; the staff reason is not shown to the owner. Run CI on 247 and 248.
+581. Claude, 2026-12-29: phase 249 after owner wrote "Next": company AI budget. Web only (admin panel exception). Roles as for shop budgets (Claude's proposal). CI for 247 to 249 is still to be run.
+582. Claude, 2026-12-29: phase 250 after owner wrote "Next". Split of old 52 into 250 to 254 announced. Only super_admin may suspend (Claude's proposal). Web only (admin panel exception).
+583. Claude, 2026-12-29: phase 251 after owner wrote "Next". Retry: engineer and super_admin; refused for a suspended or closed shop (Claude's proposal). Web only (admin panel exception).
+584. Claude, 2026-12-29: phase 252 after owner wrote "Next" (Claude had said a bare next means the consent method). Owner grants 1, 24 or 72 hours; no customer personal data or chats in the view; this is a view, not signing in as the shop.
+585. Claude, 2026-12-29: phase 253 after owner wrote "Next". Changed the announced split: run history is 253 (was 254) and the platform approval inbox goes to 53C, because `ai_action_proposals` is shop scope only and no platform tool may propose before 53C. Owner to confirm.
+586. Claude, 2026-12-29: phase 254 after owner wrote "start next phase 254 now". Old 53 split into 254 to 257 (Claude's plan). Alert limits and roles are Claude's proposal. Web only (admin panel exception).
+587. Claude, 2026-12-29: phase 255 after owner wrote "Next". One recipient, every 5 minutes, repeat after 3 hours are Claude's choices.
+588. Claude, 2026-12-29: phase 256 after owner wrote "Next". Old 53 is now 254 to 258 (web and phone error reports got their own phase). Sentry without SDK is Claude's choice.
+589. Claude, 2026-12-29: phase 257 after owner wrote "Next". Reports go through our server, signed-in people only (Claude's choice).
+590. Claude, 2026-12-29: phase 258 after owner wrote "Next". Ends old 53. Cost and tool refusal alerts were not built (open).
+591. Claude, 2026-12-29: phase 259 after owner wrote "Next". Channel flags existed but were not checked; fixed for WhatsApp and web chat.
+592. Claude, 2026-12-29: phase 260 after owner wrote "Next".
+593. Claude, 2026-12-29: phase 261 after owner wrote "Next". Fixed own wiring mistake of 259.
+594. Claude, 2026-12-29: phase 262 after owner wrote "Next". Offline check instead of new features (Claude's choice, said before starting).
+- Phase 263 (2026-12-29): offline type check of web, phone and shared. No code change. Report: CHANGES-phase-263.md.
+- Phase 264 (2026-12-29): customer AI reply switch. Report: CHANGES-phase-264.md.
+- Phase 265 (2026-12-29): no-budget warning. Report: CHANGES-phase-265.md.
+599. Claude, 2026-12-29: CI fix after the owner sent the red CI log and then the latest next-migration ZIP. Not counted as a phase; 266 stays reserved for the prompt blocker.
+600. Claude, 2026-12-29: phase 266. Owner wrote "Next start", then gave no preference on A or B; Claude took A.

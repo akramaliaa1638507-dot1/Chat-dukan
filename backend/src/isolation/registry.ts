@@ -166,10 +166,19 @@ export const TABLES: readonly TableEntry[] = [
   // Phase 148: the append-only log of flag changes. Closed to every role; written only by the two admin write functions of migration 60.
   { name: "public.feature_flag_changes", kind: "platform", clientRead: false },
   { name: "public.billing_admin_changes", kind: "platform", clientRead: false },
+  { name: "public.ai_admin_changes", kind: "platform", clientRead: false },
+  { name: "public.ai_staff_holds", kind: "platform", clientRead: false },
+  { name: "public.shop_suspensions", kind: "platform", clientRead: false },
+  { name: "public.shop_suspension_changes", kind: "platform", clientRead: false },
+  { name: "public.dead_letter_retries", kind: "platform", clientRead: false },
+  { name: "public.support_access_grants", kind: "platform", clientRead: false },
+  { name: "public.support_access_log", kind: "platform", clientRead: false },
   { name: "public.billing_plan_prices", kind: "platform", clientRead: false },
   { name: "public.billing_events", kind: "platform", clientRead: false },
   { name: "public.topup_packs", kind: "platform", clientRead: false },
   // Phase 159: account deletion requests (the person, the 14 day wait, the choices per shop). Closed to every role; only the four definer functions of migration 61 touch it.
+  // Phase 255: when each health alert was last emailed. Closed to every role; worker-only functions of migration 103.
+  { name: "private.health_alert_sends", kind: "platform", clientRead: false },
   { name: "private.account_deletion_requests", kind: "platform", clientRead: false },
   // Phase 89 (old 33D-1): hand-entered platform costs and the stored Company AI reports. Closed to every backend role; the report job writes through three worker-only functions.
   { name: "public.platform_cost_entries", kind: "platform", clientRead: false },
@@ -307,6 +316,8 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "ai-logistics.ts", method: "PUT", path: "/agent", mount: "/v1/shops/:shopId/ai/logistics", scope: "shop", permission: "ai.manage" },
   { file: "ai-logistics.ts", method: "POST", path: "/exceptions/:exceptionId/advice", mount: "/v1/shops/:shopId/ai/logistics", scope: "shop", permission: "delivery.assign" },
   { file: "ai-logistics.ts", method: "GET", path: "/exceptions/:exceptionId/advice", mount: "/v1/shops/:shopId/ai/logistics", scope: "shop", permission: "delivery.assign" },
+  { file: "ai-customer-chat.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/customer-chat", scope: "shop", permission: "ai.manage" },
+  { file: "ai-customer-chat.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/ai/customer-chat", scope: "shop", permission: "ai.manage" },
   { file: "ai-assistant-setup.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
   { file: "ai-assistant-setup.ts", method: "PUT", path: "/agent", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
   { file: "ai-assistant-setup.ts", method: "PUT", path: "/tools/:toolKey", mount: "/v1/shops/:shopId/ai/assistant-setup", scope: "shop", permission: "ai.manage" },
@@ -386,6 +397,25 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "billing.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.read" },
   { file: "billing.ts", method: "GET", path: "/manual", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.manage" },
   { file: "billing.ts", method: "POST", path: "/manual", mount: "/v1/shops/:shopId/billing", scope: "shop", permission: "billing.manage" },
+  { file: "support-access.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/support-access", scope: "shop", permission: "privacy.manage" },
+  { file: "support-access.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/support-access", scope: "shop", permission: "privacy.manage" },
+  { file: "admin-support.ts", method: "POST", path: "/view", mount: "/v1/admin/support", scope: "user" },
+  { file: "client-errors.ts", method: "POST", path: "/report", mount: "/v1/client-errors", scope: "user" },
+  { file: "admin-health.ts", method: "GET", path: "/checks", mount: "/v1/admin/health", scope: "user" },
+  { file: "admin-jobs.ts", method: "GET", path: "/dead", mount: "/v1/admin/jobs", scope: "user" },
+  { file: "admin-jobs.ts", method: "POST", path: "/retry", mount: "/v1/admin/jobs", scope: "user" },
+  { file: "admin-shops.ts", method: "GET", path: "/state", mount: "/v1/admin/shops", scope: "user" },
+  { file: "admin-shops.ts", method: "POST", path: "/state", mount: "/v1/admin/shops", scope: "user" },
+  { file: "admin-ai.ts", method: "GET", path: "/usage", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "GET", path: "/runs", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "GET", path: "/switches", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "POST", path: "/switches", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "GET", path: "/shop", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "POST", path: "/hold", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "POST", path: "/budget", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "GET", path: "/company-budget", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "POST", path: "/company-budget", mount: "/v1/admin/ai", scope: "user" },
+  { file: "admin-ai.ts", method: "POST", path: "/budget/release", mount: "/v1/admin/ai", scope: "user" },
   { file: "billing.ts", method: "GET", path: "/usage", mount: "/v1/admin/billing", scope: "user" },
   { file: "billing.ts", method: "POST", path: "/topups", mount: "/v1/admin/billing", scope: "user" },
   { file: "billing.ts", method: "GET", path: "/packs", mount: "/v1/admin/billing", scope: "user" },
@@ -454,7 +484,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1/shops/:shopId/meta-chat", "/v1/shops/:shopId/sms", "/v1/admin/sms", "/v1/shops/:shopId/billing", "/v1/admin/billing", "/v1/shops/:shopId/email-address", "/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/shopify", "/v1/shops/:shopId/woocommerce", "/v1/shops/:shopId/google-sheets", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups", "/v1/shops/:shopId/ai/logistics"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1/shops/:shopId/ai/customer-chat", "/v1/admin/shops", "/v1/admin/jobs", "/v1/admin/health", "/v1/admin/support", "/v1/shops/:shopId/support-access", "/v1/client-errors", "/v1/shops/:shopId/meta-chat", "/v1/shops/:shopId/sms", "/v1/admin/sms", "/v1/shops/:shopId/billing", "/v1/admin/billing", "/v1/admin/ai", "/v1/shops/:shopId/email-address", "/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/shopify", "/v1/shops/:shopId/woocommerce", "/v1/shops/:shopId/google-sheets", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups", "/v1/shops/:shopId/ai/logistics"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = ["customer-media"];
@@ -485,6 +515,8 @@ export const JOB_TYPES: readonly string[] = [
   "maintenance.account_erase",
   "maintenance.courier_reliability",
   "maintenance.delivery_exceptions",
+  "maintenance.health_alert",
+  "maintenance.platform_prompt_eval",
 ];
 
 /** Admin surfaces (phase 51 and 52): none exist. Mounting /admin before they are registered fails the guard. */

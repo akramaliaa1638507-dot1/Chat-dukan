@@ -1,5 +1,6 @@
 import { PermanentJobError, RetryLaterError } from "../../jobs/errors.js";
 import type { OutboxHandler } from "../../jobs/registry.js";
+import type { ChannelGate } from "../feature-flags/channel-gate.js";
 import type { CredentialStore } from "../../secrets/credentials.js";
 import type { SendRepo } from "../whatsapp/send-repo.js";
 import { botIdOfToken, splitText } from "./api.js";
@@ -21,7 +22,7 @@ import { TELEGRAM_PROVIDER_KEY } from "./provider.js";
  * Known gaps: (a) if the worker dies between steps 3 and 5 a retry sends the text again (Telegram has no repeat marker, same as brief item 213 for WhatsApp);
  * (b) if the FIRST part was accepted and a LATER part fails, the message is marked `sent` and the rest is lost, because trying again would send the first part twice; it is logged.
  */
-export function createTelegramSendHandler(deps: { repo: Pick<SendRepo, "load" | "markSent" | "markFailed">; client: Pick<TelegramClient, "sendText">; credentials: CredentialStore; sleep?: (ms: number) => Promise<void> }): OutboxHandler {
+export function createTelegramSendHandler(deps: { repo: Pick<SendRepo, "load" | "markSent" | "markFailed">; client: Pick<TelegramClient, "sendText">; credentials: CredentialStore; sleep?: (ms: number) => Promise<void>; gate?: ChannelGate }): OutboxHandler {
   const { repo, client, credentials } = deps;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
@@ -42,6 +43,7 @@ export function createTelegramSendHandler(deps: { repo: Pick<SendRepo, "load" | 
       ctx.logger.info({ reason }, "telegram reply failed without being sent");
     };
 
+    if (deps.gate && !(await deps.gate.isOn(ctx.shopId, "telegram"))) return fail("channel_off");
     if (job.content_type !== "text" || !job.text) return fail("unsupported_content");
     if (!job.integration_account_id || !job.phone_number_id || job.account_status !== "connected") return fail("telegram_not_connected");
     if (!/^-?[0-9]{1,20}$/.test(job.recipient)) return fail("telegram_rejected");

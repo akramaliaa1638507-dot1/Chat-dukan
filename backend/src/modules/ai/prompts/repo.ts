@@ -43,7 +43,8 @@ export interface PromptsRepo {
   retire(q: Queryable, shopId: string, id: string, reason: string): Promise<PromptRow | null>;
   latestPassedRun(q: Queryable, shopId: string, versionId: string): Promise<string | null>;
   /** The agent row of the shop for a kind, for the evaluation job (it needs an identity for the gateway). */
-  agentOf(q: Queryable, shopId: string, kind: string): Promise<string | null>;
+  /** `activeOnly`: replies to customers pass true, so a switched-off agent is not used (phase 264). */
+  agentOf(q: Queryable, shopId: string, kind: string, activeOnly?: boolean): Promise<string | null>;
 }
 
 export const pgPromptsRepo: PromptsRepo = {
@@ -107,8 +108,8 @@ export const pgPromptsRepo: PromptsRepo = {
     );
     return rows[0]?.id ?? null;
   },
-  async agentOf(q, shopId, kind) {
-    const { rows } = await q.query<{ id: string }>(`select id from public.ai_agents where shop_id = $1 and scope_type = 'shop' and kind = $2`, [shopId, kind]);
+  async agentOf(q, shopId, kind, activeOnly = false) {
+    const { rows } = await q.query<{ id: string }>(`select id from public.ai_agents where shop_id = $1 and scope_type = 'shop' and kind = $2 and ($3::boolean = false or status = 'active')`, [shopId, kind, activeOnly]);
     return rows[0]?.id ?? null;
   },
 };

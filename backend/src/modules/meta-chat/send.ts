@@ -1,5 +1,6 @@
 import { PermanentJobError, RetryLaterError } from "../../jobs/errors.js";
 import type { OutboxHandler } from "../../jobs/registry.js";
+import type { ChannelGate } from "../feature-flags/channel-gate.js";
 import type { CredentialStore } from "../../secrets/credentials.js";
 import { storedMessageId } from "./handler.js";
 import type { SendRepo } from "../whatsapp/send-repo.js";
@@ -10,7 +11,7 @@ import { canReply } from "./rules.js";
  * Sends one stored reply on Messenger or Instagram (phase 222), like the Telegram send. The stored secret of the
  * account is the Page access token itself (223 stores it). A retry after a lost answer can send the text twice.
  */
-export function createMetaSendHandler(deps: { repo: Pick<SendRepo, "load" | "markSent" | "markFailed">; client: MetaClient; credentials: Pick<CredentialStore, "get">; now?: () => number }): OutboxHandler {
+export function createMetaSendHandler(deps: { repo: Pick<SendRepo, "load" | "markSent" | "markFailed">; client: MetaClient; credentials: Pick<CredentialStore, "get">; now?: () => number; gate?: ChannelGate }): OutboxHandler {
   const now = deps.now ?? Date.now;
   return async (ctx) => {
     const messageId = ctx.event.payload["messageId"];
@@ -24,6 +25,7 @@ export function createMetaSendHandler(deps: { repo: Pick<SendRepo, "load" | "mar
       await ctx.inTx((q) => deps.repo.markFailed(q, ctx.shopId, messageId, reason));
       ctx.logger.info({ reason }, "meta reply failed without being sent");
     };
+    if (deps.gate && !(await deps.gate.isOn(ctx.shopId, job.channel_key))) return fail("channel_off");
     if (job.content_type !== "text" || !job.text) return fail("unsupported_content");
     if (!job.integration_account_id || job.account_status !== "connected") return fail("meta_not_connected");
     if (!canReply(job.last_inbound_at === null ? null : new Date(job.last_inbound_at).getTime(), now())) return fail("outside_window");
