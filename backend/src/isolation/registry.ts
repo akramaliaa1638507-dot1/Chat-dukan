@@ -516,6 +516,7 @@ export const JOB_TYPES: readonly string[] = [
   "maintenance.courier_reliability",
   "maintenance.delivery_exceptions",
   "maintenance.health_alert",
+  "maintenance.platform_prompt_eval",
 ];
 
 /** Admin surfaces (phase 51 and 52): none exist. Mounting /admin before they are registered fails the guard. */

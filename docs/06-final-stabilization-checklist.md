@@ -186,6 +186,7 @@ Owner decision (revision 4, changed by revision 5 in the brief, section 3.15): t
 | 250 | migration 98, `supabase/tests/admin_suspend.sql`; shops service test; typecheck and lint; suspend and enable a test shop and send it a message while suspended |
 | 251 | migration 99, `supabase/tests/admin_jobs.sql`; jobs service test; typecheck and lint; on a local database retry one dead outbound message and check it is sent once |
 | 252 | migration 100, `supabase/tests/support_access.sql`; support-access and nav tests; typecheck and lint; grant, view, revoke on web and phone |
+| 266 | migration 107, `supabase/tests/platform_prompts.sql`; `platform-eval.test.ts`; with a model, a route listing `company_assistant`, a platform budget and the Company AI active: send a draft and watch the run |
 | 261 | `channel-gate.test.ts`, `channel-send.guard.test.ts`; switch shopify, woocommerce, google_sheets off for one shop: connect refused, worker logs job skipped; also check a WhatsApp reply shows not sent with the WhatsApp switch off (phase 259 fix) |
 | 260 | `channel-send.guard.test.ts`, telegram and meta send tests; on `/admin/flags` switch each of telegram, messenger, instagram off for one shop: connect refused, reply shows not sent |
 | 259 | migration 105, `supabase/tests/shop_country.sql`; `channel-gate.test.ts`; on `/admin/flags` switch `channel.web_chat.enabled` off for one shop (no new chat message), then `channel.whatsapp.enabled` (connect refused, reply shows not sent) |
