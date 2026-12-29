@@ -37,3 +37,5 @@ export const adminPromptCreateSchema = z.object({ task: taskName, agent_kind: ki
 export const adminPromptChangeSchema = z.object({ action: z.enum(["edit", "submit", "revise", "approve", "activate", "retire"]), content: z.string().min(1).max(20000).optional(), reason }).strict()
   .refine((c) => (c.action === "edit") === (c.content !== undefined), { path: ["content"], message: "content goes with edit only" });
 export const adminPromptSavedSchema = z.object({ id: z.string().uuid(), status }).strict();
+export type AdminAiModelRequest = z.infer<typeof adminAiModelRequestSchema>;
+export type AdminAiRouteRequest = z.infer<typeof adminAiRouteRequestSchema>;

@@ -8,7 +8,9 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-29, after phase 267.
+Updated: 2026-12-29, after phase 268.
+
+- Last finished: PHASE 268 (item 602; NO MIGRATION): web screen `/admin/ai-setup`; CI run #241 fix (isolation test hit the `authFailures` limit). NOT run: vitest, typecheck, lint, build, CI. Next: CI run, then set up model, route, prompt rows and the provider key. OPEN: `authFailures` can block valid users behind a shared IP.
 
 - Last finished: PHASE 267 (item 601; MIGRATION 108 `20270209120000_admin_ai_setup.sql`): admin routes `/v1/admin/ai-setup` for models, routes and shared prompts. CI was green before this phase (run #239, owner screenshot). NOT run: 267. Next: 268 web screen.
 
