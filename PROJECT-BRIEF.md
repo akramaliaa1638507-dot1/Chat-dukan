@@ -11,6 +11,7 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 Updated: 2026-12-29, after phase 271.
 
 - Last finished: PHASE 271 (item 605; MIGRATION 110 `20270211120000_ai_fx_rates.sql`): exchange rate, so a PKR shop can use USD model prices (before: every call `currency_mismatch`). Claude chose this over USD budgets; the owner left the choice. CI green for 270 (owner). NOT run: 271. Owner: do not mention CI unless really needed.
+- Phase 271 fix (item 606, 2026-12-29): the CI test `privacy/data-map.guard.test.ts` failed because `private.ai_fx_rates` was missing in `privacy/data-map.ts`. Added. No migration. Not run after the fix.
 
 - Last finished: PHASE 270 (item 604; MIGRATION 109 `20270210120000_admin_ai_platform_agent.sql`): on/off switch for the platform agent on `/admin/ai-setup` (it was seeded disabled, so no shared prompt could be checked). CI run #243 (269): all jobs green in owner screenshot, `ci-ok` still queued. NOT run: 270.
 
