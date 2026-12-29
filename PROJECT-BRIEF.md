@@ -8,7 +8,9 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-29, after phase 268.
+Updated: 2026-12-29, after phase 269.
+
+- Last finished: PHASE 269 (item 603; NO MIGRATION): the `authFailures` block no longer stops valid tokens (bad or missing ones get 429). Closes the OPEN point of 268. NOT run: vitest, typecheck, lint, CI for 268 and 269.
 
 - Last finished: PHASE 268 (item 602; NO MIGRATION): web screen `/admin/ai-setup`; CI run #241 fix (isolation test hit the `authFailures` limit). NOT run: vitest, typecheck, lint, build, CI. Next: CI run, then set up model, route, prompt rows and the provider key. OPEN: `authFailures` can block valid users behind a shared IP.
 
