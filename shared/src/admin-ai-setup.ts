@@ -39,3 +39,9 @@ export const adminPromptChangeSchema = z.object({ action: z.enum(["edit", "submi
 export const adminPromptSavedSchema = z.object({ id: z.string().uuid(), status }).strict();
 export type AdminAiModelRequest = z.infer<typeof adminAiModelRequestSchema>;
 export type AdminAiRouteRequest = z.infer<typeof adminAiRouteRequestSchema>;
+
+/** Phase 270: the platform agent that runs prompt checks and company reports. */
+export const adminPlatformAgentSchema = z.object({ status: z.enum(["active", "paused", "disabled"]) }).strict();
+export type AdminPlatformAgent = z.infer<typeof adminPlatformAgentSchema>;
+export const adminPlatformAgentRequestSchema = z.object({ active: z.boolean(), reason }).strict();
+export type AdminPlatformAgentRequest = z.infer<typeof adminPlatformAgentRequestSchema>;

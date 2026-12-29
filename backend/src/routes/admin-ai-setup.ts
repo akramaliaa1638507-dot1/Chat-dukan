@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { RequestHandler } from "express";
-import { adminAiSetupSchema, adminBillingResultSchema, adminPromptDetailSchema, adminPromptListSchema, adminPromptSavedSchema } from "@chatdukan/shared";
+import { adminAiSetupSchema, adminBillingResultSchema, adminPromptDetailSchema, adminPromptListSchema, adminPromptSavedSchema, adminPlatformAgentSchema } from "@chatdukan/shared";
 import { getAuth } from "../auth/require-auth.js";
 import type { AdminAiSetupService } from "../modules/platform-admin/ai-setup.js";
 
@@ -8,6 +8,13 @@ import type { AdminAiSetupService } from "../modules/platform-admin/ai-setup.js"
 export function adminAiSetupRouter(service: AdminAiSetupService, limits: { settings: RequestHandler }): Router {
   const router = Router();
   const saved = adminBillingResultSchema.parse({ saved: true });
+  router.get("/agent", limits.settings, async (req, res) => {
+    res.json(adminPlatformAgentSchema.parse(await service.agent(getAuth(req).userId)));
+  });
+  router.post("/agent", limits.settings, async (req, res) => {
+    await service.setAgent(getAuth(req).userId, req.body);
+    res.json(saved);
+  });
   router.get("/models", limits.settings, async (req, res) => {
     res.json(adminAiSetupSchema.parse(await service.setup(getAuth(req).userId)));
   });

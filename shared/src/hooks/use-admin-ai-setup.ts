@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  changeAdminPrompt, createAdminPrompt, getAdminAiSetup, getAdminPrompt, getAdminPrompts, saveAdminAiModel, saveAdminAiRoute,
+  changeAdminPrompt, createAdminPrompt, getAdminAiSetup, getAdminPrompt, getAdminPrompts, saveAdminAiModel, saveAdminAiRoute, getAdminPlatformAgent, setAdminPlatformAgent,
   type AdminPromptChangeRequest, type AdminPromptCreateRequest,
 } from "../api/admin-ai-setup-endpoints.js";
-import type { AdminAiModelRequest, AdminAiRouteRequest } from "../admin-ai-setup.js";
+import type { AdminAiModelRequest, AdminAiRouteRequest, AdminPlatformAgentRequest } from "../admin-ai-setup.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
@@ -61,4 +61,15 @@ export function useCreateAdminPrompt() {
 export function useChangeAdminPrompt() {
   const client = useApiClient();
   return useSetupMutation(({ id, ...body }: AdminPromptChangeRequest & { id: string }) => changeAdminPrompt(client, id, body));
+}
+
+export function useAdminPlatformAgent() {
+  const client = useApiClient();
+  const { status } = useAuth();
+  const key = useSetupKey();
+  return useQuery({ queryKey: [...key, "agent"], queryFn: () => getAdminPlatformAgent(client), enabled: status === "signedIn", retry: false });
+}
+export function useSetAdminPlatformAgent() {
+  const client = useApiClient();
+  return useSetupMutation((body: AdminPlatformAgentRequest) => setAdminPlatformAgent(client, body));
 }

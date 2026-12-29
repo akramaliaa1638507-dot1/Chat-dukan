@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "@chatdukan/shared/i18n";
+import { Agent } from "./agent";
 import { Models } from "./models";
 import { Prompts } from "./prompts";
 import { Routes } from "./routes";
@@ -12,6 +13,7 @@ export default function AdminAiSetupPage() {
     <div className="text-sm">
       <h1 className="text-2xl font-semibold">{t("adminAiSetup.title")}</h1>
       <p className="mt-2">{t("adminAiSetup.order")}</p>
+      <Agent />
       <Models />
       <Routes />
       <Prompts />

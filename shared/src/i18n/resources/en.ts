@@ -1033,6 +1033,12 @@ export const en = {
     enable: "Enable shop",
   },
   adminAiSetup: {
+    agent: "Company AI",
+    agentOn: "On. Instruction checks can run.",
+    agentOff: "Off. No instruction can be checked.",
+    agentNote: "Turning it on also starts the automatic company reports. Both cost money, within the company AI budget.",
+    agentStart: "Turn on",
+    agentStop: "Turn off",
     title: "AI set-up",
     order: "Do it in this order: models, then routes, then shared instructions. No provider key is entered here.",
     models: "Models",

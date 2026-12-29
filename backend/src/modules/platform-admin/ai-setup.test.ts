@@ -33,6 +33,12 @@ describe("admin AI set-up", () => {
     await expect(t.service.changePrompt("u", ID, { action: "approve", content: "x", reason: "r" })).rejects.toThrow("Validation failed");
     expect(t.asked).toEqual([]);
   });
+  it("switches the platform agent only with a reason", async () => {
+    const t = build();
+    await expect(t.service.setAgent("u", { active: true })).rejects.toThrow("Validation failed");
+    await t.service.setAgent("u", { active: true, reason: "start" });
+    expect(t.asked).toEqual([[true, "start"]]);
+  });
   it("says why an approval was refused", async () => {
     await expect(build("CD035").service.changePrompt("u", ID, { action: "approve", reason: "r" })).rejects.toThrow("no passed evaluation");
   });

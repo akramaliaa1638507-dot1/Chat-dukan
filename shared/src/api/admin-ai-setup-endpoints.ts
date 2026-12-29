@@ -1,6 +1,6 @@
 import {
-  adminAiSetupSchema, adminPromptDetailSchema, adminPromptListSchema, adminPromptSavedSchema,
-  type AdminAiSetup, type AdminPromptDetail, type AdminPromptList,
+  adminAiSetupSchema, adminPlatformAgentSchema, adminPromptDetailSchema, adminPromptListSchema, adminPromptSavedSchema,
+  type AdminAiSetup, type AdminPlatformAgent, type AdminPlatformAgentRequest, type AdminPromptDetail, type AdminPromptList,
 } from "../admin-ai-setup.js";
 import type { adminAiModelRequestSchema, adminAiRouteRequestSchema, adminPromptChangeSchema, adminPromptCreateSchema } from "../admin-ai-setup.js";
 import { adminBillingResultSchema } from "../billing.js";
@@ -32,4 +32,10 @@ export function createAdminPrompt(client: ApiClient, body: AdminPromptCreateRequ
 }
 export function changeAdminPrompt(client: ApiClient, id: string, body: AdminPromptChangeRequest) {
   return client.post(`${BASE}/prompts/${encodeURIComponent(id)}/change`, body, adminPromptSavedSchema);
+}
+export function getAdminPlatformAgent(client: ApiClient): Promise<AdminPlatformAgent> {
+  return client.get(`${BASE}/agent`, adminPlatformAgentSchema);
+}
+export function setAdminPlatformAgent(client: ApiClient, body: AdminPlatformAgentRequest) {
+  return client.post(`${BASE}/agent`, body, adminBillingResultSchema);
 }

@@ -401,6 +401,8 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "support-access.ts", method: "PUT", path: "/", mount: "/v1/shops/:shopId/support-access", scope: "shop", permission: "privacy.manage" },
   { file: "admin-support.ts", method: "POST", path: "/view", mount: "/v1/admin/support", scope: "user" },
   { file: "client-errors.ts", method: "POST", path: "/report", mount: "/v1/client-errors", scope: "user" },
+  { file: "admin-ai-setup.ts", method: "GET", path: "/agent", mount: "/v1/admin/ai-setup", scope: "user" },
+  { file: "admin-ai-setup.ts", method: "POST", path: "/agent", mount: "/v1/admin/ai-setup", scope: "user" },
   { file: "admin-ai-setup.ts", method: "GET", path: "/models", mount: "/v1/admin/ai-setup", scope: "user" },
   { file: "admin-ai-setup.ts", method: "POST", path: "/models", mount: "/v1/admin/ai-setup", scope: "user" },
   { file: "admin-ai-setup.ts", method: "POST", path: "/routes", mount: "/v1/admin/ai-setup", scope: "user" },

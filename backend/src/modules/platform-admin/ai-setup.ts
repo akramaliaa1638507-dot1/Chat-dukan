@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  adminAiModelRequestSchema, adminAiRouteRequestSchema, adminPromptChangeSchema, adminPromptCreateSchema,
-  type AdminAiSetup, type AdminPromptDetail, type AdminPromptList,
+  adminAiModelRequestSchema, adminAiRouteRequestSchema, adminPromptChangeSchema, adminPromptCreateSchema, adminPlatformAgentRequestSchema,
+  type AdminAiSetup, type AdminPlatformAgent, type AdminPromptDetail, type AdminPromptList,
 } from "@chatdukan/shared";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
@@ -11,6 +11,8 @@ import { mapAdminDbError } from "./service.js";
 /** Phase 267. The database decides who may; the answer format of a prompt comes from the code, never from the request. */
 export interface AdminAiSetupService {
   setup(userId: string): Promise<AdminAiSetup>;
+  agent(userId: string): Promise<AdminPlatformAgent>;
+  setAgent(userId: string, body: unknown): Promise<void>;
   saveModel(userId: string, body: unknown): Promise<void>;
   saveRoute(userId: string, body: unknown): Promise<void>;
   prompts(userId: string): Promise<AdminPromptList>;
@@ -20,7 +22,7 @@ export interface AdminAiSetupService {
 }
 
 const down = () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured"));
-export const unavailableAdminAiSetupService: AdminAiSetupService = { setup: down, saveModel: down, saveRoute: down, prompts: down, prompt: down, createPrompt: down, changePrompt: down };
+export const unavailableAdminAiSetupService: AdminAiSetupService = { setup: down, agent: down, setAgent: down, saveModel: down, saveRoute: down, prompts: down, prompt: down, createPrompt: down, changePrompt: down };
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const p = schema.safeParse(body);
@@ -53,6 +55,11 @@ export function createAdminAiSetupService(deps: { tx: Pick<TxRunner, "inUserTx">
 
   return {
     setup: (userId) => run(userId, (q) => value<AdminAiSetup>(q, "select private.admin_ai_setup() as v")),
+    agent: (userId) => run(userId, async (q) => ({ status: await value<AdminPlatformAgent["status"]>(q, "select private.admin_ai_platform_agent() as v") })),
+    async setAgent(userId, body) {
+      const b = parse(adminPlatformAgentRequestSchema, body);
+      await run(userId, (q) => q.query("select private.admin_ai_set_platform_agent($1, $2)", [b.active, b.reason]));
+    },
     async saveModel(userId, body) {
       const b = parse(adminAiModelRequestSchema, body);
       await run(userId, (q) =>
