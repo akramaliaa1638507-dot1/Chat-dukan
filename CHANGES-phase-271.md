@@ -12,3 +12,6 @@ Costs are recorded in the shop's currency at the rate of that moment. The rate i
 
 ## NOT tested
 - Migration 110, SQL test, vitest, typecheck, lint.
+
+## Fix
+- `private.ai_fx_rates` added to the isolation registry (TypeScript and SQL suite). The first push failed on this only.
