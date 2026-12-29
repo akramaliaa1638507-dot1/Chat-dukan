@@ -2,13 +2,14 @@ import { Router } from "express";
 import type { Request, RequestHandler } from "express";
 import { woocommerceConnectRequestSchema, woocommerceConnectionStateSchema, woocommerceOrdersSchema } from "@chatdukan/shared";
 import { getAuth } from "../auth/require-auth.js";
+import type { ChannelGate } from "../modules/feature-flags/channel-gate.js";
 import { getShop, requireShop } from "../identity/middleware.js";
 import type { IdentityStore } from "../identity/store.js";
 import type { WooCommerceConnectionService } from "../modules/woocommerce/connection.js";
 import { HttpError } from "../problem.js";
 
 /** Mounted at /v1/shops/:shopId/woocommerce (phase 194). Every route needs integrations.manage. No answer holds a key. */
-export function woocommerceConnectionRouter(identity: IdentityStore, service: WooCommerceConnectionService, limits: { shop: RequestHandler; settings: RequestHandler }): Router {
+export function woocommerceConnectionRouter(identity: IdentityStore, service: WooCommerceConnectionService, limits: { shop: RequestHandler; settings: RequestHandler }, gate?: ChannelGate): Router {
   const router = Router({ mergeParams: true });
   const shopOf = (req: Request): { id: string } => ({ id: getShop(req).id });
   const guard = [requireShop(identity, "integrations.manage"), limits.shop, limits.settings] as const;
@@ -22,6 +23,7 @@ export function woocommerceConnectionRouter(identity: IdentityStore, service: Wo
   });
 
   router.post("/connect", ...guard, async (req, res) => {
+    if (gate && !(await gate.isOn(shopOf(req).id, "woocommerce"))) throw new HttpError(409, "channel_off", "WooCommerce is switched off for now");
     res.setHeader("Cache-Control", "no-store");
     const parsed = woocommerceConnectRequestSchema.safeParse(req.body);
     if (!parsed.success) {

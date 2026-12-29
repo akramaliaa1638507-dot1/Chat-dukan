@@ -1,3 +1,4 @@
+import type { ErrorTags } from "../observability/error-reporter.js";
 import type { Logger } from "pino";
 import type { TxRunner } from "../db/pool.js";
 import type { WebhookInbox } from "../webhooks/inbox.js";
@@ -24,6 +25,8 @@ export interface JobRuntime {
 export interface JobRuntimeDeps {
   tx: TxRunner;
   queue: JobQueue;
+  /** Phase 256: told about a job that gave up and about a failed scheduled job. */
+  report?: (err: unknown, tags: ErrorTags) => void;
   outbox: Outbox;
   inbox: WebhookInbox;
   outboxHandlers: OutboxHandlerRegistry;
@@ -107,8 +110,10 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
         ...(stopping ? { retryAfterSeconds: 5 } : err instanceof RetryLaterError && err.retryAfterSeconds !== undefined ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
       });
       const log = { job: def.name, eventId, shopId, eventType: row.eventType, attempts: row.attempts, outcome };
-      if (outcome === "dead") logger.error(log, "outbox event gave up and is a dead letter");
-      else logger.warn({ ...log, err: safeErrorMessage(err) }, "outbox event failed");
+      if (outcome === "dead") {
+        logger.error(log, "outbox event gave up and is a dead letter");
+        deps.report?.(err, { source: "outbox", job: row.eventType });
+      } else logger.warn({ ...log, err: safeErrorMessage(err) }, "outbox event failed");
       return;
     }
     if (!(await outbox.complete(shopId, eventId))) logger.warn({ job: def.name, eventId, shopId }, "the lease was lost before the row could be completed");
@@ -150,8 +155,10 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
       const stopping = shutdown.signal.aborted;
       const outcome = await inbox.fail(row, stopping ? "worker was stopping" : safeErrorMessage(err), { permanent: err instanceof PermanentJobError && !stopping });
       const log = { job: def.name, eventId, shopId, providerKey: row.providerKey, attempts: row.attempts, outcome };
-      if (outcome === "dead") logger.error(log, "webhook event gave up and is a dead letter");
-      else logger.warn({ ...log, err: safeErrorMessage(err) }, "webhook event failed");
+      if (outcome === "dead") {
+        logger.error(log, "webhook event gave up and is a dead letter");
+        deps.report?.(err, { source: "webhook", job: row.providerKey });
+      } else logger.warn({ ...log, err: safeErrorMessage(err) }, "webhook event failed");
       return;
     }
     if (!(await inbox.complete(eventId))) logger.warn({ job: def.name, eventId, shopId }, "the lease was lost before the event could be completed");
@@ -168,6 +175,7 @@ export function createJobRuntime(deps: JobRuntimeDeps): JobRuntime {
     } catch (err) {
       // pg-boss records the failure; the next cron tick tries again (a scheduled queue has no retry of its own).
       logger.error({ job: def.name, ms: Date.now() - started, err: safeErrorMessage(err) }, "scheduled job failed");
+      deps.report?.(err, { source: "scheduled", job: def.name });
       throw err;
     }
   }

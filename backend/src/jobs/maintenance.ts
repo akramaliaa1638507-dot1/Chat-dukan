@@ -18,6 +18,7 @@ import type { RetentionTargets } from "../modules/privacy/retention.js";
 import type { PrivacyRepo } from "../modules/privacy/repo.js";
 import { type KeyRing, rewrapStaleCredentials } from "../secrets/index.js";
 import type { WebhookInbox } from "../webhooks/inbox.js";
+import { runHealthAlert, type HealthAlertDeps } from "../modules/platform-admin/health-alert.js";
 import { runCourierReliability } from "../modules/courier-booking/reliability.js";
 import { pgExceptionRepo, runExceptionDetection } from "../modules/logistics-exceptions/detect.js";
 import { QUEUE } from "./catalog.js";
@@ -85,6 +86,8 @@ export interface MaintenanceDeps {
   platformReports?: Omit<PlatformJobDeps, "now">;
   /** The erase of accounts whose wait is over (phase 161). Left out in tests that do not need it: the task then does nothing. */
   accountErase?: { repo: AccountEraseRepo; authAdmin: AuthAdmin | null };
+  /** Health alert email (phase 255). Left out in tests that do not need it: the task then does nothing. */
+  healthAlert?: Omit<HealthAlertDeps, "tx">;
   now?: () => Date;
 }
 
@@ -256,7 +259,11 @@ export function createMaintenance(deps: MaintenanceDeps): Readonly<Record<string
   /** Opens and resolves delivery problems (phase 178). Every hour at minute 25. */
   const deliveryExceptions: MaintenanceRun = (ctx) => runExceptionDetection({ tx, repo: pgExceptionRepo, listShopIds: repo.listShopIds }, ctx);
 
+  /** Emails staff about health alerts (phase 255). Every 5 minutes. */
+  const healthAlert: MaintenanceRun = async (): Promise<MaintenanceSummary> => (deps.healthAlert ? runHealthAlert({ tx, ...deps.healthAlert }) : { skipped: 1 });
+
   return {
+    [QUEUE.healthAlert]: healthAlert,
     [QUEUE.deliveryExceptions]: deliveryExceptions,
     [QUEUE.courierReliability]: courierReliability,
     [QUEUE.accountErase]: accountErase,

@@ -1,12 +1,14 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import type { Logger } from "pino";
+import type { ErrorReporter } from "../observability/error-reporter.js";
+import { routeLabel } from "../observability/request-log.js";
 import { HttpError, toProblem } from "../problem.js";
 
 export const notFound: RequestHandler = (_req, _res, next) => {
   next(new HttpError(404, "not_found", "Not found"));
 };
 
-export function errorHandler(logger: Logger): ErrorRequestHandler {
+export function errorHandler(logger: Logger, reporter: ErrorReporter | null = null): ErrorRequestHandler {
   return (err: unknown, req, res, _next) => {
     const known = err instanceof HttpError;
     const bodyError = known ? null : fromBodyParser(err);
@@ -14,11 +16,17 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     if (!known && !bodyError) {
       logger.error({ err, request_id: req.requestId }, "unhandled error");
     }
-    res
-      .set(httpError.headers)
-      .status(httpError.status)
-      .type("application/problem+json")
-      .json(toProblem(httpError, req.requestId));
+    const send = (): void => {
+      res
+        .set(httpError.headers)
+        .status(httpError.status)
+        .type("application/problem+json")
+        .json(toProblem(httpError, req.requestId));
+    };
+    // Waited for (2 seconds at most): a serverless host may stop the process right after the answer.
+    if (!known && !bodyError && reporter) {
+      void reporter.capture(err, { source: "api", method: req.method, route: routeLabel(req), request_id: req.requestId }).finally(send);
+    } else send();
   };
 }
 

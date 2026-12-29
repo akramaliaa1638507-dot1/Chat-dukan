@@ -1,13 +1,21 @@
+import { createCustomerChatService } from "./modules/ai/setup/customer-chat.js";
 import { createEmailAddressService } from "./modules/email/address.js";
 import { createMetaConnectionService } from "./modules/meta-chat/connection.js";
 import { createSmsSettingsService } from "./modules/sms/settings.js";
 import { createBillingService } from "./modules/billing/service.js";
+import { createSupportAccessService } from "./modules/support-access/service.js";
+import { createAdminHealthService } from "./modules/platform-admin/health.js";
+import { createAdminJobsService } from "./modules/platform-admin/jobs.js";
+import { createAdminShopsService } from "./modules/platform-admin/shops.js";
+import { createAdminAiService } from "./modules/platform-admin/ai-controls.js";
 import { createBillingWebhookService } from "./modules/billing/webhook.js";
 import { createPaddleProvider } from "./modules/billing/paddle.js";
 import { createBillingManualService } from "./modules/billing/manual.js";
 import { createBillingCheckoutService } from "./modules/billing/checkout.js";
 import { createEmailProvider } from "./modules/email/inbound.js";
 import { createApp, setDefaultApp, isServerless } from "./app.js";
+import { startErrorReporting } from "./observability/start.js";
+import { createChannelGate } from "./modules/feature-flags/channel-gate.js";
 import { createFeatureFlagsService } from "./modules/feature-flags/service.js";
 import { createFlagsAdminRepo, createFlagsAdminService } from "./modules/feature-flags/admin.js";
 import { loadConfig } from "./config.js";
@@ -74,6 +82,7 @@ import { createMediaLinkService, createMediaStorage, pgMediaRepo } from "./modul
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
+const errorReporter = startErrorReporting(config, logger);
 const pool = config.DATABASE_URL ? createPool(config.DATABASE_URL) : null;
 if (pool) {
   // Refuse to run as a role that skips row level security (postgres, service_role).
@@ -135,6 +144,7 @@ const app = createApp(
     ? (() => {
         const tx = createTxRunner(pool);
         const featureFlags = createFeatureFlagsService({ tx });
+        const channelGate = createChannelGate({ tx, flags: featureFlags });
         const gatewayCredentials = keyRing ? credentialStoreGatewayCredentials({ tx, store: pgCredentialStore(tx, keyRing) }) : null;
         const inboundOutbox = createOutbox({ tx, repo: pgOutboxRepo });
         const inbound = createInboundService({
@@ -148,6 +158,8 @@ const app = createApp(
           afterStore: composeAfterStore(notifyOnStoredMessage(inboundOutbox), aiTurnOnStoredMessage(inboundOutbox)),
         });
         return {
+          errorReporter,
+          channelGate,
           featureFlags,
           flagsAdminService: createFlagsAdminService({ repo: createFlagsAdminRepo(tx), flags: featureFlags }),
           rateLimitStore,
@@ -162,6 +174,7 @@ const app = createApp(
                   limiter: serviceLimiter,
                   shopPolicy: DEFAULT_POLICIES.webChatShop,
                   secret: config.WEB_CHAT_TOKEN_SECRET,
+                  gate: channelGate,
                 }),
               }
             : {}),
@@ -188,6 +201,7 @@ const app = createApp(
           // Phase 124: a person dismisses a refund recommendation of the AI or turns it into a refund request (made by the refund service, in the person's name).
           // Phase 125: a person with ai.manage switches the merchant assistant on or off and grants it tools from a fixed catalog.
           assistantSetupService: createSetupService({ tx, repo: pgSetupRepo }),
+          customerChatService: createCustomerChatService({ tx }),
           // Phase 136: a person reads the internal notes of the assistant on a conversation (conversations.read).
           notesService: createNotesService({ tx, repo: pgNotesRepo }),
           // Phase 143: a person reads the follow-up tasks of a conversation (conversations.read) and finishes one (messages.send).
@@ -228,6 +242,11 @@ const app = createApp(
           telegramConnectionService: createTelegramConnectionService({ tx, repo: pgTelegramConnectionRepo, client: createTelegramClient(), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, publicApiUrl: config.PUBLIC_API_URL ?? null }),
           googleSheetsConnectionService: createGoogleSheetsConnectionService({ tx, client: createGoogleClient(), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, app: config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET ? { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } : null, webOrigin: config.WEB_ORIGIN }),
           smsSettingsService: createSmsSettingsService({ tx }),
+          adminAiService: createAdminAiService({ tx }),
+          adminShopsService: createAdminShopsService({ tx }),
+          adminHealthService: createAdminHealthService({ tx }),
+          adminJobsService: createAdminJobsService({ tx }),
+          supportAccessService: createSupportAccessService({ tx }),
           billingService: createBillingService({ tx, enforced: config.BILLING_ENFORCED === "true" }),
           billingWebhookService: createBillingWebhookService({ tx, providers: paddle ? [paddle] : [], logger }),
           billingCheckoutService: createBillingCheckoutService({ tx, provider: paddle }),

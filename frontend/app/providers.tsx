@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { activeShopStorage } from "../lib/active-shop-storage";
 import { supabaseRealtimeAdapter } from "../lib/realtime";
 import { supabaseAuthAdapter } from "../lib/supabase-auth";
+import { ClientErrorReporting } from "./client-error-reporting";
 import { DocumentDirection } from "./document-direction";
 
 const apiClient = createApiClient({
@@ -27,6 +28,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <ApiClientProvider client={apiClient}>
         <AuthProvider adapter={supabaseAuthAdapter}>
+          <ClientErrorReporting />
           {/* The server always renders English first; the browser language is only a suggestion applied after load. */}
           <I18nProvider initialLanguage="en">
             <DocumentDirection />

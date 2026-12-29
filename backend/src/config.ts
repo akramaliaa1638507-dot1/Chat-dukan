@@ -124,6 +124,8 @@ const envSchema = z
      * SendGrid) the reports are made and stored but not emailed, and an alert is only a log line. It is the opt-in switch of the report emails.
      */
     PLATFORM_OWNER_EMAIL: emptyToUndefined(z.string().email().optional()),
+    /** Phase 256: Sentry project address for server errors (API and worker). Empty: errors are only logged. */
+    SENTRY_DSN: emptyToUndefined(z.string().url().optional()),
     EXPO_ACCESS_TOKEN: emptyToUndefined(z.string().min(20).optional()),
     /**
      * Connecting a shop's WhatsApp number with Meta's Embedded Signup (phase 22B). All three are needed, together with the app secret

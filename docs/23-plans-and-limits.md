@@ -113,6 +113,22 @@ The phone app only shows the plan and use (phase 232). No buy button, price, pay
 
 `/admin/plans`: add or change a plan (limit per item: a number, "no limit", or empty = not included) and connect a provider price ID. A reason is needed.
 
+## Phase 247: staff AI controls (migration 95)
+- `/admin/ai`: stop or start AI for all shops, our company AI, or all AI. One shop: by shop ID here, or on `/admin/shops`.
+- A staff hold on a shop blocks every AI agent of that shop and the owner cannot lift it (table `ai_staff_holds`).
+- Staff can set a shop's AI budgets. From phase 248 (migration 96) that value is a ceiling for the owner.
+- Read: support, finance, engineer, super_admin. Stop or start: engineer, super_admin. Budget: finance, super_admin (Claude's proposal).
+- Web only (agreed admin panel exception). The budget of the company AI (platform scope) is not on this screen.
+
 ## Phase 246: staff see a shop's use (migration 94)
 
 `GET /v1/admin/billing/usage?shop_id=` and the shop's box on `/admin/shops`. `supabase/tests/billing_flow.sql` runs the billing functions with a real shop.
+
+## Phase 248: staff ceiling and staff stop notice (migration 96)
+
+- The owner may lower a staff budget, not raise it. Staff (finance, super_admin) can remove the ceiling.
+- The shop's AI limits screen (web and phone) says when our team stopped its AI. The staff reason is not shown.
+
+## Phase 249: company AI budget (migration 97)
+
+On `/admin/ai`: day and month budget of the company AI in USD, with what was spent. Change: finance, super_admin. No budget means calls are refused.

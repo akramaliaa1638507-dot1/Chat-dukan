@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getAssistantSetup, setAssistant, setAssistantTool } from "../api/endpoints.js";
+import { getAssistantSetup, getCustomerChat, setAssistant, setAssistantTool, setCustomerChat } from "../api/endpoints.js";
 import type { SetAssistantRequest } from "../ai-setup/api.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
@@ -36,4 +36,18 @@ export function useSetAssistant(shopId: string | null) {
 }
 export function useSetAssistantTool(shopId: string | null) {
   return useSetupMutation(shopId, (c, s, v: { toolKey: string; enabled: boolean; limits?: Readonly<Record<string, number>> }) => setAssistantTool(c, s, v.toolKey, v.enabled, v.limits));
+}
+
+/** Phase 264: AI replies to customers, on or off. */
+export function useCustomerChat(shopId: string | null) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { status, user } = useAuth();
+  const key = ["me", user?.id ?? null, "shops", shopId, "customer-chat"] as const;
+  const query = useQuery({ queryKey: key, queryFn: () => getCustomerChat(client, shopId as string), enabled: status === "signedIn" && shopId !== null });
+  const save = useMutation({
+    mutationFn: (enabled: boolean) => (shopId === null ? Promise.reject(new Error("no active shop")) : setCustomerChat(client, shopId, { enabled })),
+    onSuccess: (data) => queryClient.setQueryData(key, data),
+  });
+  return { query, save };
 }

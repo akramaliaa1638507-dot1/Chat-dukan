@@ -31,6 +31,12 @@ export const FEATURE_FLAGS = {
   "ai.company_assistant.enabled": { scopes: ["global"], default: true, description: "The company assistant (platform AI) may run." },
   "channel.whatsapp.enabled": { scopes: ["global", "country", "shop"], default: true, description: "WhatsApp: new work is accepted. Off keeps old records and history." },
   "channel.web_chat.enabled": { scopes: ["global", "country", "shop"], default: true, description: "Website live chat: new work is accepted. Off keeps old records and history." },
+  "channel.telegram.enabled": { scopes: ["global", "country", "shop"], default: true, description: "Telegram: new work is accepted. Off keeps old records and history." },
+  "channel.messenger.enabled": { scopes: ["global", "country", "shop"], default: true, description: "Facebook Messenger: new work is accepted. Off keeps old records and history." },
+  "channel.instagram.enabled": { scopes: ["global", "country", "shop"], default: true, description: "Instagram messages: new work is accepted. Off keeps old records and history." },
+  "channel.shopify.enabled": { scopes: ["global", "country", "shop"], default: true, description: "Shopify: connecting and syncing. Off keeps old records and history." },
+  "channel.woocommerce.enabled": { scopes: ["global", "country", "shop"], default: true, description: "WooCommerce: connecting and syncing. Off keeps old records and history." },
+  "channel.google_sheets.enabled": { scopes: ["global", "country", "shop"], default: true, description: "Google Sheets: connecting and writing. Off keeps the sheet as it is." },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FEATURE_FLAGS;

@@ -27,6 +27,7 @@ const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() :
 /** Database refusals become clear answers (check constraints of ai_budgets). Anything else goes to the error handler. */
 export function mapLimitsDbError(err: unknown): unknown {
   const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+  if (code === "CD073") return new HttpError(409, "above_staff_limit", "ChatDukan set a lower limit for this budget");
   if (code === "23514") return new HttpError(422, "validation_error", "The values do not meet the rules of the database");
   return err;
 }
@@ -44,10 +45,12 @@ export function createLimitsService(deps: { tx: TxRunner; repo: LimitsRepo }): L
     currency: await repo.currency(q, shopId),
     budgets: (await repo.listBudgets(q, shopId)).map((r): Budget => ({
       id: r.id, agent_kind: r.agent_kind, period: r.period, limit_micros: toInt(r.limit_micros), max_run_micros: toInt(r.max_run_micros), max_steps: r.max_steps, spent_micros: toInt(r.spent_micros),
+      ceiling: r.staff_limit_micros === null || r.staff_max_run_micros === null || r.staff_max_steps === null ? null : { limit_micros: toInt(r.staff_limit_micros), max_run_micros: toInt(r.staff_max_run_micros), max_steps: r.staff_max_steps },
     })),
   });
   const switchList = async (q: Parameters<LimitsRepo["currency"]>[0], shopId: string): Promise<KillSwitchList> => ({
     switches: (await repo.listSwitches(q, shopId)).map((r) => ({ id: r.id, agent_kind: r.agent_kind, state: r.state, reason: r.reason, set_at: iso(r.set_at) })),
+    staff_stopped: await repo.staffStopped(q, shopId),
   });
 
   return {

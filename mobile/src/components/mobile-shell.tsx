@@ -9,6 +9,7 @@ import { AccountDeletionPanel } from "./account-deletion-panel";
 import { AccountPanel } from "./account-panel";
 import { ConversationsPanel } from "./conversations-panel";
 import { CustomersPanel } from "./customers-panel";
+import { CustomerChatPanel } from "./customer-chat-panel";
 import { AssistantSetupPanel } from "./assistant-setup-panel";
 import { DeliveriesPanel } from "./deliveries-panel";
 import { DeliveryProblemsPanel } from "./delivery-problems-panel";
@@ -24,6 +25,7 @@ import { SettingsPanel } from "./settings-panel";
 import { ShopPanel } from "./shop-panel";
 import { AiLimitsPanel } from "./ai-limits-panel";
 import { BillingPanel } from "./billing-panel";
+import { SupportAccessPanel } from "./support-access-panel";
 import { AssistantPanel } from "./assistant-panel";
 import { MemoryPanel } from "./memory-panel";
 import { ProposalsPanel } from "./proposals-panel";
@@ -86,9 +88,10 @@ export function MobileShell() {
   else if (current === "sms") content = <SmsPanel />;
   else if (current === "meta_chat") content = <MetaChatPanel />;
   else if (current === "instructions") content = <InstructionsPanel />;
-  else if (current === "assistant") content = <><AssistantSetupPanel /><ProposalsPanel /><AssistantPanel /><MemoryPanel /></>;
+  else if (current === "assistant") content = <><CustomerChatPanel /><AssistantSetupPanel /><ProposalsPanel /><AssistantPanel /><MemoryPanel /></>;
   else if (current === "ai_limits") content = <AiLimitsPanel />;
   else if (current === "billing") content = <BillingPanel />;
+  else if (current === "support_access") content = <SupportAccessPanel />;
   else if (current === "account") {
     content = (
       <>

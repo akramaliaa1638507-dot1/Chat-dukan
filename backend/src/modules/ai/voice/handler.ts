@@ -81,7 +81,7 @@ export function createTranscribeHandler(deps: TranscribeDeps): OutboxHandler {
       if (m.transcript !== null) return { kind: "have" };
       const mime = (m.mime ?? "").toLowerCase();
       if (!deps.storage || m.media_id === null || m.file_state !== "stored" || m.storage_path === null || SENDABLE[mime] === undefined || Number(m.size_bytes) > SEND_MAX_BYTES) return { kind: "unreadable" };
-      const agentId = await deps.agents.agentOf(q, shopId, "customer_chat");
+      const agentId = await deps.agents.agentOf(q, shopId, "customer_chat", true);
       if (agentId === null) return { kind: "unreadable" };
       return { kind: "transcribe", agentId, mediaId: m.media_id, storagePath: m.storage_path, mime };
     });

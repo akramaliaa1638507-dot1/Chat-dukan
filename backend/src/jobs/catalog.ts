@@ -64,6 +64,8 @@ export const QUEUE = {
   courierReliability: "maintenance.courier_reliability",
   /** Hourly problem detection of deliveries (phase 178, docs/16). */
   deliveryExceptions: "maintenance.delivery_exceptions",
+  /** Emails staff about health alerts (phase 255). */
+  healthAlert: "maintenance.health_alert",
 } as const;
 
 export const QUEUES: readonly QueueDef[] = [
@@ -87,6 +89,7 @@ export const QUEUES: readonly QueueDef[] = [
   { name: QUEUE.accountErase, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 600, cron: "*/15 * * * *" },
   { name: QUEUE.courierReliability, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 900, cron: "10 4 * * *" },
   { name: QUEUE.deliveryExceptions, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 900, cron: "25 * * * *" },
+  { name: QUEUE.healthAlert, scope: "platform", source: "schedule", concurrency: 1, timeoutSeconds: 120, cron: "*/5 * * * *" },
 ];
 
 export const queueDef = (name: string): QueueDef | undefined => QUEUES.find((q) => q.name === name);

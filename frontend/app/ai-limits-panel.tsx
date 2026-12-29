@@ -106,6 +106,7 @@ function AiLimits({ shop }: { shop: ShopMembership }) {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t("aiLimits.switchesTitle")}</h2>
+        {switches.data.staff_stopped && <p role="alert" className="text-red-700">{t("aiLimits.staffStopped")}</p>}
         {wholePaused && <p>{t("aiLimits.pausedWhole")}</p>}
         <ul className="flex flex-col gap-3">
           {views.map((v) => (
@@ -145,6 +146,7 @@ function AiLimits({ shop }: { shop: ShopMembership }) {
                 <span className="font-medium">{kindName(t, b.agent_kind)}, {t(`aiLimits.period.${b.period}`)}</span>
                 <span>{t("aiLimits.spent")}: {money(b.spent_micros)} / {t("aiLimits.limit")}: {money(b.limit_micros)}</span>
                 <span>{t("aiLimits.perCall")}: {money(b.max_run_micros)}. {t("aiLimits.steps")}: {b.max_steps}</span>
+                {b.ceiling && <span className="text-slate-600">{t("aiLimits.ceiling", { amount: money(b.ceiling.limit_micros), perCall: money(b.ceiling.max_run_micros), steps: b.ceiling.max_steps })}</span>}
                 <div><button type="button" onClick={() => edit(b)} className={plainButton}>{t("aiLimits.edit")}</button></div>
               </li>
             ))}

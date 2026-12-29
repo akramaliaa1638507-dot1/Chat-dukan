@@ -5,6 +5,18 @@ import * as helmetModule from "helmet";
 import { emailAddressRouter } from "./routes/email-address.js";
 import { adminSmsRouter, smsRouter } from "./routes/sms.js";
 import { adminBillingRouter, billingRouter } from "./routes/billing.js";
+import { adminSupportRouter } from "./routes/admin-support.js";
+import { supportAccessRouter } from "./routes/support-access.js";
+import { unavailableSupportAccessService, type SupportAccessService } from "./modules/support-access/service.js";
+import { clientErrorsRouter } from "./routes/client-errors.js";
+import { adminHealthRouter } from "./routes/admin-health.js";
+import { unavailableAdminHealthService, type AdminHealthService } from "./modules/platform-admin/health.js";
+import { adminJobsRouter } from "./routes/admin-jobs.js";
+import { unavailableAdminJobsService, type AdminJobsService } from "./modules/platform-admin/jobs.js";
+import { adminShopsRouter } from "./routes/admin-shops.js";
+import { unavailableAdminShopsService, type AdminShopsService } from "./modules/platform-admin/shops.js";
+import { adminAiRouter } from "./routes/admin-ai.js";
+import { unavailableAdminAiService, type AdminAiService } from "./modules/platform-admin/ai-controls.js";
 import { unavailableBillingCheckoutService, type BillingCheckoutService } from "./modules/billing/checkout.js";
 import { unavailableBillingManualService, type BillingManualService } from "./modules/billing/manual.js";
 import { unavailableBillingService, type BillingService } from "./modules/billing/service.js";
@@ -26,6 +38,8 @@ import { jsonOnly, noStore } from "./middleware/hardening.js";
 import { MemoryRateLimitStore, RateLimiter, createRateLimitHandlers } from "./ratelimit/index.js";
 import type { Policies, RateLimitStore } from "./ratelimit/index.js";
 import { requestId } from "./middleware/request-id.js";
+import type { ErrorReporter } from "./observability/error-reporter.js";
+import { requestLog } from "./observability/request-log.js";
 import { enforceSecurity, loadSecurity } from "./auth/security.js";
 import { loadProfile } from "./identity/middleware.js";
 import { unavailableStore } from "./identity/store.js";
@@ -60,6 +74,7 @@ import { catalogPageRouter } from "./routes/catalog-page.js";
 import { publicCatalogRouter } from "./routes/public-catalog.js";
 import { publicWebChatRouter } from "./routes/public-web-chat.js";
 import { webChatRouter } from "./routes/web-chat.js";
+import type { ChannelGate } from "./modules/feature-flags/channel-gate.js";
 import { whatsAppConnectionRouter } from "./routes/whatsapp-connection.js";
 import { telegramConnectionRouter } from "./routes/telegram-connection.js";
 import { shopifyConnectionRouter } from "./routes/shopify-connection.js";
@@ -104,6 +119,8 @@ import type { CourierApiService } from "./modules/courier-booking/api.js";
 import { refundsRouter } from "./routes/refunds.js";
 import { aiRecommendationsRouter } from "./routes/ai-recommendations.js";
 import { aiAssistantSetupRouter } from "./routes/ai-assistant-setup.js";
+import { aiCustomerChatRouter } from "./routes/ai-customer-chat.js";
+import { unavailableCustomerChatService, type CustomerChatService } from "./modules/ai/setup/customer-chat.js";
 import { aiFollowupsRouter } from "./routes/ai-followups.js";
 import { unavailableFollowupsService } from "./modules/ai/followups/index.js";
 import type { FollowupsService } from "./modules/ai/followups/index.js";
@@ -160,6 +177,10 @@ type Helmet = (options: Record<string, unknown>) => RequestHandler;
 const helmet = ((helmetModule as { default?: unknown }).default ?? helmetModule) as Helmet;
 
 export interface AppDeps {
+  /** Phase 259: channel switches of the admin screen. Left out: every channel is on. */
+  channelGate?: ChannelGate;
+  /** Phase 256: server errors go to Sentry. Left out: they are only logged. */
+  errorReporter?: ErrorReporter | null;
   /** Phase 147: the feature flags (migration 59). Without it the country gate follows `ENABLED_COUNTRIES` alone. */
   featureFlags?: FeatureFlagsService;
   /** Replaceable in tests. Default: verify against the Supabase project keys. */
@@ -204,6 +225,11 @@ export interface AppDeps {
   emailAddressService?: EmailAddressService;
   smsSettingsService?: SmsSettingsService;
   billingService?: BillingService;
+  adminAiService?: AdminAiService;
+  adminShopsService?: AdminShopsService;
+  adminJobsService?: AdminJobsService;
+  adminHealthService?: AdminHealthService;
+  supportAccessService?: SupportAccessService;
   billingManualService?: BillingManualService;
   billingCheckoutService?: BillingCheckoutService;
   billingWebhookService?: BillingWebhookService;
@@ -225,6 +251,7 @@ export interface AppDeps {
   recommendationsService?: RecommendationsService;
   /** Phase 125: the shop's set-up of its merchant assistant (switch on or off, autonomy level, tool grants). */
   assistantSetupService?: SetupService;
+  customerChatService?: CustomerChatService;
   /** Phase 136: a person reads the internal notes of the assistant on a conversation. */
   notesService?: NotesService;
   /** Phase 143: a person reads and finishes the follow-up tasks the assistant set on a conversation. */
@@ -271,6 +298,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   // Needed so req.ip is the client and not the proxy (per-IP limits). 0 means "no proxy in front".
   if (config.TRUST_PROXY_HOPS > 0) app.set("trust proxy", config.TRUST_PROXY_HOPS);
   app.use(requestId);
+  app.use(requestLog(logger));
   // This server only sends JSON, so the page-oriented parts of the policy are shut: nothing may be
   // loaded or framed from an API answer.
   app.use(
@@ -329,6 +357,12 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   // Phase 97: staff only, no shop. The database decides who may do what; before /shops so the longer path is matched first.
   api.use("/admin/company-ai", adminCompanyAiRouter(deps.platformAdminService ?? unavailablePlatformAdminService, limits));
   api.use("/admin/sms", adminSmsRouter(deps.smsSettingsService ?? unavailableSmsSettingsService, limits));
+  api.use("/admin/shops", adminShopsRouter(deps.adminShopsService ?? unavailableAdminShopsService, limits));
+  api.use("/client-errors", clientErrorsRouter(deps.errorReporter ?? null, logger, limits));
+  api.use("/admin/health", adminHealthRouter(deps.adminHealthService ?? unavailableAdminHealthService, limits));
+  api.use("/admin/jobs", adminJobsRouter(deps.adminJobsService ?? unavailableAdminJobsService, limits));
+  api.use("/admin/support", adminSupportRouter(deps.supportAccessService ?? unavailableSupportAccessService, limits));
+  api.use("/admin/ai", adminAiRouter(deps.adminAiService ?? unavailableAdminAiService, limits));
   api.use("/admin/billing", adminBillingRouter(deps.billingService ?? unavailableBillingService, limits, deps.billingCheckoutService ?? unavailableBillingCheckoutService, deps.billingManualService ?? unavailableBillingManualService));
   api.use("/admin/feature-flags", adminFeatureFlagsRouter(deps.flagsAdminService ?? unavailableFlagsAdminService, limits));
   api.use("/shops/:shopId/audit", auditRouter(store, deps.auditStore ?? unavailableAuditStore, limits));
@@ -336,15 +370,16 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/products", productsRouter(store, deps.catalogService ?? unavailableCatalogService, deps.catalogImportService ?? unavailableCatalogImportService, limits));
   api.use("/shops/:shopId/catalog-page", catalogPageRouter(store, deps.catalogPageService ?? unavailableCatalogPageService, limits));
   api.use("/shops/:shopId/web-chat", webChatRouter(store, deps.webChatPageService ?? unavailableWebChatPageService, limits));
-  api.use("/shops/:shopId/whatsapp", whatsAppConnectionRouter(store, deps.whatsappConnectionService ?? unavailableWhatsAppConnectionService, limits));
-  api.use("/shops/:shopId/google-sheets", googleSheetsConnectionRouter(store, deps.googleSheetsConnectionService ?? unavailableGoogleSheetsConnectionService, limits));
+  api.use("/shops/:shopId/whatsapp", whatsAppConnectionRouter(store, deps.whatsappConnectionService ?? unavailableWhatsAppConnectionService, limits, deps.channelGate));
+  api.use("/shops/:shopId/google-sheets", googleSheetsConnectionRouter(store, deps.googleSheetsConnectionService ?? unavailableGoogleSheetsConnectionService, limits, deps.channelGate));
+  api.use("/shops/:shopId/support-access", supportAccessRouter(store, deps.supportAccessService ?? unavailableSupportAccessService, limits));
   api.use("/shops/:shopId/billing", billingRouter(store, deps.billingService ?? unavailableBillingService, limits, deps.billingCheckoutService ?? unavailableBillingCheckoutService, deps.billingManualService ?? unavailableBillingManualService));
   api.use("/shops/:shopId/sms", smsRouter(store, deps.smsSettingsService ?? unavailableSmsSettingsService, limits));
   api.use("/shops/:shopId/email-address", emailAddressRouter(store, deps.emailAddressService ?? unavailableEmailAddressService, limits));
-  api.use("/shops/:shopId/woocommerce", woocommerceConnectionRouter(store, deps.woocommerceConnectionService ?? unavailableWooCommerceConnectionService, limits));
-  api.use("/shops/:shopId/shopify", shopifyConnectionRouter(store, deps.shopifyConnectionService ?? unavailableShopifyConnectionService, limits));
-  api.use("/shops/:shopId/meta-chat", metaChatRouter(store, deps.metaConnectionService ?? unavailableMetaConnectionService, limits));
-  api.use("/shops/:shopId/telegram", telegramConnectionRouter(store, deps.telegramConnectionService ?? unavailableTelegramConnectionService, limits));
+  api.use("/shops/:shopId/woocommerce", woocommerceConnectionRouter(store, deps.woocommerceConnectionService ?? unavailableWooCommerceConnectionService, limits, deps.channelGate));
+  api.use("/shops/:shopId/shopify", shopifyConnectionRouter(store, deps.shopifyConnectionService ?? unavailableShopifyConnectionService, limits, deps.channelGate));
+  api.use("/shops/:shopId/meta-chat", metaChatRouter(store, deps.metaConnectionService ?? unavailableMetaConnectionService, limits, deps.channelGate));
+  api.use("/shops/:shopId/telegram", telegramConnectionRouter(store, deps.telegramConnectionService ?? unavailableTelegramConnectionService, limits, deps.channelGate));
   api.use(
     "/shops/:shopId/whatsapp",
     whatsAppTemplatesRouter(store, deps.whatsappTemplatesService ?? unavailableWhatsAppTemplatesService, deps.conversationsService ?? unavailableConversationsService, limits),
@@ -362,6 +397,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/deliveries", deliveriesRouter(store, deps.deliveriesService ?? unavailableDeliveriesService, limits));
   api.use("/shops/:shopId/returns", returnsRouter(store, deps.returnsService ?? unavailableReturnsService, limits));
   api.use("/shops/:shopId/ai/assistant-setup", aiAssistantSetupRouter(store, deps.assistantSetupService ?? unavailableSetupService, limits));
+  api.use("/shops/:shopId/ai/customer-chat", aiCustomerChatRouter(store, deps.customerChatService ?? unavailableCustomerChatService, limits));
   api.use("/shops/:shopId/ai/notes", aiNotesRouter(store, deps.notesService ?? unavailableNotesService, limits));
   api.use("/shops/:shopId/ai/followups", aiFollowupsRouter(store, deps.followupsService ?? unavailableFollowupsService, limits));
   api.use("/shops/:shopId/ai/recommendations", aiRecommendationsRouter(store, deps.recommendationsService ?? unavailableRecommendationsService, limits));
@@ -377,7 +413,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   app.use("/v1", api);
 
   app.use(notFound);
-  app.use(errorHandler(logger));
+  app.use(errorHandler(logger, deps.errorReporter ?? null));
   return app;
 }
 

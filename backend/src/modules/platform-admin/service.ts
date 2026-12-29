@@ -31,6 +31,10 @@ export function mapAdminDbError(err: unknown): unknown {
   if (code === "CD070") return new HttpError(403, "forbidden", "Not allowed");
   if (code === "CD071") return new HttpError(404, "not_found", "Not found");
   if (code === "CD072") return new HttpError(409, "already_corrected", "This entry was already corrected; correct the newer one");
+  if (code === "CD074") return new HttpError(409, "shop_closed", "This shop is closed");
+  if (code === "CD075") return new HttpError(409, "shop_not_running", "This shop is suspended or closed");
+  if (code === "CD076") return new HttpError(409, "job_not_retryable", "This job cannot be retried");
+  if (code === "CD077") return new HttpError(409, "no_support_grant", "The shop has not allowed support access");
   if (code === "CD067" || code === "23514" || code === "22P02") return new HttpError(422, "validation_error", "The values do not meet the rules of the database");
   return err;
 }

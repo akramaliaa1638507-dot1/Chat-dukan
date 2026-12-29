@@ -4,6 +4,9 @@ import type { AdminShopPlanList, AdminSubscriptionRequest } from "@chatdukan/sha
 import { useAdminPlans, useAdminShopPlans, useAdminShopUsage, useChangeAdminShop } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
+import { ShopAi } from "../ai/shop-ai";
+import { ShopState } from "./shop-state";
+import { SupportView } from "./support-view";
 
 const METERS = { ai_message: "billing.meterAiMessage", voice_minute: "billing.meterVoiceMinute", image_analysis: "billing.meterImageAnalysis", template_message: "billing.meterTemplateMessage", sms: "billing.meterSms", assistant_run: "billing.meterAssistantRun" } as const;
 const STATUSES = { trialing: "billing.statusTrialing", active: "billing.statusActive", past_due: "billing.statusPastDue", grace: "billing.statusGrace", canceled: "billing.statusCanceled", expired: "billing.statusExpired", paused: "billing.statusPaused" } as const;
@@ -52,8 +55,11 @@ function Shop({ shop }: { shop: AdminShopPlanList["shops"][number] }) {
       </p>
       {Object.entries(shop.overrides).map(([m, v]) => <p key={m}>{t(METERS[m as Meter])}: {v ?? t("billing.noLimit")}</p>)}
       <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>{t("billing.shopManage")}</button>
+      {open && <ShopState shopId={shop.shop_id} />}
+      {open && <SupportView shopId={shop.shop_id} />}
       {open && <Usage shopId={shop.shop_id} />}
       {open && <Change shopId={shop.shop_id} />}
+      {open && <ShopAi shopId={shop.shop_id} />}
     </li>
   );
 }

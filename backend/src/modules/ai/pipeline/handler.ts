@@ -133,7 +133,7 @@ export function createCustomerTurnHandler(deps: CustomerTurnDeps): OutboxHandler
       const conv = await deps.conversations.get(q, shopId, conversationId);
       if (!conv || conv.ai_mode !== "on" || conv.channel_key === "email") return null;
       if (await deps.conversations.findMessageByClientKey(q, shopId, conversationId, key)) return null;
-      const agentId = await deps.agents.agentOf(q, shopId, "customer_chat");
+      const agentId = await deps.agents.agentOf(q, shopId, "customer_chat", true);
       const address = pickAddress(await deps.customers.addresses(q, shopId, conv.customer_id));
       return { text, agentId, address, hold };
     });

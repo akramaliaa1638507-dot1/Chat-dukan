@@ -34,6 +34,8 @@ export const budgetSchema = z.object({
   max_steps: z.number().int().min(1).max(50),
   /** What was spent in the current UTC period (day or month), same currency. */
   spent_micros: micro,
+  /** Set by platform staff: the owner can lower the budget but not go above this. Null: no ceiling. */
+  ceiling: z.object({ limit_micros: micro, max_run_micros: micro, max_steps: z.number().int().min(1).max(50) }).nullable(),
 });
 export type Budget = z.infer<typeof budgetSchema>;
 
@@ -58,7 +60,7 @@ export const killSwitchSchema = z.object({
   set_at: z.string(),
 });
 export type KillSwitch = z.infer<typeof killSwitchSchema>;
-export const killSwitchListSchema = z.object({ switches: z.array(killSwitchSchema) });
+export const killSwitchListSchema = z.object({ switches: z.array(killSwitchSchema), staff_stopped: z.boolean() });
 export type KillSwitchList = z.infer<typeof killSwitchListSchema>;
 
 export const usageQuerySchema = z.object({ days: z.coerce.number().int().min(1).max(USAGE_DAYS_MAX).default(USAGE_DAYS_DEFAULT) }).strict();

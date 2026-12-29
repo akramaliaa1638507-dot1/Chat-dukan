@@ -182,3 +182,17 @@ Owner decision (revision 4, changed by revision 5 in the brief, section 3.15): t
 - Phase 213: apply migration 81; check a shop cannot set approved_at or read another shop's rows.
 
 - Phase 229: with BILLING_ENFORCED=true, hit each limit once (reply, voice, picture, template, assistant); check the job retries count once and the web and phone show a readable message for 402.
+| 248 | migration 96, then `supabase/tests/admin_ai.sql`; limits service test; typecheck and lint; open both AI limits screens (web, phone) and `/admin/ai` |
+| 250 | migration 98, `supabase/tests/admin_suspend.sql`; shops service test; typecheck and lint; suspend and enable a test shop and send it a message while suspended |
+| 251 | migration 99, `supabase/tests/admin_jobs.sql`; jobs service test; typecheck and lint; on a local database retry one dead outbound message and check it is sent once |
+| 252 | migration 100, `supabase/tests/support_access.sql`; support-access and nav tests; typecheck and lint; grant, view, revoke on web and phone |
+| 261 | `channel-gate.test.ts`, `channel-send.guard.test.ts`; switch shopify, woocommerce, google_sheets off for one shop: connect refused, worker logs job skipped; also check a WhatsApp reply shows not sent with the WhatsApp switch off (phase 259 fix) |
+| 260 | `channel-send.guard.test.ts`, telegram and meta send tests; on `/admin/flags` switch each of telegram, messenger, instagram off for one shop: connect refused, reply shows not sent |
+| 259 | migration 105, `supabase/tests/shop_country.sql`; `channel-gate.test.ts`; on `/admin/flags` switch `channel.web_chat.enabled` off for one shop (no new chat message), then `channel.whatsapp.enabled` (connect refused, reply shows not sent) |
+| 258 | migration 104, `supabase/tests/admin_ai_usage.sql`; `ai-usage.test.ts`; typecheck and lint; open `/admin/ai-usage` with real AI calls, compare one shop with its own usage |
+| 257 | `client-errors.test.ts`; typecheck web and mobile; signed in, force a crash on web and on a phone, check it reaches Sentry with no message text and the error screen appears |
+| 256 | `error-reporter.test.ts`, `request-log.test.ts`; typecheck and lint; set `SENTRY_DSN` in a test project, cause one 500 and one dead job, check both arrive with code places and without any message text; check request log lines |
+| 255 | migration 103, `supabase/tests/health_alerts.sql`; `health-alert.test.ts`; run the worker with SendGrid and `PLATFORM_OWNER_EMAIL`, leave one dead job, one email arrives and no second one within 3 hours |
+| 254 | migration 102, `supabase/tests/admin_health.sql`; `health-rules.test.ts`; typecheck and lint; open `/admin/health`, leave one dead job and check the alert |
+| 253 | migration 101, `supabase/tests/admin_ai_runs.sql`; typecheck and lint; open `/admin/runs` with real runs, both filters |
+| 249 | migration 97, then `supabase/tests/admin_ai.sql`; typecheck and lint; set and read the company budget on `/admin/ai` |
