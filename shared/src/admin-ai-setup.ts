@@ -45,3 +45,9 @@ export const adminPlatformAgentSchema = z.object({ status: z.enum(["active", "pa
 export type AdminPlatformAgent = z.infer<typeof adminPlatformAgentSchema>;
 export const adminPlatformAgentRequestSchema = z.object({ active: z.boolean(), reason }).strict();
 export type AdminPlatformAgentRequest = z.infer<typeof adminPlatformAgentRequestSchema>;
+
+/** Phase 271: how much 1 USD is in another currency, in millionths. */
+export const adminFxRatesSchema = z.object({ rates: z.array(z.object({ currency: z.string(), per_usd_micro: z.number().int().positive(), updated_at: z.string() }).strict()) }).strict();
+export type AdminFxRates = z.infer<typeof adminFxRatesSchema>;
+export const adminFxRateRequestSchema = z.object({ currency: z.string().regex(/^[A-Z]{3}$/).refine((c) => c !== "USD"), per_usd_micro: z.number().int().min(1).max(100_000_000_000), reason }).strict();
+export type AdminFxRateRequest = z.infer<typeof adminFxRateRequestSchema>;

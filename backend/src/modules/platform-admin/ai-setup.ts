@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  adminAiModelRequestSchema, adminAiRouteRequestSchema, adminPromptChangeSchema, adminPromptCreateSchema, adminPlatformAgentRequestSchema,
-  type AdminAiSetup, type AdminPlatformAgent, type AdminPromptDetail, type AdminPromptList,
+  adminAiModelRequestSchema, adminAiRouteRequestSchema, adminPromptChangeSchema, adminPromptCreateSchema, adminPlatformAgentRequestSchema, adminFxRateRequestSchema,
+  type AdminAiSetup, type AdminPlatformAgent, type AdminFxRates, type AdminPromptDetail, type AdminPromptList,
 } from "@chatdukan/shared";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
@@ -13,6 +13,8 @@ export interface AdminAiSetupService {
   setup(userId: string): Promise<AdminAiSetup>;
   agent(userId: string): Promise<AdminPlatformAgent>;
   setAgent(userId: string, body: unknown): Promise<void>;
+  rates(userId: string): Promise<AdminFxRates>;
+  setRate(userId: string, body: unknown): Promise<void>;
   saveModel(userId: string, body: unknown): Promise<void>;
   saveRoute(userId: string, body: unknown): Promise<void>;
   prompts(userId: string): Promise<AdminPromptList>;
@@ -22,7 +24,7 @@ export interface AdminAiSetupService {
 }
 
 const down = () => Promise.reject(new HttpError(503, "database_unavailable", "Database is not configured"));
-export const unavailableAdminAiSetupService: AdminAiSetupService = { setup: down, agent: down, setAgent: down, saveModel: down, saveRoute: down, prompts: down, prompt: down, createPrompt: down, changePrompt: down };
+export const unavailableAdminAiSetupService: AdminAiSetupService = { setup: down, agent: down, setAgent: down, rates: down, setRate: down, saveModel: down, saveRoute: down, prompts: down, prompt: down, createPrompt: down, changePrompt: down };
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const p = schema.safeParse(body);
@@ -59,6 +61,11 @@ export function createAdminAiSetupService(deps: { tx: Pick<TxRunner, "inUserTx">
     async setAgent(userId, body) {
       const b = parse(adminPlatformAgentRequestSchema, body);
       await run(userId, (q) => q.query("select private.admin_ai_set_platform_agent($1, $2)", [b.active, b.reason]));
+    },
+    rates: (userId) => run(userId, async (q) => ({ rates: await value<AdminFxRates["rates"]>(q, "select private.admin_ai_fx_rates() as v") })),
+    async setRate(userId, body) {
+      const b = parse(adminFxRateRequestSchema, body);
+      await run(userId, (q) => q.query("select private.admin_ai_set_fx_rate($1, $2, $3)", [b.currency, b.per_usd_micro, b.reason]));
     },
     async saveModel(userId, body) {
       const b = parse(adminAiModelRequestSchema, body);

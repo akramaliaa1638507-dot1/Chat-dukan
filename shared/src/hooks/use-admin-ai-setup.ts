@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  changeAdminPrompt, createAdminPrompt, getAdminAiSetup, getAdminPrompt, getAdminPrompts, saveAdminAiModel, saveAdminAiRoute, getAdminPlatformAgent, setAdminPlatformAgent,
+  changeAdminPrompt, createAdminPrompt, getAdminAiSetup, getAdminPrompt, getAdminPrompts, saveAdminAiModel, saveAdminAiRoute, getAdminPlatformAgent, setAdminPlatformAgent, getAdminFxRates, setAdminFxRate,
   type AdminPromptChangeRequest, type AdminPromptCreateRequest,
 } from "../api/admin-ai-setup-endpoints.js";
-import type { AdminAiModelRequest, AdminAiRouteRequest, AdminPlatformAgentRequest } from "../admin-ai-setup.js";
+import type { AdminAiModelRequest, AdminAiRouteRequest, AdminPlatformAgentRequest, AdminFxRateRequest } from "../admin-ai-setup.js";
 import { useApiClient } from "./api-client-context.js";
 import { useAuth } from "./auth-provider.js";
 
@@ -72,4 +72,15 @@ export function useAdminPlatformAgent() {
 export function useSetAdminPlatformAgent() {
   const client = useApiClient();
   return useSetupMutation((body: AdminPlatformAgentRequest) => setAdminPlatformAgent(client, body));
+}
+
+export function useAdminFxRates() {
+  const client = useApiClient();
+  const { status } = useAuth();
+  const key = useSetupKey();
+  return useQuery({ queryKey: [...key, "rates"], queryFn: () => getAdminFxRates(client), enabled: status === "signedIn", retry: false });
+}
+export function useSetAdminFxRate() {
+  const client = useApiClient();
+  return useSetupMutation((body: AdminFxRateRequest) => setAdminFxRate(client, body));
 }

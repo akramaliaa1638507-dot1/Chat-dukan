@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { RequestHandler } from "express";
-import { adminAiSetupSchema, adminBillingResultSchema, adminPromptDetailSchema, adminPromptListSchema, adminPromptSavedSchema, adminPlatformAgentSchema } from "@chatdukan/shared";
+import { adminAiSetupSchema, adminBillingResultSchema, adminPromptDetailSchema, adminPromptListSchema, adminPromptSavedSchema, adminPlatformAgentSchema, adminFxRatesSchema } from "@chatdukan/shared";
 import { getAuth } from "../auth/require-auth.js";
 import type { AdminAiSetupService } from "../modules/platform-admin/ai-setup.js";
 
@@ -13,6 +13,13 @@ export function adminAiSetupRouter(service: AdminAiSetupService, limits: { setti
   });
   router.post("/agent", limits.settings, async (req, res) => {
     await service.setAgent(getAuth(req).userId, req.body);
+    res.json(saved);
+  });
+  router.get("/rates", limits.settings, async (req, res) => {
+    res.json(adminFxRatesSchema.parse(await service.rates(getAuth(req).userId)));
+  });
+  router.post("/rates", limits.settings, async (req, res) => {
+    await service.setRate(getAuth(req).userId, req.body);
     res.json(saved);
   });
   router.get("/models", limits.settings, async (req, res) => {
