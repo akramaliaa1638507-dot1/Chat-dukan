@@ -7,6 +7,7 @@ import { createSupportAccessService } from "./modules/support-access/service.js"
 import { createAdminHealthService } from "./modules/platform-admin/health.js";
 import { createAdminJobsService } from "./modules/platform-admin/jobs.js";
 import { createAdminShopsService } from "./modules/platform-admin/shops.js";
+import { createAdminAiSetupService } from "./modules/platform-admin/ai-setup.js";
 import { createAdminAiService } from "./modules/platform-admin/ai-controls.js";
 import { createBillingWebhookService } from "./modules/billing/webhook.js";
 import { createPaddleProvider } from "./modules/billing/paddle.js";
@@ -243,6 +244,7 @@ const app = createApp(
           googleSheetsConnectionService: createGoogleSheetsConnectionService({ tx, client: createGoogleClient(), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, app: config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET ? { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } : null, webOrigin: config.WEB_ORIGIN }),
           smsSettingsService: createSmsSettingsService({ tx }),
           adminAiService: createAdminAiService({ tx }),
+          adminAiSetupService: createAdminAiSetupService({ tx }),
           adminShopsService: createAdminShopsService({ tx }),
           adminHealthService: createAdminHealthService({ tx }),
           adminJobsService: createAdminJobsService({ tx }),

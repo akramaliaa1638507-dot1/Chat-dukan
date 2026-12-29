@@ -9,6 +9,8 @@ import { adminSupportRouter } from "./routes/admin-support.js";
 import { supportAccessRouter } from "./routes/support-access.js";
 import { unavailableSupportAccessService, type SupportAccessService } from "./modules/support-access/service.js";
 import { clientErrorsRouter } from "./routes/client-errors.js";
+import { adminAiSetupRouter } from "./routes/admin-ai-setup.js";
+import { unavailableAdminAiSetupService, type AdminAiSetupService } from "./modules/platform-admin/ai-setup.js";
 import { adminHealthRouter } from "./routes/admin-health.js";
 import { unavailableAdminHealthService, type AdminHealthService } from "./modules/platform-admin/health.js";
 import { adminJobsRouter } from "./routes/admin-jobs.js";
@@ -226,6 +228,7 @@ export interface AppDeps {
   smsSettingsService?: SmsSettingsService;
   billingService?: BillingService;
   adminAiService?: AdminAiService;
+  adminAiSetupService?: AdminAiSetupService;
   adminShopsService?: AdminShopsService;
   adminJobsService?: AdminJobsService;
   adminHealthService?: AdminHealthService;
@@ -362,6 +365,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/admin/health", adminHealthRouter(deps.adminHealthService ?? unavailableAdminHealthService, limits));
   api.use("/admin/jobs", adminJobsRouter(deps.adminJobsService ?? unavailableAdminJobsService, limits));
   api.use("/admin/support", adminSupportRouter(deps.supportAccessService ?? unavailableSupportAccessService, limits));
+  api.use("/admin/ai-setup", adminAiSetupRouter(deps.adminAiSetupService ?? unavailableAdminAiSetupService, limits));
   api.use("/admin/ai", adminAiRouter(deps.adminAiService ?? unavailableAdminAiService, limits));
   api.use("/admin/billing", adminBillingRouter(deps.billingService ?? unavailableBillingService, limits, deps.billingCheckoutService ?? unavailableBillingCheckoutService, deps.billingManualService ?? unavailableBillingManualService));
   api.use("/admin/feature-flags", adminFeatureFlagsRouter(deps.flagsAdminService ?? unavailableFlagsAdminService, limits));

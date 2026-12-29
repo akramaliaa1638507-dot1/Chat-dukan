@@ -60,6 +60,7 @@ export * from "./meta-chat.js";
 export * from "./billing.js";
 export * from "./admin-ai.js";
 export * from "./admin-health.js";
+export * from "./admin-ai-setup.js";
 export * from "./client-errors.js";
 export * from "./api/client-error-endpoints.js";
 export * from "./admin-shops.js";
