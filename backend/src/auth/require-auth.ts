@@ -30,11 +30,9 @@ export function requireAuth(verify: TokenVerifier, logger: Logger): RequestHandl
     const header = req.headers.authorization;
     const match = header ? /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/.exec(header) : null;
     const token = match?.[1];
-    // Set by the auth failure limiter (ratelimit/middleware.ts) when this client is over its limit: a refusal is then a 429.
-    const refusal = () => (res.locals["authBlocked"] as HttpError | undefined) ?? unauthorized();
     if (!token) {
-      res.locals["authFailed"] = true; // counted by the auth failure limiter
-      next(refusal());
+      res.locals["authFailed"] = true; // counted by the auth failure limiter (ratelimit/middleware.ts)
+      next(unauthorized());
       return;
     }
     try {
@@ -45,7 +43,7 @@ export function requireAuth(verify: TokenVerifier, logger: Logger): RequestHandl
       const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "invalid";
       logger.debug({ reason: code, request_id: req.requestId }, "token rejected");
       res.locals["authFailed"] = true;
-      next(refusal());
+      next(unauthorized());
     }
   };
 }

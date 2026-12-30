@@ -208,7 +208,7 @@ Additions to other sections of this document:
 3. `TRUST_PROXY_HOPS` must equal the number of reverse proxies in front of the API (Railway: probably 1, VERIFY). Too low: every client looks like the proxy and they all share one per-IP counter. Too high: a client can forge its address with `X-Forwarded-For` and dodge the per-IP limit. The server warns at startup when it is 0 in production. IPv6 clients count per /64.
 4. Many phones in Pakistan share one carrier address (carrier-grade NAT). The per-IP limits are therefore high and only protect the server; fairness comes from per-user and per-shop limits.
 5. The token failure limit also blocks valid users behind the same IP while an attacker is active (100 failures in 15 minutes). Accepted; tune from measurements.
-6. Store failure policy: default fail open (the request passes and a warning is logged); `authFailures` and `createShop` fail closed. Since phase 269 an `authFailures` block applies only to requests without a valid token.
+6. Store failure policy: default fail open (the request passes and a warning is logged); `authFailures` and `createShop` fail closed.
 7. Login, sign-up and password reset brute force: Supabase enforces its own limits (Authentication > Rate Limits in the dashboard; owner should check them). CAPTCHA (Supabase supports it) is a later option. The API never sees passwords.
 8. Slow connection abuse: `headersTimeout` 15 s, `requestTimeout` 30 s, `keepAliveTimeout` 65 s (verify against the proxy's idle time).
 9. Web headers (`frontend/next.config.mjs`): nosniff, frame denied, referrer policy, permissions policy, HSTS. NO Content-Security-Policy yet: Next.js needs a policy with per-request nonces, which cannot be written or tested without running the app (open item). Not run.

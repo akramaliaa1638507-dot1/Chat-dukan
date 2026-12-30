@@ -1,4 +1,4 @@
-import { AuthFailure, createMfaOps, createPkceStorage, mapAuthError, parseOAuthCallback } from "@chatdukan/shared";
+import { AuthFailure, createMfaOps, mapAuthError } from "@chatdukan/shared";
 import type { AuthAdapter, AuthUser } from "@chatdukan/shared";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
@@ -19,40 +19,6 @@ function getSupabase(): SupabaseClient {
 /** The same client the sign-in uses, for the live channel (phase 20). Throws `auth_not_configured` when the settings are missing. */
 export function getSupabaseClient(): SupabaseClient {
   return getSupabase();
-}
-
-const pkceStorage = createPkceStorage(() => window.localStorage);
-let oauth: SupabaseClient | null = null;
-
-/**
- * A second client used only for Google sign-in, with PKCE. The main client keeps its old flow, so password
- * reset and confirmation links (which may be opened in another browser) behave as before.
- */
-function getOAuthClient(): SupabaseClient {
-  if (oauth) return oauth;
-  getSupabase(); // throws auth_not_configured
-  oauth = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    auth: {
-      flowType: "pkce",
-      storageKey: "cd-oauth",
-      storage: pkceStorage,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
-  return oauth;
-}
-
-/** Called by /auth/callback: exchanges the code and hands the session to the main client. */
-export async function completeGoogleSignIn(url: string): Promise<void> {
-  const result = parseOAuthCallback(url);
-  if ("error" in result) throw new AuthFailure(result.error);
-  const { data, error } = await getOAuthClient().auth.exchangeCodeForSession(result.code);
-  if (error) throw mapAuthError(error);
-  const { access_token, refresh_token } = data.session;
-  const stored = await getSupabase().auth.setSession({ access_token, refresh_token });
-  pkceStorage.clearSession();
-  if (stored.error) throw mapAuthError(stored.error);
 }
 
 function toUser(user: User | null | undefined): AuthUser | null {
@@ -93,13 +59,6 @@ export const supabaseAuthAdapter: AuthAdapter = {
     const { data, error } = await getSupabase().auth.signUp({ email, password });
     if (error) throw mapAuthError(error);
     return { needsEmailConfirmation: data.session === null };
-  },
-  async signInWithGoogle() {
-    const { error } = await getOAuthClient().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback`, queryParams: { prompt: "select_account" } },
-    });
-    if (error) throw mapAuthError(error);
   },
   async signOut() {
     const { error } = await getSupabase().auth.signOut();

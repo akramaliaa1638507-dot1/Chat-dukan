@@ -12,7 +12,7 @@ const SHOWN_ON_RESET: readonly string[] = ["rate_limited", "network_error", "aut
 export function AuthForm() {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
-  const { signIn, signInWithGoogle, signUp, requestPasswordReset, resendConfirmation, initError } = useAuth();
+  const { signIn, signUp, requestPasswordReset, resendConfirmation, initError } = useAuth();
   const [mode, setMode] = useState<Mode>("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -68,19 +68,6 @@ export function AuthForm() {
     } catch (e) {
       setMessage(errorMessage(e));
       if (e instanceof AuthFailure && e.code === "email_not_confirmed") setUnconfirmedEmail(email.trim());
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function google() {
-    setMessage(null);
-    setNotice(null);
-    setBusy(true);
-    try {
-      await signInWithGoogle();
-    } catch (e) {
-      setMessage(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -149,19 +136,6 @@ export function AuthForm() {
           {mode === "signIn" ? t("auth.signIn") : mode === "signUp" ? t("auth.signUp") : t("auth.sendResetLink")}
         </Text>
       </Pressable>
-      {mode !== "forgot" && (
-        <>
-          <Text className="text-center text-xs text-slate-500">{t("auth.or")}</Text>
-          <Pressable
-            onPress={() => void google()}
-            disabled={busy}
-            accessibilityRole="button"
-            className={`rounded border border-slate-300 bg-white p-3 ${busy ? "opacity-50" : ""}`}
-          >
-            <Text className="text-center text-sm font-medium text-slate-900">{t("auth.continueWithGoogle")}</Text>
-          </Pressable>
-        </>
-      )}
       {unconfirmedEmail && mode !== "forgot" && (
         <Pressable
           onPress={() => void resend()}

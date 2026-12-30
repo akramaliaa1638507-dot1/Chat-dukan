@@ -33,7 +33,7 @@ describe("navigation model", () => {
 
 describe("visibleNavItems", () => {
   it("an owner of a ready shop sees the built places in order", () => {
-    expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "web" }).map((i) => i.key)).toEqual(["home", "conversations", "notifications", "assistant", "deliveries", "delivery_problems", "refund_advice", "refunds", "cashflow", "products", "inventory", "catalog", "web_chat", "whatsapp", "telegram", "shopify", "woocommerce", "google_sheets", "email", "sms", "meta_chat", "customers", "settings", "instructions", "ai_limits", "billing", "privacy", "support_access", "account"]);
+    expect(visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "web" }).map((i) => i.key)).toEqual(["home", "conversations", "notifications", "assistant", "deliveries", "delivery_problems", "refund_advice", "refunds", "products", "inventory", "catalog", "web_chat", "whatsapp", "telegram", "shopify", "woocommerce", "google_sheets", "email", "sms", "meta_chat", "customers", "settings", "instructions", "ai_limits", "billing", "privacy", "support_access", "account"]);
   });
   it("hides places that are not built yet, whatever the permissions", () => {
     const keys = visibleNavItems({ permissions: owner, settingUp: false, hasShop: true, platform: "web" }).map((i) => i.key);

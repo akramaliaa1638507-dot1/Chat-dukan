@@ -32,9 +32,6 @@ export const PERMISSIONS = [
   "billing.manage",
   "privacy.manage",
   "audit.read",
-  "cashflow.read",
-  "cashflow.write",
-  "cashflow.approve",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number];

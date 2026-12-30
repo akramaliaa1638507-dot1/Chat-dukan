@@ -1,4 +1,3 @@
-import { permissionsForProducts } from "@chatdukan/shared";
 import { shopMembershipSchema, shopSchema } from "@chatdukan/shared";
 import type { Shop, ShopMembership } from "@chatdukan/shared";
 import type { Queryable, TxRunner } from "../db/pool.js";
@@ -72,7 +71,6 @@ function unavailable(): HttpError {
 const MEMBERSHIP_SQL = `
   select s.id, s.name, s.slug, s.business_country, s.default_language, s.default_currency,
          s.timezone, s.status, r.key as role_key,
-         private.shop_has_product(s.id, 'chatdukan') as sells,
          coalesce(array_agg(rp.permission_key order by rp.permission_key)
                   filter (where rp.permission_key is not null), '{}') as permissions
   from public.memberships m
@@ -94,12 +92,7 @@ function asPgError(err: unknown): PgError {
 
 async function loadMemberships(q: Queryable, userId: string, shopId: string | null): Promise<ShopMembership[]> {
   const { rows } = await q.query(MEMBERSHIP_SQL, [userId, shopId]);
-  // Phase 283: in a CashFlow only shop the selling permissions do not count. `sells` is dropped by the schema.
-  return rows.map((row) => {
-    const membership = shopMembershipSchema.parse(row);
-    const sells = (row as { sells?: unknown }).sells !== false;
-    return { ...membership, permissions: permissionsForProducts(membership.permissions, sells) };
-  });
+  return rows.map((row) => shopMembershipSchema.parse(row));
 }
 
 export function pgIdentityStore(tx: TxRunner): IdentityStore {

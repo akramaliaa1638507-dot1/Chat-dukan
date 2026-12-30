@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const dir = new URL("./", import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
 // Later admin parts live in their own files. Each is named here on purpose: a new file that runs SQL must be added and pass the test below.
-const LATER = ["ai-controls.ts", "ai-setup.ts", "health.ts", "health-alert.ts", "jobs.ts", "shops.ts"];
+const LATER = ["ai-controls.ts", "health.ts", "health-alert.ts", "jobs.ts", "shops.ts"];
 const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const read = (f: string): string => strip(readFileSync(new URL(f, dir), "utf8"));
 const sql = strip(readFileSync(new URL("../../../../supabase/migrations/20261205150000_platform_admin_api.sql", import.meta.url), "utf8").replace(/^\s*--.*$/gm, ""));

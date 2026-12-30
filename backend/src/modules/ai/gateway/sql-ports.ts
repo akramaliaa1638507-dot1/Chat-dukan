@@ -157,12 +157,8 @@ export function pgGatewayPorts(deps: { tx: TxRunner; disabledScopes: readonly st
       return { primary: p.data.primary, fallback: p.data.fallback, allowedKinds: p.data.allowed_kinds, needsVision: p.data.needs_vision };
     },
 
-    async getPrice(provider, model, currency): Promise<ModelPrice | null> {
-      const { rows } = await tx.inJobTx(null, (q) =>
-        currency === undefined
-          ? q.query<{ p: unknown }>("select private.ai_get_price($1, $2) as p", [provider, model])
-          : q.query<{ p: unknown }>("select private.ai_get_price($1, $2, $3) as p", [provider, model, currency]),
-      );
+    async getPrice(provider, model): Promise<ModelPrice | null> {
+      const { rows } = await tx.inJobTx(null, (q) => q.query<{ p: unknown }>("select private.ai_get_price($1, $2) as p", [provider, model]));
       const raw = rows[0]?.p;
       if (raw === null || raw === undefined) return null;
       const p = priceAnswer.safeParse(raw);

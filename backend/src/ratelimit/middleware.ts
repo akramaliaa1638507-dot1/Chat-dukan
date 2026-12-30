@@ -51,11 +51,10 @@ export function limitBy(
 }
 
 /**
- * Guard against refused tokens. MUST be mounted directly before requireAuth. When this client already caused too many refused tokens, the
- * request is only MARKED (res.locals.authBlocked): requireAuth still verifies it, lets a valid token through and answers 429 instead of 401
- * to anything else. So one bad client cannot lock out signed-in people behind the same carrier IP (phase 269). Verification work stays
- * bounded by the per-IP limit. A refused token is counted when its response ends (res.locals.authFailed, set by requireAuth). A
- * second-factor or email refusal is NOT a token failure and is never counted.
+ * Brute-force and wasted-work guard for tokens. Refuses early when this client already caused too many
+ * refused tokens; counts a new one when a response ends as "token refused" (res.locals.authFailed is set
+ * by requireAuth). A second-factor or email refusal is NOT a token failure and is never counted, so a
+ * person in the middle of signing in cannot lock themselves out.
  */
 export function limitAuthFailures(limiter: RateLimiter, policy: Policy): RequestHandler {
   return async (req, res, next) => {
@@ -63,8 +62,7 @@ export function limitAuthFailures(limiter: RateLimiter, policy: Policy): Request
       const key = ipKey(req);
       const d = await limiter.peek(policy, key);
       if (!d.allowed) {
-        res.locals["authBlocked"] = tooMany(d);
-        next();
+        next(tooMany(d));
         return;
       }
       res.on("finish", () => {

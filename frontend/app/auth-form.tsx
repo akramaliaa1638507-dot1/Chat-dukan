@@ -11,11 +11,10 @@ type Mode = "signIn" | "signUp" | "forgot";
 /** Errors that say nothing about whether an account exists, so they may be shown on the reset form. */
 const SHOWN_ON_RESET: readonly string[] = ["rate_limited", "network_error", "auth_not_configured"];
 
-/** `google` is off where a redirect away would break the page (embedded Shopify, the Sheets callback). */
-export function AuthForm({ google = false }: { google?: boolean }) {
+export function AuthForm() {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
-  const { signIn, signInWithGoogle, signUp, requestPasswordReset, resendConfirmation, initError } = useAuth();
+  const { signIn, signUp, requestPasswordReset, resendConfirmation, initError } = useAuth();
   const [mode, setMode] = useState<Mode>("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -71,19 +70,6 @@ export function AuthForm({ google = false }: { google?: boolean }) {
       setMessage(errorMessage(e));
       if (e instanceof AuthFailure && e.code === "email_not_confirmed") setUnconfirmedEmail(email.trim());
     } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onGoogle() {
-    setMessage(null);
-    setNotice(null);
-    setBusy(true);
-    try {
-      await signInWithGoogle();
-      // The browser is leaving for Google; the button stays disabled.
-    } catch (e) {
-      setMessage(errorMessage(e));
       setBusy(false);
     }
   }
@@ -147,19 +133,6 @@ export function AuthForm({ google = false }: { google?: boolean }) {
       >
         {mode === "signIn" ? t("auth.signIn") : mode === "signUp" ? t("auth.signUp") : t("auth.sendResetLink")}
       </button>
-      {google && mode !== "forgot" && (
-        <>
-          <p className="text-center text-xs text-slate-500">{t("auth.or")}</p>
-          <button
-            type="button"
-            onClick={() => void onGoogle()}
-            disabled={busy}
-            className="rounded border border-slate-300 bg-white p-2 text-sm font-medium text-slate-900 disabled:opacity-50"
-          >
-            {t("auth.continueWithGoogle")}
-          </button>
-        </>
-      )}
       {unconfirmedEmail && mode !== "forgot" && (
         <button
           type="button"

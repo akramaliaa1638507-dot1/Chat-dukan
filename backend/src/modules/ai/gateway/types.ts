@@ -178,8 +178,7 @@ export interface GatewayPorts {
    */
   limits?(ctx: AiCallContext): Promise<RunLimits>;
   getRoute(name: string): Promise<RouteRow | null>;
-  /** `currency` is the budget's currency: a USD price is converted to it when staff entered a rate (phase 271). */
-  getPrice(provider: ProviderKey, model: string, currency?: string): Promise<ModelPrice | null>;
+  getPrice(provider: ProviderKey, model: string): Promise<ModelPrice | null>;
   /** Phase 31A: an audio route, or null. Optional so that a text-only fake keeps working; without it every audio call is refused (`no_audio_route`). */
   getAudioRoute?(name: string): Promise<AudioRouteRow | null>;
   /** Phase 25B: the active prompts of a task. Null on any doubt (fail closed: the gateway then refuses the call). */

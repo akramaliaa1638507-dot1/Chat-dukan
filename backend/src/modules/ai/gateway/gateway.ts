@@ -139,12 +139,12 @@ export function createAiGateway(ports: GatewayPorts, route: RouteCallDeps): AiGa
 
     // 5. Prices, BEFORE the call: no price or a price in another currency than the budget means no call. A fallback without a usable price is dropped.
     const usable = (p: ModelPrice | null): p is ModelPrice => p !== null && p.currency === budget.currency;
-    const primaryPrice = await ports.getPrice(row.primary.provider, row.primary.model, budget.currency).catch(() => null);
+    const primaryPrice = await ports.getPrice(row.primary.provider, row.primary.model).catch(() => null);
     if (!usable(primaryPrice)) return refuse("no_route", primaryPrice === null ? "no_price" : "currency_mismatch");
     let fallback = row.fallback;
     let fallbackPrice: ModelPrice | null = null;
     if (fallback) {
-      fallbackPrice = await ports.getPrice(fallback.provider, fallback.model, budget.currency).catch(() => null);
+      fallbackPrice = await ports.getPrice(fallback.provider, fallback.model).catch(() => null);
       if (!usable(fallbackPrice)) { fallback = null; fallbackPrice = null; }
     }
 
@@ -228,12 +228,12 @@ export function createAiGateway(ports: GatewayPorts, route: RouteCallDeps): AiGa
     // 5. Prices BEFORE the call: an audio price in the budget's currency, or no call. A fallback without one is dropped.
     const usable = (p: ModelPrice | null): p is ModelPrice & { audioPerMinuteMicro: number } =>
       p !== null && p.currency === budget.currency && typeof p.audioPerMinuteMicro === "number" && Number.isSafeInteger(p.audioPerMinuteMicro) && p.audioPerMinuteMicro >= 0;
-    const primaryPrice = await ports.getPrice(row.primary.provider, row.primary.model, budget.currency).catch(() => null);
+    const primaryPrice = await ports.getPrice(row.primary.provider, row.primary.model).catch(() => null);
     if (!usable(primaryPrice)) return refuse("no_route", primaryPrice === null ? "no_price" : primaryPrice.currency !== budget.currency ? "currency_mismatch" : "no_audio_price");
     let fallback = row.fallback;
     let fallbackPrice: (ModelPrice & { audioPerMinuteMicro: number }) | null = null;
     if (fallback) {
-      const fp = await ports.getPrice(fallback.provider, fallback.model, budget.currency).catch(() => null);
+      const fp = await ports.getPrice(fallback.provider, fallback.model).catch(() => null);
       if (usable(fp)) fallbackPrice = fp;
       else fallback = null;
     }

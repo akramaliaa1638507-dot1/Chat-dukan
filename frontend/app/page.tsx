@@ -30,7 +30,7 @@ export default function HomePage() {
         {health.isSuccess && t("server.ok", { version: health.data.version })}
       </p>
       {status === "loading" && <p className="mt-6 text-sm">{t("auth.loading")}</p>}
-      {status === "signedOut" && <AuthForm google />}
+      {status === "signedOut" && <AuthForm />}
       {status === "signedIn" && <p className="mt-6 text-sm">{t("auth.loading")}</p>}
       <LanguageSwitcher />
       <CountryList />

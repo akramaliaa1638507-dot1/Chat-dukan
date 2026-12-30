@@ -1,13 +1,10 @@
 import "react-native-url-polyfill/auto";
-import "./pkce-crypto";
 
-import { AuthFailure, createMfaOps, createPkceStorage, mapAuthError, parseOAuthCallback } from "@chatdukan/shared";
+import { AuthFailure, createMfaOps, mapAuthError } from "@chatdukan/shared";
 import type { AuthAdapter, AuthUser } from "@chatdukan/shared";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
-import * as WebBrowser from "expo-web-browser";
 import { AppState } from "react-native";
 
 // SecureStore values are limited to about 2 KB and a Supabase session is larger,
@@ -71,25 +68,6 @@ export function getSupabaseClient(): SupabaseClient {
   return getSupabase();
 }
 
-const pkceStorage = createPkceStorage(() => secureStorage);
-let oauth: SupabaseClient | null = null;
-
-/** Used only for Google sign-in (PKCE). The main client keeps its old flow for password reset links. */
-function getOAuthClient(): SupabaseClient {
-  if (oauth) return oauth;
-  getSupabase(); // throws auth_not_configured
-  oauth = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    auth: {
-      flowType: "pkce",
-      storageKey: "cd-oauth",
-      storage: pkceStorage,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
-  return oauth;
-}
-
 function toUser(user: User | null | undefined): AuthUser | null {
   return user ? { id: user.id, email: user.email ?? null } : null;
 }
@@ -128,25 +106,6 @@ export const supabaseAuthAdapter: AuthAdapter = {
     const { data, error } = await getSupabase().auth.signUp({ email, password });
     if (error) throw mapAuthError(error);
     return { needsEmailConfirmation: data.session === null };
-  },
-  async signInWithGoogle() {
-    const redirectTo = Linking.createURL("auth/callback");
-    const { data, error } = await getOAuthClient().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
-    });
-    if (error) throw mapAuthError(error);
-    // The system browser, never a WebView: the app cannot see what is typed at Google.
-    const answer = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-    if (answer.type !== "success") throw new AuthFailure("oauth_cancelled");
-    const result = parseOAuthCallback(answer.url);
-    if ("error" in result) throw new AuthFailure(result.error);
-    const exchanged = await getOAuthClient().auth.exchangeCodeForSession(result.code);
-    if (exchanged.error) throw mapAuthError(exchanged.error);
-    const { access_token, refresh_token } = exchanged.data.session;
-    const stored = await getSupabase().auth.setSession({ access_token, refresh_token });
-    pkceStorage.clearSession();
-    if (stored.error) throw mapAuthError(stored.error);
   },
   async signOut() {
     const { error } = await getSupabase().auth.signOut();
