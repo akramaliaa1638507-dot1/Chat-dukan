@@ -18,6 +18,12 @@ export interface AuthAdapter {
   onChange(callback: (user: AuthUser | null) => void): () => void;
   signInWithPassword(email: string, password: string): Promise<void>;
   signUpWithPassword(email: string, password: string): Promise<{ needsEmailConfirmation: boolean }>;
+  /**
+   * Google account sign-in and sign-up (one action; Supabase creates the account the first time). PKCE only.
+   * Web: leaves the page and returns through /auth/callback. Mobile: resolves when the session is stored.
+   * This has nothing to do with the Google Sheets connection, which has its own credentials and callback.
+   */
+  signInWithGoogle(): Promise<void>;
   signOut(): Promise<void>;
 
   /**

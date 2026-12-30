@@ -36,4 +36,4 @@ jobs:
         run: supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
       - name: Apply migrations
         if: inputs.mode == 'apply'
-        run: yes | supabase db push --db-url "$SUPABASE_DB_URL"
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --yes

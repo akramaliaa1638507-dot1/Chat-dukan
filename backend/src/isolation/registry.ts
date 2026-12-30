@@ -80,6 +80,17 @@ export const TABLES: readonly TableEntry[] = [
   { name: "public.order_items", kind: "tenant", clientRead: false },
   { name: "public.order_events", kind: "tenant", clientRead: false },
   // Phase 104: payments (tenant tables, backend only; the history is written by a trigger).
+  // Phase 275: the CashFlow ledger (tenant tables, backend only, written by database functions).
+  { name: "public.cf_api_keys", kind: "tenant", clientRead: false },
+  { name: "public.cf_statement_lines", kind: "tenant", clientRead: false },
+  { name: "public.cf_number_series", kind: "tenant", clientRead: false },
+  { name: "public.cf_invoices", kind: "tenant", clientRead: false },
+  { name: "public.cf_invoice_lines", kind: "tenant", clientRead: false },
+  { name: "public.cf_accounts", kind: "tenant", clientRead: false },
+  { name: "public.cf_parties", kind: "tenant", clientRead: false },
+  { name: "public.cf_expenses", kind: "tenant", clientRead: false },
+  { name: "public.cf_journals", kind: "tenant", clientRead: false },
+  { name: "public.cf_entries", kind: "tenant", clientRead: false },
   { name: "public.payments", kind: "tenant", clientRead: false },
   { name: "public.payment_events", kind: "tenant", clientRead: false },
   // Phase 111: refunds and returns (tenant tables, backend only; the histories are written by triggers).
@@ -214,6 +225,8 @@ export type RouteScope =
   | "provider"
   /** Needs a sign-in; data belongs to the caller only. */
   | "user"
+  /** The public CashFlow API (phase 282): no sign-in, the API key names the shop. */
+  | "api_key"
   /** Under /v1/shops/:shopId: membership and permission checked by requireShop, then shop-scoped. */
   | "shop";
 
@@ -341,6 +354,27 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "payments.ts", method: "POST", path: "/:paymentId/review", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
   { file: "payments.ts", method: "POST", path: "/:paymentId/cancel", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
   { file: "payments.ts", method: "POST", path: "/:paymentId/link", mount: "/v1/shops/:shopId/payments", scope: "shop", permission: "payments.review" },
+  { file: "cashflow.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.read" },
+  { file: "cashflow.ts", method: "GET", path: "/accounts", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.read" },
+  { file: "cashflow.ts", method: "POST", path: "/accounts", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.write" },
+  { file: "cashflow.ts", method: "GET", path: "/expenses", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.read" },
+  { file: "cashflow.ts", method: "POST", path: "/expenses", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.write" },
+  { file: "cashflow.ts", method: "POST", path: "/expenses/:expenseId/pay", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.write" },
+  { file: "cashflow.ts", method: "POST", path: "/expenses/:expenseId/cancel", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.approve" },
+  { file: "cashflow.ts", method: "GET", path: "/invoices", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.read" },
+  { file: "cashflow.ts", method: "POST", path: "/invoices", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.write" },
+  { file: "cashflow.ts", method: "POST", path: "/invoices/:invoiceId/pay", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.write" },
+  { file: "cashflow.ts", method: "POST", path: "/invoices/:invoiceId/cancel", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.approve" },
+  { file: "cashflow.ts", method: "GET", path: "/accounts/:accountId/statement", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.read" },
+  { file: "cashflow.ts", method: "POST", path: "/accounts/:accountId/statement", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.write" },
+  { file: "cashflow.ts", method: "POST", path: "/statement-lines/:lineId/match", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.write" },
+  { file: "public-cashflow.ts", method: "GET", path: "/balances", mount: "/v1/public/cashflow", scope: "api_key" },
+  { file: "public-cashflow.ts", method: "GET", path: "/transactions", mount: "/v1/public/cashflow", scope: "api_key" },
+  { file: "public-cashflow.ts", method: "POST", path: "/expenses", mount: "/v1/public/cashflow", scope: "api_key" },
+  { file: "cashflow.ts", method: "GET", path: "/api-keys", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.approve" },
+  { file: "cashflow.ts", method: "POST", path: "/api-keys", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.approve" },
+  { file: "cashflow.ts", method: "POST", path: "/api-keys/:keyId/revoke", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "cashflow.approve" },
+  { file: "cashflow.ts", method: "POST", path: "/start-only", mount: "/v1/shops/:shopId/cashflow", scope: "shop", permission: "billing.manage" },
   { file: "refunds.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "refunds.approve" },
   { file: "refunds.ts", method: "GET", path: "/", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "payments.read" },
   { file: "refunds.ts", method: "GET", path: "/:refundId", mount: "/v1/shops/:shopId/refunds", scope: "shop", permission: "payments.read" },
@@ -496,7 +530,7 @@ export const ROUTES: readonly RouteEntry[] = [
 ];
 
 /** URL prefixes the app may mount. Anything else (for example /admin) needs a registry change and review. */
-export const ALLOWED_MOUNTS: readonly string[] = ["/v1/admin/ai-setup", "/v1/shops/:shopId/ai/customer-chat", "/v1/admin/shops", "/v1/admin/jobs", "/v1/admin/health", "/v1/admin/support", "/v1/shops/:shopId/support-access", "/v1/client-errors", "/v1/shops/:shopId/meta-chat", "/v1/shops/:shopId/sms", "/v1/admin/sms", "/v1/shops/:shopId/billing", "/v1/admin/billing", "/v1/admin/ai", "/v1/shops/:shopId/email-address", "/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/shopify", "/v1/shops/:shopId/woocommerce", "/v1/shops/:shopId/google-sheets", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups", "/v1/shops/:shopId/ai/logistics"];
+export const ALLOWED_MOUNTS: readonly string[] = ["/v1/public/cashflow", "/v1/shops/:shopId/cashflow", "/v1/admin/ai-setup", "/v1/shops/:shopId/ai/customer-chat", "/v1/admin/shops", "/v1/admin/jobs", "/v1/admin/health", "/v1/admin/support", "/v1/shops/:shopId/support-access", "/v1/client-errors", "/v1/shops/:shopId/meta-chat", "/v1/shops/:shopId/sms", "/v1/admin/sms", "/v1/shops/:shopId/billing", "/v1/admin/billing", "/v1/admin/ai", "/v1/shops/:shopId/email-address", "/v1", "/v1/config", "/v1/shops", "/v1/shops/:shopId/audit", "/v1/shops/:shopId/privacy", "/v1/shops/:shopId/onboarding", "/v1/shops/:shopId/settings", "/v1/shops/:shopId/products", "/v1/shops/:shopId/products/import", "/v1/shops/:shopId/inventory", "/v1/shops/:shopId/customers", "/v1/shops/:shopId/conversations", "/v1/shops/:shopId/catalog-page", "/v1/public/catalog", "/v1/public/chat", "/v1/shops/:shopId/web-chat", "/v1/shops/:shopId/whatsapp", "/v1/shops/:shopId/notifications", "/v1/shops/:shopId/ai/prompts", "/v1/shops/:shopId/ai/limits", "/v1/shops/:shopId/ai/assistant", "/v1/shops/:shopId/ai/memory", "/v1/shops/:shopId/ai/proposals", "/v1/shops/:shopId/ai/recommendations", "/webhooks", "/v1/catalog", "/v1/shops/:shopId/orders", "/v1/shops/:shopId/payments", "/v1/shops/:shopId/refunds", "/v1/shops/:shopId/returns", "/v1/admin/company-ai", "/v1/me/delete", "/v1/shops/:shopId/ai/assistant-setup", "/v1/admin/feature-flags", "/v1/shops/:shopId/telegram", "/v1/shops/:shopId/shopify", "/v1/shops/:shopId/woocommerce", "/v1/shops/:shopId/google-sheets", "/v1/shops/:shopId/deliveries", "/v1/shops/:shopId/courier", "/v1/shops/:shopId/ai/notes", "/v1/shops/:shopId/ai/followups", "/v1/shops/:shopId/ai/logistics"];
 
 /** Storage buckets (phase 13 and later). Each needs a path rule starting with shop_id/ and a policy test. */
 export const STORAGE_BUCKETS: readonly string[] = ["customer-media"];

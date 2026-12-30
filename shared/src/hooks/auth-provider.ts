@@ -15,6 +15,7 @@ interface AuthState {
   initError: AuthFailure | null;
   signIn(email: string, password: string): Promise<void>;
   signUp(email: string, password: string): Promise<{ needsEmailConfirmation: boolean }>;
+  signInWithGoogle(): Promise<void>;
   signOut(): Promise<void>;
   requestPasswordReset(email: string, redirectTo: string): Promise<void>;
   updatePassword(newPassword: string): Promise<void>;
@@ -82,6 +83,7 @@ export function AuthProvider(props: { adapter: AuthAdapter; children: ReactNode 
       initError,
       signIn: (email, password) => adapter.signInWithPassword(email, password),
       signUp: (email, password) => adapter.signUpWithPassword(email, password),
+      signInWithGoogle: () => adapter.signInWithGoogle(),
       signOut: () => adapter.signOut(),
       requestPasswordReset: (email, redirectTo) => adapter.requestPasswordReset(email, redirectTo),
       updatePassword: (newPassword) => adapter.updatePassword(newPassword),

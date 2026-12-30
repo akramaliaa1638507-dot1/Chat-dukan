@@ -1,7 +1,7 @@
 "use client";
 
 import { getCountry, newIdempotencyKey, timezoneChoices, validateCreateShopForm } from "@chatdukan/shared";
-import { useActiveShop, useCountries, useCreateShop } from "@chatdukan/shared/hooks";
+import { useActiveShop, useCountries, useCreateShop, useStartCashflowOnly } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -61,6 +61,8 @@ function CreateShopForm() {
   const { setActiveShopId } = useActiveShop();
   const countries = useCountries();
   const create = useCreateShop();
+  const startCashflow = useStartCashflowOnly();
+  const [cashflowOnly, setCashflowOnly] = useState(false);
   // One key per attempt: a double tap or a retry returns the same shop. A new key after success (brief item 23).
   const idempotencyKey = useRef(newIdempotencyKey());
   const [name, setName] = useState("");
@@ -86,6 +88,7 @@ function CreateShopForm() {
         idempotencyKey.current = newIdempotencyKey();
         setActiveShopId(shop.id);
         setName("");
+        if (cashflowOnly) startCashflow.mutate(shop.id);
       },
     });
   }
@@ -93,6 +96,11 @@ function CreateShopForm() {
   return (
     <form onSubmit={submit} className="mt-4 space-y-3" noValidate>
       <h3 className="font-medium">{t("shops.createTitle")}</h3>
+      <label className="flex gap-2">
+        <input type="checkbox" checked={cashflowOnly} onChange={(e) => setCashflowOnly(e.target.checked)} />
+        {t("cashflow.onlyChoice")}
+      </label>
+      {startCashflow.error && <p role="alert" className="text-red-700">{errorMessage(startCashflow.error)}</p>}
       <label className="block">
         <span className="text-slate-600">{t("shops.name")}</span>
         <input
