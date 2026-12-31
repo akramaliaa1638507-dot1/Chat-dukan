@@ -30,3 +30,8 @@ const TASKS: Readonly<Record<string, EvalTask>> = {
 export function evalTaskFor(task: string): EvalTask | undefined {
   return Object.prototype.hasOwnProperty.call(TASKS, task) ? TASKS[task] : undefined;
 }
+
+/** Phase 267: the tasks a shared prompt can be written for, with the route each one is evaluated on. */
+export function evalTaskList(): { task: string; route: string }[] {
+  return Object.entries(TASKS).map(([task, t]) => ({ task, route: t.route }));
+}

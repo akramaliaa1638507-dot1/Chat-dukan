@@ -7,6 +7,7 @@ import { createSupportAccessService } from "./modules/support-access/service.js"
 import { createAdminHealthService } from "./modules/platform-admin/health.js";
 import { createAdminJobsService } from "./modules/platform-admin/jobs.js";
 import { createAdminShopsService } from "./modules/platform-admin/shops.js";
+import { createAdminAiSetupService } from "./modules/platform-admin/ai-setup.js";
 import { createAdminAiService } from "./modules/platform-admin/ai-controls.js";
 import { createBillingWebhookService } from "./modules/billing/webhook.js";
 import { createPaddleProvider } from "./modules/billing/paddle.js";
@@ -42,6 +43,8 @@ import { createCourierApiService } from "./modules/courier-booking/api.js";
 import { createLogisticsAdviceService } from "./modules/ai/runtime/logistics-api.js";
 import { shopCurrencyReader } from "./routes/courier.js";
 import { createDeliveriesService, pgDeliveriesRepo } from "./modules/deliveries/index.js";
+import { createCashflowApiService } from "./modules/cashflow/api-keys.js";
+import { createCashflowService } from "./modules/cashflow/service.js";
 import { createRefundsService, pgRefundsRepo } from "./modules/refunds/index.js";
 import { createRecommendationsService, pgRecommendationsRepo } from "./modules/ai/recommendations/index.js";
 import { createFollowupsService, pgFollowupsRepo } from "./modules/ai/followups/index.js";
@@ -198,6 +201,8 @@ const app = createApp(
           paymentsService: createPaymentsService({ tx, repo: pgPaymentsRepo }),
           // Phase 114: the merchant path of refunds and returns. The AI opens requests through the backend only, never through these routes.
           refundsService: createRefundsService({ tx, repo: pgRefundsRepo }),
+          cashflowService: createCashflowService({ tx }),
+          cashflowApiService: createCashflowApiService({ tx }),
           // Phase 124: a person dismisses a refund recommendation of the AI or turns it into a refund request (made by the refund service, in the person's name).
           // Phase 125: a person with ai.manage switches the merchant assistant on or off and grants it tools from a fixed catalog.
           assistantSetupService: createSetupService({ tx, repo: pgSetupRepo }),
@@ -243,6 +248,7 @@ const app = createApp(
           googleSheetsConnectionService: createGoogleSheetsConnectionService({ tx, client: createGoogleClient(), outbox: createOutbox({ tx, repo: pgOutboxRepo }), credentials: keyRing ? pgCredentialStore(tx, keyRing) : null, app: config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET ? { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } : null, webOrigin: config.WEB_ORIGIN }),
           smsSettingsService: createSmsSettingsService({ tx }),
           adminAiService: createAdminAiService({ tx }),
+          adminAiSetupService: createAdminAiSetupService({ tx }),
           adminShopsService: createAdminShopsService({ tx }),
           adminHealthService: createAdminHealthService({ tx }),
           adminJobsService: createAdminJobsService({ tx }),

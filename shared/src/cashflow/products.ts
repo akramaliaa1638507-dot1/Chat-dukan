@@ -3,15 +3,15 @@
  * "CashFlow only" is just a plan. A plan includes both unless it says otherwise (same default as migration 113).
  */
 export const PRODUCTS = ["chatdukan", "cashflow"] as const;
-export type Product = (typeof PRODUCTS)[number];
+export type PlanProduct = (typeof PRODUCTS)[number];
 
-export function productsOfPlan(products: unknown): readonly Product[] {
+export function productsOfPlan(products: unknown): readonly PlanProduct[] {
   if (products === undefined || products === null) return PRODUCTS;
   if (!Array.isArray(products)) return [];
   return PRODUCTS.filter((p) => products.includes(p));
 }
 
-export function planIncludes(products: unknown, product: Product): boolean {
+export function planIncludes(products: unknown, product: PlanProduct): boolean {
   return productsOfPlan(products).includes(product);
 }
 

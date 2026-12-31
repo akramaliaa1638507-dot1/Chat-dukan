@@ -41,7 +41,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
+-- Check the journals so far, then go back: a journal gets its lines AFTER it, so the check must wait for the end.
 set constraints all immediate;
+set constraints all deferred;
 reset role;
 -- Phase 276, migration 112: a confirmed payment and a completed refund post themselves once.
 set local session_replication_role = replica;
@@ -179,4 +181,6 @@ do $$ begin
   if (select status from public.shops where id = current_setting('test.new_shop')::uuid) <> 'active' then raise exception 'the shop must be active'; end if;
 end $$;
 reset role;
+-- Every journal of this file must balance.
+set constraints all immediate;
 rollback;

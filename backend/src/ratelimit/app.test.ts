@@ -98,10 +98,12 @@ describe("per shop", () => {
 });
 
 describe("token failures", () => {
-  it("counts refused tokens, then refuses the client", async () => {
+  it("counts refused tokens, then answers 429 to bad ones while a valid token still works", async () => {
     const app = makeApp({ authFailures: { name: "authfail", limit: 3, windowMs: 60_000 } });
     for (let i = 0; i < 4; i += 1) expect((await request(app).get("/v1/me/shops").set("Authorization", "Bearer garbage.token.value")).status).toBe(401);
-    expect((await as(app, OWNER, "/v1/me/shops")).status).toBe(429);
+    expect((await request(app).get("/v1/me/shops").set("Authorization", "Bearer garbage.token.value")).status).toBe(429);
+    expect((await request(app).get("/v1/me/shops")).status).toBe(429);
+    expect((await as(app, OWNER, "/v1/me/shops")).status).toBe(200);
   });
 
   it("does not count second-factor refusals (a person signing in cannot lock themselves out)", async () => {

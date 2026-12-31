@@ -109,13 +109,13 @@ $$;
 revoke all on function private.cf_may(uuid, text) from public;
 grant execute on function private.cf_may(uuid, text) to app_api;
 
-create policy cf_accounts_api_read on public.cf_accounts for select to app_api using (private.cf_may(shop_id, 'cashflow.read'));
+create policy cf_accounts_api_read on public.cf_accounts for select to app_api using (shop_id = private.current_shop_id() and private.cf_may(shop_id, 'cashflow.read'));
 create policy cf_accounts_api_insert on public.cf_accounts for insert to app_api with check (private.cf_may(shop_id, 'cashflow.write'));
 create policy cf_accounts_api_update on public.cf_accounts for update to app_api using (private.cf_may(shop_id, 'cashflow.write')) with check (private.cf_may(shop_id, 'cashflow.write'));
-create policy cf_parties_api_read on public.cf_parties for select to app_api using (private.cf_may(shop_id, 'cashflow.read'));
+create policy cf_parties_api_read on public.cf_parties for select to app_api using (shop_id = private.current_shop_id() and private.cf_may(shop_id, 'cashflow.read'));
 create policy cf_parties_api_insert on public.cf_parties for insert to app_api with check (private.cf_may(shop_id, 'cashflow.write'));
 create policy cf_parties_api_update on public.cf_parties for update to app_api using (private.cf_may(shop_id, 'cashflow.write')) with check (private.cf_may(shop_id, 'cashflow.write'));
-create policy cf_expenses_api_read on public.cf_expenses for select to app_api using (private.cf_may(shop_id, 'cashflow.read'));
+create policy cf_expenses_api_read on public.cf_expenses for select to app_api using (shop_id = private.current_shop_id() and private.cf_may(shop_id, 'cashflow.read'));
 create policy cf_expenses_api_insert on public.cf_expenses for insert to app_api with check (private.cf_may(shop_id, 'cashflow.write'));
 create policy cf_expenses_api_update on public.cf_expenses for update to app_api
   using (private.cf_may(shop_id, 'cashflow.write'))

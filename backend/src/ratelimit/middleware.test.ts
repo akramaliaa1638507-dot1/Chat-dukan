@@ -88,8 +88,9 @@ describe("limitAuthFailures", () => {
     expect(await request(h, true)).toBeUndefined();
     expect(await request(h, true)).toBeUndefined();
     expect(await request(h, true)).toBeUndefined(); // third failure is counted now (count 3 > limit 2)
-    const blocked = (await request(h, false)) as HttpError;
-    expect(blocked.status).toBe(429);
+    const res = fakeRes();
+    expect(await run(h, req, res)).toBeUndefined(); // passed on to requireAuth, which decides
+    expect((res.locals["authBlocked"] as HttpError).status).toBe(429);
   });
 
   it("does not count requests that were not token failures", async () => {
