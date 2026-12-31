@@ -181,6 +181,38 @@ do $$ begin
   if (select status from public.shops where id = current_setting('test.new_shop')::uuid) <> 'active' then raise exception 'the shop must be active'; end if;
 end $$;
 reset role;
+-- Phase 285: only an AI run in a shop may read the totals.
+set local role app_worker;
+select set_config('app.shop_id', current_setting('test.shop'), true);
+select set_config('app.actor_type', 'ai', true);
+do $$ begin
+  if not exists (select 1 from private.ai_report_cashflow()) then raise exception 'the assistant must get totals'; end if;
+  perform set_config('app.actor_type', 'user', true);
+  begin
+    perform 1 from private.ai_report_cashflow();
+    raise exception 'only an AI run may call the report';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+-- Phase 286: a finished trial can read and cannot write.
+select set_config('app.actor_type', 'user', true);
+update public.subscriptions set current_period_start = now() - interval '15 days', current_period_end = now() - interval '1 day'
+  where shop_id = current_setting('test.new_shop')::uuid;
+set local role app_api;
+select set_config('app.user_id', 'f2750000-0000-4000-8000-000000000001', true);
+select set_config('app.shop_id', current_setting('test.new_shop'), true);
+do $$
+declare v_shop uuid := current_setting('test.new_shop')::uuid;
+begin
+  begin
+    insert into public.cf_accounts (shop_id, kind, name) values (v_shop, 'cash', 'After trial');
+    raise exception 'a finished trial must not write';
+  exception when insufficient_privilege then null;
+  end;
+  perform count(*) from public.cf_accounts;
+end $$;
+reset role;
 -- Every journal of this file must balance.
 set constraints all immediate;
 rollback;

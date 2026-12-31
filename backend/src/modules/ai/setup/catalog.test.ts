@@ -8,12 +8,14 @@ import { registerFollowupTools } from "../tools/followup-tasks.js";
 import { registerInventoryCorrectionTools } from "../tools/inventory-corrections.js";
 import { registerConversationNoteTools } from "../tools/conversation-notes.js";
 import { registerRefundRequestTools } from "../tools/refund-requests.js";
+import { registerCashflowTools } from "../tools/cashflow.js";
 import { ToolRegistry } from "../tools/registry.js";
 
 // Phase 125: the hand-written catalog of grantable tools (shared) must be exactly what the worker registers (worker.ts): same keys, risk classes and permissions.
 describe("the grantable tool catalog matches the registered tools", () => {
   const registry = new ToolRegistry();
   registerInsightTools(registry);
+  registerCashflowTools(registry);
   registerRefundRecommendationTools(registry);
   registerRefundRequestTools(registry);
   registerConversationNoteTools(registry);

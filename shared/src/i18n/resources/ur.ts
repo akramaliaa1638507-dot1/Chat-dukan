@@ -1005,6 +1005,7 @@ export const ur: Translations = {
       shop_payment_overview: "ادائیگیوں کا جائزہ",
       shop_cod_cash_overview: "کیش آن ڈیلیوری کا جائزہ",
       shop_refund_overview: "ریفنڈ کا جائزہ",
+      shop_cashflow_summary: "کیش فلو کا خلاصہ",
       shop_delivery_overview: "ڈیلیوری کا جائزہ",
       shop_refund_candidates: "ریفنڈ کے امیدوار",
       refund_recommend: "ریفنڈ مشورہ",

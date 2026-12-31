@@ -1002,6 +1002,7 @@ export const en = {
       shop_payment_overview: "Payments overview",
       shop_cod_cash_overview: "Cash on delivery overview",
       shop_refund_overview: "Refunds overview",
+      shop_cashflow_summary: "CashFlow summary",
       shop_delivery_overview: "Deliveries overview",
       shop_refund_candidates: "Refund candidates",
       refund_recommend: "Refund advice",

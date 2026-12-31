@@ -8,8 +8,10 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-30, after phase 283.
+Updated: 2026-12-31, after phase 286.
 
+- Last finished: PHASE 286 (item 621; MIGRATION `20270221120000_cashflow_trial_end.sql`): after the 14 day CashFlow only trial the books are read only (people and API keys). Claude chose read only rather than lock out; the owner may change it. NOT run.
+- Before that: PHASE 285 (item 620; MIGRATION `20270220120000_cashflow_ai_report.sql`): read only assistant tool `shop.cashflow_summary` (totals, fixed warnings, simple estimate). The shop grants it on the assistant set-up screen. NOT run. Owner reported CI ok before this phase. 284 (first provider) waits for provider documents.
 - CI fix (item 619, after CI run #257): type name clash `Product` (now `PlanProduct`); the ledger SQL test left constraints immediate; expense table read policies now name `current_shop_id()` for the guard test. NOT re-run.
 - Last finished: PHASE 283 (item 618; MIGRATION `20270219120000_cashflow_only_signup.sql`): "I only need CashFlow" at shop creation, 14 day trial, selling permissions removed for such shops (identity store). NOT done: trial expiry, buying the paid plan (price open), phone app choice. NOT run. Next: 284 first Pakistan provider, BLOCKED until the owner has its documents and a sandbox account.
 - Before that: PHASE 282 (item 617; MIGRATION `20270218120000_cashflow_api.sql`): public API `/v1/public/cashflow` (balances, transactions, add expense) with per shop keys stored as hashes; key screen; `docs/15-cashflow-api.md`. Errors CD183, CD184. NOT built: outgoing webhooks (needs the worker and safe outbound calls), invoices over the API, per key rate limit. NOT run. Next: 283 standalone sign-up and CashFlow only shops.
@@ -1609,3 +1611,5 @@ Still open (owner): plan limits and prices; first provider; own domain and brand
 617. Claude, 2026-12-30: phase 282 after "Next". CI still not run since before 273.
 618. Claude, 2026-12-30: phase 283 after "Next". API key screens now need `cashflow.approve`. CI still not run since before 273.
 619. Claude, 2026-12-30: first CI run since phase 272 (#257) failed on the shared build and `cashflow_ledger.sql`; fixed, waiting for the next run.
+620. Claude, 2026-12-31: owner reported ci-ok; phase 285 written. Buildable CashFlow phases are done except 284 and the listed gaps.
+621. Claude, 2026-12-31: phase 286 after "Start next". Phases 285 and 286 have not been through CI yet.

@@ -74,6 +74,7 @@ import { PROPOSAL_APPROVED_EVENT } from "./modules/ai/proposals/events.js";
 import { createProposalExecuteHandler } from "./modules/ai/proposals/handler.js";
 import { pgShopsWithStaleProposals, pgSweepPort } from "./modules/ai/proposals/sweep-repo.js";
 import { registerInsightTools } from "./modules/ai/tools/insights.js";
+import { registerCashflowTools } from "./modules/ai/tools/cashflow.js";
 import { registerLogisticsExceptionTools } from "./modules/ai/tools/logistics-exceptions.js";
 import { registerRefundRecommendationTools } from "./modules/ai/tools/refund-recommendations.js";
 import { registerRefundRequestTools } from "./modules/ai/tools/refund-requests.js";
@@ -283,6 +284,7 @@ const aiBlocked = (): boolean => config.AI_DISABLED_SCOPES.includes("all") || co
 
 // Phase 122: the read-only insight tools of the merchant assistant (sales, payments, cash on delivery, refunds, deliveries). A shop still grants each one to its assistant.
 registerInsightTools(toolRegistry);
+registerCashflowTools(toolRegistry);
 // Phase 123: the refund candidates (read) and the refund recommendation (draft): the assistant prepares a case, a person decides. Nothing is refunded or sent.
 registerRefundRecommendationTools(toolRegistry);
 // Phase 180a: logistics exception tools (read, draft). Dormant: no agent, grant or run exists yet (phase 180b).

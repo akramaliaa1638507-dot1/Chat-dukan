@@ -62,7 +62,13 @@ export function createCashflowService(deps: { tx: TxRunner }): CashflowService {
     deps.tx.inShopTx(userId, shopId, async (q) => {
       const has = await q.query("select private.shop_has_product($1, 'cashflow') as ok", [shopId]);
       if ((has.rows[0] as Row | undefined)?.["ok"] !== true) throw new HttpError(403, "forbidden", "The plan of this shop does not include CashFlow");
-      return fn(q);
+      try {
+        return await fn(q);
+      } catch (e) {
+        // The database refuses a write, for example after a CashFlow trial has ended (phase 286).
+        if ((e as { code?: unknown } | null)?.code === "42501") throw new HttpError(403, "forbidden", "You may not record this. A CashFlow trial may have ended.");
+        throw e;
+      }
     });
   const one = (rows: unknown[]): CashflowExpense => {
     const row = rows[0] as Row | undefined;

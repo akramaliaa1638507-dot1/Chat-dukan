@@ -17,6 +17,8 @@ export const ASSISTANT_TOOL_CATALOG = [
   { key: "shop.cod_cash_overview", risk_class: "read", required_permission: "delivery.read" },
   { key: "shop.refund_overview", risk_class: "read", required_permission: "payments.read" },
   { key: "shop.delivery_overview", risk_class: "read", required_permission: "delivery.read" },
+  /** Phase 285: the CashFlow books, totals only. */
+  { key: "shop.cashflow_summary", risk_class: "read", required_permission: "cashflow.read" },
   { key: "shop.refund_candidates", risk_class: "read", required_permission: "payments.read" },
   { key: "refund.recommend", risk_class: "draft", required_permission: "payments.read" },
   { key: "refund.request_create", risk_class: "bounded_write", required_permission: "refunds.approve" },
