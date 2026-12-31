@@ -13,7 +13,7 @@ describe("read", () => {
     const { s } = svc();
     const r = await s.get(USER, SHOP);
     expect(r.assistant).toBeNull();
-    expect(r.tools).toHaveLength(13);
+    expect(r.tools).toHaveLength(14);
     expect(r.tools.some((t) => t.enabled || t.usable)).toBe(false);
   });
   it("the answer carries the shop currency for the limit box (phase 132)", async () => {

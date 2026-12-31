@@ -119,6 +119,12 @@ import type { CourierPolicyDeps } from "./routes/courier.js";
 import { unavailableCourierApiService } from "./modules/courier-booking/api.js";
 import type { CourierApiService } from "./modules/courier-booking/api.js";
 import { refundsRouter } from "./routes/refunds.js";
+import { cashflowRouter } from "./routes/cashflow.js";
+import { publicCashflowRouter } from "./routes/public-cashflow.js";
+import { unavailableCashflowApiService } from "./modules/cashflow/api-keys.js";
+import type { CashflowApiService } from "./modules/cashflow/api-keys.js";
+import { unavailableCashflowService } from "./modules/cashflow/service.js";
+import type { CashflowService } from "./modules/cashflow/service.js";
 import { aiRecommendationsRouter } from "./routes/ai-recommendations.js";
 import { aiAssistantSetupRouter } from "./routes/ai-assistant-setup.js";
 import { aiCustomerChatRouter } from "./routes/ai-customer-chat.js";
@@ -250,6 +256,8 @@ export interface AppDeps {
   /** Payments of a shop (phase 106): the merchant path. Default: answers 503 until DATABASE_URL is set. */
   paymentsService?: PaymentsService;
   refundsService?: RefundsService;
+  cashflowService?: CashflowService;
+  cashflowApiService?: CashflowApiService;
   /** Phase 124: the refund recommendations of the merchant AI, for the people who decide on them. */
   recommendationsService?: RecommendationsService;
   /** Phase 125: the shop's set-up of its merchant assistant (switch on or off, autonomy level, tool grants). */
@@ -337,6 +345,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   // The public catalog page: no sign-in. Mounted BEFORE the signed-in router below, so nothing about a person is read here.
   app.use("/v1/public/catalog", publicCatalogRouter(deps.publicCatalogService ?? unavailablePublicCatalogService, limits));
   // The website chat widget (phase 21): no sign-in either. The visitor proves themselves with a signed token, never with a profile.
+  app.use("/v1/public/cashflow", publicCashflowRouter(deps.cashflowApiService ?? unavailableCashflowApiService, limits));
   app.use("/v1/public/chat", publicWebChatRouter(deps.publicWebChatService ?? unavailablePublicWebChatService, limits));
 
   const verify = deps.tokenVerifier ?? defaultVerifier(config, logger);
@@ -395,6 +404,7 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
   api.use("/shops/:shopId/ai/memory", aiMemoryRouter(store, deps.memoryService ?? unavailableMemoryService, limits));
   api.use("/shops/:shopId/orders", ordersRouter(store, deps.ordersService ?? unavailableOrdersService, deps.orderAcceptanceService ?? unavailableOrderAcceptanceService, limits));
   api.use("/shops/:shopId/payments", paymentsRouter(store, deps.paymentsService ?? unavailablePaymentsService, deps.paymentGatewayService ?? unavailablePaymentGatewayService, limits));
+  api.use("/shops/:shopId/cashflow", cashflowRouter(store, deps.cashflowService ?? unavailableCashflowService, limits, deps.cashflowApiService ?? unavailableCashflowApiService));
   api.use("/shops/:shopId/refunds", refundsRouter(store, deps.refundsService ?? unavailableRefundsService, limits));
   api.use("/shops/:shopId/ai/logistics", aiLogisticsRouter(store, deps.logisticsAdviceService ?? unavailableLogisticsAdviceService, limits));
   api.use("/shops/:shopId/courier", courierRouter(store, deps.courierService ?? unavailableCourierApiService, deps.courierPolicy ?? null, limits));

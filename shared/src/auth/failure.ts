@@ -15,6 +15,8 @@ export type AuthErrorCode =
   | "reauth_required"
   | "link_expired"
   | "session_missing"
+  | "oauth_cancelled"
+  | "oauth_failed"
   | "unknown_error";
 
 /** Sign-in problem with a stable code; the UI turns the code into text from translation files. */
@@ -72,6 +74,14 @@ export function mapAuthError(error: unknown): AuthFailure {
       return new AuthFailure("reauth_required");
     case "otp_expired":
       return new AuthFailure("link_expired");
+    case "oauth_provider_not_supported":
+    case "provider_disabled":
+    case "flow_state_not_found":
+    case "flow_state_expired":
+    case "bad_code_verifier":
+    case "bad_oauth_state":
+    case "bad_oauth_callback":
+      return new AuthFailure("oauth_failed");
     case "session_not_found":
       return new AuthFailure("session_missing");
   }

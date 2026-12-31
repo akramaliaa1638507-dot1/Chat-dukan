@@ -52,3 +52,4 @@ export * from "./use-admin-shops.js";
 export * from "./use-admin-jobs.js";
 export * from "./use-admin-ai-setup.js";
 export * from "./use-support-access.js";
+export * from "./use-cashflow.js";

@@ -67,3 +67,4 @@ export * from "./api/client-error-endpoints.js";
 export * from "./admin-shops.js";
 export * from "./admin-jobs.js";
 export * from "./support-access.js";
+export * from "./cashflow/index.js";

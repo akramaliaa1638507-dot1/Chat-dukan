@@ -8,9 +8,23 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-29, after phase 272.
+Updated: 2026-12-31, after phase 286.
 
-- Last finished: PHASE 272 (item 607; NO MIGRATION): manual workflow `.github/workflows/migrate.yml` ("Migrate database": check, then apply) so the owner can update the real database from his phone. Needs secret `SUPABASE_DB_URL` (session pooler). NOT run. CI ok after the 271 fix (owner). The owner thinks the real database has no migrations yet. Next: run check, then apply, then backend role logins, then the AI set-up.
+- Last finished: PHASE 286 (item 621; MIGRATION `20270221120000_cashflow_trial_end.sql`): after the 14 day CashFlow only trial the books are read only (people and API keys). Claude chose read only rather than lock out; the owner may change it. NOT run.
+- Before that: PHASE 285 (item 620; MIGRATION `20270220120000_cashflow_ai_report.sql`): read only assistant tool `shop.cashflow_summary` (totals, fixed warnings, simple estimate). The shop grants it on the assistant set-up screen. NOT run. Owner reported CI ok before this phase. 284 (first provider) waits for provider documents.
+- CI fix (item 619, after CI run #257): type name clash `Product` (now `PlanProduct`); the ledger SQL test left constraints immediate; expense table read policies now name `current_shop_id()` for the guard test. NOT re-run.
+- Last finished: PHASE 283 (item 618; MIGRATION `20270219120000_cashflow_only_signup.sql`): "I only need CashFlow" at shop creation, 14 day trial, selling permissions removed for such shops (identity store). NOT done: trial expiry, buying the paid plan (price open), phone app choice. NOT run. Next: 284 first Pakistan provider, BLOCKED until the owner has its documents and a sandbox account.
+- Before that: PHASE 282 (item 617; MIGRATION `20270218120000_cashflow_api.sql`): public API `/v1/public/cashflow` (balances, transactions, add expense) with per shop keys stored as hashes; key screen; `docs/15-cashflow-api.md`. Errors CD183, CD184. NOT built: outgoing webhooks (needs the worker and safe outbound calls), invoices over the API, per key rate limit. NOT run. Next: 283 standalone sign-up and CashFlow only shops.
+- Before that: PHASE 281 (item 616; MIGRATION `20270217120000_cashflow_statements.sql`): CSV rows pasted into a bank or wallet account, suggested matches confirmed by a person, missing and extra entries shown. Limit: book entries are per account KIND, not per named account; no file upload, no unmatch yet. NOT run. Next: 282 public API.
+- Before that: PHASE 280 (item 615; MIGRATION `20270216120000_cashflow_invoices.sql`): invoices and receipts with gapless numbers, API and web section, share by WhatsApp or mail link. Not yet: tax, PDF, sending by our own WhatsApp or mail, single erasure of a customer name. NOT run. Next: 281 statement import and matching.
+- Before that: PHASE 279 (item 614; NO MIGRATION): CashFlow API `/v1/shops/:shopId/cashflow` and web page `/dashboard/cashflow` (summary, accounts, expenses). Not yet: supplier screens, per-account balance, phone screen, charts. NOT typechecked, NOT run.
+- Before that: PHASE 278 (item 613; MIGRATION `20270215120000_cashflow_expenses.sql`): `cf_accounts`, `cf_parties`, `cf_expenses`; expenses post to the ledger (paid, owed, paid later, cancelled). DATABASE ONLY: the API and screens come together in 279. Open: per-account balances (the ledger is per kind), single erasure of a supplier name. NOT run.
+- Before that: PHASE 277 (item 612; MIGRATION 113 `20270214120000_cashflow_access.sql`): `plans.products`, inactive plan `cashflow_only`, permissions `cashflow.read/write/approve` (owner, admin), ledger reading needs the permission and the product. NOT built: blocking the selling screens for a CashFlow only shop (283), price of that plan (owner). NOT run. Next: 278 expenses, accounts, parties.
+- Before that: PHASE 276 (item 611; MIGRATION 112 `20270213120000_cashflow_posting.sql`): confirmed payments and completed refunds post to the ledger by trigger, old ones are backfilled. Not booked yet: unpaid COD as receivable, provider fees. NOT run. CI has not been run since before phase 273. Next: 277 plans with "CashFlow only", permissions, access.
+- Before that: PHASE 275 (item 610; MIGRATION 111 `20270212120000_cashflow_ledger.sql`): ledger tables `cf_journals`, `cf_entries`, functions `cf_post_journal` and `cf_reverse_journal` (app_worker only), SQL test `cashflow_ledger.sql`. NOT run (no database here). Named accounts (`cf_accounts`) come with 278. Next: 276 posting from payment, refund and COD events.
+- Before that: PHASE 274 (item 609; NO MIGRATION): CashFlow money rules in `shared/src/cashflow` (ledger, posting, plan products) with tests. Compiled with strict `tsc` and spot checked; vitest NOT run. Next: 275 ledger tables.
+- Before that: PHASE 273 (item 608; NO MIGRATION): Google sign-in and sign-up, web and phone (PKCE), tests written. NOT typechecked, NOT run, NOT tried with Google. Owner set-up: `docs/14-google-sign-in.md`. CashFlow: plan only in section 8B, awaiting approval (proposed 274 to 285).
+- Before that: PHASE 272 (item 607; NO MIGRATION): manual workflow `.github/workflows/migrate.yml` ("Migrate database": check, then apply) so the owner can update the real database from his phone. Needs secret `SUPABASE_DB_URL` (session pooler). NOT run. CI ok after the 271 fix (owner). The owner thinks the real database has no migrations yet. Next: run check, then apply, then backend role logins, then the AI set-up.
 - Last finished: PHASE 271 (item 605; MIGRATION 110 `20270211120000_ai_fx_rates.sql`): exchange rate, so a PKR shop can use USD model prices (before: every call `currency_mismatch`). Claude chose this over USD budgets; the owner left the choice. CI green for 270 (owner). NOT run: 271. Owner: do not mention CI unless really needed.
 - Phase 271 fix (item 606, 2026-12-29): the CI test `privacy/data-map.guard.test.ts` failed because `private.ai_fx_rates` was missing in `privacy/data-map.ts`. Added. No migration. Not run after the fix.
 
@@ -622,6 +636,70 @@ Notes:
 - Launch scope proposal is written in docs/04-mvp-scope-and-implementation-plan.md (proposal, owner approves): launch includes phases 1 to 31, 33 to 39, 47 to 57 PLUS the AI additions 8A, 33A, 33B, 33D and 39A; after launch: 32 (image understanding), 33C, 39B, 40 to 46, 53A to 53D, 58 to 64+.
 - AI architecture updates: no phase was removed or renumbered. The 64 planned phases keep their numbers. Eleven phases were added with letter suffixes (8A, 33A, 33B, 33C, 33D, 39A, 39B, 53A, 53B, 53C, 53D), the same way phase 4 became 4A and 4B: eight in the first update, three (33B, 33C, 33D) in revision 2 when 33A was split and early Company AI reports were added. Eighteen existing phases got text updates (marked "Updated"; phase 38 was added in revision 2). Reasons are in docs/05 section 19. Row 33C sits after 39A on purpose: the table order is the build order and 33C is first needed by 39B.
 - Foundations of both autonomous systems are in 8A, 33A and 33B (early); 33C follows before 39B. Capabilities arrive later in separate phases. No phase before 8A may create an AI table. Dependencies: 8A needs 6 and 8; 33A needs 8A, 24, 25, 33; 33B and 33C need 33A; 33D needs 33A, 8A, 17, 18, 23, 33; 39A needs 33B and 34 to 39; 39B needs 33C and 39A; 53A to 53D need 47 to 53.
+
+## 8B. CashFlow (APPROVED by the owner 2026-12-30; phase 274 done in code)
+
+**Owner decisions, 2026-12-30** (these replace any older line below): ONE subscription system for both products; CashFlow is included in ChatDukan plans; a "CashFlow only" plan is built from the start in the same system (a plan lists its products, `shared/src/cashflow/products.ts`); no second subscription table and no `(shop_id, product)` key. The owner left the design to Claude: double entry; a standalone merchant is a `shops` row; `cf_collections` separate from order payments. One phase per "Next"; the owner runs CI at the end (Claude advised a CI run after every few phases).
+
+**Product.** "CashFlow: Global Merchant Financial Management and Cashless Economy Platform". Global from day one, Pakistan first. Three ways: (1) module inside ChatDukan, (2) standalone SaaS for other merchants, (3) API for POS, accounting and shop systems. One codebase, one database, one tenant model; independently marketed.
+
+### 8B.1 What exists today (checked in the code on 2026-12-30)
+| Capability | State |
+|---|---|
+| Order payments (cod, gateway_link, manual_wallet), state machine, events, verification levels, screenshot checks that never confirm | EXISTS |
+| Refunds with human approval (manual or gateway mode) | EXISTS |
+| Gateway framework (port, registry, encrypted credentials, webhook) | EXISTS, registry EMPTY: no real provider |
+| Subscriptions, plans, usage limits, Paddle adapter, manual fee claims, top-up packs | EXISTS for ChatDukan; one subscription per shop; Paddle not tried live; Pakistani gateway not chosen |
+| Tenant isolation, roles, audit log, outbox, request keys, webhook events | EXISTS, reuse |
+| Multi country, currency (minor units), languages with RTL | PARTIAL: base exists; tax and invoice rules missing |
+| Financial AI | PARTIAL: AI gateway, budgets, approval flow exist; no financial tools |
+| Daily and monthly finance dashboard, profit, receivables, payables | MISSING (not found) |
+| Ledger, expenses, invoices, receipts, reconciliation, settlements | MISSING (no tables) |
+| Public API keys and outgoing webhooks for third parties | MISSING (not found) |
+
+### 8B.2 Module boundaries
+`backend/src/modules/cashflow/{ledger,collections,expenses,invoices,reconciliation,reports}`, `.../cashflow-api` (public API), `shared/src/cashflow` (pure money rules), web `/cashflow`, phone screens later. ChatDukan money facts reach the ledger through database triggers on payments and refunds, in the same transaction (phase 276; replaces the earlier outbox idea); CashFlow never changes an order or payment status itself. The existing payment state machine stays the ONLY authority on a payment.
+
+### 8B.3 Ledger decision (recommended: double entry)
+Needed for cash vs bank vs wallet balances, receivables, payables, fees and reconciliation. Append-only; every journal balances to zero per currency (database constraint); integer minor units; no edit or delete, only reversal and adjustment journals; unique (shop, source_type, source_id, posting_kind) so one event posts once; the merchant sees simple words (money in, money out), not debit and credit. No currency conversion inside one journal; FX is a pair of journals with the rate recorded. It is a merchant record, NOT an account that holds money.
+
+### 8B.4 Database entities (draft, all with shop_id and forced RLS)
+`cf_accounts` (chart of accounts: cash, bank, wallet, receivable, payable, income, expense, fees); `cf_journals`, `cf_entries`; `cf_parties` (customers link to `customers`; suppliers new); `cf_expenses`; `cf_collections` (money requested without a ChatDukan order); `cf_invoices`, `cf_invoice_lines`, `cf_number_series`; `cf_receipts`; `cf_statement_imports`, `cf_statement_lines`; `cf_matches`; `cf_settlements`; `cf_country_rules` (tax and invoice settings by country and date); `cf_api_keys` (hash only, scopes), `cf_webhook_endpoints`, `cf_webhook_deliveries`. Subscriptions stay as they are (one per shop); the plan says which products it includes; prices per country.
+
+### 8B.5 API contracts (draft)
+In-app: `/v1/cashflow/{summary,accounts,journals,expenses,invoices,receipts,collections,statements,matches,reports}`. External: `/public/v1/{transactions,invoices,payments,balances,reports,webhooks}` with a shop-scoped key, scopes, `Idempotency-Key` required on every write, rate limits, cursor paging, amounts as integer minor units with ISO currency, ISO 8601 UTC times. Outgoing webhooks: signed, timestamped, retried, event id for de-duplication.
+
+### 8B.6 Providers (Pakistan first)
+Adapter per provider and country behind the existing gateway port, plus a statement-import adapter for reconciliation. Planned: Raast, JazzCash, Easypaisa, Safepay, selected banks. NONE is verified: each needs its official documents, a merchant account and sandbox keys before any code. No fake adapter. Until then: manual entry and CSV statement import.
+
+### 8B.7 Financial integrity and security
+Idempotent writes; no duplicate journal; verified webhook signatures, replay safe, then a status fetch; a screenshot is never verification; immutable history; audit of every money action; role permissions (`cashflow.read`, `cashflow.write`, `cashflow.approve`); refunds, adjustments, write-offs and any payout need a person; AI may read and suggest only; no custody of customer money (rule of 3.x stays); account deletion must respect legal retention (data map entry for every table).
+
+### 8B.8 AI assistant
+Urdu and English first, translation keys for more. Numbers come from SQL reports, never from the model. Anomaly checks and forecast start as fixed rules; the model explains them. Own budget per shop.
+
+### 8B.9 Plans
+Starter, Business, Professional, Enterprise. Limits and prices are OPEN (owner). CashFlow is included in ChatDukan plans; a "CashFlow only" plan serves other merchants.
+
+### 8B.10 Roadmap (proposed numbers; each may be split)
+| Phase | Work | Needs | Done when |
+|---|---|---|---|
+| 274 | Pure money and ledger rules, tests | approval | balance, reversal, currency rules tested |
+| 275 | Ledger tables, RLS, data map | 274 | database blocks unbalanced, edited, double posts |
+| 276 | Post from existing payment, refund, COD events; backfill | 275 | every confirmed payment appears exactly once |
+| 277 | products in plans (with "CashFlow only"), permissions, access checks | 275 | a CashFlow only plan opens CashFlow and not the selling features |
+| 278 | Expenses, cash and bank accounts, parties | 276, 277 | receivable and payable match journals |
+| 279 | Dashboard and reports, web | 278 | totals equal the ledger, shop time zone |
+| 280 | Invoices, receipts, WhatsApp and email | 279 | numbering has no gaps or repeats per series |
+| 281 | CSV statement import and matching | 278 | missing, duplicate and difference are listed; a person confirms |
+| 282 | Public API, keys, outgoing webhooks | 277, 280 | key sees only its shop; retry creates nothing twice |
+| 283 | Standalone sign-up and CashFlow plans | 277, 279 | a merchant uses it without a ChatDukan shop set-up |
+| 284 | First real Pakistan provider | provider documents and account | sandbox payment confirmed by webhook |
+| 285 | AI financial assistant | 279 | answers match reports; no action without approval |
+
+### 8B.11 Risks and open decisions
+Risks: counting one sale twice (order, payment, statement); backfill of old data; refunds after settlement; COD money held by couriers; tax rules differ and change; State Bank and provider rules if CashFlow ever initiates or routes money (legal advice needed); free database plan has limited backup; one subscription per shop must change carefully.
+Still open (owner): plan limits and prices; first provider; own domain and brand; Pakistan invoice tax scope (needs an accountant).
 
 ## 9. Open items (must be verified or decided)
 
@@ -1521,3 +1599,18 @@ Notes:
 599. Claude, 2026-12-29: CI fix after the owner sent the red CI log and then the latest next-migration ZIP. Not counted as a phase; 266 stays reserved for the prompt blocker.
 600. Claude, 2026-12-29: phase 266. Owner wrote "Next start", then gave no preference on A or B; Claude took A.
 601. Claude, 2026-12-29: phase 267 after owner wrote "Next". Roles and the /v1/admin/ai-setup address are Claude's choices.
+608. Claude, 2026-12-30: phase 273, Google account sign-in (web and phone), plus the CashFlow assessment and plan (section 8B). Owner asked for no test runs. Database now holds all 113 migrations (owner, Termux, 2026-12-29); `app_worker` login set; the worker service is not started yet.
+609. Claude, 2026-12-30: owner approved CashFlow with one subscription system and a CashFlow only plan ("best way, you decide", one phase per Next). Phase 274 written. Google sign-in (item 608) is in `docs/14-google-sign-in.md`; its owner set-up is still to be done.
+610. Claude, 2026-12-30: phase 275 after "Next". Errors CD180 (append only), CD181 (unbalanced), CD182 (wrong shop or conflicting retry). Reading uses `payments.read` until CashFlow permissions (277).
+611. Claude, 2026-12-30: phase 276 after "Next". A gateway payment is booked as bank and a manual wallet payment as wallet; the merchant can move money between places later.
+612. Claude, 2026-12-30: phase 277 after "Next". A plan includes both products unless it says otherwise. CI still not run since before 273.
+613. Claude, 2026-12-30: phase 278 after "Next". CI still not run since before 273.
+614. Claude, 2026-12-30: phase 279 after "Next". CI still not run since before 273. Next: 280 invoices and receipts.
+615. Claude, 2026-12-30: phase 280 after "Next". CI still not run since before 273.
+616. Claude, 2026-12-30: owner made his account super_admin (Termux, confirmed row); admin menu files delivered, not yet uploaded. Phase 281 written. CI still not run since before 273.
+617. Claude, 2026-12-30: phase 282 after "Next". CI still not run since before 273.
+618. Claude, 2026-12-30: phase 283 after "Next". API key screens now need `cashflow.approve`. CI still not run since before 273.
+619. Claude, 2026-12-30: first CI run since phase 272 (#257) failed on the shared build and `cashflow_ledger.sql`; fixed, waiting for the next run.
+620. Claude, 2026-12-31: owner reported ci-ok; phase 285 written. Buildable CashFlow phases are done except 284 and the listed gaps.
+621. Claude, 2026-12-31: phase 286 after "Start next". Phases 285 and 286 have not been through CI yet.
+622. Claude, 2026-12-31: CI #261, backend: 3 tests still counted the old tool list after phase 285; updated (reviewed list, docs/08, two counts). NOT re-run.

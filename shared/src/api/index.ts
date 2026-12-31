@@ -21,3 +21,4 @@ export * from "./sms-endpoints.js";
 export * from "./consent-endpoints.js";
 export * from "./meta-chat-endpoints.js";
 export * from "./billing-endpoints.js";
+export * from "./cashflow-endpoints.js";
