@@ -1613,3 +1613,4 @@ Still open (owner): plan limits and prices; first provider; own domain and brand
 619. Claude, 2026-12-30: first CI run since phase 272 (#257) failed on the shared build and `cashflow_ledger.sql`; fixed, waiting for the next run.
 620. Claude, 2026-12-31: owner reported ci-ok; phase 285 written. Buildable CashFlow phases are done except 284 and the listed gaps.
 621. Claude, 2026-12-31: phase 286 after "Start next". Phases 285 and 286 have not been through CI yet.
+622. Claude, 2026-12-31: CI #261, backend: 3 tests still counted the old tool list after phase 285; updated (reviewed list, docs/08, two counts). NOT re-run.

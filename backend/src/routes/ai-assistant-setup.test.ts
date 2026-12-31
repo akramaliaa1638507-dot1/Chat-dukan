@@ -72,7 +72,7 @@ describe("assistant set-up routes", () => {
     expect(r.status).toBe(200);
     const body = assistantSetupSchema.parse(r.body);
     expect(body.assistant).toBeNull();
-    expect(body.tools).toHaveLength(13);
+    expect(body.tools).toHaveLength(14);
     expect(calls).toEqual([`get ${OWNER} ${SHOP}`]);
   });
   it("sets the assistant; the shop and the person come from the membership only", async () => {
