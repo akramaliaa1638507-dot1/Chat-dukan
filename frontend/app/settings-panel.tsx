@@ -1,6 +1,6 @@
 "use client";
 
-import { getCountry, orderingFromDraft, validateOnboardingAnswer } from "@chatdukan/shared";
+import { getCountry, orderingFromDraft, sellsProducts, validateOnboardingAnswer } from "@chatdukan/shared";
 import type { OnboardingStep, ShopMembership, UpdateSettingsRequest } from "@chatdukan/shared";
 import { useActiveShop, useSettings, useUpdateSettings } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
@@ -9,6 +9,8 @@ import { StepFields } from "./onboarding-wizard";
 
 type Section = "languages" | "ordering" | "delivery" | "ai" | "notifications";
 const SECTIONS: Section[] = ["languages", "ordering", "delivery", "ai", "notifications"];
+/** A CashFlow only shop has no orders, deliveries or customer assistant to set. */
+const BOOKS_ONLY_SECTIONS: Section[] = ["languages", "notifications"];
 
 /** Shop settings for people with settings.write. While the shop is still in setup the wizard is shown instead. */
 export function SettingsPanel() {
@@ -122,7 +124,7 @@ function SettingsForm({ shop }: { shop: ShopMembership }) {
         {saved === "business" && <p className="text-green-700">{t("settings.saved")}</p>}
       </div>
 
-      {SECTIONS.map((section) => (
+      {(sellsProducts(shop.permissions) ? SECTIONS : BOOKS_ONLY_SECTIONS).map((section) => (
         <div key={section} className="flex flex-col gap-2">
           <h3 className="font-medium">{t(`onboarding.steps.${section}.title`)}</h3>
           <StepFields

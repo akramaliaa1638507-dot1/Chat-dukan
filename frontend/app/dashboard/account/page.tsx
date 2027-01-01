@@ -3,6 +3,7 @@
 import { useAdminAiSetup } from "@chatdukan/shared/hooks";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
+import { ThemeSelect } from "../../theme-select";
 import { AccountDeletionPanel } from "../../account-deletion-panel";
 import { AccountPanel } from "../../account-panel";
 import { LanguageSwitcher } from "../../language-switcher";
@@ -20,6 +21,7 @@ export default function AccountPage() {
           {t("adminAiSetup.title")}
         </Link>
       )}
+      <ThemeSelect />
       <AccountPanel />
       <MfaPanel />
       <LanguageSwitcher />

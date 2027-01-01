@@ -25,3 +25,8 @@ const WITHOUT_CHATDUKAN: readonly string[] = [
 export function permissionsForProducts(permissions: readonly string[], sells: boolean): string[] {
   return sells ? [...permissions] : permissions.filter((p) => WITHOUT_CHATDUKAN.includes(p));
 }
+
+/** False for a member of a CashFlow only shop, whose selling permissions were taken away. */
+export function sellsProducts(permissions: readonly string[]): boolean {
+  return permissions.some((p) => !WITHOUT_CHATDUKAN.includes(p));
+}
