@@ -68,3 +68,4 @@ export * from "./admin-shops.js";
 export * from "./admin-jobs.js";
 export * from "./support-access.js";
 export * from "./cashflow/index.js";
+export * from "./billing/prices.js";

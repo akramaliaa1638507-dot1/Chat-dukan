@@ -8,9 +8,12 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-31, after phase 291.
+Updated: 2026-12-31, after phase 294.
 
-- Last finished: PHASE 291 (item 628): `backend/vercel.json` pins the backend functions to `dub1` (Dublin), next to the database (`eu-west-1`); the Vercel default shown to the owner was `iad1` (USA). Effect not measured. The background worker cannot run as Vercel functions; it still needs a long running host.
+- Last finished: PHASE 294 (item 631; MIGRATION `20270222120000_launch_plans.sql`): plans Starter 7, Business 19, Professional 39, CashFlow only 4 USD a month, on the landing page. Limits and prices are a first guess (competitors seen: Wati from about 59, Interakt from about 15 USD); AI and message costs NOT calculated. Payment is by the existing manual claim. Open: exchange rate rule, USD quoting check. NOT run.
+- Before that: PHASE 293 (item 630; NO MIGRATION; web): landing page at `/` (English and Urdu) with sign-in on the same page. The owner asked for no mockup first. Plans show no prices. NOT run.
+- Before that: PHASE 292 (item 629; NO MIGRATION; web): public `/privacy` and `/terms` DRAFTS (English only), linked from the sign-in page. Needs a lawyer, a contact address, governing law, refund rule. Next: landing page mockup (approval first), then plans.
+- Before that: PHASE 291 (item 628): `backend/vercel.json` pins the backend functions to `dub1` (Dublin), next to the database (`eu-west-1`); the Vercel default shown to the owner was `iad1` (USA). Effect not measured. The background worker cannot run as Vercel functions; it still needs a long running host.
 - Before that: PHASE 290 (item 627; NO MIGRATION; web): data is reused for 30 s and kept 15 min, so moving between screens and back to a shop does not reload. The FIRST load after login is not changed: to be measured (backend region, cold start, request chain). NOT run.
 - Before that: PHASE 289 (item 626; NO MIGRATION; web): theme button and phone bottom bar in the app frame, Admin panel entry for staff and `/admin` home with 12 tiles, card style chat list. NOT run. Next: section 8C.
 - Before that: PHASE 288 (item 625; NO MIGRATION; web): new CashFlow layout (money card, two big buttons, folded sections) and Home (money card, shortcut tiles). "Orders today" style figures need a new API and are NOT built. NOT run. Next: 289 Chats, bottom bar, admin menu and admin home.
@@ -713,6 +716,15 @@ Still open (owner): plan limits and prices; first provider; own domain and brand
 3. **Pricing in US dollars**, payable from Pakistan by Easypaisa and similar. To check with an accountant or bank: whether a Pakistani buyer may be quoted in USD; the safe design is a USD price collected in PKR at a recorded daily rate. Not verified.
 4. **Theme switch on the main screen**: DONE in phase 289 (button in the frame of every dashboard page).
 5. **Landing page** for visitors (what the product does, plans, sign up, legal links).
+
+## 8D. How files are handed to the owner (rule of 2027-01-01)
+With EVERY new ZIP, Claude also gives this Termux command, changing only the file name:
+```
+UPD_CONFIRM=yes repo-update <<'EOF'
+https://github.com/akramaliaa1638507-dot1/Chat-dukan
+<zip file name>
+EOF
+```
 
 ## 9. Open items (must be verified or decided)
 
@@ -1633,3 +1645,6 @@ Still open (owner): plan limits and prices; first provider; own domain and brand
 626. Claude, 2027-01-01: phase 289 and owner requests recorded in 8C.
 627. Claude, 2027-01-01: phase 290 (slow loading, first part). The cause of the first load is not measured yet.
 628. Claude, 2027-01-01: phase 291 from the owner's Vercel screenshot.
+629. Claude, 2027-01-01: phase 292; upload command rule added as 8D.
+630. Claude, 2027-01-01: phase 293 landing page.
+631. Claude, 2027-01-01: phase 294 launch plans.
