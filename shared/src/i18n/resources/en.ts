@@ -6,6 +6,10 @@ export const en = {
   },
   theme: {"title": "Appearance", "light": "Light", "dark": "Dark", "auto": "Auto", "autoNote": "Light from 7:00 to 19:00, dark at night"},
   cashflow: {
+    "moneyYouHave": "Money you have",
+    "newExpense": "Expense",
+    "newInvoice": "Invoice",
+    "recent": "Recent expenses",
     "onlyChoice": "I only need CashFlow (money records), not the selling tools",
     "apiKeys": "API keys for other systems",
     "keyName": "Name, for example: shop till",

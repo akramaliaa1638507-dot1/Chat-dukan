@@ -8,8 +8,9 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-31, after phase 287.
+Updated: 2026-12-31, after phase 288.
 
+- Last finished: PHASE 288 (item 625; NO MIGRATION; web): new CashFlow layout (money card, two big buttons, folded sections) and Home (money card, shortcut tiles). "Orders today" style figures need a new API and are NOT built. NOT run. Next: 289 Chats, bottom bar, admin menu and admin home.
 - CI fix (item 624): the theme script moved to `frontend/public/theme.js` (the security scan forbids inline HTML injection). NOT re-run.
 - Last finished: PHASE 287 (item 623; NO MIGRATION; WEB ONLY): theme Light, Dark, Auto (`frontend/lib/theme.ts`, colours as variables in `globals.css`), picker on Settings and Account; CashFlow only shops no longer see Orders, Delivery, AI in Settings. Design mockup approved by the owner; still to do: 288 Home and CashFlow screens, 289 Chats, bottom bar, admin panel menu and home. Phone app theme not done. NOT run.
 - Before that: PHASE 286 (item 621; MIGRATION `20270221120000_cashflow_trial_end.sql`): after the 14 day CashFlow only trial the books are read only (people and API keys). Claude chose read only rather than lock out; the owner may change it. NOT run.
@@ -1618,3 +1619,4 @@ Still open (owner): plan limits and prices; first provider; own domain and brand
 622. Claude, 2026-12-31: CI #261, backend: 3 tests still counted the old tool list after phase 285; updated (reviewed list, docs/08, two counts). NOT re-run.
 623. Claude, 2026-12-31: owner said "Start" to the mockup; phase 287 written. Logic of the theme script and the new type check of the two pure files were spot checked; nothing else run.
 624. Claude, 2027-01-01: CI failed on the security scan (`frontend/app/layout.tsx`); fixed.
+625. Claude, 2027-01-01: owner reported ci-ok for 287; phase 288 written.

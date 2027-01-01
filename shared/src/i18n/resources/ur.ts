@@ -9,6 +9,10 @@ export const ur: Translations = {
   },
   theme: {"title": "ظاہری شکل", "light": "سفید", "dark": "کالا", "auto": "خودکار", "autoNote": "صبح 7 سے شام 7 تک سفید، رات کو کالا"},
   cashflow: {
+    "moneyYouHave": "آپ کے پاس رقم",
+    "newExpense": "خرچ",
+    "newInvoice": "انوائس",
+    "recent": "حالیہ خرچے",
     "onlyChoice": "مجھے صرف کیش فلو (حساب کتاب) چاہیے، فروخت والے ٹولز نہیں",
     "apiKeys": "دوسرے سسٹمز کے لیے API keys",
     "keyName": "نام، مثلاً: دکان کا POS",
