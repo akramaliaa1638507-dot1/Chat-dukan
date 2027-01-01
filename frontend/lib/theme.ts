@@ -4,17 +4,7 @@ export type ThemeChoice = (typeof THEME_CHOICES)[number];
 export const THEME_KEY = "cd-theme";
 export const THEME_EVENT = "cd-theme-change";
 
-/**
- * Runs in <head> before the page is painted, so there is no white flash. Without a saved choice the app stays light.
- * It re-checks every minute (Auto), and when another tab or the picker changes the choice.
- */
-export const THEME_SCRIPT = `(function(){
-function apply(){var c=null;try{c=localStorage.getItem("${THEME_KEY}")}catch(e){}
-var h=new Date().getHours();var dark=c==="dark"||(c==="auto"&&(h<7||h>=19));
-document.documentElement.setAttribute("data-theme",dark?"dark":"light")}
-apply();setInterval(apply,60000);
-window.addEventListener("storage",apply);window.addEventListener("${THEME_EVENT}",apply);
-})();`;
+// `public/theme.js` applies the choice; it is loaded by the root layout before the page is painted.
 
 export function readThemeChoice(): ThemeChoice {
   try {

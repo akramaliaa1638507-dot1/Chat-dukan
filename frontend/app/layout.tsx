@@ -1,7 +1,7 @@
 import { PRODUCT_NAME } from "@chatdukan/shared";
 import type { Metadata } from "next";
+import Script from "next/script";
 import type { ReactNode } from "react";
-import { THEME_SCRIPT } from "../lib/theme";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -13,10 +13,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // The script sets data-theme before React starts, hence suppressHydrationWarning.
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-      </head>
       <body className="min-h-screen bg-white text-slate-900">
+        <Script src="/theme.js" strategy="beforeInteractive" />
         <Providers>{children}</Providers>
       </body>
     </html>
