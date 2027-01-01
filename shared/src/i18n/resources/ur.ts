@@ -7,6 +7,7 @@ export const ur: Translations = {
     checking: "سرور چیک ہو رہا ہے...",
     ok: "سرور چل رہا ہے (ورژن {{version}})",
   },
+  adminHome: {"title": "ایڈمن پینل", "business": "کاروبار", "ai": "AI", "system": "سسٹم", "shops": "دکانیں", "plans": "پلان", "packs": "پیک", "claims": "ادائیگی کے دعوے", "aiSetup": "AI سیٹ اپ", "aiControls": "AI کنٹرول", "aiUsage": "AI خرچ", "runs": "AI رنز", "health": "سسٹم کی حالت", "jobs": "پس منظر کے کام", "flags": "فیچرز", "sms": "ایس ایم ایس"},
   theme: {"title": "ظاہری شکل", "light": "سفید", "dark": "کالا", "auto": "خودکار", "autoNote": "صبح 7 سے شام 7 تک سفید، رات کو کالا"},
   cashflow: {
     "moneyYouHave": "آپ کے پاس رقم",

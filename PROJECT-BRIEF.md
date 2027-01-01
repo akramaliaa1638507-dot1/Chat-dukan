@@ -8,9 +8,11 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-31, after phase 288.
+Updated: 2026-12-31, after phase 290.
 
-- Last finished: PHASE 288 (item 625; NO MIGRATION; web): new CashFlow layout (money card, two big buttons, folded sections) and Home (money card, shortcut tiles). "Orders today" style figures need a new API and are NOT built. NOT run. Next: 289 Chats, bottom bar, admin menu and admin home.
+- Last finished: PHASE 290 (item 627; NO MIGRATION; web): data is reused for 30 s and kept 15 min, so moving between screens and back to a shop does not reload. The FIRST load after login is not changed: to be measured (backend region, cold start, request chain). NOT run.
+- Before that: PHASE 289 (item 626; NO MIGRATION; web): theme button and phone bottom bar in the app frame, Admin panel entry for staff and `/admin` home with 12 tiles, card style chat list. NOT run. Next: section 8C.
+- Before that: PHASE 288 (item 625; NO MIGRATION; web): new CashFlow layout (money card, two big buttons, folded sections) and Home (money card, shortcut tiles). "Orders today" style figures need a new API and are NOT built. NOT run. Next: 289 Chats, bottom bar, admin menu and admin home.
 - CI fix (item 624): the theme script moved to `frontend/public/theme.js` (the security scan forbids inline HTML injection). NOT re-run.
 - Last finished: PHASE 287 (item 623; NO MIGRATION; WEB ONLY): theme Light, Dark, Auto (`frontend/lib/theme.ts`, colours as variables in `globals.css`), picker on Settings and Account; CashFlow only shops no longer see Orders, Delivery, AI in Settings. Design mockup approved by the owner; still to do: 288 Home and CashFlow screens, 289 Chats, bottom bar, admin panel menu and home. Phone app theme not done. NOT run.
 - Before that: PHASE 286 (item 621; MIGRATION `20270221120000_cashflow_trial_end.sql`): after the 14 day CashFlow only trial the books are read only (people and API keys). Claude chose read only rather than lock out; the owner may change it. NOT run.
@@ -703,6 +705,13 @@ Starter, Business, Professional, Enterprise. Limits and prices are OPEN (owner).
 ### 8B.11 Risks and open decisions
 Risks: counting one sale twice (order, payment, statement); backfill of old data; refunds after settlement; COD money held by couriers; tax rules differ and change; State Bank and provider rules if CashFlow ever initiates or routes money (legal advice needed); free database plan has limited backup; one subscription per shop must change carefully.
 Still open (owner): plan limits and prices; first provider; own domain and brand; Pakistan invoice tax scope (needs an accountant).
+
+## 8C. Owner requests, 2027-01-01 (recorded, work later unless noted)
+1. **Slow loading**: 3 to 4 seconds after login and when moving between screens or shops. Measure first (backend start, number of requests), then fix.
+2. **Legal pages and plans**: Privacy Policy, Terms and Conditions, and our own plans priced for the market. Legal text needs a lawyer before launch.
+3. **Pricing in US dollars**, payable from Pakistan by Easypaisa and similar. To check with an accountant or bank: whether a Pakistani buyer may be quoted in USD; the safe design is a USD price collected in PKR at a recorded daily rate. Not verified.
+4. **Theme switch on the main screen**: DONE in phase 289 (button in the frame of every dashboard page).
+5. **Landing page** for visitors (what the product does, plans, sign up, legal links).
 
 ## 9. Open items (must be verified or decided)
 
@@ -1620,3 +1629,5 @@ Still open (owner): plan limits and prices; first provider; own domain and brand
 623. Claude, 2026-12-31: owner said "Start" to the mockup; phase 287 written. Logic of the theme script and the new type check of the two pure files were spot checked; nothing else run.
 624. Claude, 2027-01-01: CI failed on the security scan (`frontend/app/layout.tsx`); fixed.
 625. Claude, 2027-01-01: owner reported ci-ok for 287; phase 288 written.
+626. Claude, 2027-01-01: phase 289 and owner requests recorded in 8C.
+627. Claude, 2027-01-01: phase 290 (slow loading, first part). The cause of the first load is not measured yet.

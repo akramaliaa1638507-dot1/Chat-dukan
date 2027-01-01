@@ -4,6 +4,7 @@ export const en = {
     checking: "Checking server...",
     ok: "Server is running (version {{version}})",
   },
+  adminHome: {"title": "Admin panel", "business": "Business", "ai": "AI", "system": "System", "shops": "Shops", "plans": "Plans", "packs": "Packs", "claims": "Payment claims", "aiSetup": "AI set-up", "aiControls": "AI controls", "aiUsage": "AI usage", "runs": "AI runs", "health": "Health", "jobs": "Jobs", "flags": "Features", "sms": "SMS"},
   theme: {"title": "Appearance", "light": "Light", "dark": "Dark", "auto": "Auto", "autoNote": "Light from 7:00 to 19:00, dark at night"},
   cashflow: {
     "moneyYouHave": "Money you have",

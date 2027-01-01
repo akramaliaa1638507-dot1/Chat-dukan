@@ -12,11 +12,12 @@ function useSetupKey() {
   return ["me", user?.id ?? null, "admin", "ai-setup"] as const;
 }
 
-export function useAdminAiSetup() {
+/** `enabled` lets the menu ask only for people who could be staff (phase 289). */
+export function useAdminAiSetup(enabled = true) {
   const client = useApiClient();
   const { status } = useAuth();
   const key = useSetupKey();
-  return useQuery({ queryKey: [...key, "models"], queryFn: () => getAdminAiSetup(client), enabled: status === "signedIn", retry: false });
+  return useQuery({ queryKey: [...key, "models"], queryFn: () => getAdminAiSetup(client), enabled: enabled && status === "signedIn", retry: false });
 }
 
 export function useAdminPrompts() {
