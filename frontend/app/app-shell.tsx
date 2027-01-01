@@ -7,7 +7,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useIsAdmin } from "../lib/use-is-admin";
 import { OnboardingGate } from "./onboarding-wizard";
+import { ThemeButton } from "./theme-button";
+
+/** The places in the bottom bar on a phone (phase 289). Only those the person may open are shown. */
+const BOTTOM_KEYS: readonly string[] = ["home", "conversations", "cashflow", "settings"];
 
 /**
  * The frame of every dashboard page (phase 12): a menu at the start edge on wide screens, a drawer on narrow ones, a skip
@@ -21,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { signOut } = useAuth();
   const { activeShop, isLoading } = useActiveShop();
   const [open, setOpen] = useState(false);
+  const isAdmin = useIsAdmin();
   // Live signals for the inbox and customers (phase 20), only for a ready shop and a person who may read conversations.
   useInboxRealtime(activeShop?.id ?? null, activeShop !== null && activeShop.status !== "onboarding" && activeShop.permissions.includes("conversations.read"));
   // The unread number beside "Notifications" (phase 23-2); asked again every 30 seconds.
@@ -61,6 +67,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <header className="flex items-center justify-between gap-3 border-b border-slate-200 p-3 md:hidden">
         <span className="truncate font-medium">{activeShop?.name ?? PRODUCT_NAME}</span>
+        <div className="flex shrink-0 gap-2">
+        <ThemeButton />
         <button
           ref={menuButton}
           type="button"
@@ -72,6 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {t("nav.menu")}
         </button>
+        </div>
       </header>
 
       <nav id="primary-nav" aria-label={t("nav.mainNavigation")} className={`${open ? "block" : "hidden"} border-b border-slate-200 md:block md:w-60 md:shrink-0 md:border-b-0 md:border-e`}>
@@ -95,6 +104,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             </li>
           ))}
         </ul>
+        {isAdmin && (
+          <div className="px-2 pt-3">
+            <Link href="/admin" className="block rounded-xl border border-blue-300 px-3 py-3 text-sm font-semibold text-blue-700">
+              {t("adminHome.title")}
+            </Link>
+          </div>
+        )}
+        <div className="hidden px-4 pt-3 md:block">
+          <ThemeButton />
+        </div>
         <div className="p-4">
           <button type="button" onClick={() => void signOut().catch(() => undefined)} className="text-sm text-slate-600 underline">
             {t("auth.signOut")}
@@ -102,9 +121,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 text-start md:p-8">
+      <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-24 text-start md:p-8">
         {allowed ? (showWizard ? <OnboardingGate /> : children) : null}
       </main>
+
+      <nav aria-label={t("nav.mainNavigation")} className="fixed inset-x-0 bottom-0 flex gap-1 border-t border-slate-200 bg-white p-2 md:hidden">
+        {items
+          .filter((i) => BOTTOM_KEYS.includes(i.key))
+          .map((i) => (
+            <Link
+              key={i.key}
+              href={i.path}
+              aria-current={i.key === current ? "page" : undefined}
+              className={`flex-1 truncate rounded-xl py-3 text-center text-xs ${i.key === current ? "bg-slate-900 font-semibold text-white" : "text-slate-600"}`}
+            >
+              {t(i.labelKey)}
+            </Link>
+          ))}
+      </nav>
     </div>
   );
 }

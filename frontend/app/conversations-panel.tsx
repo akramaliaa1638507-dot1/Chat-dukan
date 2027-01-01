@@ -112,10 +112,10 @@ function Inbox({ shop, canReply }: { shop: ShopMembership; canReply: boolean }) 
         </p>
       )}
       {list.data && list.data.conversations.length === 0 && <p className="text-slate-600">{t(filtered ? "conversations.emptyFiltered" : "conversations.empty")}</p>}
-      <ul className="flex flex-col divide-y divide-slate-200 rounded border border-slate-200">
+      <ul className="flex flex-col gap-2">
         {list.data?.conversations.map((c) => (
           <li key={c.id}>
-            <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full flex-col gap-1 p-3 text-start">
+            <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full flex-col gap-1 rounded-2xl border border-slate-200 p-4 text-start">
               <span className="flex items-center justify-between gap-3">
                 <span className={c.unread_count > 0 ? "font-semibold" : "font-medium"}>{conversationTitle(c, t("conversations.unknownCustomer"))}</span>
                 {c.unread_count > 0 && <span className="rounded-full bg-slate-900 px-2 text-xs text-white">{t("conversations.unread", { count: c.unread_count })}</span>}

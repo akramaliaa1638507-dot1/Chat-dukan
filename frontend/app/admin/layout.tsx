@@ -10,8 +10,8 @@ import { AccessGate } from "../access-gate";
 
 // The admin menu. A link grants nothing: each page asks the server, which checks the role in the database.
 const ADMIN_LINKS = [
-  { href: "/admin/ai-setup", label: "adminAiSetup.title" },
-  { href: "/admin/ai", label: "adminAi.title" },
+  { href: "/admin", label: "adminHome.title" },
+  { href: "/dashboard", label: "nav.home" },
 ] as const;
 
 /**

@@ -1,8 +1,8 @@
 "use client";
 
-import { useAdminAiSetup } from "@chatdukan/shared/hooks";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
+import { useIsAdmin } from "../../../lib/use-is-admin";
 import { ThemeSelect } from "../../theme-select";
 import { AccountDeletionPanel } from "../../account-deletion-panel";
 import { AccountPanel } from "../../account-panel";
@@ -12,13 +12,13 @@ import { MfaPanel } from "../../mfa-panel";
 export default function AccountPage() {
   const { t } = useTranslation();
   // Succeeds only for platform staff with a second factor; everyone else is refused by the server and sees no link.
-  const admin = useAdminAiSetup();
+  const isAdmin = useIsAdmin();
   return (
     <div className="max-w-xl">
       <h1 className="text-2xl font-semibold">{t("nav.accountTitle")}</h1>
-      {admin.isSuccess && (
-        <Link href="/admin/ai-setup" className="mt-3 inline-block text-sm underline">
-          {t("adminAiSetup.title")}
+      {isAdmin && (
+        <Link href="/admin" className="mt-3 inline-block text-sm underline">
+          {t("adminHome.title")}
         </Link>
       )}
       <ThemeSelect />
