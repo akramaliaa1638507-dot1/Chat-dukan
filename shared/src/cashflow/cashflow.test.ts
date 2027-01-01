@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountBalance, checkJournal, journalFor, planIncludes, postingKey, productsOfPlan, reverseJournal, permissionsForProducts } from "./index.js";
+import { accountBalance, checkJournal, journalFor, planIncludes, postingKey, productsOfPlan, reverseJournal, permissionsForProducts, sellsProducts } from "./index.js";
 
 describe("ledger", () => {
   const sale = journalFor({ kind: "payment_received", place: "wallet" }, 5000, "PKR");
@@ -49,5 +49,7 @@ describe("permissions of a CashFlow only shop", () => {
   it("keeps the books and the account, drops selling", () => {
     expect(permissionsForProducts(["orders.create", "cashflow.read", "shop.read"], false)).toEqual(["cashflow.read", "shop.read"]);
     expect(permissionsForProducts(["orders.create"], true)).toEqual(["orders.create"]);
+    expect(sellsProducts(["shop.read", "cashflow.read"])).toBe(false);
+    expect(sellsProducts(["shop.read", "orders.create"])).toBe(true);
   });
 });

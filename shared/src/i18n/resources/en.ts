@@ -4,6 +4,7 @@ export const en = {
     checking: "Checking server...",
     ok: "Server is running (version {{version}})",
   },
+  theme: {"title": "Appearance", "light": "Light", "dark": "Dark", "auto": "Auto", "autoNote": "Light from 7:00 to 19:00, dark at night"},
   cashflow: {
     "onlyChoice": "I only need CashFlow (money records), not the selling tools",
     "apiKeys": "API keys for other systems",
@@ -322,7 +323,7 @@ export const en = {
       currency: "Currency",
       currencyLocked: "The currency can only be changed while the shop is being set up.",
     },
-    assistant: { title: "Assistant autonomy", reserved: "How much the AI assistant may do on its own will be set here when the assistant is available." },
+    assistant: { title: "Assistant autonomy", reserved: "The assistant and what it may do are set up on the Shop assistant page." },
   },
   inventory: {
     title: "Stock",
