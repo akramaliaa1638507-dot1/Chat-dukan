@@ -1,6 +1,6 @@
 "use client";
 
-import { createApiClient } from "@chatdukan/shared";
+import { createApiClient, ApiError } from "@chatdukan/shared";
 import { ActiveShopProvider, ApiClientProvider, AuthProvider, RealtimeProvider } from "@chatdukan/shared/hooks";
 import { I18nProvider } from "@chatdukan/shared/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -18,10 +18,13 @@ const apiClient = createApiClient({
   getAccessToken: () => supabaseAuthAdapter.getAccessToken(),
 });
 
+/** Phase 295: a refusal (4xx) will not change by asking again, and the default waits (1 s, 2 s, 4 s) made screens hang. */
+const retryServerFaults = (failures: number, error: Error) => !(error instanceof ApiError && error.status < 500) && failures < 2;
+
 export function Providers({ children }: { children: ReactNode }) {
   // Phase 290: a screen opened again within 30 seconds shows what it already has, without asking the server again.
   // Changes made here and live signals still refresh at once (they invalidate the data).
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, gcTime: 15 * 60_000 } } }));
+  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, gcTime: 15 * 60_000, retry: retryServerFaults } } }));
   const pathname = usePathname();
   // The website chat window (phase 21) runs inside a merchant's page for a visitor who has no account. It brings its own language
   // and API client, and must not start the sign-in machinery (storage is often blocked inside a third-party frame).
