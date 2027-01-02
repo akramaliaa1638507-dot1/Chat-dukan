@@ -12,11 +12,11 @@ type Mode = "signIn" | "signUp" | "forgot";
 const SHOWN_ON_RESET: readonly string[] = ["rate_limited", "network_error", "auth_not_configured"];
 
 /** `google` is off where a redirect away would break the page (embedded Shopify, the Sheets callback). */
-export function AuthForm({ google = false }: { google?: boolean }) {
+export function AuthForm({ google = false, initialMode = "signIn" }: { google?: boolean; initialMode?: "signIn" | "signUp" }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const { signIn, signInWithGoogle, signUp, requestPasswordReset, resendConfirmation, initError } = useAuth();
-  const [mode, setMode] = useState<Mode>("signIn");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);

@@ -6,7 +6,6 @@ import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { AuthForm } from "./auth-form";
 import { CountryList } from "./country-list";
 import { LanguageSwitcher } from "./language-switcher";
 import { ThemeButton } from "./theme-button";
@@ -16,7 +15,7 @@ const STEPS = ["one", "two", "three"] as const;
 const card = "rounded-2xl border border-slate-200 p-4";
 const cta = "rounded-xl bg-slate-900 px-5 py-3 text-center font-semibold text-white";
 
-/** The landing page (phase 293): what the product does, then sign in or sign up on the same page. */
+/** The landing page (phase 293): what the product does, sign in and sign up are on /login (phase 308). */
 export default function HomePage() {
   const { t } = useTranslation();
   const { status } = useAuth();
@@ -33,14 +32,14 @@ export default function HomePage() {
         <strong>{PRODUCT_NAME}</strong>
         <div className="flex items-center gap-2">
           <ThemeButton />
-          <a href="#start" className="rounded-lg border border-slate-300 px-3 py-1 text-sm">{t("landing.signIn")}</a>
+          <Link href="/login" className="rounded-lg border border-slate-300 px-3 py-1 text-sm">{t("landing.signIn")}</Link>
         </div>
       </header>
 
       <section className="flex flex-col gap-4">
         <h1 className="text-4xl font-semibold leading-tight">{t("landing.headline")}</h1>
         <p className="text-slate-600">{t("landing.sub")}</p>
-        <a href="#start" className={cta}>{t("landing.start")}</a>
+        <Link href="/login?signup" className={cta}>{t("landing.start")}</Link>
       </section>
 
       <section className="flex flex-col gap-3">
@@ -81,11 +80,6 @@ export default function HomePage() {
           ))}
         </ul>
         <p className="text-sm text-slate-600">{t("landing.plansText")}</p>
-      </section>
-
-      <section id="start" className="flex flex-col gap-2">
-        <h2 className="text-2xl font-semibold">{t("landing.startTitle")}</h2>
-        {status === "signedOut" ? <AuthForm google /> : <p className="text-sm">{t("auth.loading")}</p>}
       </section>
 
       <footer className="flex flex-col gap-3 border-t border-slate-200 pt-4 text-sm">

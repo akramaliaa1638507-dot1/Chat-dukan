@@ -12,7 +12,7 @@ function getSupabase(): SupabaseClient {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new AuthFailure("auth_not_configured");
   // Session lives in browser storage (a known trade-off; see docs/02 section 20).
-  client = createClient(url, key);
+  client = createClient(url, key, { auth: { experimental: { passkey: true } } });
   return client;
 }
 
@@ -125,3 +125,14 @@ export const supabaseAuthAdapter: AuthAdapter = {
   verifyTotpChallenge: (factorId, code) => mfa.verifyTotpChallenge(factorId, code),
   removeFactor: (factorId) => mfa.removeFactor(factorId),
 };
+
+/** Passkey (phase 308). Supabase marks it experimental. */
+export async function signInWithPasskey(): Promise<void> {
+  const { error } = await getSupabase().auth.signInWithPasskey();
+  if (error) throw mapAuthError(error);
+}
+
+export async function registerPasskey(): Promise<void> {
+  const { error } = await getSupabase().auth.registerPasskey();
+  if (error) throw mapAuthError(error);
+}
