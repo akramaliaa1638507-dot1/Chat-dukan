@@ -8,9 +8,10 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-31, after phase 294.
+Updated: 2026-12-31, after phase 295.
 
-- Last finished: PHASE 294 (item 631; MIGRATION `20270222120000_launch_plans.sql`): plans Starter 7, Business 19, Professional 39, CashFlow only 4 USD a month, on the landing page. Limits and prices are a first guess (competitors seen: Wati from about 59, Interakt from about 15 USD); AI and message costs NOT calculated. Payment is by the existing manual claim. Open: exchange rate rule, USD quoting check. NOT run.
+- Last finished: PHASE 295 (item 632; NO MIGRATION; web): refused requests (4xx) are no longer retried (default waits of 1, 2, 4 s), and the deletion check runs beside the security check instead of after it. NOT measured, NOT run.
+- Before that: PHASE 294 (item 631; MIGRATION `20270222120000_launch_plans.sql`): plans Starter 7, Business 19, Professional 39, CashFlow only 4 USD a month, on the landing page. Limits and prices are a first guess (competitors seen: Wati from about 59, Interakt from about 15 USD); AI and message costs NOT calculated. Payment is by the existing manual claim. Open: exchange rate rule, USD quoting check. NOT run.
 - Before that: PHASE 293 (item 630; NO MIGRATION; web): landing page at `/` (English and Urdu) with sign-in on the same page. The owner asked for no mockup first. Plans show no prices. NOT run.
 - Before that: PHASE 292 (item 629; NO MIGRATION; web): public `/privacy` and `/terms` DRAFTS (English only), linked from the sign-in page. Needs a lawyer, a contact address, governing law, refund rule. Next: landing page mockup (approval first), then plans.
 - Before that: PHASE 291 (item 628): `backend/vercel.json` pins the backend functions to `dub1` (Dublin), next to the database (`eu-west-1`); the Vercel default shown to the owner was `iad1` (USA). Effect not measured. The background worker cannot run as Vercel functions; it still needs a long running host.
@@ -1648,3 +1649,4 @@ EOF
 629. Claude, 2027-01-01: phase 292; upload command rule added as 8D.
 630. Claude, 2027-01-01: phase 293 landing page.
 631. Claude, 2027-01-01: phase 294 launch plans.
+632. Claude, 2027-01-02: phase 295 (slow loading, second part).
