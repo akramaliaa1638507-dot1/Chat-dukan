@@ -85,17 +85,7 @@ export function createOrdersService(deps: { tx: TxRunner; repo: OrdersRepo }): O
   const pricingInput = (items: readonly OrderItemRow[]) => items.flatMap((i) => (i.variantId === null ? [] : [{ variantId: i.variantId, quantity: i.quantity }]));
 
   return {
-    today: (userId, shop) =>
-      run(userId, shop.id, async (q) => {
-        const r = await q.query<{ today: number; waiting: number }>(
-          `select (count(*) filter (where o.status not in ('draft', 'cancelled') and o.created_at >= date_trunc('day', now() at time zone s.timezone) at time zone s.timezone))::int as today,
-                  (count(*) filter (where o.status = 'awaiting_approval'))::int as waiting
-             from public.orders o join public.shops s on s.id = o.shop_id
-            where o.shop_id = $1`,
-          [shop.id],
-        );
-        return r.rows[0] ?? { today: 0, waiting: 0 };
-      }),
+    today: (userId, shop) => run(userId, shop.id, (q) => repo.today(q, shop.id)),
     createDraft: (userId, shop, body, requestId) =>
       run(userId, shop.id, async (q) => {
         const p = createDraftSchema.safeParse(body);

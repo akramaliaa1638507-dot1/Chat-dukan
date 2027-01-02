@@ -8,8 +8,9 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2027-01-02, after phase 305.
+Updated: 2027-01-02, after phase 306.
 
+- Last finished: PHASE 306 (item 643; NO MIGRATION; backend): fixes the failed CI of 305 (3 guard tests): the Home count SQL moved from the orders service to repo.ts, route guard now expects six routes. NOT run by vitest here. Earlier CI run: 421 test files passed, 2 failed.
 - Last finished: PHASE 305 (item 642; NO MIGRATION; 1 NEW ROUTE; backend, shared, web, mobile): Home shows orders today (shop's timezone, without drafts and cancelled) and orders waiting for approval. Left open since phase 288. NOT run, NOT typechecked, SQL not run on a database.
 - Last finished: PHASE 304 (item 641; NO MIGRATION; web): Privacy Policy and Terms links on the Account page. NOT run. Larger open work needs the owner: CI result, live speed numbers, lawyer review of legal texts, section 9 decisions.
 - Last finished: PHASE 303 (item 640; NO MIGRATION; web, mobile): the terms step of shop set-up links to Privacy Policy and Terms, so they can be read before accepting. Legal texts still drafts. NOT run, NOT typechecked.
@@ -1670,3 +1671,4 @@ EOF
 640. Claude, 2027-01-02: phase 303 after the owner asked for the next phase.
 641. Claude, 2027-01-02: phase 304 after the owner asked for the next phase.
 642. Claude, 2027-01-02: phase 305 after the owner asked for the next phase.
+643. Claude, 2027-01-02: phase 306 after the owner sent the failed CI log of 305.

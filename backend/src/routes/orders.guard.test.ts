@@ -9,14 +9,14 @@ const app = strip(readFileSync(new URL("../app.ts", import.meta.url), "utf8"));
 const shared = strip(readFileSync(new URL("../../../shared/src/orders/api.ts", import.meta.url), "utf8"));
 
 describe("order routes", () => {
-  it("five routes, each with its permission and the shop rate limit", () => {
-    expect((route.match(/router\.(get|post)\(/g) ?? []).length).toBe(5);
+  it("six routes, each with its permission and the shop rate limit", () => {
+    expect((route.match(/router\.(get|post)\(/g) ?? []).length).toBe(6);
     for (const perm of ["orders.create", "orders.read", "orders.approve", "orders.cancel"]) expect(route).toContain(`requireShop(identity, "${perm}")`);
-    expect((route.match(/limits\.shop,/g) ?? []).length).toBe(5);
+    expect((route.match(/limits\.shop,/g) ?? []).length).toBe(6);
     expect((route.match(/requireShop\(identity, "orders\.create"\)/g) ?? []).length).toBe(2);
   });
   it("the person is only the verified token and the shop only the membership", () => {
-    expect((route.match(/getAuth\(req\)\.userId/g) ?? []).length).toBe(5);
+    expect((route.match(/getAuth\(req\)\.userId/g) ?? []).length).toBe(6);
     expect(route).not.toMatch(/req\.params\["shop|req\.body\.(shop|user)|b\.(shop|user)_id|req\.query/);
     expect(route).toContain("getShop(req).id");
   });
