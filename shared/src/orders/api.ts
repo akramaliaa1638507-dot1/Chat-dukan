@@ -37,3 +37,7 @@ export type OrderResponse = z.infer<typeof orderSchema>;
 export const createOrderResponseSchema = z.object({ order: orderSchema, created: z.boolean() });
 export const submitOrderResponseSchema = z.object({ order: orderSchema, price_changed: z.boolean(), confirmation_path: z.enum(["accepted", "awaiting_approval"]) });
 export const acceptanceResponseSchema = z.object({ order: orderSchema, held_lines: z.number().int().min(0) });
+
+/** Phase 305: the two figures on Home. "today" is the shop's own day; drafts and cancelled orders are not counted. */
+export const ordersTodaySchema = z.object({ today: z.number().int().min(0), waiting: z.number().int().min(0) });
+export type OrdersToday = z.infer<typeof ordersTodaySchema>;

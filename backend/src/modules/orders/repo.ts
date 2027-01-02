@@ -21,6 +21,7 @@ export interface NewOrder {
 }
 
 export interface OrdersRepo {
+  today(q: Queryable, shopId: string): Promise<{ today: number; waiting: number }>;
   settings(q: Queryable, shopId: string): Promise<ShopOrderSettings | null>;
   variants(q: Queryable, shopId: string, ids: readonly string[]): Promise<Map<string, PricedVariant>>;
   customer(q: Queryable, shopId: string, id: string): Promise<CustomerLite | null>;
@@ -52,6 +53,17 @@ const toOrder = (r: OrderDb): OrderRow => ({
 });
 
 export const pgOrdersRepo: OrdersRepo = {
+  /** Phase 305: the two figures on Home. The day is the shop's own. */
+  async today(q, shopId) {
+    const r = await q.query<{ today: number; waiting: number }>(
+      `select (count(*) filter (where o.status not in ('draft', 'cancelled') and o.created_at >= date_trunc('day', now() at time zone s.timezone) at time zone s.timezone))::int as today,
+              (count(*) filter (where o.status = 'awaiting_approval'))::int as waiting
+         from public.orders o join public.shops s on s.id = o.shop_id
+        where o.shop_id = $1`,
+      [shopId],
+    );
+    return r.rows[0] ?? { today: 0, waiting: 0 };
+  },
   async settings(q, shopId) {
     const { rows } = await q.query<{ currency: string; order_mode: string | null; limit: string | number | null }>(
       `select s.default_currency as currency, st.order_mode, st.auto_order_limit_minor as "limit"

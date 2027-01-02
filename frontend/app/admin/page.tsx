@@ -2,6 +2,7 @@
 
 import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
+import { SpeedCheck } from "./speed-check";
 
 const GROUPS = [
   { label: "adminHome.business", pages: [["shops", "adminHome.shops"], ["plans", "adminHome.plans"], ["packs", "adminHome.packs"], ["claims", "adminHome.claims"]] },
@@ -29,6 +30,7 @@ export default function AdminHomePage() {
           </ul>
         </section>
       ))}
+      <SpeedCheck />
     </div>
   );
 }

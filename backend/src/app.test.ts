@@ -37,3 +37,11 @@ describe("errors", () => {
     expect(res.headers["x-request-id"]).not.toBe("forged");
   });
 });
+
+describe("cors", () => {
+  it("lets the browser remember the preflight answer", async () => {
+    const res = await request(app).options("/v1/me/security").set("Origin", config.WEB_ORIGIN).set("Access-Control-Request-Method", "GET");
+    expect(res.status).toBe(204);
+    expect(res.headers["access-control-max-age"]).toBe("7200");
+  });
+});

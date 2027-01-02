@@ -8,8 +8,19 @@ Brief version: after phase 146 (feature flags: migration 59, reader, flag list, 
 
 ## 0A. CURRENT STATE (read this FIRST after the ZIP is uploaded; Claude rewrites this block at the end of EVERY phase and EVERY step)
 
-Updated: 2026-12-31, after phase 295.
+Updated: 2027-01-02, after phase 306.
 
+- Last finished: PHASE 306 (item 643; NO MIGRATION; backend): fixes the failed CI of 305 (3 guard tests): the Home count SQL moved from the orders service to repo.ts, route guard now expects six routes. NOT run by vitest here. Earlier CI run: 421 test files passed, 2 failed.
+- Last finished: PHASE 305 (item 642; NO MIGRATION; 1 NEW ROUTE; backend, shared, web, mobile): Home shows orders today (shop's timezone, without drafts and cancelled) and orders waiting for approval. Left open since phase 288. NOT run, NOT typechecked, SQL not run on a database.
+- Last finished: PHASE 304 (item 641; NO MIGRATION; web): Privacy Policy and Terms links on the Account page. NOT run. Larger open work needs the owner: CI result, live speed numbers, lawyer review of legal texts, section 9 decisions.
+- Last finished: PHASE 303 (item 640; NO MIGRATION; web, mobile): the terms step of shop set-up links to Privacy Policy and Terms, so they can be read before accepting. Legal texts still drafts. NOT run, NOT typechecked.
+- Last finished: PHASE 302 (item 639; NO MIGRATION; mobile only): Privacy Policy and Terms links in the phone app (signed-out screen and inside the app), opening the website pages. Needs `EXPO_PUBLIC_WEB_URL` in the app build, otherwise hidden. Legal texts are still drafts. NOT run, NOT typechecked.
+- Last finished: PHASE 301 (item 638; NO MIGRATION; mobile only): 8C item 1 for the phone app, same as web phases 290 and 295: data reused for 30 seconds, no retry on a 4xx, account deletion question asked beside the security question. Speed NOT measured. NOT run, NOT typechecked.
+- Last finished: PHASE 300 (item 637; NO MIGRATION; mobile only): phone app theme Light, Dark, Auto with the website's colours; picker beside the language picker. NOT run, NOT typechecked, not seen on a device. CI result for 296 to 299 not reported.
+- Last finished: PHASE 299 (item 636; NO MIGRATION; shared, web): 8C item 1 measuring. Admin home has a button that times three calls to `/health` from the owner's device. Owner to report the three numbers. NOT run, NOT typechecked. CI result for 296 to 298 not reported.
+- Last finished: PHASE 298 (item 635; MIGRATION `20270224120000_claim_fx_rate.sql`; shared, web): each fee payment claim stores the PKR rate at the moment of sending; the admin claims page shows it. Older claims have none. Apply the 296 migration first, then this one. NOT run, NOT typechecked. Slow loading (8C item 1) still open: needs timings from the live app.
+- Last finished: PHASE 297 (item 634; NO MIGRATION; backend): 8C item 1, first step. CORS now sends `Access-Control-Max-Age: 7200`, so the browser stops asking before nearly every call. Speed gain NOT measured. Other causes of slow loading (server distance, cold start, security check before shops) not measured. One test added, NOT run. CI result of 296 not reported.
+- Last finished: PHASE 296 (item 633; MIGRATION `20270223120000_billing_pkr_rate.sql`; backend, shared, web): on the manual fee payment form a plan now shows its USD price in PKR and pre-fills the amount, using the PKR rate staff enter on the AI set-up page. Without a rate nothing changes. Not on the phone app (no buying there, phase 237). Open: the rate is not stored with the claim; the same rate is used for AI costs; whether a Pakistani buyer may be quoted in USD is still unchecked. Apply the migration right after merge, otherwise the billing page fails. Syntax checked only, NOT typechecked, NOT run. CI ok after 295 (owner).
 - Last finished: PHASE 295 (item 632; NO MIGRATION; web): refused requests (4xx) are no longer retried (default waits of 1, 2, 4 s), and the deletion check runs beside the security check instead of after it. NOT measured, NOT run.
 - Before that: PHASE 294 (item 631; MIGRATION `20270222120000_launch_plans.sql`): plans Starter 7, Business 19, Professional 39, CashFlow only 4 USD a month, on the landing page. Limits and prices are a first guess (competitors seen: Wati from about 59, Interakt from about 15 USD); AI and message costs NOT calculated. Payment is by the existing manual claim. Open: exchange rate rule, USD quoting check. NOT run.
 - Before that: PHASE 293 (item 630; NO MIGRATION; web): landing page at `/` (English and Urdu) with sign-in on the same page. The owner asked for no mockup first. Plans show no prices. NOT run.
@@ -1650,3 +1661,14 @@ EOF
 630. Claude, 2027-01-01: phase 293 landing page.
 631. Claude, 2027-01-01: phase 294 launch plans.
 632. Claude, 2027-01-02: phase 295 (slow loading, second part).
+633. Claude, 2027-01-02: phase 296 after the owner reported CI ok for 295 and asked for the next phase. No scope was written, so Claude took 8C item 3 (USD price, PKR collection).
+634. Claude, 2027-01-02: phase 297 after the owner said next. Claude took 8C item 1 (slow loading).
+635. Claude, 2027-01-02: phase 298 after the owner said next: closes the phase 296 open point that the rate was not stored with the claim.
+636. Claude, 2027-01-02: phase 299 after the owner asked to start the next phase.
+637. Claude, 2027-01-02: phase 300 after the owner asked to start it without waiting.
+638. Claude, 2027-01-02: phase 301 after the owner asked for the next phase.
+639. Claude, 2027-01-02: phase 302 after the owner asked for the next phase.
+640. Claude, 2027-01-02: phase 303 after the owner asked for the next phase.
+641. Claude, 2027-01-02: phase 304 after the owner asked for the next phase.
+642. Claude, 2027-01-02: phase 305 after the owner asked for the next phase.
+643. Claude, 2027-01-02: phase 306 after the owner sent the failed CI log of 305.

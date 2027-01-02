@@ -19,7 +19,7 @@ export function BillingManualSection({ shopId }: { shopId: string }) {
   const [choice, setChoice] = useState("");
   const [method, setMethod] = useState<BillingClaimRequest["method"]>("easypaisa");
   const [reference, setReference] = useState("");
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState<string | null>(null); // null: not typed, show the suggestion
   if (manual.isError) return <p role="alert" className="mt-4 text-red-700">{errorMessage(manual.error)}</p>;
   if (!manual.data) return null;
   const { instructions, plans, packs, claims } = manual.data;
@@ -28,8 +28,9 @@ export function BillingManualSection({ shopId }: { shopId: string }) {
   const options = [...plans.map((p) => `plan:${p.plan_code}`), ...packs.map((p) => `pack:${p.pack_code}`)];
   const chosen = options.includes(choice) ? choice : (options[0] ?? "");
   const pack = packs.find((p) => `pack:${p.pack_code}` === chosen);
-  // A pack has a fixed price; for a plan the owner types what was sent.
-  const sent = pack ? String(pack.price_pkr) : amount;
+  const plan = plans.find((p) => `plan:${p.plan_code}` === chosen);
+  // A pack has a fixed price. A plan shows the suggested amount; the owner may change it to what was really sent.
+  const sent = pack ? String(pack.price_pkr) : (amount ?? String(plan?.price_pkr ?? ""));
   const ready = chosen !== "" && /^[A-Za-z0-9-]{4,60}$/.test(reference.trim()) && /^[1-9]\d{0,8}$/.test(sent);
   return (
     <section className="mt-8">
@@ -41,15 +42,16 @@ export function BillingManualSection({ shopId }: { shopId: string }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!ready) return;
-            submit.mutate({ shopId, body: { ...(pack ? { pack_code: pack.pack_code } : { plan_code: chosen.slice("plan:".length) }), method, reference: reference.trim(), amount_pkr: Number(sent) } }, { onSuccess: () => { setReference(""); setAmount(""); } });
+            submit.mutate({ shopId, body: { ...(pack ? { pack_code: pack.pack_code } : { plan_code: chosen.slice("plan:".length) }), method, reference: reference.trim(), amount_pkr: Number(sent) } }, { onSuccess: () => { setReference(""); setAmount(null); } });
           }}
         >
           <label className="mt-3 block">{t("billing.formPlan")}
-            <select className={field} value={chosen} onChange={(e) => setChoice(e.target.value)}>
+            <select className={field} value={chosen} onChange={(e) => { setChoice(e.target.value); setAmount(null); }}>
               {plans.map((p) => <option key={p.plan_code} value={`plan:${p.plan_code}`}>{p.name}</option>)}
               {packs.map((p) => <option key={p.pack_code} value={`pack:${p.pack_code}`}>{t("billing.packOption", { units: p.units, meter: t(METER_NAMES[p.meter]), price: p.price_pkr })}</option>)}
             </select>
           </label>
+          {plan?.price_usd != null && plan.price_pkr != null && <p className="mt-2 text-slate-600" dir="ltr">${plan.price_usd} = PKR {plan.price_pkr}</p>}
           <label className="mt-3 block">{t("billing.formMethod")}
             <select className={field} value={method} onChange={(e) => setMethod(e.target.value as BillingClaimRequest["method"])}>
               {(Object.keys(METHODS) as (keyof typeof METHODS)[]).map((m) => <option key={m} value={m}>{t(METHODS[m])}</option>)}

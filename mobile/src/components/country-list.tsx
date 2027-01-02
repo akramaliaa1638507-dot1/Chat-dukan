@@ -11,8 +11,8 @@ export function CountryList() {
   return (
     <View className="mt-6">
       <Text className="text-sm font-medium text-slate-600">{t("countries.title")}</Text>
-      {countries.isPending && <Text className="mt-2 text-sm">{t("countries.loading")}</Text>}
-      {countries.isError && <Text className="mt-2 text-sm">{errorMessage(countries.error)}</Text>}
+      {countries.isPending && <Text className="mt-2 text-sm text-slate-900">{t("countries.loading")}</Text>}
+      {countries.isError && <Text className="mt-2 text-sm text-slate-900">{errorMessage(countries.error)}</Text>}
       {countries.isSuccess && (
         <View className="mt-2 rounded border border-slate-200">
           {countries.data.countries.map((c) => (

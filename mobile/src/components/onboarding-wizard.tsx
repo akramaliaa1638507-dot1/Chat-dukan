@@ -26,6 +26,7 @@ import { useActiveShop, useCompleteOnboarding, useOnboarding, useSaveOnboardingS
 import { useErrorMessage, useLanguage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { LegalLinks } from "./legal-links";
 
 /** Shown instead of the normal screens while the active shop is still being set up and the person may change settings. */
 export function OnboardingGate() {
@@ -266,6 +267,7 @@ export function StepFields(props: {
       <Option kind="check" selected={value["terms"] === true} label={t("onboarding.fields.terms")} onPress={() => setValue({ ...value, terms: value["terms"] !== true })} />
       <Option kind="check" selected={value["privacy"] === true} label={t("onboarding.fields.privacy")} onPress={() => setValue({ ...value, privacy: value["privacy"] !== true })} />
       <Text className="text-sm text-slate-600">{t("onboarding.fields.draftNote")}</Text>
+      <LegalLinks />
     </>
   );
 }

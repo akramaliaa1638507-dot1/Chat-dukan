@@ -6,7 +6,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { WooCommerceOrderList } from "./woocommerce-orders";
 
 const box = "mt-2 rounded border border-slate-200 p-4";
-const input = "mt-1 rounded border border-slate-300 p-3";
+const input = "mt-1 rounded border border-slate-300 p-3 text-slate-900";
 const ltr = { writingDirection: "ltr" } as const;
 
 function ConnectForm({ shopId, storeUrl, submitLabel }: { shopId: string; storeUrl: string; submitLabel: string }) {

@@ -318,7 +318,9 @@ export function createApp(config: Config, logger: Logger, deps: AppDeps = {}): E
       referrerPolicy: { policy: "no-referrer" },
     }),
   );
-  app.use(cors({ origin: config.WEB_ORIGIN }));
+  // Phase 297: every signed-in call from the website is first asked about (OPTIONS). Without maxAge the browser forgets the
+  // answer after a few seconds, so most calls cost two trips. 7200 seconds is the most Chrome keeps.
+  app.use(cors({ origin: config.WEB_ORIGIN, maxAge: 7200 }));
 
   // Health checks come from the platform, often and from inside: never limited.
   app.use(healthRouter());

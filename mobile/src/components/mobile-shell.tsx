@@ -16,6 +16,9 @@ import { DeliveryProblemsPanel } from "./delivery-problems-panel";
 import { RefundAdvicePanel } from "./refund-advice-panel";
 import { RefundsPanel } from "./refunds-panel";
 import { LanguageSwitcher } from "./language-switcher";
+import { ThemeSwitcher } from "./theme-switcher";
+import { LegalLinks } from "./legal-links";
+import { OrdersToday } from "./orders-today";
 import { InventoryPanel } from "./inventory-panel";
 import { MfaPanel } from "./mfa-panel";
 import { NotificationsPanel } from "./notifications-panel";
@@ -98,10 +101,12 @@ export function MobileShell() {
         <AccountPanel />
         <MfaPanel />
         <LanguageSwitcher />
+        <ThemeSwitcher />
+        <LegalLinks />
         <AccountDeletionPanel />
       </>
     );
-  } else content = <ShopPanel />;
+  } else content = <><OrdersToday /><ShopPanel /></>;
 
   return (
     <View className="flex-1 bg-white pt-10">

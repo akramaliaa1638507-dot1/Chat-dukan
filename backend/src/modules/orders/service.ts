@@ -29,6 +29,7 @@ export interface SubmitResult {
 export interface OrdersService {
   createDraft(userId: string, shop: { id: string }, body: unknown, requestId?: string): Promise<{ order: OrderView; created: boolean }>;
   get(userId: string, shop: { id: string }, orderId: string): Promise<OrderView>;
+  today(userId: string, shop: { id: string }): Promise<{ today: number; waiting: number }>;
   submitForConfirmation(userId: string, shop: { id: string }, orderId: string, body: unknown, requestId?: string): Promise<SubmitResult>;
 }
 
@@ -84,6 +85,7 @@ export function createOrdersService(deps: { tx: TxRunner; repo: OrdersRepo }): O
   const pricingInput = (items: readonly OrderItemRow[]) => items.flatMap((i) => (i.variantId === null ? [] : [{ variantId: i.variantId, quantity: i.quantity }]));
 
   return {
+    today: (userId, shop) => run(userId, shop.id, (q) => repo.today(q, shop.id)),
     createDraft: (userId, shop, body, requestId) =>
       run(userId, shop.id, async (q) => {
         const p = createDraftSchema.safeParse(body);

@@ -2,7 +2,7 @@
 
 import { visibleNavItems } from "@chatdukan/shared";
 import type { ShopMembership } from "@chatdukan/shared";
-import { useActiveShop, useCashflowSummary } from "@chatdukan/shared/hooks";
+import { useActiveShop, useCashflowSummary, useOrdersToday } from "@chatdukan/shared/hooks";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
 import { MoneyCard } from "./cashflow-money-card";
@@ -19,6 +19,7 @@ export function HomeOverview() {
 function Overview({ shop }: { shop: ShopMembership }) {
   const { t } = useTranslation();
   const summary = useCashflowSummary(shop.permissions.includes("cashflow.read") ? shop.id : null);
+  const orders = useOrdersToday(shop.permissions.includes("orders.read") ? shop.id : null);
   const items = visibleNavItems({ permissions: shop.permissions, settingUp: false, hasShop: true, platform: "web" }).filter((i) => SHORTCUTS.includes(i.key));
 
   return (
@@ -28,6 +29,12 @@ function Overview({ shop }: { shop: ShopMembership }) {
           <MoneyCard balances={b} />
         </Link>
       ))}
+      {orders.data && (
+        <p className="flex justify-between gap-3 rounded-2xl border border-slate-200 p-4 font-semibold">
+          <span>{t("homeToday.today", { n: orders.data.today })}</span>
+          <span>{t("homeToday.waiting", { n: orders.data.waiting })}</span>
+        </p>
+      )}
       <ul className="grid grid-cols-2 gap-3">
         {items.map((i) => (
           <li key={i.key}>

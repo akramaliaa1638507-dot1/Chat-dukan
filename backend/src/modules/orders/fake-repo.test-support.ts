@@ -30,6 +30,7 @@ export function makeFake(opts: { settings?: ShopOrderSettings | null; variants?:
     nextNumber: 1,
   };
   const repo: OrdersRepo = {
+    today: () => Promise.resolve({ today: 0, waiting: 0 }),
     settings: async () => state.settings,
     variants: async (_q, _s, ids) => new Map(ids.flatMap((id) => { const v = state.variants.get(id); return v ? [[id, v] as const] : []; })),
     customer: async (_q, _s, id) => (state.customer ? { id, displayName: "Ayesha", phoneE164: "+923001234567", anonymized: state.customer.anonymized } : null),

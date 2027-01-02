@@ -70,7 +70,7 @@ const claim = z.object({
 }).strict();
 export const billingManualSchema = z.object({
   instructions: z.string().nullable(), // where to send the money; null: paying by hand is not offered
-  plans: z.array(z.object({ plan_code: code, name: z.string() }).strict()),
+  plans: z.array(z.object({ plan_code: code, name: z.string(), price_usd: z.number().positive().nullable().optional(), price_pkr: z.number().int().positive().nullable().optional() }).strict()),
   packs: z.array(z.object({ pack_code: code, meter, units: z.number().int().positive(), price_pkr: z.number().int().positive() }).strict()),
   claims: z.array(claim),
 }).strict();
@@ -80,7 +80,7 @@ export const billingClaimRequestSchema = z.object({
   plan_code: code.optional(), pack_code: code.optional(), method, reference: z.string().trim().regex(/^[A-Za-z0-9-]{4,60}$/), amount_pkr: z.number().int().min(1).max(100_000_000),
 }).strict().refine((v) => (v.plan_code === undefined) !== (v.pack_code === undefined), { message: "choose a plan or a pack", path: ["plan_code"] });
 export type BillingClaimRequest = z.infer<typeof billingClaimRequestSchema>;
-export const adminClaimListSchema = z.object({ claims: z.array(claim.extend({ shop_id: z.string().uuid(), shop_name: z.string() }).strict()) }).strict();
+export const adminClaimListSchema = z.object({ claims: z.array(claim.extend({ shop_id: z.string().uuid(), shop_name: z.string(), pkr_per_usd_micro: z.coerce.number().int().positive().nullable().optional() }).strict()) }).strict();
 export type AdminClaimList = z.infer<typeof adminClaimListSchema>;
 export const adminClaimDecisionSchema = z.object({ claim_id: z.string().uuid(), approve: z.boolean(), note: reason }).strict();
 
