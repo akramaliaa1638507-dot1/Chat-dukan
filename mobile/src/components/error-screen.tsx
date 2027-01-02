@@ -7,10 +7,10 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => unkno
   useEffect(() => clientErrorReporting.report(error), [error]);
   return (
     <View className="flex-1 items-center justify-center gap-3 bg-white p-8">
-      <Text className="font-semibold">Something went wrong.</Text>
-      <Text>کچھ غلط ہو گیا۔</Text>
+      <Text className="font-semibold text-slate-900">Something went wrong.</Text>
+      <Text className="text-slate-900">کچھ غلط ہو گیا۔</Text>
       <Pressable accessibilityRole="button" className="min-h-11 justify-center rounded border border-slate-300 px-4" onPress={() => void retry()}>
-        <Text>Try again / دوبارہ کوشش کریں</Text>
+        <Text className="text-slate-900">Try again / دوبارہ کوشش کریں</Text>
       </Pressable>
     </View>
   );

@@ -283,6 +283,11 @@ export function StepFields(props: {
       <Check checked={value["terms"] === true} onChange={() => setValue({ ...value, terms: value["terms"] !== true })} label={t("onboarding.fields.terms")} />
       <Check checked={value["privacy"] === true} onChange={() => setValue({ ...value, privacy: value["privacy"] !== true })} label={t("onboarding.fields.privacy")} />
       <p className="text-slate-600">{t("onboarding.fields.draftNote")}</p>
+      {/* Phase 303: the drafts can be read before ticking. A new tab, so the set-up stays where it is. */}
+      <p className="flex gap-4">
+        <a className="underline" href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+        <a className="underline" href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>
+      </p>
     </>
   );
 }

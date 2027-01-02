@@ -344,6 +344,7 @@ export const ROUTES: readonly RouteEntry[] = [
   { file: "ai-recommendations.ts", method: "POST", path: "/:recommendationId/convert", mount: "/v1/shops/:shopId/ai/recommendations", scope: "shop", permission: "refunds.approve" },
   // Phase 125: the routes of orders, payments, refunds, returns (phases 99 to 114) and of the company AI admin (phase 97) were never listed; the route guard needs every declared route here.
   { file: "orders.ts", method: "POST", path: "/", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.create" },
+  { file: "orders.ts", method: "GET", path: "/summary/today", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.read" },
   { file: "orders.ts", method: "GET", path: "/:orderId", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.read" },
   { file: "orders.ts", method: "POST", path: "/:orderId/submit", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.create" },
   { file: "orders.ts", method: "POST", path: "/:orderId/approve", mount: "/v1/shops/:shopId/orders", scope: "shop", permission: "orders.approve" },

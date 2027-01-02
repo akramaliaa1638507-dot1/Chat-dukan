@@ -41,8 +41,8 @@ function JobCard({ shop, job }: { shop: ShopMembership; job: CourierJob }) {
   return (
     <View className="gap-2 rounded border border-slate-300 p-3">
       <View className="flex-row flex-wrap justify-between gap-2">
-        <Text className="font-medium">{t("deliveries.order")} {job.order_id.slice(0, 8)}</Text>
-        <Text>{t(`courier.status.${job.status}`)}</Text>
+        <Text className="font-medium text-slate-900">{t("deliveries.order")} {job.order_id.slice(0, 8)}</Text>
+        <Text className="text-slate-900">{t(`courier.status.${job.status}`)}</Text>
       </View>
       {job.cash_due && job.cod_amount_minor !== null && <Text className="text-sm text-slate-700">{t("deliveries.cashDue")}: {formatMoney({ amount_minor: job.cod_amount_minor, currency: job.currency }, language)}</Text>}
       {job.booking_ref && <Text className="text-sm text-slate-700">{t("courier.booked")}: {job.booking_ref}</Text>}
@@ -114,8 +114,8 @@ function CourierForm({ shop, courier }: { shop: ShopMembership; courier: Courier
   const submit = () => save.mutate({ courierKey: courier.courier_key, body: { enabled, priority: courier.priority, pickup: { ...pickup, country: pickup.country.trim().toUpperCase() } } });
   return (
     <View className="gap-2 rounded border border-slate-300 p-3">
-      <Text className="font-medium">{courier.name}</Text>
-      <View className="flex-row items-center gap-2"><Switch value={enabled} onValueChange={setEnabled} accessibilityLabel={t("courier.enabled")} /><Text>{t("courier.enabled")}</Text></View>
+      <Text className="font-medium text-slate-900">{courier.name}</Text>
+      <View className="flex-row items-center gap-2"><Switch value={enabled} onValueChange={setEnabled} accessibilityLabel={t("courier.enabled")} /><Text className="text-slate-900">{t("courier.enabled")}</Text></View>
       {FIELDS.map((f) => <View key={f} className="gap-1"><Text className="text-sm text-slate-700">{t(`courier.${LABELS[f]}`)}</Text><TextInput value={pickup[f]} onChangeText={(v) => setPickup({ ...pickup, [f]: v })} className={inputClass} accessibilityLabel={t(`courier.${LABELS[f]}`)} /></View>)}
       <Btn primary busy={!ready || save.isPending} label={t("courier.save")} onPress={submit} />
       {save.isSuccess && <Text className="text-sm text-slate-700">{t("courier.saved")}</Text>}

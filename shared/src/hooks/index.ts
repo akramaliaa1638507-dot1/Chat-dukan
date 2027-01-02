@@ -15,6 +15,7 @@ export * from "./use-products.js";
 export * from "./use-inventory.js";
 export * from "./use-customers.js";
 export * from "./use-deliveries.js";
+export * from "./use-orders-today.js";
 export * from "./use-recommendations.js";
 export * from "./use-assistant-setup.js";
 export * from "./use-ai-notes.js";

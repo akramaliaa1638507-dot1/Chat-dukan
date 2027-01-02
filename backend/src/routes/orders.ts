@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Request, RequestHandler } from "express";
-import { acceptanceResponseSchema, cancelOrderRequestSchema, createOrderRequestSchema, createOrderResponseSchema, orderSchema, orderVersionRequestSchema, submitOrderResponseSchema } from "@chatdukan/shared";
+import { acceptanceResponseSchema, cancelOrderRequestSchema, createOrderRequestSchema, createOrderResponseSchema, orderSchema, ordersTodaySchema, orderVersionRequestSchema, submitOrderResponseSchema } from "@chatdukan/shared";
 import { getAuth } from "../auth/require-auth.js";
 import { getShop, requireShop } from "../identity/middleware.js";
 import type { IdentityStore } from "../identity/store.js";
@@ -46,6 +46,10 @@ export function ordersRouter(identity: IdentityStore, orders: OrdersService, acc
       ...(b.source_channel_key !== undefined ? { sourceChannelKey: b.source_channel_key } : {}),
     }, req.requestId);
     res.status(out.created ? 201 : 200).json(createOrderResponseSchema.parse({ order: orderOut(out.order), created: out.created }));
+  });
+
+  router.get("/summary/today", requireShop(identity, "orders.read"), limits.shop, async (req, res) => {
+    res.json(ordersTodaySchema.parse(await orders.today(getAuth(req).userId, shopOf(req))));
   });
 
   router.get("/:orderId", requireShop(identity, "orders.read"), limits.shop, async (req, res) => {

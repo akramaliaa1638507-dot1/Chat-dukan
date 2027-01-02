@@ -50,6 +50,7 @@ beforeEach(() => {
   ids.addMembership(APPROVER, shop, "staff", ["shop.read", "orders.approve"]);
   ids.addMembership(OUTSIDER, other, "owner", PERMISSIONS);
   const orders: OrdersService = {
+    today: () => Promise.resolve({ today: 0, waiting: 0 }),
     createDraft: async (u, s, b) => { calls.push(`create ${u} ${s.id} ${JSON.stringify(b)}`); return { order: view(), created: !JSON.stringify(b).includes("repeat") }; },
     get: async (u, s, id) => { calls.push(`get ${u} ${s.id} ${id}`); return view(); },
     submitForConfirmation: async (u, s, id, b) => { calls.push(`submit ${u} ${s.id} ${id} ${JSON.stringify(b)}`); return { order: view({ status: "awaiting_confirmation", version: 2 }), priceChanged: true, confirmationPath: "awaiting_approval" }; },

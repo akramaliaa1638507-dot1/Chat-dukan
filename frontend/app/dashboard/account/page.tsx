@@ -26,6 +26,11 @@ export default function AccountPage() {
       <MfaPanel />
       <LanguageSwitcher />
       <AccountDeletionPanel />
+      {/* Phase 304: the same two links the phone app has. */}
+      <p className="mt-6 flex gap-4 text-sm">
+        <Link className="underline" href="/privacy">Privacy Policy</Link>
+        <Link className="underline" href="/terms">Terms and Conditions</Link>
+      </p>
     </div>
   );
 }

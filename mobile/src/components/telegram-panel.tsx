@@ -54,7 +54,7 @@ export function TelegramPanel() {
       )}
       <View>
         <Text className="text-sm text-slate-900">{t("telegram.tokenLabel")}</Text>
-        <TextInput secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" value={token} onChangeText={setToken} placeholder="123456789:AA..." className="mt-1 rounded border border-slate-300 p-2" style={{ writingDirection: "ltr" }} />
+        <TextInput secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" value={token} onChangeText={setToken} placeholder="123456789:AA..." className="mt-1 rounded border border-slate-300 p-2 text-slate-900" style={{ writingDirection: "ltr" }} />
       </View>
       <Text className="text-sm text-slate-600">{t("telegram.tokenNote")}</Text>
       {connect.isError && <Text accessibilityRole="alert" className="text-sm text-red-700">{errorMessage(connect.error)}</Text>}

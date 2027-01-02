@@ -1,5 +1,5 @@
 /** Phase 238: our fee paid by hand. The shop sends a transaction id; platform staff check the money and approve. */
-import { adminClaimDecisionSchema, adminPackSaveRequestSchema, billingClaimRequestSchema, type AdminClaimList, type AdminPackList, type BillingManual } from "@chatdukan/shared";
+import { adminClaimDecisionSchema, adminPackSaveRequestSchema, billingClaimRequestSchema, LAUNCH_PRICES, type AdminClaimList, type AdminPackList, type BillingManual } from "@chatdukan/shared";
 import type { Queryable, TxRunner } from "../../db/pool.js";
 import { HttpError } from "../../problem.js";
 import { mapAdminDbError } from "../platform-admin/service.js";
@@ -31,10 +31,17 @@ export function createBillingManualService(deps: { tx: Pick<TxRunner, "inShopTx"
   return {
     state: (userId, shopId) =>
       tx.inShopTx(userId, shopId, async (q) => {
-        const plans = await q.query<BillingManual["plans"][number]>("select code as plan_code, name from public.plans where active and code <> 'trial' order by code");
+        const plans = await q.query<{ plan_code: string; name: string }>("select code as plan_code, name from public.plans where active and code <> 'trial' order by code");
         const claims = await q.query<Claim>("select id, plan_code, pack_code, method, reference, amount_pkr, status, note, submitted_at from public.subscription_payment_claims where shop_id = $1 order by submitted_at desc limit 12", [shopId]);
         const packs = await q.query<BillingManual["packs"][number]>("select code as pack_code, meter_key as meter, units, price_pkr from private.active_topup_packs()");
-        return { instructions, plans: instructions ? plans.rows : [], packs: instructions ? packs.rows : [], claims: claims.rows.map(iso) };
+        // Phase 296: USD price turned into PKR, rounded up. No rate entered: no suggestion, the owner types the amount.
+        const rate = await q.query<{ micro: string | number | null }>("select private.billing_pkr_per_usd_micro() as micro");
+        const micro = Number(rate.rows[0]?.micro ?? 0);
+        const priced = plans.rows.map((p) => {
+          const usd = LAUNCH_PRICES.find((l) => l.code === p.plan_code)?.usd ?? null;
+          return { ...p, price_usd: usd, price_pkr: usd !== null && micro > 0 ? Math.ceil((usd * micro) / 1_000_000) : null };
+        });
+        return { instructions, plans: instructions ? priced : [], packs: instructions ? packs.rows : [], claims: claims.rows.map(iso) };
       }),
     async submit(userId, shopId, body) {
       const c = billingClaimRequestSchema.safeParse(body);

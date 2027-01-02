@@ -7,6 +7,8 @@ import { AuthForm } from "../src/components/auth-form";
 import { MobileShell } from "../src/components/mobile-shell";
 import { CountryList } from "../src/components/country-list";
 import { LanguageSwitcher } from "../src/components/language-switcher";
+import { ThemeSwitcher } from "../src/components/theme-switcher";
+import { LegalLinks } from "../src/components/legal-links";
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -36,6 +38,8 @@ export default function HomeScreen() {
       {status === "loading" && <Text className="mt-6 text-sm text-slate-700">{t("auth.loading")}</Text>}
       {status === "signedOut" && <AuthForm />}
       <LanguageSwitcher />
+      <ThemeSwitcher />
+      <LegalLinks />
       <CountryList />
     </ScrollView>
   );

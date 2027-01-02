@@ -414,13 +414,13 @@ function AssistantNotes({ shop, conversationId }: { shop: ShopMembership; conver
   const list = notes.data?.notes ?? [];
   return (
     <View className="gap-1">
-      <Text className="text-sm font-semibold">{t("conversations.aiNotes.title")}{notes.data ? ` (${list.length})` : ""}</Text>
+      <Text className="text-sm font-semibold text-slate-900">{t("conversations.aiNotes.title")}{notes.data ? ` (${list.length})` : ""}</Text>
       <Text className="text-xs text-slate-600">{t("conversations.aiNotes.hint")}</Text>
       {notes.isError && <ErrorText>{t("conversations.aiNotes.failed")}</ErrorText>}
       {notes.data && list.length === 0 && <Text className="text-sm text-slate-600">{t("conversations.aiNotes.empty")}</Text>}
       {list.map((n) => (
         <View key={n.id} className="border-t border-slate-200 py-2">
-          <Text className="text-sm">{n.text}</Text>
+          <Text className="text-sm text-slate-900">{n.text}</Text>
           <Text className="text-xs text-slate-600">{t("conversations.aiNotes.by")} · {new Date(n.created_at).toLocaleString()}</Text>
         </View>
       ))}
@@ -436,8 +436,8 @@ function HandoffBanner({ shop, conversationId, canReply, onResume, busy }: { sho
   if (!handoff) return null;
   return (
     <View className="gap-1 rounded border border-amber-300 bg-amber-50 p-3">
-      <Text className="font-semibold">{t("conversations.handoff.title")}</Text>
-      <Text>{handoff.text}</Text>
+      <Text className="font-semibold text-slate-900">{t("conversations.handoff.title")}</Text>
+      <Text className="text-slate-900">{handoff.text}</Text>
       <Text className="text-xs text-slate-600">{new Date(handoff.created_at).toLocaleString()} · {t("conversations.handoff.stopped")}</Text>
       {canReply && <Btn busy={busy} label={t("conversations.handoff.resume")} onPress={onResume} />}
     </View>
@@ -453,7 +453,7 @@ function FollowupTasks({ shop, conversationId, canAct }: { shop: ShopMembership;
   const openCount = list.filter((x) => x.status === "open").length;
   return (
     <View className="gap-1">
-      <Text className="text-sm font-semibold">{t("conversations.followups.title")}{tasks.data ? ` (${openCount} ${t("conversations.followups.open")})` : ""}</Text>
+      <Text className="text-sm font-semibold text-slate-900">{t("conversations.followups.title")}{tasks.data ? ` (${openCount} ${t("conversations.followups.open")})` : ""}</Text>
       <Text className="text-xs text-slate-600">{t("conversations.followups.hint")}</Text>
       {tasks.isError && <ErrorText>{t("conversations.followups.failed")}</ErrorText>}
       {done.isError && <ErrorText>{t("conversations.followups.doneFailed")}</ErrorText>}

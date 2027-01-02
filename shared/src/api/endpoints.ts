@@ -47,6 +47,8 @@ import type { AssistantSetupResponse, SetAssistantRequest } from "../ai-setup/ap
 import { deliveryHistoryResponseSchema, deliverySchema, listDeliveriesResponseSchema, openDeliveryResponseSchema, recordCashResponseSchema } from "../deliveries/api.js";
 import type { AssignDeliveryRequest, CancelDeliveryRequest, DeliveryHistoryResponse, DeliveryResponse, FailDeliveryRequest, ListDeliveriesResponse, OpenDeliveryRequest, OpenDeliveryResponse, RecordCashRequest, RecordCashResponse, StepDeliveryRequest } from "../deliveries/api.js";
 import { z } from "zod";
+import { ordersTodaySchema } from "../orders/api.js";
+import type { OrdersToday } from "../orders/api.js";
 import {
   customerAddressSchema,
   customerDetailSchema,
@@ -468,3 +470,7 @@ export function failRefund(client: ApiClient, shopId: string, id: string, body: 
   return client.post(`${refundPath(shopId, id)}/fail`, body, refundSchema);
 }
 
+
+export function getOrdersToday(client: ApiClient, shopId: string): Promise<OrdersToday> {
+  return client.get(`/v1/shops/${encodeURIComponent(shopId)}/orders/summary/today`, ordersTodaySchema);
+}

@@ -138,11 +138,11 @@ export function AccountDeletionPanel() {
         <View className="mt-3 gap-3">
           <View>
             <Text className="text-sm text-slate-900">{t("accountDeletion.codeLabel")}</Text>
-            <TextInput keyboardType="number-pad" autoComplete="one-time-code" maxLength={7} value={code} onChangeText={setCode} className="mt-1 rounded border border-slate-300 p-2 tracking-widest" style={{ writingDirection: "ltr" }} />
+            <TextInput keyboardType="number-pad" autoComplete="one-time-code" maxLength={7} value={code} onChangeText={setCode} className="mt-1 rounded border border-slate-300 p-2 tracking-widest text-slate-900" style={{ writingDirection: "ltr" }} />
           </View>
           <View>
             <Text className="text-sm text-slate-900">{t("accountDeletion.typeLabel")}</Text>
-            <TextInput value={word} onChangeText={setWord} placeholder="DELETE" autoCapitalize="characters" autoCorrect={false} className="mt-1 rounded border border-slate-300 p-2" style={{ writingDirection: "ltr" }} />
+            <TextInput value={word} onChangeText={setWord} placeholder="DELETE" autoCapitalize="characters" autoCorrect={false} className="mt-1 rounded border border-slate-300 p-2 text-slate-900" style={{ writingDirection: "ltr" }} />
           </View>
           {message && <Text accessibilityRole="alert" className="text-sm text-red-700">{message}</Text>}
           <Pressable accessibilityRole="button" accessibilityState={{ busy }} onPress={() => { if (!busy) void submit(); }} className="rounded border border-red-300 px-3 py-2">

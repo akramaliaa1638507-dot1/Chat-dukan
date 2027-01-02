@@ -1,4 +1,4 @@
-import { useAccessGate, useAuth, useResendCooldown, useSecurity } from "@chatdukan/shared/hooks";
+import { useAccessGate, useAccountDeletion, useAuth, useResendCooldown, useSecurity } from "@chatdukan/shared/hooks";
 import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -21,6 +21,8 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const errorMessage = useErrorMessage();
   const gate = useAccessGate();
   const security = useSecurity();
+  // Phase 301: asked now, beside the security question, so DeletionGate does not start a second wait after the gate opens.
+  useAccountDeletion();
   const { user, signOut, resendConfirmation } = useAuth();
   const cooldown = useResendCooldown();
   const [message, setMessage] = useState<string | null>(null);
