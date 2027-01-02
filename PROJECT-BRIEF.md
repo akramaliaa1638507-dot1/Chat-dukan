@@ -738,6 +738,55 @@ https://github.com/akramaliaa1638507-dot1/Chat-dukan
 EOF
 ```
 
+## 8E. App layout: landing, sign in, menu, account (PROPOSAL 2027-01-02, awaiting the owner's approval)
+Asked by the owner with screenshots of ChatDukan and of his other product Synkrave. Synkrave is only a model for ORDER and menu style; the product is different. Nothing below is built.
+
+### 8E.1 Today (seen in the code and screenshots)
+- `/` holds the landing page AND the sign in form on one page.
+- No passkey sign in.
+- Phone bottom bar: Home, Conversations, CashFlow, Settings. The menu is one long list without groups or icons.
+- Appearance (theme) is on both Settings and Account. App language: Settings shows Urdu while the screens are English (find out why before moving it).
+- Two shops can have the same name and then cannot be told apart.
+
+### 8E.2 Landing page `/`
+Only the product: header (name, theme, Sign in, Get started), headline, features, steps, plans, footer (language, countries, Privacy, Terms). No form. Get started and Sign in open `/login` (Get started in sign up mode). A signed in person still goes to the dashboard.
+
+### 8E.3 Sign in page `/login`
+Email, password, Forgot password, Sign in, Sign in with passkey, Continue with Google, Create account, Terms and Privacy line. Sign up is the same page in sign up mode.
+
+### 8E.4 Bottom bar (phone)
+Home, Chats, Account, Menu. A CashFlow only shop: Home, CashFlow, Account, Menu.
+
+### 8E.5 Menu (drawer on phone, side bar on wide screens; icons; group titles; mirrored in Urdu)
+- Top card: shop name, email, plan and usage, Switch shop. Admin and the person see which shop is active.
+- Daily work: Home, Chats, Notifications, Shop assistant, Customers
+- Orders: Deliveries, Delivery problems, Refunds, Refund advice
+- Products: Products, Stock, Catalog link
+- Money: CashFlow
+- Set up: Connections, Settings
+- Help
+- Admin panel (platform staff only, last, set apart)
+Items the person may not use stay hidden (permissions as today). Sign out is on Account only.
+
+### 8E.6 Connections (one page of cards, each opens its existing screen)
+Chat channels: WhatsApp, Website chat, Messenger and Instagram, Telegram, Email, SMS. Shop apps: Shopify, WooCommerce, Google Sheets.
+
+### 8E.7 Settings (the SHOP)
+Business (name, time zone, currency), Notifications, Customer languages, AI (AI instructions, AI limits, assistant set-up), Privacy, Support access.
+
+### 8E.8 Account (the PERSON)
+Email and role; Plan and usage; Appearance; App language; Security (passkeys, second factor); Contact support (NEW); Terms; Privacy Policy; Sign out; Delete account at the bottom as a danger zone. Admin panel stays in the menu only.
+
+### 8E.9 Passkey (check before building)
+- Supabase Auth passkeys are marked experimental (checked 2027-01-02, supabase.com/docs/guides/auth/passkeys); the API may change.
+- A passkey is tied to the website domain. Changing the domain later breaks every saved passkey, so decide the final domain first.
+- A person adds a passkey while signed in (Account, Security), then can use it on `/login`.
+- Verify how a passkey sign in works with the second factor (the API refuses password only tokens of enrolled accounts; admin needs the second factor).
+- Web first. The phone app needs extra domain set-up.
+
+### 8E.10 Proposed order (numbers after this one)
+308 landing and `/login` split. 309 bottom bar and grouped menu. 310 Account and Settings order (and the language fault). 311 Connections page. 312 passkey (web). 313 the same layout in the phone app.
+
 ## 9. Open items (must be verified or decided)
 
 1. Which Pakistani gateway accepts us and supports auto-renewal (Safepay, XPay, PayFast); test recurring billing in practice.
@@ -1672,3 +1721,6 @@ EOF
 641. Claude, 2027-01-02: phase 304 after the owner asked for the next phase.
 642. Claude, 2027-01-02: phase 305 after the owner asked for the next phase.
 643. Claude, 2027-01-02: phase 306 after the owner sent the failed CI log of 305.
+644. Claude, 2027-01-02: phase 307 is a plan only (section 8E, app layout), written on the owner's request. No code changed. CI result of 306 not reported.
+645. Claude, 2027-01-02: phase 308 after the owner said to set it up (8E): /login page, passkey (web; needs Supabase dashboard set-up), grouped menu, bottom bar with Account and Menu. Connections is a menu group, not a page. Not done: Home shop layout, menu icons, Settings regroup, phone app. NOT built, typechecked or run.
+646. Claude, 2027-01-02: phase 309 after the owner asked to order menu and account like Synkrave: shorter menu with icons, Connections page, shop settings links on Settings, new Account page (web). Home shop layout and phone app not done. NOT built, typechecked or run.

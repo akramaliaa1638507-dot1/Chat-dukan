@@ -1,29 +1,16 @@
 "use client";
 
-import { useAuth, useMe } from "@chatdukan/shared/hooks";
-import { useErrorMessage, useTranslation } from "@chatdukan/shared/i18n";
+import { useAuth } from "@chatdukan/shared/hooks";
 
+/** Who is signed in: the first letter and the email (phase 309). */
 export function AccountPanel() {
-  const { t } = useTranslation();
-  const errorMessage = useErrorMessage();
-  const { user, signOut } = useAuth();
-  const me = useMe();
-
+  const { user } = useAuth();
   return (
-    <section className="mt-6 rounded border border-slate-200 p-4 text-sm">
-      <p>{t("auth.signedInAs", { email: user?.email ?? "" })}</p>
-      <p className="mt-1 text-slate-600">
-        {me.isPending && t("auth.loading")}
-        {me.isError && errorMessage(me.error)}
-        {me.isSuccess && t("auth.serverOk")}
-      </p>
-      <button
-        type="button"
-        onClick={() => void signOut().catch(() => undefined)}
-        className="mt-3 rounded border border-slate-300 px-3 py-1"
-      >
-        {t("auth.signOut")}
-      </button>
-    </section>
+    <div className="mt-4 flex items-center gap-3">
+      <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-900 text-lg font-semibold text-white">
+        {(user?.email ?? "?").charAt(0).toUpperCase()}
+      </span>
+      <span className="min-w-0 truncate text-sm" dir="ltr">{user?.email}</span>
+    </div>
   );
 }

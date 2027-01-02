@@ -1,36 +1,36 @@
 "use client";
 
+import { useAuth } from "@chatdukan/shared/hooks";
 import { useTranslation } from "@chatdukan/shared/i18n";
 import Link from "next/link";
-import { useIsAdmin } from "../../../lib/use-is-admin";
 import { ThemeSelect } from "../../theme-select";
 import { AccountDeletionPanel } from "../../account-deletion-panel";
 import { AccountPanel } from "../../account-panel";
 import { LanguageSwitcher } from "../../language-switcher";
+import { PasskeyButton } from "../../passkey-button";
+import { NavRows } from "../../nav-rows";
 import { MfaPanel } from "../../mfa-panel";
 
 export default function AccountPage() {
   const { t } = useTranslation();
-  // Succeeds only for platform staff with a second factor; everyone else is refused by the server and sees no link.
-  const isAdmin = useIsAdmin();
+  const { signOut } = useAuth();
   return (
     <div className="max-w-xl">
       <h1 className="text-2xl font-semibold">{t("nav.accountTitle")}</h1>
-      {isAdmin && (
-        <Link href="/admin" className="mt-3 inline-block text-sm underline">
-          {t("adminHome.title")}
-        </Link>
-      )}
-      <ThemeSelect />
       <AccountPanel />
-      <MfaPanel />
+      <NavRows keys={["billing"]} />
+      <h2 className="mt-6 text-xs text-slate-500">{t("appNav.preferences")}</h2>
+      <ThemeSelect />
       <LanguageSwitcher />
+      <h2 className="mt-6 text-xs text-slate-500">{t("appNav.security")}</h2>
+      <PasskeyButton add />
+      <MfaPanel />
+      <div className="mt-6 divide-y divide-slate-200 rounded-2xl border border-slate-200 text-sm font-medium">
+        <Link className="block p-4" href="/terms" lang="en">Terms and Conditions</Link>
+        <Link className="block p-4" href="/privacy" lang="en">Privacy Policy</Link>
+        <button type="button" onClick={() => void signOut().catch(() => undefined)} className="block w-full p-4 text-start">{t("auth.signOut")}</button>
+      </div>
       <AccountDeletionPanel />
-      {/* Phase 304: the same two links the phone app has. */}
-      <p className="mt-6 flex gap-4 text-sm">
-        <Link className="underline" href="/privacy">Privacy Policy</Link>
-        <Link className="underline" href="/terms">Terms and Conditions</Link>
-      </p>
     </div>
   );
 }
